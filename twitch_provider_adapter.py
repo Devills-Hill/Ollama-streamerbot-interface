@@ -36,6 +36,17 @@ _RFC3339_TIMESTAMP_RE = re.compile(
 )
 
 
+def _valid_twitch_reward_id(value: object) -> bool:
+    """Accept canonical Twitch custom reward UUIDs and legacy numeric IDs."""
+    return isinstance(value, str) and (
+        re.fullmatch(r"[0-9]{1,64}", value) is not None
+        or re.fullmatch(
+            r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}",
+            value,
+        ) is not None
+    )
+
+
 def _validate_twitch_rfc3339_timestamp(value: object, *, field: str) -> None:
     """Reject ambiguous/non-RFC3339 timestamps at the native Twitch boundary."""
     if not isinstance(value, str) or not _RFC3339_TIMESTAMP_RE.fullmatch(value):
@@ -1127,11 +1138,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 or not isinstance(user_input, str) or len(user_input) > 500):
             raise ValueError("Normalized Twitch reward redemption lifecycle data is invalid.")
         reward_id = reward.get("id")
-        if (not isinstance(reward_id, str) or not (
-                re.fullmatch(r"[0-9]{1,64}", reward_id)
-                or re.fullmatch(
-                    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}",
-                    reward_id))):
+        if not _valid_twitch_reward_id(reward_id):
             raise ValueError("Normalized Twitch reward redemption has an invalid reward identity.")
         return {
             "timestamp": event.occurred_at, "source": "Twitch", "type": "RewardRedemption",
@@ -4205,8 +4212,7 @@ class NativeTwitchProviderAdapter:
                                             redemption_id: str | None = None,
                                             sort: str = "OLDEST") -> dict:
         """List one bounded Helix redemption page and its opaque continuation cursor."""
-        if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
-                or any(ord(char) < 33 or ord(char) > 126 for char in reward_id)
+        if (not _valid_twitch_reward_id(reward_id)
                 or (status is not None and (
                     not isinstance(status, str)
                     or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
