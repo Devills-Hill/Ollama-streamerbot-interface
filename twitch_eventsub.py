@@ -6139,11 +6139,16 @@ class TwitchEventSubWebSocketClient:
             self.broadcaster_subscriptions_error = reason
             return {"status": status, "reason": reason}
 
-    def _retry_required_chat_subscription(self):
-        """Repair the required chat contract on the live socket worker."""
+    def _retry_required_chat_subscription(
+            self, *, expected_session_id=None, expected_session_generation=None):
+        """Repair required chat only for the socket generation that requested it."""
         with self._status_lock:
             session_id = self._session_id
             session_generation = self._session_generation
+            if (expected_session_id is not None
+                    and (session_id != expected_session_id
+                         or session_generation != expected_session_generation)):
+                return
             if (not session_id or self._stop.is_set()
                     or not isinstance(self._required_chat_spec, dict)):
                 return
@@ -6483,13 +6488,19 @@ class TwitchEventSubWebSocketClient:
                 }
         return outcomes
 
-    def _retry_unavailable_optional_subscriptions(self, max_families=1):
-        """Repair due optional contracts with single-flight, session ownership."""
+    def _retry_unavailable_optional_subscriptions(
+            self, max_families=1, *, expected_session_id=None,
+            expected_session_generation=None):
+        """Repair optional contracts only for the requesting socket generation."""
         if type(max_families) is not int or not 1 <= max_families <= 16:
             return
         with self._status_lock:
             session_id = self._session_id
             session_generation = self._session_generation
+            if (expected_session_id is not None
+                    and (session_id != expected_session_id
+                         or session_generation != expected_session_generation)):
+                return
             if not session_id or self._stop.is_set():
                 return
             # The registry is replaced as sessions are initialized. Snapshot
@@ -7318,19 +7329,31 @@ class TwitchEventSubWebSocketClient:
             if required_due and optional_due:
                 if prefer_required:
                     selected_queue = "required"
-                    self._retry_required_chat_subscription()
+                    self._retry_required_chat_subscription(
+                        expected_session_id=session_id,
+                        expected_session_generation=session_generation,
+                    )
                 else:
                     selected_queue = "optional"
-                    self._retry_unavailable_optional_subscriptions(max_families=1)
+                    self._retry_unavailable_optional_subscriptions(
+                        max_families=1, expected_session_id=session_id,
+                        expected_session_generation=session_generation,
+                    )
                 prefer_required = not prefer_required
                 with self._status_lock:
                     self._retry_scheduler_metrics["alternations"] += 1
             elif required_due:
                 selected_queue = "required"
-                self._retry_required_chat_subscription()
+                self._retry_required_chat_subscription(
+                    expected_session_id=session_id,
+                    expected_session_generation=session_generation,
+                )
             elif optional_due or manual_retry:
                 selected_queue = "optional"
-                self._retry_unavailable_optional_subscriptions(max_families=1)
+                self._retry_unavailable_optional_subscriptions(
+                    max_families=1, expected_session_id=session_id,
+                    expected_session_generation=session_generation,
+                )
             if not self._session_matches(session_id, session_generation):
                 return
             if selected_queue:
