@@ -6897,3 +6897,4 @@
 - Setup no longer blocks completion or go-live readiness on an external Streamer.bot WebSocket. The setup checklist now presents Native Twitch runtime connectivity as optional until the creator configures live Twitch use.
 - Removed the remaining five Streamer.bot TCP probes from webapp setup/preflight call sites; legacy status payloads are explicitly inactive. Native Actions, triggers, commands and redeems remain in scope and untouched.
 - Tests not executed in this remote GitHub editing session.
+- Updated six Native Twitch follow-event fixtures to include the full validated follower and broadcaster profile plus RFC3339 follow timestamp; runtime validation remains strict. Focused runner must be rerun locally; tests not executed in this remote editing session.
