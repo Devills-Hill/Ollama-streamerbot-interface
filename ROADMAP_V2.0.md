@@ -1,4 +1,5 @@
 ### P1 EventSub dispatch coverage guard
+- Added a companion regression contract that verifies every supported EventSub event family is also recognized by the revocation path, preventing valid subscription revocations from being silently ignored as the catalogue grows. Both dispatch-coverage contracts are committed; they have not been executed in this remote editing session.
 - Added a focused regression contract that enumerates the supported native EventSub event-family constants and verifies each is explicitly referenced by the WebSocket notification dispatcher. This guards against adding a subscription/normalizer family without wiring it into live notification dispatch.
 - The check was committed but not executed in this remote editing session; exact-HEAD regression acceptance remains pending.
 
