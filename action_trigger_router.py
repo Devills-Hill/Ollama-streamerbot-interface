@@ -3882,6 +3882,35 @@ class NativeActionTriggerRouter:
                         "power_ups_message_effect", "power_ups_gigantified_emote",
                     }:
                         chat_identity["twitchMessageType"] = twitch_message_type
+                    # Reply context is a separate Twitch EventSub object.
+                    # Project only a complete, bounded context; never synthesize
+                    # parent identity from the current chatter.
+                    reply = event.data.get("reply")
+                    if isinstance(reply, Mapping):
+                        reply_fields = (
+                            ("parentMessageId", "parent_message_id", 256, False),
+                            ("parentUserId", "parent_user_id", 32, False),
+                            ("parentUserLogin", "parent_user_login", 256, False),
+                            ("parentUserName", "parent_user_name", 256, False),
+                            ("parentMessageBody", "parent_message_body", 5000, True),
+                            ("threadMessageId", "thread_message_id", 256, False),
+                            ("threadUserId", "thread_user_id", 32, False),
+                        )
+                        safe_reply = {}
+                        for output_key, input_key, maximum, allow_empty in reply_fields:
+                            value = reply.get(output_key, reply.get(input_key))
+                            if (not isinstance(value, str) or len(value) > maximum
+                                    or (not allow_empty and not value.strip())
+                                    or any(ord(char) < 32 or ord(char) == 127
+                                           or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+                                safe_reply = {}
+                                break
+                            safe_reply[output_key] = value
+                        if safe_reply:
+                            chat_identity.update({
+                                f"reply{key[0].upper()}{key[1:]}": value
+                                for key, value in safe_reply.items()
+                            })
                     action_arguments.update({
                         key: value for key, value in chat_identity.items()
                         if (isinstance(value, str) and value)
