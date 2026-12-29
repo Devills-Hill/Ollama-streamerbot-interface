@@ -2992,6 +2992,29 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(observations, [False])
         self.assertEqual(len(self.client._subscription_revocations), 1)
 
+    def test_required_chat_access_revocation_blocks_stale_retry(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client._required_chat_spec = {
+            "type": CHAT_MESSAGE_TYPE, "version": "1",
+            "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }
+        client._required_chat_retry_state = {
+            "attempts": 2, "next_retry_at": 1234.0, "status": "scheduled",
+        }
+        client._handle_frame({
+            "metadata": {"message_id": "revoke-required-access", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": CHAT_MESSAGE_TYPE, "status": "user_removed",
+            }},
+        })
+        self.assertEqual(client._required_chat_retry_state["status"], "blocked")
+        self.assertEqual(client._required_chat_retry_state["next_retry_at"], 0.0)
+        self.assertEqual(client._required_chat_retry_state["attempts"], 2)
+
     def test_access_revocation_blocks_previously_scheduled_optional_retry(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
