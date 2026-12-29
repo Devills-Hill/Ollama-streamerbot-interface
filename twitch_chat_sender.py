@@ -4,8 +4,13 @@ from __future__ import annotations
 from typing import Any
 from email.utils import parsedate_to_datetime
 from datetime import datetime, timezone
+import json
+import os
+import stat
+import tempfile
 import time
 import threading
+from pathlib import Path
 
 import requests
 
@@ -43,7 +48,7 @@ class TwitchChatSendError(RuntimeError):
 class TwitchChatSender:
     """Transport-only Helix sender; runtime policy gates remain authoritative."""
 
-    def __init__(self, client_id: str, token_provider: Any, broadcaster_user_id: str, *, broadcaster_token_provider: Any | None = None, session=None):
+    def __init__(self, client_id: str, token_provider: Any, broadcaster_user_id: str, *, broadcaster_token_provider: Any | None = None, session=None, metrics_path: str | Path | None = None):
         values = (client_id, broadcaster_user_id)
         if any(
             not isinstance(value, str) or not value.strip() or len(value) > 256
@@ -64,10 +69,8 @@ class TwitchChatSender:
         self._cooldown_until = 0.0
         self._fallback_rate_limit_delay = 1.0
         self._delivery_metrics_lock = threading.Lock()
-        self._delivery_metrics = {
-            "attempts": 0, "sent": 0, "rejected": 0,
-            "retryable_failure": 0, "permanent_failure": 0, "unknown": 0,
-        }
+        self._delivery_metrics_path = Path(metrics_path) if metrics_path is not None else None
+        self._delivery_metrics = self._load_delivery_metrics()
         # Serialize the cooldown check and provider request as one operation.
         # Otherwise concurrent callers can all pass the check before one
         # receives a 429 and establishes the shared cooldown.
@@ -84,6 +87,73 @@ class TwitchChatSender:
             "remaining_seconds": max(0.1, round(remaining, 1)) if remaining > 0 else 0.0,
         }
 
+    @staticmethod
+    def _empty_delivery_metrics() -> dict[str, int]:
+        return {
+            "attempts": 0, "sent": 0, "rejected": 0,
+            "retryable_failure": 0, "permanent_failure": 0, "unknown": 0,
+        }
+
+    def _load_delivery_metrics(self) -> dict[str, int]:
+        path = self._delivery_metrics_path
+        if path is None:
+            return self._empty_delivery_metrics()
+        flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        try:
+            descriptor = os.open(path, flags)
+        except FileNotFoundError:
+            return self._empty_delivery_metrics()
+        try:
+            metadata = os.fstat(descriptor)
+            if (not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 4096
+                    or metadata.st_mode & 0o077):
+                return self._empty_delivery_metrics()
+            with os.fdopen(descriptor, "rb") as handle:
+                descriptor = -1
+                raw = json.loads(handle.read(4097).decode("utf-8"))
+        except (OSError, ValueError, UnicodeError, TypeError):
+            return self._empty_delivery_metrics()
+        finally:
+            if descriptor >= 0:
+                os.close(descriptor)
+        empty = self._empty_delivery_metrics()
+        if not isinstance(raw, dict) or set(raw) != set(empty):
+            return empty
+        if any(type(value) is not int or value < 0 or value > 2147483647 for value in raw.values()):
+            return empty
+        if raw["attempts"] != sum(raw[name] for name in raw if name != "attempts"):
+            return empty
+        return dict(raw)
+
+    def _persist_delivery_metrics(self) -> None:
+        path = self._delivery_metrics_path
+        if path is None:
+            return
+        temporary = None
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            descriptor, temporary = tempfile.mkstemp(
+                prefix=".twitch-chat-metrics-", suffix=".tmp", dir=path.parent,
+            )
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                os.fchmod(handle.fileno(), 0o600)
+                json.dump(self._delivery_metrics, handle, separators=(",", ":"), sort_keys=True)
+                handle.write("\\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+            temporary = None
+        except OSError:
+            # Telemetry persistence must never turn a provider response into a
+            # failed chat send. In-memory counters remain available.
+            pass
+        finally:
+            if temporary is not None:
+                try:
+                    os.unlink(temporary)
+                except OSError:
+                    pass
+
     def delivery_health(self) -> dict[str, int]:
         """Return aggregate delivery counters without message or account data."""
         with self._delivery_metrics_lock:
@@ -94,9 +164,12 @@ class TwitchChatSender:
             result = self._send_chat_serialized(message)
             if isinstance(result, DeliveryResult):
                 with self._delivery_metrics_lock:
-                    self._delivery_metrics["attempts"] += 1
-                    if result.status in self._delivery_metrics:
-                        self._delivery_metrics[result.status] += 1
+                    # Keep the aggregate within the bounded health schema.
+                    if self._delivery_metrics["attempts"] < 2147483647:
+                        self._delivery_metrics["attempts"] += 1
+                        if result.status in self._delivery_metrics:
+                            self._delivery_metrics[result.status] += 1
+                        self._persist_delivery_metrics()
             return result
 
     def _send_chat_serialized(self, message: OutboundMessage) -> DeliveryResult:
