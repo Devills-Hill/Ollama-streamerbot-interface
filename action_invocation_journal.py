@@ -570,8 +570,10 @@ class ActionInvocationJournal:
             if fd >= 0:
                 try:
                     os.close(fd)
-                except OSError as close_exc:
+                except BaseException as close_exc:
                     if write_error is not None:
+                        # The raw descriptor is already being released; retain
+                        # the original write/setup failure as the useful cause.
                         raise write_error from close_exc
                     raise
 
