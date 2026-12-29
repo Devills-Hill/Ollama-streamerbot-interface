@@ -3585,6 +3585,9 @@ class TwitchEventSubWebSocketClient:
         # notification and recovery updates cannot replace a newer file with
         # an older snapshot.
         self._history_persistence_lock = threading.Lock()
+        # Serialize recovery cursor mutations with their durable commit so a
+        # failed clear/update cannot leave memory ahead of the on-disk cursor.
+        self._recovery_progress_update_lock = threading.Lock()
         self._state = "stopped"
         self._connection_history = []
         self._connection_transition_count = 0
@@ -4454,18 +4457,42 @@ class TwitchEventSubWebSocketClient:
                 return False
             validated = {"cursor": cursor, "first_seen": first_seen, "last_seen": last_seen,
                          "interrupted": False}
-        with self._status_lock:
-            if validated is None:
-                self._redemption_recovery_progress.pop(reward_id, None)
-            else:
-                if reward_id not in self._redemption_recovery_progress and len(self._redemption_recovery_progress) >= 20:
-                    return False
-                self._redemption_recovery_progress[reward_id] = validated
-        self._persist_connection_history()
-        # A valid checkpoint is accepted in memory even during an I/O outage,
-        # but callers must be able to distinguish that from a durable commit.
-        with self._status_lock:
-            return self._connection_history_path is None or not self._connection_history_storage_dirty
+        # Keep each cursor mutation and its persistence outcome ordered. On a
+        # failed write restore the previous in-memory value, matching the last
+        # known durable checkpoint rather than pretending the update committed.
+        with self._recovery_progress_update_lock:
+            with self._status_lock:
+                previous = self._redemption_recovery_progress.get(reward_id)
+                if previous is not None:
+                    previous = dict(previous)
+                if validated is None:
+                    self._redemption_recovery_progress.pop(reward_id, None)
+                else:
+                    if reward_id not in self._redemption_recovery_progress and len(self._redemption_recovery_progress) >= 20:
+                        return False
+                    self._redemption_recovery_progress[reward_id] = validated
+            try:
+                persisted = self._persist_connection_history()
+            except BaseException:
+                with self._status_lock:
+                    if validated is None or self._redemption_recovery_progress.get(reward_id) is validated:
+                        if previous is None:
+                            self._redemption_recovery_progress.pop(reward_id, None)
+                        else:
+                            self._redemption_recovery_progress[reward_id] = previous
+                raise
+            with self._status_lock:
+                committed = (
+                    self._connection_history_path is None
+                    or (persisted and not self._connection_history_storage_dirty)
+                )
+                if not committed:
+                    if validated is None or self._redemption_recovery_progress.get(reward_id) is validated:
+                        if previous is None:
+                            self._redemption_recovery_progress.pop(reward_id, None)
+                        else:
+                            self._redemption_recovery_progress[reward_id] = previous
+                return committed
 
     def _notification_diagnostics_snapshot(self):
         """Return bounded notification admission counters without event payloads."""
