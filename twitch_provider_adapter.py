@@ -3098,7 +3098,7 @@ class NativeTwitchProviderAdapter:
                 raise PermissionError("Twitch denied access to subscriber information.")
             if response.status_code == 429:
                 raise RuntimeError("Twitch subscriber lookup is rate limited.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 raise RuntimeError("Twitch subscriber service is temporarily unavailable.")
             if response.status_code != 200:
                 raise RuntimeError("Twitch rejected the subscriber lookup.")
@@ -3156,7 +3156,7 @@ class NativeTwitchProviderAdapter:
                 raise PermissionError("Twitch denied access to subscriber information.")
             if response.status_code == 429:
                 raise RuntimeError("Twitch subscriber lookup is rate limited.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 raise RuntimeError("Twitch subscriber service is temporarily unavailable.")
             if response.status_code != 200:
                 raise RuntimeError("Twitch rejected the recent-subscriber lookup.")
@@ -3228,7 +3228,7 @@ class NativeTwitchProviderAdapter:
                 raise PermissionError("Twitch denied access to follower information.")
             if response.status_code == 429:
                 raise RuntimeError("Twitch follower lookup is rate limited.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 raise RuntimeError("Twitch follower service is temporarily unavailable.")
             if response.status_code != 200:
                 raise RuntimeError("Twitch rejected the follower lookup.")
@@ -3274,7 +3274,7 @@ class NativeTwitchProviderAdapter:
                 raise PermissionError("Twitch denied access to follower information.")
             if response.status_code == 429:
                 raise RuntimeError("Twitch follower lookup is rate limited.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 raise RuntimeError("Twitch follower service is temporarily unavailable.")
             if response.status_code != 200:
                 raise RuntimeError("Twitch rejected the follower lookup.")
@@ -3351,7 +3351,7 @@ class NativeTwitchProviderAdapter:
                 raise PermissionError("Twitch denied access to follower information.")
             if response.status_code == 429:
                 raise RuntimeError("Twitch follower lookup is rate limited.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 raise RuntimeError("Twitch follower service is temporarily unavailable.")
             if response.status_code != 200:
                 raise RuntimeError("Twitch rejected the recent-follower lookup.")
@@ -3431,7 +3431,7 @@ class NativeTwitchProviderAdapter:
                 raise PermissionError("Twitch denied access to follower information.")
             if response.status_code == 429:
                 raise RuntimeError("Twitch follower lookup is rate limited.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 raise RuntimeError("Twitch follower service is temporarily unavailable.")
             if response.status_code != 200:
                 raise RuntimeError("Twitch rejected the follow relationship lookup.")
@@ -3582,7 +3582,7 @@ class NativeTwitchProviderAdapter:
                     raise PermissionError("Twitch denied access to redemption history.")
                 if response.status_code == 429:
                     raise RuntimeError("Twitch redemption reconciliation is rate limited.")
-                if response.status_code >= 500:
+                if response.status_code in (408, 425) or response.status_code >= 500:
                     raise RuntimeError("Twitch redemption service is temporarily unavailable.")
                 if response.status_code != 200:
                     raise RuntimeError("Twitch rejected the redemption reconciliation request.")
@@ -4131,7 +4131,7 @@ class NativeTwitchProviderAdapter:
                 raise PermissionError("Twitch denied access to redemption history.")
             if response.status_code == 429:
                 raise ConnectionError("Twitch redemption lookup is rate limited; try again shortly.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 raise ConnectionError("Twitch redemption service is temporarily unavailable.")
             if response.status_code != 200:
                 raise ConnectionError("Twitch redemption lookup was rejected.")
