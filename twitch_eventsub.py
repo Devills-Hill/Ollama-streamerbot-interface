@@ -6269,6 +6269,14 @@ class TwitchEventSubWebSocketClient:
                         self.required_subscription_status = {
                             "status": "unavailable", "reason": type(exc).__name__,
                         }
+                        self._required_chat_recovery_history.append({
+                            "result": "blocked",
+                            "recorded_at": round(now, 3),
+                            "duration_ms": 0.0,
+                            "attempt": min(5, self._safe_retry_attempts(retry) + 1),
+                        })
+                        if len(self._required_chat_recovery_history) > 32:
+                            del self._required_chat_recovery_history[:-32]
             if not owns_session or not owns_claim:
                 # The authorization response belongs to a retired session or
                 # a superseded retry attempt. Neither has authority to block
@@ -6278,6 +6286,7 @@ class TwitchEventSubWebSocketClient:
                 raise TwitchEventSubShutdownError(
                     "EventSub required chat recovery stopped."
                 ) from exc
+            self._persist_connection_history()
             raise
         except TwitchEventSubShutdownError:
             # Only the session and opaque claim that initiated this operation
