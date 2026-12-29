@@ -383,6 +383,26 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertFalse(router._matches(gift_bomb, single_gift))
         self.assertFalse(router._matches(gift_bomb, gifted_recipient))
 
+    def test_dedicated_gift_triggers_reject_non_mapping_configuration(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscribe",
+            channel_id="100", account_id="100", actor_id="recipient-1",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="malformed-gift-config",
+            data={"broadcaster_user_id": "100", "user_id": "recipient-1",
+                  "user_login": "recipient", "user_name": "Recipient",
+                  "tier": "1000", "is_gift": True},
+        )
+        for trigger_type in (
+            "channel.subscription.gift_subscription",
+            "channel.subscription.gift_bomb",
+        ):
+            for malformed in (None, [], "invalid", 42):
+                with self.subTest(trigger_type=trigger_type, config=malformed):
+                    self.assertFalse(router._matches({
+                        "type": trigger_type, "enabled": True, "config": malformed,
+                    }, event))
+
     def test_subscription_gift_filters_include_all_gift_lifecycle_variants(self):
         router = NativeActionTriggerRouter()
         gift_variants = (
