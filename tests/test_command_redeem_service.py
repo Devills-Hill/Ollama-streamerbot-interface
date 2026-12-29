@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch, PropertyMock
 
 from command_redeem_profiles import EventRollStore
-from command_redeem_service import NativeDispatchService
+from command_redeem_service import NativeDispatchService, normalize_twitch_command_prefix
 from command_redeem_history import CommandRedeemHistoryStore
 from command_redeem_dedupe import DurableDispatchDedupeStore
 from provider_contracts import DeliveryResult
@@ -27,6 +27,14 @@ def valid_profile(**updates):
 
 
 class NativeDispatchServiceTests(unittest.TestCase):
+    def test_twitch_command_prefix_normalization_matches_dispatch_contract(self):
+        for invalid in ("", "invalid", "two words", "!", "é", "a" * 9, None, 7):
+            with self.subTest(value=invalid):
+                self.assertEqual(normalize_twitch_command_prefix(invalid), "!")
+        for valid in ("!", "?", "!!", "$", "~"):
+            with self.subTest(value=valid):
+                self.assertEqual(normalize_twitch_command_prefix(valid), valid)
+
     def test_direct_submission_rejects_custom_profile_and_context_mappings(self):
         class HostileDict(dict):
             def get(self, key, default=None):
