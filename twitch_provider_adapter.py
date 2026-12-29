@@ -3545,7 +3545,11 @@ class NativeTwitchProviderAdapter:
                 raise RuntimeError("Twitch follower lookup response was interrupted.") from None
         finally:
             response.close()
-        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list) or len(payload["data"]) > 1:
+        if (not isinstance(payload, dict) or not isinstance(payload.get("data"), list)
+                or len(payload["data"]) > 1 or type(payload.get("total")) is not int
+                or not 0 <= payload["total"] <= 100_000_000
+                or payload["total"] < len(payload["data"])
+                or (payload["total"] > 0 and not payload["data"])):
             raise RuntimeError("Twitch follower lookup returned an invalid response.")
         if not payload["data"]:
             return None
