@@ -8040,3 +8040,5 @@
 
 
 - **Native Twitch chat isolation:** single-type EventSub reconciliation now uses Twitch's server-side `type` filter. Required `channel.chat.message` setup no longer parses unrelated optional/legacy subscription records before it can create the chat listener. Focused regression tests cover the query filter and chat-only reconciliation.
+
+- **EventSub keepalive isolation:** optional subscription repair now runs in a single-flight background worker rather than the WebSocket reader. Slow optional API calls cannot block keepalive/chat frame processing; a focused concurrency regression test was added.
