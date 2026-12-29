@@ -458,6 +458,29 @@ class TwitchChatSenderTests(unittest.TestCase):
         sender, _, _ = self.make_sender(FakeResponse(payload={"data": [{"is_sent": False}]}))
         self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, "rejected")
 
+    def test_rejected_acknowledgement_exposes_sanitized_helix_drop_reason(self):
+        sender, _, _ = self.make_sender(FakeResponse(payload={"data": [{
+            "is_sent": False,
+            "drop_reason": {
+                "code": "automod_held",
+                "message": "Message\\nheld\\tfor review " + ("x" * 300),
+            },
+        }]}))
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "rejected")
+        self.assertIn("automod_held", result.detail)
+        self.assertIn("Message held for review", result.detail)
+        self.assertNotIn("\\n", result.detail)
+        self.assertLessEqual(len(result.detail), 256)
+
+    def test_rejected_acknowledgement_ignores_malformed_drop_reason(self):
+        sender, _, _ = self.make_sender(FakeResponse(payload={"data": [{
+            "is_sent": False, "drop_reason": {"code": "BAD CODE", "message": 123},
+        }]}))
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "rejected")
+        self.assertNotIn("BAD CODE", result.detail)
+
     def test_malformed_authorization_metadata_fails_before_network(self):
         cases = [
             None,
