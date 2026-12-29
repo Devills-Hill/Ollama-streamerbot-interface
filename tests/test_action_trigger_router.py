@@ -11324,6 +11324,43 @@ class NativeTwitchChatFragmentActionContextTests(unittest.TestCase):
         self.assertEqual(arguments["messageFragmentCount"], 4)
         self.assertEqual(arguments["messageType"], "chat")
 
+    def test_twitch_message_subtype_is_exposed_to_native_action_arguments(self):
+        for subtype in (
+            "text", "channel_points_highlighted", "channel_points_sub_only",
+            "power_ups_message_effect", "power_ups_gigantified_emote",
+        ):
+            with self.subTest(subtype=subtype):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.chat.message",
+                    channel_id="100", account_id="100", actor_id="200",
+                    occurred_at="2026-12-28T12:00:00Z",
+                    delivery_id=f"chat-subtype-{subtype}",
+                    data={"message": "hello", "user_id": "200",
+                          "message_data": {"fragments": [], "message_type": "chat",
+                                           "twitch_message_type": subtype}},
+                )
+                matches = NativeActionTriggerRouter().route(event, [
+                    action("subtype", "chat.message"),
+                ])
+                self.assertEqual(len(matches), 1)
+                arguments = matches[0][1].arguments.snapshot()
+                self.assertEqual(arguments["messageType"], "chat")
+                self.assertEqual(arguments["twitchMessageType"], subtype)
+
+    def test_unknown_twitch_message_subtype_is_not_exposed_to_native_actions(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="chat-subtype-unknown",
+            data={"message": "hello", "user_id": "200",
+                  "message_data": {"fragments": [], "message_type": "chat",
+                                   "twitch_message_type": "unknown"}},
+        )
+        arguments = NativeActionTriggerRouter().route(event, [
+            action("subtype-unknown", "chat.message"),
+        ])[0][1].arguments.snapshot()
+        self.assertNotIn("twitchMessageType", arguments)
+
     def test_oversized_chat_fragments_are_not_exposed_to_action_arguments(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
