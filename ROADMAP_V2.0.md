@@ -1,3 +1,7 @@
+### P1 Align Prediction Native Action validation with real EventSub payloads
+- Fixed a critical schema mismatch: EventSub emits outcome `color` (`BLUE`/`PINK`), caps outcomes at 10, and uses distinct bounds for user and point counters. The router previously rejected every real normalized prediction because it required a non-existent outcome shape. It now matches the canonical normalized fields and validates prediction identity, title, required start/lock timestamps, lifecycle-specific lock/end timestamps and chronology.
+- Replaced unrealistic router fixtures with canonical payloads and added valid/invalid outcome plus lifecycle-ordering regression coverage. Tests added; execution is pending.
+
 ### P1 Enforce complete Goal lifecycle payloads at the Native Action boundary
 - Goal trigger matching now requires the normalized identity, type, description, amounts and start timestamp. End events must carry an end timestamp that does not precede the start; active events cannot carry an end timestamp. This prevents partial or internally inconsistent goal events from bypassing EventSub normalization.
 - Updated legacy synthetic goal fixtures and added completeness and lifecycle chronology regression coverage. Tests added; execution is pending.
