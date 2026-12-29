@@ -1,3 +1,9 @@
+### P1 Native Action pinned-chat result validation — December 29, 2026
+
+- Tightened the pinned-chat lookup contract: its `found` field must be an actual JSON boolean. Python integers `0` and `1` no longer pass through equality with `False` and `True`.
+- Added focused regression coverage for booleans, integer lookalikes, strings and malformed result objects.
+- Tests have not been executed in this remote GitHub editing session.
+
 ### P1 Native Action delivery identity verification — December 29, 2026
 
 - Centralized success validation for native Twitch action side effects. All 15 delivery-result boundaries now require a concrete `DeliveryResult` with both provider and platform equal to Twitch, plus a confirmed `sent` status.
