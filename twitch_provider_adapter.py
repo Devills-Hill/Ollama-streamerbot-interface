@@ -2577,7 +2577,8 @@ class NativeTwitchProviderAdapter:
                 "optional_retry_queued": bounded_count(retry_scheduler.get("optional_queued")),
                 "required_retry_status": (
                     retry_scheduler.get("required_status")
-                    if retry_scheduler.get("required_status") in {
+                    if isinstance(retry_scheduler.get("required_status"), str)
+                    and retry_scheduler.get("required_status") in {
                         "idle", "scheduled", "manual_pending", "running",
                         "blocked", "exhausted", "stopped",
                     } else "unknown"
@@ -2597,7 +2598,8 @@ class NativeTwitchProviderAdapter:
                     "family": item.get("family", "")[:80],
                     "recovery_action": (
                         item.get("recovery_action")
-                        if item.get("recovery_action") in {
+                        if isinstance(item.get("recovery_action"), str)
+                        and item.get("recovery_action") in {
                             "reauthorize_account", "restore_subscription_access",
                             "restore_moderator_access", "update_subscription_version",
                             "automatic_retry", "manual_review",
