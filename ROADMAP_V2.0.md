@@ -1,3 +1,7 @@
+### P1 Native Action loop-frame metadata validation
+- Sequence execution now checks that the active loop-frame entry is a mapping before reading its signal. Malformed caller-supplied metadata no longer raises an attribute error or interrupts an otherwise valid action.
+- Added malformed-frame regression coverage. Tests have not yet been executed.
+
 ### P1 Native Action condition skipped-branch work bounds
 - Condition/switch branch telemetry now enforces a visit budget in addition to its record budget, preventing comment-only nested branches from bypassing execution limits.
 - Added a deeply nested comment-only condition-branch regression. Tests have not yet been executed.
