@@ -7129,3 +7129,8 @@
 - Refactored pending notification retries to release `_notification_lock` between terminal outcomes and durable history writes. Each successful or ambiguous callback result is now checkpointed before the next queued callback begins, rather than persisting only once after the whole batch. This narrows the restart replay window and prevents a later slow/failing callback from leaving earlier completed deliveries uncheckpointed.
 - The retry-active guard remains held across the batch, preserving FIFO ordering and preventing concurrent retry workers. Session ownership is rechecked before each callback. Explicit backpressure leaves the oldest delivery pending and stops the batch.
 - Preserved partial-state durability if internal deduplication/accounting raises after a pending entry has been removed. Added regression coverage asserting each terminal result is persisted before the next callback; existing partial-mutation regression remains applicable. Tests added, not executed.
+
+### EventSub unsupported-event diagnostics now respect session ownership
+- Unknown/forward-compatible EventSub notification types were counted without checking the socket's expected session generation. A delayed frame from a retired socket could therefore pollute the active session's unsupported-event diagnostics after reconnect.
+- Added the same notification → status lock ownership fence used by supported notifications before updating unsupported counters/type metadata. Direct internal calls without a session token remain compatible; socket-reader calls must match the current generation and must not be stopping.
+- Added regression tests proving stale-session unknown events are ignored while current-session unknown events remain counted. Tests added, not executed.
