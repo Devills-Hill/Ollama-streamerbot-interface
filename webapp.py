@@ -8065,22 +8065,52 @@ class WSGIHandlerAdapter(Handler):
         return body
 
 
+_WSGI_REQUEST_METRICS_LOCK = threading.Lock()
+_WSGI_ACTIVE_REQUESTS = 0
+_WSGI_SLOW_REQUEST_SECONDS = 1.0
+
+
+def _tracked_wsgi_response(iterable, *, method: str, path: str, status: int,
+                           started_at: float, active_at_start: int):
+    """Keep request occupancy visible, including the lifetime of streaming responses."""
+    global _WSGI_ACTIVE_REQUESTS
+    try:
+        yield from iterable
+    finally:
+        elapsed = time.monotonic() - started_at
+        with _WSGI_REQUEST_METRICS_LOCK:
+            _WSGI_ACTIVE_REQUESTS = max(0, _WSGI_ACTIVE_REQUESTS - 1)
+            active_now = _WSGI_ACTIVE_REQUESTS
+        if elapsed >= _WSGI_SLOW_REQUEST_SECONDS or active_at_start >= 8:
+            LOG.warning(
+                "HTTP request pressure: method=%s path=%s status=%s duration_ms=%d "
+                "active_at_start=%d active_now=%d",
+                method, path[:120], status, round(elapsed * 1000),
+                active_at_start, active_now,
+            )
+
+
 def application(environ, start_response):
     """WSGI entry point served by Waitress; route logic remains shared with tests."""
+    global _WSGI_ACTIVE_REQUESTS
+    started_at = time.monotonic()
+    with _WSGI_REQUEST_METRICS_LOCK:
+        _WSGI_ACTIVE_REQUESTS += 1
+        active_at_start = _WSGI_ACTIVE_REQUESTS
+    method = str(environ.get("REQUEST_METHOD", "GET")).upper()[:12]
+    # PATH_INFO excludes query values, which may contain private identifiers.
+    path = str(environ.get("PATH_INFO", "/"))[:120]
+    status = 500
     try:
         handler = WSGIHandlerAdapter(environ)
         body = handler.dispatch()
+        status = handler._status
         try:
-            phrase = HTTPStatus(handler._status).phrase
+            phrase = HTTPStatus(status).phrase
         except ValueError:
             phrase = "Unknown"
-        start_response(
-            f"{handler._status} {phrase}",
-            handler._response_headers,
-        )
-        if handler.streaming_body is not None:
-            return handler.streaming_body
-        return [body]
+        start_response(f"{status} {phrase}", handler._response_headers)
+        response = handler.streaming_body if handler.streaming_body is not None else [body]
     except Exception:
         LOG.exception("Unhandled WSGI request failure")
         body = b'{"error":"Internal server error"}'
@@ -8090,7 +8120,11 @@ def application(environ, start_response):
             ("Cache-Control", "no-store"),
             ("X-Content-Type-Options", "nosniff"),
         ])
-        return [body]
+        response = [body]
+    return _tracked_wsgi_response(
+        response, method=method, path=path, status=status,
+        started_at=started_at, active_at_start=active_at_start,
+    )
 
 def start_runtime_on_server_boot() -> bool:
     """Start the reconnecting chatbot supervisor whenever the web app process starts."""
