@@ -651,7 +651,7 @@ class NativeActionServiceTests(unittest.TestCase):
             try:
                 service.local_signal_broker.wait = lambda *args: {
                     "firstValue": 10,
-                    "invalid key": 20,
+                    "x" * 65: 20,
                 }
                 receiver = ExecutionContext(
                     metadata={"_native_action_safety_check": lambda: True},
