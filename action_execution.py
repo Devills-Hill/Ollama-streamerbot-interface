@@ -3136,10 +3136,9 @@ class ActionExecutionEngine:
                         else:
                             selected_branch = selected_branch or default_branch
                             outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
-                            for branch in branches:
-                                if branch is selected_branch:
-                                    continue
-                                record_skipped([branch])
+                            record_skipped(
+                                branch for branch in branches if branch is not selected_branch
+                            )
                             if selected_branch is not None:
                                 branch_started = time.monotonic()
                                 records.append(StepExecutionRecord(
