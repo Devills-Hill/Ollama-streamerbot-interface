@@ -929,6 +929,8 @@ class NativeDispatchService:
             "reward_cost": reward_cost,
             "provider_delivery_id": provider_delivery_id.strip(),
             "provider_redemption_id": redemption_id,
+            "broadcaster_user_id": channel_id,
+            "actor_id": redeemer_id,
             "user_id": redeemer_id,
             "user": _normalize_untrusted_input(redeemer_name),
             "redeemer_user_id": redeemer_id,
