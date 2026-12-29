@@ -1,3 +1,7 @@
+### P1 Align Charity Action amount ceilings with EventSub normalization
+- Native Charity Action routing now accepts the full normalized EventSub amount range (0–10^15) for donation, current and target amounts, rather than imposing a lower 10-billion ceiling that silently discarded otherwise valid notifications. Configured threshold filters retain their narrower intentional bounds.
+- Added acceptance at the EventSub maximum and rejection immediately above it. Tests added; execution remains pending.
+ 
 ### P1 Apply RFC3339 offset support in Hype Train Native Action routing
 - Closed a source/roadmap drift: the Hype Train router still used a UTC-only regular expression even though the shared RFC3339 validator and existing offset regression contract accept timezone offsets. Replaced the duplicate regex with the shared validator for `started_at`, `expires_at` and `cooldown_end_time`.
 - Existing offset acceptance regression covers all three fields. Execution remains pending in the remote editing session.
