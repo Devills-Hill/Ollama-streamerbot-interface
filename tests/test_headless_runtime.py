@@ -7657,6 +7657,56 @@ class NativeCommandRedeemAIPromptTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+    def test_command_ai_inference_failure_records_retryable_diagnostic(self):
+        from types import SimpleNamespace
+        runtime = self.make_runtime()
+        envelope = SimpleNamespace(
+            profile={"mode": "ai_prompt", "prompt": "Respond briefly."},
+            context={"kind": "command", "input": "hello"},
+        )
+        with patch.object(runtime, "_model_id", return_value="localcast-model"), \
+             patch.object(runtime, "_llama_inference", side_effect=TimeoutError("private endpoint detail")):
+            result = runtime._execute_native_command_redeem(
+                envelope, runtime.session_generation,
+            )
+        self.assertFalse(result)
+        diagnostic = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual(
+            (diagnostic["kind"], diagnostic["status"], diagnostic["reason"]),
+            ("command_redeem", "retryable_failure", "ollama_inference_failed"),
+        )
+        self.assertTrue(any(
+            "Ollama inference failed" in item["message"]
+            for item in runtime.snapshot()["recent_activity"]
+        ))
+        self.assertNotIn("private endpoint detail", repr(runtime.snapshot()))
+        runtime.native_action_service.shutdown()
+
+    def test_command_ai_empty_model_response_records_terminal_diagnostic(self):
+        from types import SimpleNamespace
+        runtime = self.make_runtime()
+        envelope = SimpleNamespace(
+            profile={"mode": "ai_prompt", "prompt": "Respond briefly."},
+            context={"kind": "command", "input": "hello"},
+        )
+        with patch.object(runtime, "_model_id", return_value="localcast-model"), \
+             patch.object(runtime, "_llama_inference", return_value={"choices": []}), \
+             patch("headless_runtime.llama_response_text", return_value=""):
+            result = runtime._execute_native_command_redeem(
+                envelope, runtime.session_generation,
+            )
+        self.assertFalse(result)
+        diagnostic = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual(
+            (diagnostic["kind"], diagnostic["status"], diagnostic["reason"]),
+            ("command_redeem", "permanent_failure", "empty_model_response"),
+        )
+        self.assertTrue(any(
+            "response was empty" in item["message"]
+            for item in runtime.snapshot()["recent_activity"]
+        ))
+        runtime.native_action_service.shutdown()
+
     def test_command_ai_execution_settings_failure_blocks_before_inference(self):
         from types import SimpleNamespace
         runtime = HeadlessChatbotRuntime(
