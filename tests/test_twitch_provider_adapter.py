@@ -5300,6 +5300,22 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
             adapter._websocket.diagnostics.return_value["pending_socket_close_count"] = 99999
             self.assertEqual(adapter.diagnostics()["pending_socket_close_count"], 0)
 
+    def test_adapter_diagnostics_include_aggregate_chat_delivery_metrics(self):
+        with tempfile.TemporaryDirectory() as root:
+            sender = Mock()
+            sender.delivery_health.return_value = {
+                "attempts": 3, "sent": 1, "rejected": 1,
+                "retryable_failure": 0, "permanent_failure": 0, "unknown": 1,
+            }
+            adapter = self.make_adapter(root, sender=sender)
+            result = adapter.diagnostics()
+            self.assertEqual(result["chat_delivery_metrics"], sender.delivery_health.return_value)
+            sender.delivery_health.return_value = {"attempts": -1, "sent": 0}
+            self.assertEqual(adapter.diagnostics()["chat_delivery_metrics"], {
+                "attempts": 0, "sent": 0, "rejected": 0,
+                "retryable_failure": 0, "permanent_failure": 0, "unknown": 0,
+            })
+
     def test_adapter_diagnostics_include_bounded_chat_delivery_cooldown(self):
         with tempfile.TemporaryDirectory() as root:
             sender = Mock()
