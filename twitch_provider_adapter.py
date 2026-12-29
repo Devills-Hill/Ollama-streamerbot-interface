@@ -4525,7 +4525,9 @@ class NativeTwitchProviderAdapter:
             response.close()
         records = payload.get("data") if isinstance(payload, dict) else None
         if (not isinstance(records, list) or len(records) != 1
-                or not isinstance(records[0], dict) or records[0].get("id") != redemption_id
+                or not isinstance(records[0], dict)
+                or records[0].get("broadcaster_id") != self.broadcaster_user_id
+                or records[0].get("id") != redemption_id
                 or not isinstance(records[0].get("reward"), dict)
                 or records[0]["reward"].get("id") != reward_id
                 or records[0].get("status") != status):
