@@ -2826,6 +2826,43 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "retry_pending": True, "failures": 3,
             })
 
+    def test_runtime_health_bounds_iteration_of_diagnostic_mappings(self):
+        class CountingDiagnosticMap(dict):
+            def __init__(self, values):
+                super().__init__(values)
+                self.items_read = 0
+                self.values_read = 0
+
+            def items(self):
+                for item in super().items():
+                    self.items_read += 1
+                    yield item
+
+            def values(self):
+                for value in super().values():
+                    self.values_read += 1
+                    yield value
+
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            retry_details = CountingDiagnosticMap({
+                f"family:event.{index}": {
+                    "family": "family", "event_type": f"event.{index}",
+                    "status": "scheduled", "attempts": 0,
+                }
+                for index in range(1000)
+            })
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "notifications": {},
+                "optional_subscription_retry_details": retry_details,
+            }
+            health = adapter.runtime_health()
+            self.assertEqual(len(health["transport_diagnostics"]["optional_subscription_retry_details"]), 128)
+            self.assertEqual(health["subscription_recovery_detail"]["retry_status_counts"]["scheduled"], 256)
+            self.assertEqual(retry_details.items_read, 128)
+            self.assertEqual(retry_details.values_read, 512)
+
     def test_runtime_health_ignores_unhashable_optional_diagnostic_states(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")
