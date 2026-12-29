@@ -615,8 +615,8 @@ class ProviderRegistry:
                             cooldown_remaining = cooldown.get("remaining_seconds")
                             if (type(cooldown_active) is bool
                                     and type(cooldown_remaining) in {int, float}
-                                    and math.isfinite(cooldown_remaining)
-                                    and 0 <= cooldown_remaining <= 86400):
+                                    and 0 <= cooldown_remaining <= 86400
+                                    and math.isfinite(cooldown_remaining)):
                                 detail["chat_delivery_cooldown"] = {
                                     "active": cooldown_active and cooldown_remaining > 0,
                                     "remaining_seconds": round(float(cooldown_remaining), 1),
