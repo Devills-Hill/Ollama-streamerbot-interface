@@ -189,8 +189,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "parentMessageBody": "original message",
                     "threadMessageId": "thread-1",
                     "threadUserId": "thread-owner",
+                    "access_token": "must-not-propagate",
                 },
-                "reply_data": {"parent_message_id": "parent-1"},
+                "reply_data": {"parent_message_id": "parent-1", "raw_payload": {"secret": "excluded"}},
                 "user": {
                     "userId": "viewer-1", "userLogin": "viewer",
                     "userName": "Viewer", "roles": ["vip", "subscriber"],
