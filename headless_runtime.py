@@ -665,9 +665,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # block on lifecycle locks. Never hold the runtime state lock while
         # querying the registry: dashboard polling must not stall event intake,
         # shutdown interlocks or unrelated runtime state updates.
+        # Settings storage is an external dependency and may fail independently
+        # of runtime diagnostics. A dashboard poll must remain available during
+        # that failure, and must not report an unknown offline state as enabled
+        # or disabled. Never expose exception text from the settings backend.
+        settings_error = None
+        try:
+            current_settings = self.settings_provider()
+            if not isinstance(current_settings, dict):
+                raise TypeError("Settings provider returned an invalid value.")
+            offline_mode = current_settings.get("offline_mode") is True
+        except BaseException as exc:
+            offline_mode = None
+            settings_error = type(exc).__name__[:80]
         with self._lock:
             transcript_bytes, transcript_backup_bytes = self._transcript_diagnostics()
-            offline_mode = self.settings_provider().get("offline_mode") is True
             snapshot = {
                     "running": bool(self.worker and self.worker.is_alive()),
                     "uptime_seconds": (
@@ -686,6 +698,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "stream_state_checked_at": self.stream_state_checked_at,
                     "stream_state_detail": self.stream_state_detail,
                     "offline_mode": offline_mode,
+                    "settings_available": settings_error is None,
+                    "settings_error": settings_error,
                     "emergency_stop": emergency_stop_active(self.data_dir),
                     "offline_outputs": list(self._offline_outputs[-20:]),
                     "output_diagnostics": [dict(item) for item in self._output_diagnostics[-50:]],
