@@ -10665,3 +10665,33 @@ class NativeTwitchCheerPayloadTests(unittest.TestCase):
             action("cheer-legacy", "chat.message", config={"minimum_bits": 100}),
         ])
         self.assertEqual(len(matches), 1)
+
+
+class TwitchAdBreakEnvelopeIdentityTests(unittest.TestCase):
+    def _event(self, *, account_id="100", actor_id="200", requester_user_id="200"):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.ad_break.begin", channel_id="100",
+            account_id=account_id, actor_id=actor_id,
+            occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="ad-break-envelope-" + str(account_id) + "-" + str(actor_id),
+            data={
+                "broadcaster_user_id": "100",
+                "requester_user_id": requester_user_id,
+                "duration_seconds": 60,
+                "started_at": "2026-12-27T12:00:00Z",
+                "is_automatic": False,
+            },
+        )
+
+    def test_ad_break_requires_account_to_match_broadcaster(self):
+        trigger = {"type": "channel.ad_break.begin", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(account_id="999")))
+        self.assertTrue(matches_trigger(trigger, self._event()))
+
+    def test_ad_break_actor_must_match_optional_requester(self):
+        trigger = {"type": "channel.ad_break.begin", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(actor_id="999")))
+        self.assertTrue(matches_trigger(trigger, self._event(requester_user_id=None, actor_id=None)))
+        self.assertFalse(matches_trigger(trigger, self._event(requester_user_id=None, actor_id="200")))
+        self.assertFalse(matches_trigger(trigger, self._event(requester_user_id="200", actor_id=None)))
