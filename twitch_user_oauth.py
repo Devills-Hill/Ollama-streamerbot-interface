@@ -585,7 +585,7 @@ class TwitchUserOAuthClient:
         # Serialize revocation with refresh-token rotation. Otherwise a refresh
         # can replace the access token after this method reads it, allowing us
         # to revoke the stale token and then erase the newly rotated local pair.
-        with self._refresh_lock:
+        with self._refresh_guard(_TIMEOUT, None):
             record = self.store.read()
             if record is None:
                 self.store.clear()
