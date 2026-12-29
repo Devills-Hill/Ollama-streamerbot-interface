@@ -26,7 +26,8 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("recoveryWorker.errors", source)
         self.assertIn("recoveryWorker.last_error", source)
         self.assertIn("subscription_recovery_worker: recoveryWorker", source)
-        self.assertIn("native-twitch-health.js?v=20261229-recovery-worker-health-1", self.index_html)
+        raw_index = (root / "web/index.html").read_text(encoding="utf-8")
+        self.assertIn("native-twitch-health.js?v=20261229-recovery-worker-health-1", raw_index)
 
     def test_twitch_reconciliation_dashboard_ignores_malformed_nested_records(self):
         source = (Path(__file__).resolve().parents[1] / "web/assets/js/commands-redeems.js").read_text(encoding="utf-8")
