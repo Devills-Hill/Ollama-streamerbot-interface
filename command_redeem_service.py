@@ -1130,7 +1130,11 @@ class NativeDispatchService:
             )
         except (TypeError, ValueError):
             return False, "invalid_redemption_update"
-        except Exception:
+        except BaseException:
+            # Status persistence is an external adapter boundary. A fatal
+            # adapter exception must not escape the EventSub callback/runtime;
+            # the provider can safely redeliver because the store owns
+            # delivery-idempotency for this update.
             return False, "redemption_status_storage_unavailable"
         if result == "duplicate":
             return False, "duplicate"
