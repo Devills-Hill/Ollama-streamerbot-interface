@@ -11472,6 +11472,30 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         })
         self.assertEqual(client._required_chat_recovery_history, [])
 
+    def test_required_chat_auth_failure_during_persistence_does_not_escape_retired_session(self):
+        client = self._client(lambda: 100.0)
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        def fail_auth(*_args, **_kwargs):
+            raise TwitchEventSubAuthenticationError("authorization expired")
+        def replace_session_during_persist():
+            with client._status_lock:
+                client._session_id = "replacement-session"
+                client._session_generation += 1
+        client.subscription_client = type(
+            "SubscriptionClient", (), {"reconcile_subscriptions": staticmethod(fail_auth)}
+        )()
+        with patch.object(client, "_persist_connection_history",
+                          side_effect=replace_session_during_persist):
+            client._retry_required_chat_subscription()
+        self.assertEqual(client._session_id, "replacement-session")
+
+
     def test_stale_required_chat_auth_failure_cannot_block_replacement_claim(self):
         client = self._client(lambda: 100.0)
         client.required_subscription_status = {"status": "unavailable", "reason": "temporary"}
