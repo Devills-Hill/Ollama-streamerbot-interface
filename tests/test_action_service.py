@@ -945,19 +945,28 @@ class NativeActionServiceTests(unittest.TestCase):
                 from action_execution import ExecutionContext
                 # Isolate dispatch's post-admission claim-finalization boundary;
                 # trigger matching itself is covered by router contract tests.
+                original_commit = service.trigger_router.commit_claim
+                commit_calls = [0]
+
+                def fail_first_commit(*args):
+                    commit_calls[0] += 1
+                    if commit_calls[0] == 1:
+                        raise RuntimeError("finalization failed")
+                    return original_commit(*args)
+
                 with patch.object(service.trigger_router, "route",
                                   return_value=[(item["id"], ExecutionContext())]):
                     with patch.object(service.trigger_router, "commit_claim",
-                                      side_effect=RuntimeError("finalization failed")):
+                                      side_effect=fail_first_commit):
                         with self.assertRaises(RuntimeError):
                             service.dispatch_event(event, safety_check=lambda: True)
-                jobs = service.snapshot()["jobs"]
-                self.assertEqual(len([job for job in jobs if job["action_id"] == item["id"]]), 1)
-                # The queue admission succeeded, so retry must not enqueue a
-                # second job even though claim finalization raised.
-                self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), [])
-                self.assertEqual(len([job for job in service.snapshot()["jobs"]
-                                      if job["action_id"] == item["id"]]), 1)
+                        jobs = service.snapshot()["jobs"]
+                        self.assertEqual(len([job for job in jobs if job["action_id"] == item["id"]]), 1)
+                        # Even with a repeated match, the scheduler's durable
+                        # idempotency key must return the admitted invocation.
+                        service.dispatch_event(event, safety_check=lambda: True)
+                        self.assertEqual(len([job for job in service.snapshot()["jobs"]
+                                              if job["action_id"] == item["id"]]), 1)
             finally:
                 service.shutdown()
 
