@@ -10695,3 +10695,47 @@ class TwitchAdBreakEnvelopeIdentityTests(unittest.TestCase):
         self.assertTrue(matches_trigger(trigger, self._event(requester_user_id=None, actor_id=None)))
         self.assertFalse(matches_trigger(trigger, self._event(requester_user_id=None, actor_id="200")))
         self.assertFalse(matches_trigger(trigger, self._event(requester_user_id="200", actor_id=None)))
+
+
+class TwitchGuestStarEnvelopeIdentityTests(unittest.TestCase):
+    def _event(self, event_type="channel.guest_star_session.begin", *,
+               account_id="100", actor_id=None, data=None):
+        payload = {
+            "broadcaster_user_id": "100",
+            "session_id": "guest-session-1",
+            "started_at": "2026-12-27T12:00:00Z",
+        }
+        if event_type == "channel.guest_star_session.end":
+            payload.update({
+                "started_at": "2026-12-27T11:00:00Z",
+                "ended_at": "2026-12-27T12:00:00Z",
+                "host_user_id": "200",
+                "host_user_login": "host",
+                "host_user_name": "Host",
+            })
+        if data:
+            payload.update(data)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="100", account_id=account_id, actor_id=actor_id,
+            occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="guest-star-envelope-" + event_type.rsplit(".", 1)[-1],
+            data=payload,
+        )
+
+    def test_guest_star_requires_account_identity_to_match_broadcaster(self):
+        trigger = {"type": "channel.guest_star", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(account_id="999")))
+        self.assertTrue(matches_trigger(trigger, self._event()))
+
+    def test_guest_star_session_begin_cannot_have_an_actor(self):
+        trigger = {"type": "channel.guest_star", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(actor_id="200")))
+        self.assertTrue(matches_trigger(trigger, self._event(actor_id=None)))
+
+    def test_guest_star_session_end_actor_must_be_host(self):
+        trigger = {"type": "channel.guest_star", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(
+            "channel.guest_star_session.end", actor_id="999")))
+        self.assertTrue(matches_trigger(trigger, self._event(
+            "channel.guest_star_session.end", actor_id="200")))
