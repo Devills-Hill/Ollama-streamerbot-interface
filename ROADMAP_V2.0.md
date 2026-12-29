@@ -1,3 +1,7 @@
+### P1 Native Action switch skipped-branch budget
+- Switch now traverses all unselected branches in one skipped-history pass, sharing a single visit/record budget instead of resetting the limit for every branch.
+- Added a 5,000-case switch regression with bounded history assertions. Tests have not yet been executed.
+
 ### P1 Native Action safety-check exception propagation
 - Runtime authorization callbacks now catch ordinary exceptions only, preserving KeyboardInterrupt/SystemExit propagation instead of silently converting process-control signals into authorization denial. Applied at sequence and While iteration boundaries.
 - Added a KeyboardInterrupt regression for the sequence boundary. Tests have not yet been executed.
