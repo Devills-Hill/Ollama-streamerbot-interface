@@ -12013,6 +12013,26 @@ class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
 
 
 class TwitchRedemptionRecoveryInterruptionDiagnosticsTests(unittest.TestCase):
+    def test_fatal_history_persistence_failure_marks_storage_degraded(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from twitch_eventsub import TwitchEventSubWebSocketClient
+
+        with tempfile.TemporaryDirectory() as directory:
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="100", bot_user_id="200",
+                subscription_client=None, on_event=lambda _event: True,
+                connection_history_path=Path(directory) / "history.json",
+            )
+            with patch("twitch_eventsub.os.fsync", side_effect=SystemExit("interrupted fsync")):
+                with self.assertRaises(SystemExit):
+                    client._persist_connection_history(force=True)
+            status = client.diagnostics_snapshot()["connection_history_storage"]
+            self.assertEqual(status["status"], "degraded")
+            self.assertTrue(status["dirty"])
+            self.assertEqual(status["error"], "SystemExit")
+
     def test_persisted_cursor_is_marked_interrupted_after_restart(self):
         import tempfile
         from pathlib import Path
