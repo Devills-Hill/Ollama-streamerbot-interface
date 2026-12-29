@@ -118,7 +118,9 @@ class CommandRedeemHistoryStore:
             # rather than exposing parser-specific exceptions to callers.
             raise ValueError("Command/redeem history is invalid.") from exc
         retention_limit = value.get("retention_limit", self.max_records) if isinstance(value, dict) else None
-        if (type(value) is not dict or type(value.get("schema_version")) is not int
+        if (type(value) is not dict
+                or set(value) != {"schema_version", "revision", "retention_limit", "records"}
+                or type(value.get("schema_version")) is not int
                 or value.get("schema_version") != SCHEMA_VERSION
                 or type(value.get("revision")) is not int or not 0 <= value["revision"] <= MAX_REVISION
                 or type(retention_limit) is not int
@@ -127,7 +129,8 @@ class CommandRedeemHistoryStore:
                 or len(value["records"]) > retention_limit):
             raise ValueError("Command/redeem history is invalid.")
         for item in value["records"]:
-            if type(item) is not dict:
+            if (type(item) is not dict
+                    or set(item) != {"kind", "profile_id", "event_fingerprint", "outcome", "occurred_at"}):
                 raise ValueError("Command/redeem history record is invalid.")
             kind = item.get("kind")
             profile_id = item.get("profile_id")
