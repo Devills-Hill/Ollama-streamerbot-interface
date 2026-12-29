@@ -29,6 +29,17 @@ class WebUIContractTests(unittest.TestCase):
         raw_index = (root / "web/index.html").read_text(encoding="utf-8")
         self.assertIn("native-twitch-health.js?v=20261229-recovery-worker-health-1", raw_index)
 
+    def test_native_twitch_revocation_validation_matches_adapter_projection(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "web/assets/js/native-twitch-health.js").read_text(encoding="utf-8")
+        adapter = (root / "twitch_provider_adapter.py").read_text(encoding="utf-8")
+        self.assertIn('typeof item.family === "string"', source)
+        self.assertIn('typeof item.type === "string"', source)
+        self.assertIn('typeof item.status === "string"', source)
+        self.assertIn('"recovery_action": item.get("recovery_action")', adapter)
+        raw_index = (root / "web/index.html").read_text(encoding="utf-8")
+        self.assertIn("native-twitch-health.js?v=20261229-revocation-payload-3", raw_index)
+
     def test_native_twitch_reconciliation_active_states_are_accepted(self):
         root = Path(__file__).resolve().parents[1]
         source = (root / "web/assets/js/native-twitch-health.js").read_text(encoding="utf-8")
