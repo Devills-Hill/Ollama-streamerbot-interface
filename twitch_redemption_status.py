@@ -179,7 +179,10 @@ class TwitchRedemptionStatusStore:
                 encoded = stream.read(2 * 1024 * 1024 + 1)
             if len(encoded) > 2 * 1024 * 1024:
                 raise ValueError("Redemption status state is oversized.")
-            raw = encoded.decode("utf-8")
+            try:
+                raw = encoded.decode("utf-8")
+            except UnicodeDecodeError:
+                raise ValueError("Redemption status state is invalid UTF-8.") from None
         finally:
             if fd >= 0:
                 os.close(fd)
