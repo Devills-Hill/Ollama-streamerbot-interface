@@ -3446,6 +3446,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "user_id": "200",
                   "redemption_id": "redemption-1",
                   "redeemed_at": "2026-12-28T12:00:00Z",
+                  "status_updated_at": "2026-12-28T12:05:00Z",
                   "reward": {"id": "12345", "title": "Reward", "cost": 100},
                   "status": "unfulfilled"},
         )
@@ -3463,7 +3464,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.reward_redemption_update", channel_id="100",
-            account_id="100", actor_id="200", occurred_at=None,
+            account_id="100", actor_id="200", occurred_at="2026-12-28T12:05:00Z",
             delivery_id="reward-updated-metadata",
             data={"broadcaster_user_id": "100", "user_id": "200",
                   "redemption_id": "redemption-1",
@@ -3477,6 +3478,9 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
         self.assertTrue(args["redemptionStatusUpdated"])
         self.assertEqual(args["redemptionEventType"], "update")
         self.assertEqual(args["redemptionRedeemedAt"], "2026-12-28T12:00:00Z")
+        self.assertEqual(args["redemptionStatusUpdatedAt"], "2026-12-28T12:05:00Z")
+        self.assertEqual(args["statusUpdatedAt"], "2026-12-28T12:05:00Z")
+        self.assertEqual(args["status_updated_at"], "2026-12-28T12:05:00Z")
 
     def test_redemption_update_marks_status_lifecycle(self):
         event = NormalizedEvent(
