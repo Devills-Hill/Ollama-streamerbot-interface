@@ -201,13 +201,13 @@ class CommandRedeemProfileTests(unittest.TestCase):
             self.assertTrue(store.path.exists())
 
     def test_event_roll_cache_rejects_control_and_unencodable_event_ids(self):
-        profile = {
-            "id": "command:roll", "kind": "command", "enabled": True,
-            "random_values": [{
+        profile = self.profile(
+            id="twitch:123456:command:roll", display_name="!roll",
+            random_values=[{
                 "name": "roll", "type": "integer", "minimum": 1, "maximum": 6,
                 "precision": 0,
             }],
-        }
+        )
         with tempfile.TemporaryDirectory() as directory:
             store = EventRollStore(Path(directory) / "rolls.json")
             for event_id in ("event\nforged", "event\x7f", "event\ud800", " event ", ""):
