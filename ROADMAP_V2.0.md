@@ -7052,3 +7052,7 @@
 ### Required EventSub recovery failure persistence
 - Fixed a durability gap in required chat subscription recovery: failed reconciliation attempts were appended to the in-memory recovery history and retry schedule but were not persisted, unlike successful attempts and optional-contract failures. The dashboard could therefore lose the most recent required-chat recovery failure after a process restart.
 - Failed required recovery now persists its updated retry state and audit record after releasing the lifecycle status lock. Shutdown/stale-claim paths remain non-publishing. Extended the mismatched-confirmation regression test to assert persistence. Test added/updated, not executed.
+
+### Required chat authorization-block recovery durability
+- Closed the remaining required-chat recovery audit gap: a terminal broadcaster/bot authorization failure previously changed the retry state to `blocked` and raised the worker-level auth error, but did not append or persist a `blocked` recovery-history record. This made operator attention state disappear from recovery history after restart.
+- Owned, non-shutdown authorization failures now append a bounded blocked record and persist it before propagating the auth error. Stale claims and shutdown races remain non-publishing. Added regression coverage for the blocked record and persistence call. Test added, not executed.
