@@ -3810,56 +3810,56 @@ class TwitchEventSubWebSocketClient:
                 self._connection_history_retry_in_progress = False
 
     def _persist_connection_history(self, *, force=False):
-        """Persist a consistent state snapshot atomically."""
-        # Lock order is status -> persistence everywhere; notification and
-        # lifecycle paths may persist while already holding the reentrant status lock.
-        with self._status_lock, self._history_persistence_lock:
+        """Persist a consistent state snapshot atomically without holding status lock during I/O."""
+        # Serialize writers first, then take a short status-locked snapshot.
+        # The status lock is released before directory creation, fsync, rename,
+        # or any other filesystem operation so EventSub keepalives and session
+        # handoffs remain responsive on slow or unhealthy storage.
+        with self._history_persistence_lock:
             path = self._connection_history_path
             if path is None:
                 return
-            if self._connection_history_storage_dirty and not force:
-                # Persistence backoff is an internal I/O concern. Use the
-                # process monotonic clock rather than invoking the injected
-                # host clock while status/persistence locks are held.
-                retry_clock = time.monotonic()
-                if retry_clock < self._next_history_storage_retry:
-                    return
             temporary = None
             temporary_descriptor = None
             try:
+                with self._status_lock:
+                    if self._connection_history_storage_dirty and not force:
+                        retry_clock = time.monotonic()
+                        if retry_clock < self._next_history_storage_retry:
+                            return
+                    document = {
+                        "schema_version": 9,
+                        "transition_count": self._connection_transition_count,
+                        "records": self._connection_history[-64:],
+                        "notification_metrics": {
+                            "admitted": self._notification_admitted,
+                            "rejected": self._notification_rejected,
+                            "callback_errors": self._notification_callback_errors,
+                            "duplicates_suppressed": self._notification_duplicate_count,
+                            "pending_admission_overflow": self._notification_pending_admission_overflow,
+                            "pending_admission_overflow_by_type": dict(self._notification_pending_admission_overflow_by_type),
+                            "pending_admission_overflow_first_seen_by_type": dict(self._notification_pending_admission_overflow_first_seen_by_type),
+                            "pending_admission_overflow_last_seen_by_type": dict(self._notification_pending_admission_overflow_last_seen_by_type),
+                        },
+                        "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
+                        "redemption_recovery_progress": {
+                            reward_id: dict(progress)
+                            for reward_id, progress in self._redemption_recovery_progress.items()
+                        },
+                        "pending_notification_admissions": [
+                            {"delivery_id": delivery_id, "event": event, "fingerprint": fingerprint}
+                            for delivery_id, (event, fingerprint) in self._notification_pending_admissions.items()
+                        ],
+                        "optional_recovery_history_archive": self._optional_recovery_history_archive[-128:],
+                        "required_chat_recovery_history": self._required_chat_recovery_history[-32:],
+                        "subscription_revocations": self._subscription_revocations[-32:],
+                    }
+                    encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
+                    if len(encoded) > 65536:
+                        raise ValueError("file_too_large")
                 path.parent.mkdir(parents=True, exist_ok=True)
                 if path.is_symlink():
                     raise ValueError("unsafe_file")
-                document = {
-                    "schema_version": 9,
-                    "transition_count": self._connection_transition_count,
-                    "records": self._connection_history[-64:],
-                    "notification_metrics": {
-                        "admitted": self._notification_admitted,
-                        "rejected": self._notification_rejected,
-                        "callback_errors": self._notification_callback_errors,
-                        "duplicates_suppressed": self._notification_duplicate_count,
-                        "pending_admission_overflow": self._notification_pending_admission_overflow,
-                        "pending_admission_overflow_by_type": dict(self._notification_pending_admission_overflow_by_type),
-                        "pending_admission_overflow_first_seen_by_type": dict(self._notification_pending_admission_overflow_first_seen_by_type),
-                        "pending_admission_overflow_last_seen_by_type": dict(self._notification_pending_admission_overflow_last_seen_by_type),
-                    },
-                    "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
-                    "redemption_recovery_progress": {
-                        reward_id: dict(progress)
-                        for reward_id, progress in self._redemption_recovery_progress.items()
-                    },
-                    "pending_notification_admissions": [
-                        {"delivery_id": delivery_id, "event": event, "fingerprint": fingerprint}
-                        for delivery_id, (event, fingerprint) in self._notification_pending_admissions.items()
-                    ],
-                    "optional_recovery_history_archive": self._optional_recovery_history_archive[-128:],
-                    "required_chat_recovery_history": self._required_chat_recovery_history[-32:],
-                    "subscription_revocations": self._subscription_revocations[-32:],
-                }
-                encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
-                if len(encoded) > 65536:
-                    raise ValueError("file_too_large")
                 temporary_descriptor, temporary = tempfile.mkstemp(
                     prefix=".twitch-eventsub-history-", suffix=".tmp", dir=str(path.parent))
                 if hasattr(os, "fchmod"):
@@ -3872,8 +3872,6 @@ class TwitchEventSubWebSocketClient:
                     os.fsync(stream.fileno())
                 os.replace(temporary, path)
                 temporary = None
-                # The file contents are durable, but POSIX filesystems also need
-                # the containing directory synced to make the rename survive a crash.
                 if os.name == "posix":
                     directory_flags = (
                         os.O_RDONLY
@@ -3886,20 +3884,22 @@ class TwitchEventSubWebSocketClient:
                         os.fsync(directory_fd)
                     finally:
                         os.close(directory_fd)
-                self._connection_history_storage_status = "healthy"
-                self._connection_history_storage_error = ""
-                self._connection_history_storage_dirty = False
-                self._next_history_storage_retry = 0.0
+                with self._status_lock:
+                    self._connection_history_storage_status = "healthy"
+                    self._connection_history_storage_error = ""
+                    self._connection_history_storage_dirty = False
+                    self._next_history_storage_retry = 0.0
             except (OSError, ValueError, TypeError, RecursionError) as exc:
-                self._connection_history_storage_status = "degraded"
-                self._connection_history_storage_dirty = True
-                self._next_history_storage_retry = time.monotonic() + 5.0
-                self._connection_history_storage_failures = min(
-                    self._connection_history_storage_failures + 1, 2**31 - 1)
-                self._connection_history_storage_error = (
-                    str(exc) if str(exc) in {"unsafe_file", "file_too_large"}
-                    else type(exc).__name__
-                )
+                with self._status_lock:
+                    self._connection_history_storage_status = "degraded"
+                    self._connection_history_storage_dirty = True
+                    self._next_history_storage_retry = time.monotonic() + 5.0
+                    self._connection_history_storage_failures = min(
+                        self._connection_history_storage_failures + 1, 2**31 - 1)
+                    self._connection_history_storage_error = (
+                        str(exc) if str(exc) in {"unsafe_file", "file_too_large"}
+                        else type(exc).__name__
+                    )
             finally:
                 if temporary_descriptor is not None:
                     try:
