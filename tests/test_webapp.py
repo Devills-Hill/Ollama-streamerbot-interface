@@ -3174,6 +3174,8 @@ class NativeActionQueueApiTests(unittest.TestCase):
         self.assertIn("scheduler.snapshot(include_completed=include_completed)", service)
         self.assertIn('api("/api/v1/actions/queues?include_completed=true")', script)
         self.assertIn('textContent="Recent outcomes"', script)
+        self.assertIn('textContent="Sub-action detail: "+job.progress.error', script)
+        self.assertIn('"Last sub-action: "+(job.progress.step_name||job.progress.step_type||"Unknown")', script)
         self.assertIn('"completed","failed","cancelled","timed_out","unsupported","not_enabled"', script)
 
     def test_queue_mutations_require_authentication_and_same_origin(self):
