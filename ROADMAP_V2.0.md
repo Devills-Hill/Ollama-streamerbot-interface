@@ -5106,3 +5106,10 @@ class NativeActionService:
 - Added a regression proving arbitrarily large Python integer timeouts are clamped before the worker join, avoiding float-conversion overflow.
 - Production shutdown behavior is unchanged; tests have been added but not executed.
 - Commit: `ca5521d`.
+
+
+### P1 Twitch identity validation — December 29, 2026
+
+- Tightened the shared Twitch numeric-ID validator to reject zero-valued identities (`0`, `000000`) as well as malformed/non-ASCII values. This prevents a placeholder zero identity from reaching moderation authorization or transport paths.
+- Added constructor regression coverage for zero-valued broadcaster IDs.
+- Commits: `b4bdbdd` (runtime), `805242e` (test). Tests not executed in this environment.
