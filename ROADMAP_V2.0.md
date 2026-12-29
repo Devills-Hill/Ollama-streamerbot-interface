@@ -5225,3 +5225,5 @@ class NativeActionService:
 - Added regression assertions to the AI command settings-failure test.
 - Corrected the announcement mutation test fixture to include the explicit `moderator:manage:announcements` grant required by the production pre-dispatch authorization check. The runtime authorization guard remains strict.
 - Project-host regression execution is pending.
+
+- Twitch's current official API reference and scope table were checked for the moderation boundaries: announcements require `moderator:manage:announcements`, message deletion requires `moderator:manage:chat_messages`, and chat settings changes require `moderator:manage:chat_settings`. The affected regression fixtures now carry the matching grant; production checks are unchanged.
