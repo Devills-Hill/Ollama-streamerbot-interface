@@ -1,3 +1,8 @@
+### Preserve runtime policy diagnostics without weakening delivery identity checks
+- Refined delivery validation to account for the runtime's intentional `provider="runtime"` results when safety, output permissions or provider availability block a send. These failures retain their actionable reason; they can never be mistaken for successful delivery.
+- A confirmed `sent` result still requires the provider identity and destination platform to match, preventing a foreign or runtime-generated success from being reported as delivered.
+- Added regression coverage for runtime policy failures and mismatched successful provider identity. Tests added but not executed in this remote editing session.
+
 ### Tighten Native Actions chat delivery confirmation
 - Native `chat.send` and `chat.reply` now require the delivery result provider and platform to match the requested destination before reporting success; mismatched adapter results fail closed.
 - Failed deliveries surface the provider's bounded diagnostic detail and explicit rate-limit retry delay in the sub-action failure record, while ambiguous outcomes remain failed and are never automatically resent.
