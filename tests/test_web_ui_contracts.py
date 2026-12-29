@@ -5,6 +5,11 @@ import unittest
 
 
 class WebUIContractTests(unittest.TestCase):
+    def test_native_action_editor_uses_complete_executable_capability_inventory(self):
+        self.assertIn("Array.isArray(result.executable_types)", self.app_js)
+        self.assertIn("new Set(result.executable_types)", self.app_js)
+        self.assertNotIn("new Set(result.registered_types)", self.app_js)
+
     def test_twitch_reconciliation_dashboard_ignores_malformed_nested_records(self):
         source = (Path(__file__).resolve().parents[1] / "web/assets/js/commands-redeems.js").read_text(encoding="utf-8")
         self.assertIn('const isRecord=value=>value!==null&&typeof value==="object"&&!Array.isArray(value)', source)
