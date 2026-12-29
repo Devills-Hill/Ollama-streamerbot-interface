@@ -47,7 +47,7 @@ class NativeActionServiceTests(unittest.TestCase):
                     set(capabilities["registered_types"]) | set(capabilities["unsupported_types"]),
                 )
             finally:
-                service.stop()
+                service.shutdown()
 
     def test_default_service_registers_core_scope_executors(self):
         from action_execution import ExecutionContext
