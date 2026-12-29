@@ -7782,3 +7782,8 @@
 ### Native Actions Switch default-branch validation
 - Switch execution now rejects multiple enabled default branches instead of silently selecting the last one. This prevents ambiguous routing and avoids executing a definition whose default semantics are not deterministic.
 - Added a regression proving duplicate defaults fail closed before any branch executes. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions Switch runtime/schema parity
+- Runtime Switch validation now rejects duplicate typed case values and requires a single default branch, if present, to be last. These checks include disabled branches, matching schema validation and preventing malformed definitions from becoming valid merely by toggling enablement.
+- Added runtime regressions for duplicate cases and a disabled default placed before a case. Tests have not been executed in this remote GitHub editing session.
