@@ -672,6 +672,35 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             "scopes": sorted(REQUIRED_CHAT_SCOPES), "expires_in": 3600,
         }
 
+    def test_oauth_http_responses_reject_excessive_json_nesting_cleanly(self):
+        deeply_nested = ("[" * 1100 + "0" + "]" * 1100).encode("utf-8")
+
+        exchange_response = FakeResponse(chunks=[deeply_nested])
+        self.session.post.return_value = exchange_response
+        with self.assertRaisesRegex(TwitchUserOAuthError, "exchange returned invalid data"):
+            self.client.exchange_code(
+                code="code", redirect_uri="http://localhost/callback",
+                verifier="v" * 64,
+            )
+        self.assertTrue(exchange_response.closed)
+        self.assertIsNone(self.client.store.read())
+
+        token_response = FakeResponse(payload={
+            "access_token": "access", "refresh_token": "refresh",
+            "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        validation_response = FakeResponse(chunks=[deeply_nested])
+        self.session.post.return_value = token_response
+        self.session.get.return_value = validation_response
+        with self.assertRaisesRegex(TwitchUserOAuthError, "validation returned invalid data"):
+            self.client.exchange_code(
+                code="code", redirect_uri="http://localhost/callback",
+                verifier="v" * 64,
+            )
+        self.assertTrue(token_response.closed)
+        self.assertTrue(validation_response.closed)
+        self.assertIsNone(self.client.store.read())
+
     def test_token_issuance_rejects_unusable_clock_without_persisting_credentials(self):
         for clock in (
             Mock(side_effect=RuntimeError("clock unavailable")),
