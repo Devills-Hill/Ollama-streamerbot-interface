@@ -3797,8 +3797,10 @@ class TwitchEventSubWebSocketClient:
             if (not self._connection_history_storage_dirty
                     or retry_clock < self._next_history_storage_retry):
                 return False
-            self._persist_connection_history()
-            return True
+        # The persistence method takes its own consistent snapshot. Do not
+        # retain the lifecycle lock while waiting for filesystem operations.
+        self._persist_connection_history()
+        return True
 
     def _persist_connection_history(self, *, force=False):
         """Persist a consistent state snapshot atomically."""
@@ -3924,6 +3926,7 @@ class TwitchEventSubWebSocketClient:
         # observers while holding the status lock: observers may synchronously
         # stop/reconfigure providers and otherwise invert notification/lifecycle
         # lock ordering against the EventSub reader.
+        persist_transition = False
         with self._status_lock:
             if (expected_session_id is not None
                     and (expected_session_id != self._session_id
@@ -3946,7 +3949,9 @@ class TwitchEventSubWebSocketClient:
                     })
                     if len(self._connection_history) > 64:
                         del self._connection_history[:-64]
-                    self._persist_connection_history()
+                    persist_transition = True
+        if persist_transition:
+            self._persist_connection_history()
         try:
             callback = getattr(self._worker_context, "on_status", self.on_status)
             callback(state, detail[:160] if isinstance(detail, str) else "")
