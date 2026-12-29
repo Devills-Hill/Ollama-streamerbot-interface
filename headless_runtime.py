@@ -96,8 +96,6 @@ from chat_message_utils import split_chat_message as split_chat_message_chunks
 from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
 from character_continuity import load_curiosity_context, read_curiosity_store_file
-from streamerbot_connection import StreamerBotConnection
-from streamerbot_provider_adapter import StreamerBotProviderAdapter
 from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twitch_event_to_runtime
 from provider_registry import ProviderRegistry
 from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage
@@ -119,7 +117,6 @@ from sub_counter import SubCounterStore
 from action_global_variables import GlobalVariableStore
 from command_redeem_observer import observe_command_event
 from command_redeem_subscriptions import plan_native_command_subscriptions
-from streamerbot_protocol import StreamerBotProtocol
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, merge_explicit_viewer_facts, read_viewer_memory_file, save_viewer_memory_file
 from viewer_conversation_memory import append_viewer_message, format_viewer_conversation_context
 from channel_conversation_memory import append_channel_message, clear_channel_digest, format_channel_context
@@ -936,137 +933,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Native Twitch is the only core provider in V2.0.
         self._start_native_twitch_locked(settings)
         return
-        self.native_action_service.start(timer_safety_check=lambda: self._native_action_safety_check(self.session_generation))
-        streamerbot_host = os.environ.get("STREAMERBOT_HOST", "host.docker.internal").strip() or "host.docker.internal"
-        streamerbot_port = int(os.environ.get("STREAMERBOT_PORT", "8080"))
-        configured_url = str(settings.get("stream_url") or "").strip()
-        # The shipped default is a placeholder for Docker Desktop. Explicit
-        # host/port environment overrides must win over that placeholder, while
-        # a genuinely saved custom WebSocket URL remains authoritative.
-        default_url = "ws://host.docker.internal:8080/"
-        url = (configured_url if configured_url and configured_url != default_url
-               else f"ws://{streamerbot_host}:{streamerbot_port}/")
-        raw_subscriptions = settings.get(
-            "stream_events_json",
-            '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}',
-        )
-        subscriptions = StreamerBotProtocol.parse_subscriptions(raw_subscriptions)
-        twitch_events = {name.casefold() for name in StreamerBotProtocol.subscription_events(subscriptions, "Twitch")}
-        if not {"chatmessage", "streamonline", "streamoffline"}.issubset(twitch_events):
-            raise ValueError("Twitch subscriptions must include ChatMessage, StreamOnline and StreamOffline.")
-        password = os.environ.get("STREAMERBOT_PASSWORD", "")
-        self.stop_event.clear()
-        self._start_obs_event_transport()
-        # Queue admission and generation changes share one lock. Otherwise a
-        # callback can pass the initial generation check, enqueue an event,
-        # then discover it is stale only after the stale item is already live.
-        with self._event_admission_lock:
-            with self._lock:
-                self._connection_generation += 1
-                connection_generation = self._connection_generation
-        # Keep the existing transport and event queue, but make the adapter
-        # the boundary between provider-specific callback envelopes and the
-        # shared event contract. Missing provider identity remains explicit.
-        self.connection = StreamerBotConnection(
-            url=url,
-            subscriptions=subscriptions,
-            password=password,
-            on_event=lambda event: adapter_holder["adapter"].handle_event(event)
-            if "adapter" in adapter_holder else None,
-            on_status=lambda status: self._connection_status(status, connection_generation),
-            on_log=self._log,
-        )
-        def enqueue_normalized_event(normalized_event: Any) -> None:
-            adapter = adapter_holder.get("adapter")
-            if adapter is None:
-                return
-            self._queue_compatibility_normalized_event(
-                normalized_event, adapter=adapter,
-                connection_generation=connection_generation,
-            )
-
-        adapter_holder: dict[str, StreamerBotProviderAdapter] = {}
-        self.provider_adapter = StreamerBotProviderAdapter(
-            self.connection,
-            instance_id=f"runtime-{connection_generation}",
-            on_event=enqueue_normalized_event,
-            on_log=self._log,
-        )
-        adapter_holder["adapter"] = self.provider_adapter
-        provider_identity = self.provider_registry.register(self.provider_adapter)
-        self.worker = threading.Thread(target=self._consume_events, name="localcast-headless-chat", daemon=True)
-        self.worker.start()
-        with self._lock:
-            # Keep only non-secret settings whose active values are fixed at runtime start.
-            # The configuration overview compares this snapshot with the saved settings.
-            self._runtime_start_settings = {
-                key: (url if key == "stream_url" else settings[key])
-                for key in ("stream_url", "stream_events_json")
-                if key in settings
-            }
-            self._runtime_connection_url_source = (
-                "saved custom WebSocket URL"
-                if configured_url and configured_url != default_url
-                else "STREAMERBOT_HOST / STREAMERBOT_PORT environment override"
-            )
-            self._runtime_started_monotonic = time.monotonic()
-            self._last_response_at = ""
-            self._last_response_latency_ms = None
-        self._reset_stream_context()
-        self._ensure_background_workers()
-        try:
-            self.provider_registry.connect(provider_identity)
-        except BaseException as startup_error:
-            # Compatibility-provider startup has the same transactional
-            # boundary as native Twitch: a failed connect must not strand a
-            # registered adapter, event consumer, queued work or scheduler.
-            cleanup_failures: list[str] = []
-            self.stop_event.set()
-            try:
-                self.obs_connection_manager.stop()
-            except BaseException as cleanup_error:
-                cleanup_failures.append("OBSTransportStillRunning")
-                cleanup_failures.append(type(cleanup_error).__name__)
-            try:
-                removed = self.provider_registry.unregister(provider_identity)
-            except BaseException as cleanup_error:
-                cleanup_failures.append(type(cleanup_error).__name__)
-            else:
-                if removed or self.provider_registry.get(provider_identity) is None:
-                    self.provider_adapter = None
-                    self.connection = None
-            for cleanup in (self._discard_queued_events, self._discard_queued_replies):
-                try:
-                    cleanup()
-                except BaseException as cleanup_error:
-                    cleanup_failures.append(type(cleanup_error).__name__)
-            try:
-                self.native_action_service.shutdown(
-                    cancel_pending=True, wait=True, timeout=3.0
-                )
-            except BaseException as cleanup_error:
-                cleanup_failures.append(type(cleanup_error).__name__)
-            worker = self.worker
-            if worker is not None and worker is not threading.current_thread():
-                try:
-                    worker.join(timeout=3.0)
-                    if not worker.is_alive():
-                        self.worker = None
-                    else:
-                        cleanup_failures.append("EventConsumerStillRunning")
-                except BaseException as cleanup_error:
-                    cleanup_failures.append(type(cleanup_error).__name__)
-            self._last_error = (
-                f"Streamer.bot startup failed ({type(startup_error).__name__})."
-            )
-            if cleanup_failures:
-                self._last_error += (
-                    " Cleanup incomplete: " + ", ".join(cleanup_failures[:4]) + "."
-                )
-            self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            self._status("Error")
-            raise
-        self._status("Starting")
 
     def stop(self) -> None:
         # A handler may synchronously request Stop from the event-consumer
