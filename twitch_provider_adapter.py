@@ -4,6 +4,7 @@ from pathlib import Path
 
 from datetime import datetime, timedelta
 from typing import Callable
+from itertools import islice
 import re
 import copy
 import hashlib
@@ -2287,7 +2288,7 @@ class NativeTwitchProviderAdapter:
             ),
             "optional_subscription_retry_details": {
                 str(key)[:256]: dict(value)
-                for key, value in list(snapshot.get("optional_subscription_retry_details", {}).items())[:128]
+                for key, value in islice(snapshot.get("optional_subscription_retry_details", {}).items(), 128)
                 if isinstance(key, str) and isinstance(value, dict)
             } if isinstance(snapshot.get("optional_subscription_retry_details"), dict) else {},
             "optional_recovery_history": (
@@ -2360,9 +2361,9 @@ class NativeTwitchProviderAdapter:
                         "last_seen": progress.get("last_seen"),
                         "interrupted": progress.get("interrupted") is True,
                     }
-                    for reward_id, progress in list(
-                        snapshot.get("notifications", {}).get("redemption_recovery_progress", {}).items()
-                    )[:20]
+                    for reward_id, progress in islice(
+                        snapshot.get("notifications", {}).get("redemption_recovery_progress", {}).items(), 20
+                    )
                     if isinstance(reward_id, str) and isinstance(progress, dict)
                 ] if isinstance(snapshot.get("notifications"), dict)
                   and isinstance(snapshot.get("notifications", {}).get("redemption_recovery_progress"), dict)
@@ -2438,7 +2439,7 @@ class NativeTwitchProviderAdapter:
         raw_overflow = notifications.get("pending_admission_overflow_by_type")
         overflow_by_type = {}
         if isinstance(raw_overflow, dict):
-            for event_type, value in list(raw_overflow.items())[:32]:
+            for event_type, value in islice(raw_overflow.items(), 32):
                 if (isinstance(event_type, str) and len(event_type) <= 160
                         and type(value) is int and 0 <= value <= 1_000_000_000):
                     overflow_by_type[event_type] = value
@@ -2446,7 +2447,7 @@ class NativeTwitchProviderAdapter:
             "scheduled": 0, "manual_pending": 0, "running": 0,
             "blocked": 0, "exhausted": 0, "stopped": 0,
         }
-        for detail in list(retry_details.values())[:256]:
+        for detail in islice(retry_details.values(), 256):
             if (isinstance(detail, dict) and isinstance(detail.get("status"), str)
                     and detail["status"] in retry_status_counts):
                 retry_status_counts[detail["status"]] += 1
