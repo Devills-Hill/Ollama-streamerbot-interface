@@ -5779,7 +5779,13 @@ class TwitchEventSubWebSocketClient:
             # audit resolution after releasing _status_lock so slow storage
             # cannot block session publication or EventSub diagnostics.
             self._persist_connection_history()
-        self._set_state("subscribing", "Required Twitch chat subscription confirmed; reconciling optional event subscriptions.")
+        self._set_state(
+            "subscribing",
+            "Required Twitch chat subscription confirmed; reconciling optional event subscriptions.",
+            expected_session_id=session_id,
+            expected_session_generation=session_generation,
+            allow_unready_session=True,
+        )
         self._subscribe_optional(
             "chat_notifications", None, result,
             reconciliation_client=self.subscription_client,
@@ -5788,7 +5794,7 @@ class TwitchEventSubWebSocketClient:
             )], broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id,
             session_id=session_id, expected_session_generation=session_generation,
         )
-        if self._stop.is_set():
+        if not self._session_matches(session_id, session_generation):
             return result
         common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
         self._subscribe_optional(
@@ -5803,7 +5809,7 @@ class TwitchEventSubWebSocketClient:
                 for event_type in (STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE)
             ], expected_session_generation=session_generation, **common,
         )
-        if self._stop.is_set():
+        if not self._session_matches(session_id, session_generation):
             return result
         self._subscribe_optional(
             "follows", getattr(self.subscription_client, "subscribe_follows", None),
@@ -5815,7 +5821,7 @@ class TwitchEventSubWebSocketClient:
             )], moderator_user_id=self.bot_user_id,
             expected_session_generation=session_generation, **common,
         )
-        if self._stop.is_set():
+        if not self._session_matches(session_id, session_generation):
             return result
         self._subscribe_optional(
             "raids", getattr(self.subscription_client, "subscribe_raids", None),
@@ -5824,7 +5830,7 @@ class TwitchEventSubWebSocketClient:
                 broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
             )], expected_session_generation=session_generation, **common,
         )
-        if self._stop.is_set():
+        if not self._session_matches(session_id, session_generation):
             return result
         if self.broadcaster_subscription_client is not None:
             reward_spec = {
