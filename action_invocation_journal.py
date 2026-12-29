@@ -2470,18 +2470,21 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
             # reports an error: its durability is uncertain and it may be
             # valuable forensic evidence.
             os.fsync(backup_fd)
-        except Exception as write_or_sync_exc:
+        except BaseException as write_or_sync_exc:
             if write_complete:
                 # The complete bytes exist, but file sync did not confirm durability.
                 # Retain the forensic artifact and report its identity explicitly.
                 raise JournalRestoreBackupDurabilityUncertain(
                     name, len(payload), digest
                 ) from write_or_sync_exc
+            # A partial forensic copy is not evidence. Remove it even when the
+            # write adapter raises a process-level exception, then preserve the
+            # original failure for the restore caller.
             try:
                 os.unlink(name, dir_fd=directory_fd)
                 if os.name == "posix":
                     os.fsync(directory_fd)
-            except OSError:
+            except BaseException:
                 pass
             raise
         finally:
