@@ -513,9 +513,10 @@ class NativeDispatchService:
                 return
             try:
                 self.run_one(handler, permission_resolver=resolver, timeout=0.1)
-            except BaseException as exc:
-                # A consumer must not take down its siblings. run_one contains
-                # normal dispatch failures; this is the final worker boundary.
+            except Exception as exc:
+                # A consumer must not take down its siblings for ordinary
+                # dispatch failures. Process-control exceptions must terminate
+                # this worker rather than being swallowed as recoverable errors.
                 # Keep only a bounded count and exception class so unexpected
                 # failures are visible without exposing provider/user payloads.
                 with self._diagnostic_lock:
