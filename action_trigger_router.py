@@ -555,7 +555,9 @@ class NativeActionTriggerRouter:
             broadcaster_id = event.data.get("broadcaster_user_id")
             if (not _is_twitch_user_id(broadcaster_id)
                     or not isinstance(event.channel_id, str)
-                    or event.channel_id != broadcaster_id):
+                    or event.channel_id != broadcaster_id
+                    or not isinstance(event.account_id, str)
+                    or event.account_id != broadcaster_id):
                 return False
             if not _matches_twitch_identity_filter(
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
@@ -647,9 +649,10 @@ class NativeActionTriggerRouter:
                 return False
             identity_keys = ("user_id", "user_login", "user_name")
             if anonymous:
-                if any(event.data.get(key) is not None for key in identity_keys):
+                if event.actor_id is not None or any(event.data.get(key) is not None for key in identity_keys):
                     return False
             elif (not _is_twitch_user_id(event.data.get("user_id"))
+                    or event.actor_id != event.data.get("user_id")
                     or not isinstance(event.data.get("user_login"), str)
                     or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data["user_login"], flags=re.ASCII)
                     or not isinstance(event.data.get("user_name"), str)
