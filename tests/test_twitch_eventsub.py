@@ -705,7 +705,7 @@ class TwitchEventSubTests(unittest.TestCase):
                 "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel",
                 "chatter_user_id": "viewer-1", "chatter_user_login": "viewer",
                 "chatter_user_name": "Viewer",
-                "message_id": "chat-message-1", "message": {"text": "hello"},
+                "message_id": "chat-message-1", "message": {"text": "hello", "fragments": []},
             }},
         }
 
