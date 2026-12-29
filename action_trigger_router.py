@@ -2047,11 +2047,7 @@ class NativeActionTriggerRouter:
                     return False
             for key in (("started_at", "ended_at") if is_shield else ("created_at",)):
                 value = event.data.get(key)
-                if value is not None and (
-                        not isinstance(value, str) or len(value) > 64
-                        or not re.fullmatch(
-                            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
-                            value, flags=re.ASCII)):
+                if value is not None and not _is_rfc3339_timestamp(value):
                     return False
             event_types = config.get("event_types")
             allowed_event_types = (
