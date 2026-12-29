@@ -68,6 +68,18 @@ def _resolve_action_file_path(root: Path, relative: str) -> Path:
     return resolved
 
 
+def _twitch_delivery_confirmed(result: Any) -> bool:
+    """Accept success only from the expected native Twitch transport."""
+    return (
+        isinstance(result, DeliveryResult)
+        and isinstance(result.provider, str)
+        and result.provider.casefold() == "twitch"
+        and isinstance(result.platform, str)
+        and result.platform.casefold() == "twitch"
+        and result.status == "sent"
+    )
+
+
 def _safety_check_allows(safety_check: Any) -> bool:
     """Treat every failure from a runtime authorization callback as denial."""
     if not callable(safety_check):
@@ -378,7 +390,7 @@ class NativeActionService:
                     "Moderation outcome is unknown "
                     f"({type(exc).__name__}); do not retry automatically."
                 )
-            if not isinstance(result, DeliveryResult) or result.status != "sent":
+            if not _twitch_delivery_confirmed(result):
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm the timeout.")
             return StepExecutionOutcome(result={
@@ -420,7 +432,7 @@ class NativeActionService:
                     "Moderation outcome is unknown "
                     f"({type(exc).__name__}); do not retry automatically."
                 )
-            if not isinstance(result, DeliveryResult) or result.status != "sent":
+            if not _twitch_delivery_confirmed(result):
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm the moderation operation.")
             return StepExecutionOutcome(result={
@@ -466,7 +478,7 @@ class NativeActionService:
                     "Twitch shoutout outcome is unknown "
                     f"({type(exc).__name__}); do not retry automatically."
                 )
-            if not isinstance(result, DeliveryResult) or result.status != "sent":
+            if not _twitch_delivery_confirmed(result):
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm the shoutout.")
             return StepExecutionOutcome(result={
@@ -504,7 +516,7 @@ class NativeActionService:
                     "Twitch raid outcome is unknown "
                     f"({type(exc).__name__}); do not retry automatically."
                 )
-            if not isinstance(result, DeliveryResult) or result.status != "sent":
+            if not _twitch_delivery_confirmed(result):
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm the raid.")
             return StepExecutionOutcome(result={
@@ -525,7 +537,7 @@ class NativeActionService:
                 if not final_safety_check(): return StepExecutionOutcome("Runtime safety interlocks no longer permit raid cancellation.")
                 result = self.twitch_raid_cancel(broadcaster_id, final_safety_check)
             except BaseException as exc: return StepExecutionOutcome(f"Raid cancellation outcome is unknown ({type(exc).__name__}); check Twitch before retrying.")
-            if not isinstance(result, DeliveryResult) or result.status != "sent":
+            if not _twitch_delivery_confirmed(result):
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified cancellation result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm raid cancellation.")
             return StepExecutionOutcome(result={"provider": result.provider, "platform": result.platform, "status": result.status, "deliveryId": result.delivery_id, "operation": "raid_cancelled"}, has_result=True)
@@ -559,7 +571,7 @@ class NativeActionService:
                     "Twitch chat deletion outcome is unknown "
                     f"({type(exc).__name__}); do not retry automatically."
                 )
-            if not isinstance(result, DeliveryResult) or result.status != "sent":
+            if not _twitch_delivery_confirmed(result):
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm chat deletion.")
             return StepExecutionOutcome(result={
@@ -590,7 +602,7 @@ class NativeActionService:
                 result = self.twitch_chat_clear(broadcaster_id, moderator_id, final_safety_check)
             except BaseException as exc:
                 return StepExecutionOutcome(f"Twitch chat clear outcome is unknown ({type(exc).__name__}); do not retry automatically.")
-            if not isinstance(result, DeliveryResult) or result.status != "sent":
+            if not _twitch_delivery_confirmed(result):
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified clear result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm chat clearing.")
             return StepExecutionOutcome(result={
@@ -658,7 +670,7 @@ class NativeActionService:
                     result = self.twitch_pinned_chat_mutation(operation, broadcaster_id, moderator_id, message_id, duration, final_check)
                 except BaseException as exc:
                     return StepExecutionOutcome(f"Twitch pinned-message outcome is unknown ({type(exc).__name__}); do not retry automatically.")
-                if not isinstance(result, DeliveryResult) or result.status != "sent":
+                if not _twitch_delivery_confirmed(result):
                     detail = result.detail if isinstance(result, DeliveryResult) else "No verified Twitch acknowledgement."
                     return StepExecutionOutcome(detail or "Twitch did not confirm the pinned-message operation.")
                 output = {
@@ -698,7 +710,7 @@ class NativeActionService:
                 )
             except BaseException as exc:
                 return StepExecutionOutcome(f"Twitch announcement outcome is unknown ({type(exc).__name__}); do not retry automatically.")
-            if not isinstance(result, DeliveryResult) or result.status != "sent":
+            if not _twitch_delivery_confirmed(result):
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm the announcement.")
             return StepExecutionOutcome(result={
@@ -729,7 +741,7 @@ class NativeActionService:
                 )
             except BaseException as exc:
                 return StepExecutionOutcome(f"Twitch slow mode update outcome is unknown ({type(exc).__name__}); do not retry automatically.")
-            if not isinstance(result, DeliveryResult) or result.status != "sent":
+            if not _twitch_delivery_confirmed(result):
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm the slow mode update.")
             return StepExecutionOutcome(result={
@@ -764,7 +776,7 @@ class NativeActionService:
                     )
                 except BaseException as exc:
                     return StepExecutionOutcome(f"Blocked term update outcome is unknown ({type(exc).__name__}); do not retry automatically.")
-                if not isinstance(result, DeliveryResult) or result.status != "sent":
+                if not _twitch_delivery_confirmed(result):
                     detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                     return StepExecutionOutcome(detail or "Twitch did not confirm the blocked-term update.")
                 return StepExecutionOutcome(result={
@@ -793,7 +805,7 @@ class NativeActionService:
                 result = self.twitch_automod_message_manage(broadcaster_id, moderator_id, message_id, decision, final_safety_check)
             except BaseException as exc:
                 return StepExecutionOutcome(f"AutoMod decision outcome is unknown ({type(exc).__name__}); do not retry automatically.")
-            if not isinstance(result, DeliveryResult) or result.status != "sent":
+            if not _twitch_delivery_confirmed(result):
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm the AutoMod decision.")
             return StepExecutionOutcome(result={"provider": result.provider, "platform": result.platform,
@@ -824,7 +836,7 @@ class NativeActionService:
                 result = self.twitch_automod_settings_update(broadcaster_id, moderator_id, dict(settings), final_safety_check)
             except BaseException as exc:
                 return StepExecutionOutcome(f"AutoMod settings outcome is unknown ({type(exc).__name__}); do not retry automatically.")
-            if not isinstance(result, DeliveryResult) or result.status != "sent":
+            if not _twitch_delivery_confirmed(result):
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm AutoMod settings.")
             return StepExecutionOutcome(result={"provider": result.provider, "platform": result.platform,
@@ -848,7 +860,7 @@ class NativeActionService:
                 result = self.twitch_chat_color_update(color, final_safety_check)
             except BaseException as exc:
                 return StepExecutionOutcome(f"Twitch chat color outcome is unknown ({type(exc).__name__}); do not retry automatically.")
-            if not isinstance(result, DeliveryResult) or result.status != "sent":
+            if not _twitch_delivery_confirmed(result):
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm the chat color update.")
             return StepExecutionOutcome(result={"provider": result.provider, "platform": result.platform,
@@ -878,7 +890,7 @@ class NativeActionService:
                     result = self.twitch_chat_mode_update(broadcaster_id, moderator_id, mode, enabled, duration, final_safety_check)
                 except BaseException as exc:
                     return StepExecutionOutcome(f"Twitch chat mode update outcome is unknown ({type(exc).__name__}); do not retry automatically.")
-                if not isinstance(result, DeliveryResult) or result.status != "sent":
+                if not _twitch_delivery_confirmed(result):
                     detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                     return StepExecutionOutcome(detail or "Twitch did not confirm the chat mode update.")
                 return StepExecutionOutcome(result={"provider": result.provider, "platform": result.platform,
