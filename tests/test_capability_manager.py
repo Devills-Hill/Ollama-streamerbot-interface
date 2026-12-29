@@ -44,7 +44,7 @@ class CapabilityManifestTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         manifest = build_capability_manifest(
-            {"offline_mode": False}, {"connected": True}, {"connected": True},
+            {"offline_mode": False}, {"connected": True},
             {"connected": True}, {"status": "ready", "capabilities": {}}, False,
         )
         catalogue = {item["id"]: item for item in manifest["manifest_catalogue"]}
