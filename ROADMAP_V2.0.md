@@ -8405,3 +8405,9 @@
 - Fixed `_queue_reply` to reject admission when the authoritative settings refresh raises or returns a non-dictionary. Previously this boundary could throw on the event-processing path (or fail later on `.get`), interrupting handling of the incoming chat event without a clear queue rejection.
 - The rejection now records `authorization_blocked`, delivery-failure usage, activity and a bounded log reason. Added regression coverage for both failure shapes.
 - Commits: `73406f2` (runtime), `fb96932` (test). Tests not executed.
+
+
+### P1 Reply generation callback isolation — December 29, 2026
+
+- Replaced a direct `self.on_log(...)` invocation in the pre-inference personality-state path with the runtime's guarded `_log(...)` method. A consumer-supplied log callback can no longer abort addressed-chat generation before the Ollama request merely because the callback raises.
+- Commits: `9b05e74` (runtime). No tests executed.
