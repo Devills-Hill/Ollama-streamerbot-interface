@@ -380,6 +380,10 @@ class NativeDispatchService:
                 try:
                     dedupe_snapshot = self.dedupe_store.snapshot()
                     dedupe_status = "degraded" if self._dedupe_error else "healthy"
+                    # A successful read verifies the store is accessible again.
+                    # Keep this snapshot degraded if any operation failed since
+                    # the previous health check; clear the latch for the next one.
+                    self._dedupe_error = False
                 except Exception:
                     self._dedupe_error = True
                     dedupe_status = "degraded"
@@ -607,7 +611,8 @@ class NativeDispatchService:
                     released = False
                 if released:
                     break
-            self._dedupe_error = not released
+            if not released:
+                self._dedupe_error = True
             return released
 
     def _submit_locked(self, provider_event_id: str, raw_profile: Any,
@@ -655,12 +660,10 @@ class NativeDispatchService:
                 except DedupeCapacityError:
                     # Capacity exhaustion is explicit backpressure, not store
                     # corruption. Preserve existing replay protection.
-                    self._dedupe_error = False
                     return False, "durable_dedupe_capacity_exhausted"
                 except Exception:
                     self._dedupe_error = True
                     return False, "durable_dedupe_unavailable"
-                self._dedupe_error = False
                 if not claimed:
                     return False, "duplicate"
         accepted, reason = self.queue.submit(provider_event_id, profile, context)
