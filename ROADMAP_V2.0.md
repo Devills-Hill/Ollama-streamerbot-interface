@@ -1,3 +1,10 @@
+### P1 Native Twitch subscriber record validation — December 29, 2026
+
+- Centralized subscriber identity validation before exposing records to action variables, including numeric user IDs, valid logins, safe bounded display names, supported subscription tiers and exact boolean gift flags.
+- Bounded reported subscriber totals to a plausible non-negative range and ensured totals cannot be lower than the returned page size.
+- Added focused regression coverage for malformed identities, control characters, surrogate code points and integer lookalikes.
+- Tests have not been executed in this remote GitHub editing session.
+
 ### P1 Native Action pinned-chat result validation — December 29, 2026
 
 - Tightened the pinned-chat lookup contract: its `found` field must be an actual JSON boolean. Python integers `0` and `1` no longer pass through equality with `False` and `True`.
