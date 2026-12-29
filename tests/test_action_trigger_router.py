@@ -10977,6 +10977,7 @@ class TwitchStreamMarkerUnicodeParityRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.stream_marker", "config": {}}
         self.assertTrue(matches_trigger(trigger, self._event(user_name="Creator\u007f")))
         self.assertFalse(matches_trigger(trigger, self._event(user_name="Creator\ud800")))
+        self.assertFalse(matches_trigger(trigger, self._event(user_name="Creator\nName")))
 
 
 
