@@ -3492,6 +3492,27 @@ class ConditionalExistenceOperatorTests(unittest.TestCase):
                 self.assertEqual(calls, expected)
 
 
+class ConditionalSkippedBranchTelemetryTests(unittest.TestCase):
+    def test_deep_skipped_condition_branch_is_iterative_and_bounded(self):
+        registry = SubActionExecutorRegistry()
+        nested = step("leaf", "record", {"value": "never"})
+        for index in range(1200):
+            nested = {
+                "id": f"group-{index}", "type": "group", "enabled": True,
+                "config": {}, "children": [nested],
+            }
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "flag",
+                       "operator": "equals", "value": True},
+            "children": [], "else_children": [nested],
+        }])
+        context = ExecutionContext(variables={"flag": False})
+        result = ActionExecutionEngine(registry, max_steps=64).execute(definition, context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertLessEqual(len(result.steps), 64)
+        self.assertTrue(all(record.status is StepExecutionStatus.SKIPPED for record in result.steps))
+
 class ConditionalTokenExpansionTypeGuardTests(unittest.TestCase):
     def test_non_list_non_text_comparison_value_does_not_break_expansion(self):
         registry = SubActionExecutorRegistry()
