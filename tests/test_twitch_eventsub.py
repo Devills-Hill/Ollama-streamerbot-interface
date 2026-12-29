@@ -8420,6 +8420,32 @@ class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
         ))
         self.assertEqual(client.state, "connected")
 
+    def test_status_observer_is_suppressed_if_session_replaced_during_persistence(self):
+        observed = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            on_status=lambda state, detail: observed.append((state, detail)),
+        )
+        with client._status_lock:
+            client._session_id = "session-current"
+            client._session_generation = 4
+            client._session_ready = True
+        def replace_session_during_persist():
+            with client._status_lock:
+                client._session_id = "session-replacement"
+                client._session_generation = 5
+        client._persist_connection_history = replace_session_during_persist
+        published = client._set_state(
+            "connected", expected_session_id="session-current",
+            expected_session_generation=4,
+        )
+        self.assertFalse(published)
+        self.assertEqual(observed, [])
+        # The transition was recorded before persistence; only its stale
+        # observer notification is suppressed after ownership changes.
+        self.assertEqual(client.state, "connected")
+
     def test_retired_session_stops_initial_subscription_sequence(self):
         client = None
         class ReplacingReconciler:
