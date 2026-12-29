@@ -6493,10 +6493,27 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                     reply_parent_message_id if index == 0 else None
                                 ),
                             ))
-                            delivery_status = getattr(delivery, "status", "unknown")
+                            if (not isinstance(delivery, DeliveryResult)
+                                    or delivery.platform.casefold() != platform.casefold()):
+                                self._record_output_diagnostic(
+                                    "chat", platform, "unknown", "provider_invalid_delivery_result",
+                                )
+                                self._record_usage(record_delivery_failure)
+                                self._log(
+                                    "Native chat reply provider returned an invalid or mismatched "
+                                    "delivery result; automatic retry suppressed."
+                                )
+                                return ""
+                            delivery_status = delivery.status
+                            delivery_reason = {
+                                "sent": "provider_confirmed",
+                                "rejected": "provider_rejected",
+                                "retryable_failure": "provider_retryable_failure",
+                                "permanent_failure": "provider_permanent_failure",
+                                "unknown": "provider_unknown_outcome",
+                            }[delivery_status]
                             self._record_output_diagnostic(
-                                "chat", platform, delivery_status,
-                                "provider_confirmed" if delivery_status == "sent" else "provider_rejected",
+                                "chat", platform, delivery_status, delivery_reason,
                             )
                             if delivery_status != "sent":
                                 self._record_usage(record_delivery_failure)
