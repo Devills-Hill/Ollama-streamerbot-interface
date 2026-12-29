@@ -4751,22 +4751,34 @@ class NativeActionService:
                     raise
 
     def executor_capabilities(self) -> dict[str, Any]:
-        """Report which persisted sub-action types have live native executors.
+        """Report every advertised sub-action that the engine can actually run.
 
-        The definition schema intentionally accepts the broader editor catalogue;
-        this runtime inventory lets clients distinguish saveable definitions from
-        operations executable by this particular configured runtime.
+        Most operations are registered callables, but structured control-flow
+        steps are interpreted directly by ActionExecutionEngine and deliberately
+        do not live in the executor registry. Include those engine-native steps
+        in the executable inventory so the editor does not falsely warn that
+        valid groups, conditions, switches or loop controls cannot execute.
         """
         registered = set(self.executors.supported_types())
+        engine_native = {
+            "comment", "condition", "flow.stop", "group", "logic.break",
+            "logic.case", "logic.default", "logic.loop-break",
+            "logic.loop-continue", "logic.switch", "logic.while",
+        }
+        executable = registered | engine_native
         advertised = set(_ALLOWED_SUBACTION_TYPES)
+        unsupported = advertised - executable
         return {
             "advertised_types": sorted(advertised),
             "registered_types": sorted(registered),
-            "unsupported_types": sorted(advertised - registered),
+            "engine_native_types": sorted(engine_native),
+            "executable_types": sorted(executable),
+            "unsupported_types": sorted(unsupported),
             "unadvertised_registered_types": sorted(registered - advertised),
             "advertised_count": len(advertised),
             "registered_count": len(registered),
-            "unsupported_count": len(advertised - registered),
+            "executable_count": len(advertised & executable),
+            "unsupported_count": len(unsupported),
         }
 
     def health_snapshot(self) -> dict[str, Any]:
