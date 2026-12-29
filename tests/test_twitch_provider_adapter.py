@@ -1464,6 +1464,26 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(retry["failed"], 0)
             self.assertIsNotNone(retry["last_attempt_at"])
 
+    def test_redemption_recovery_health_counts_successful_journal_replay(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
+            store = adapter._redemption_status_store
+            store.stage_pending_delivery(
+                kind="creation", broadcaster_id="123", redemption_id="recovered-redemption",
+                reward_id="456", status="unfulfilled",
+                delivery_id="recovered-delivery",
+                updated_at="2026-12-29T10:00:00Z",
+            )
+            recovered = adapter._recover_pending_redemption_deliveries()
+            health = adapter.redemption_delivery_recovery_health()
+            self.assertEqual(recovered, 1)
+            self.assertEqual(health["recovered"], 1)
+            self.assertEqual(health["failed"], 0)
+            self.assertEqual(health["pending"], 0)
+            self.assertEqual(
+                store.get("123", "recovered-redemption")["status"], "unfulfilled",
+            )
+
     def test_redemption_recovery_health_is_a_detached_snapshot(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
