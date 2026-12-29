@@ -78,6 +78,33 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(call.kwargs["runtime_generation"], 3)
         runtime.native_action_service.shutdown()
 
+    def test_unmatched_native_twitch_command_never_falls_through_to_chat_reply(self):
+        runtime = self.make_runtime()
+        runtime.session_generation = 3
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
+            return_value=(False, "unmatched_or_ambiguous")
+        )
+        event = {
+            "source": "Twitch", "type": "ChatMessage",
+            "timestamp": "2026-12-29T12:00:00Z", "delivery_id": "unmatched-command-1",
+            "data": {
+                "message": {"text": "!unknown-command"},
+                "user": {"userId": "456", "userLogin": "viewer", "userName": "Viewer"},
+                "reply": {"userLogin": "localcastbot"},
+                "meta": {"provider": "twitch", "platform": "twitch",
+                         "account_id": "123", "channel_id": "123"},
+            },
+        }
+
+        runtime._handle_event(event, 3)
+
+        runtime._queue_reply.assert_not_called()
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event.assert_called_once()
+        runtime.native_action_service.shutdown()
+
     def test_native_automod_event_dispatches_flat_provider_adapter_payload(self):
         from provider_contracts import NormalizedEvent
 
