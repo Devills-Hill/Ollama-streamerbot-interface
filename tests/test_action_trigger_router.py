@@ -10120,6 +10120,60 @@ class TwitchShoutoutTimestampParityTests(unittest.TestCase):
             self.assertEqual(router.route(event,[action("reject","channel.shoutout")]),[])
 
 
+class TwitchShoutoutRequiredPayloadParityTests(unittest.TestCase):
+    def _event(self, event_type, data):
+        return NormalizedEvent(provider="twitch", platform="twitch",
+            event_type=event_type, channel_id="123", account_id="123",
+            actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="shoutout-required-fields", data=data)
+
+    def test_create_requires_moderator_target_and_started_at_fields(self):
+        trigger = {"type": "channel.shoutout", "config": {}}
+        complete = {
+            "broadcaster_user_id": "123", "broadcaster_user_login": "broadcaster",
+            "broadcaster_user_name": "Broadcaster", "viewer_count": 12,
+            "moderator_user_id": "789", "moderator_user_login": "moderator",
+            "moderator_user_name": "Moderator", "to_broadcaster_user_id": "456",
+            "to_broadcaster_user_login": "target", "to_broadcaster_user_name": "Target",
+            "started_at": "2026-12-27T00:00:00Z",
+        }
+        self.assertTrue(matches_trigger(trigger, self._event("channel.shoutout.create", complete)))
+        for missing in ("moderator_user_id", "moderator_user_login", "moderator_user_name",
+                        "to_broadcaster_user_login", "to_broadcaster_user_name", "started_at"):
+            data = dict(complete)
+            data.pop(missing)
+            with self.subTest(missing=missing):
+                self.assertFalse(matches_trigger(trigger, self._event("channel.shoutout.create", data)))
+
+    def test_receive_requires_sender_details_and_started_at(self):
+        trigger = {"type": "channel.shoutout", "config": {}}
+        complete = {
+            "broadcaster_user_id": "123", "broadcaster_user_login": "broadcaster",
+            "broadcaster_user_name": "Broadcaster", "viewer_count": 12,
+            "from_broadcaster_user_id": "789", "from_broadcaster_user_login": "sender",
+            "from_broadcaster_user_name": "Sender", "started_at": "2026-12-27T00:00:00Z",
+        }
+        self.assertTrue(matches_trigger(trigger, self._event("channel.shoutout.receive", complete)))
+        for missing in ("from_broadcaster_user_login", "from_broadcaster_user_name", "started_at"):
+            data = dict(complete)
+            data.pop(missing)
+            with self.subTest(missing=missing):
+                self.assertFalse(matches_trigger(trigger, self._event("channel.shoutout.receive", data)))
+
+    def test_shoutout_rejects_fields_from_opposite_direction(self):
+        trigger = {"type": "channel.shoutout", "config": {}}
+        create = {
+            "broadcaster_user_id": "123", "broadcaster_user_login": "broadcaster",
+            "broadcaster_user_name": "Broadcaster", "viewer_count": 12,
+            "moderator_user_id": "789", "moderator_user_login": "moderator",
+            "moderator_user_name": "Moderator", "to_broadcaster_user_id": "456",
+            "to_broadcaster_user_login": "target", "to_broadcaster_user_name": "Target",
+            "started_at": "2026-12-27T00:00:00Z",
+            "from_broadcaster_user_id": "789",
+        }
+        self.assertFalse(matches_trigger(trigger, self._event("channel.shoutout.create", create)))
+
+
 class TwitchShoutoutDisplayNameFilterTests(unittest.TestCase):
     def make_event(self, event_type="channel.shoutout.create", delivery="shoutout-display-name"):
         data={"broadcaster_user_id":"123","broadcaster_user_login":"broadcaster",
