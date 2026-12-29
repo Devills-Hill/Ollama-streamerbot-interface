@@ -5261,3 +5261,12 @@ class NativeActionService:
 - Corrected the new multi-line file-read regression fixture to write an actual newline between records. The prior fixture used a literal backslash followed by `n in the file, so the reader correctly returned one string and the test incorrectly expected two parsed lines.
 - Production file parsing was not changed for this test-fixture defect. The focused regression must be rerun on the development host; no pass is inferred from this commit.
 - Commit: bfd3d9a (test).
+
+
+### P1 Runtime action tests aligned with the Native Action service boundary — December 29, 2026
+
+- The first fail-fast runtime traceback exposed six legacy tests still calling the removed `HeadlessChatbotRuntime.execute_allowed_action()` / Streamer.bot `DoAction` path. That path is not the V2 Native Actions execution architecture.
+- Replaced those obsolete tests with runtime integration regressions for the current `submit_native_action()` boundary: an enabled action is admitted to and completed by the Native Action service while the stream/runtime interlocks permit it; disabling action execution rejects submission before queue admission.
+- Queue concurrency, cooldown/idempotency and execution-boundary behavior remain covered at the Native Action service layer. This change does not restore the retired API or weaken runtime safety.
+- Host execution is pending; this is a test-contract correction, not evidence that the full runtime suite passes.
+- Commit: 3029534 (tests).
