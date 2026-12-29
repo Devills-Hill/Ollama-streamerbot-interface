@@ -1,4 +1,3 @@
-from twitch_user_oauth import TwitchUserOAuthTransientError
 """Contract tests for the composed native Twitch provider adapter."""
 import json
 import tempfile
@@ -11,6 +10,7 @@ from unittest.mock import Mock, patch
 
 from provider_contracts import NormalizedEvent, OutboundMessage, ProviderIdentity
 from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twitch_event_to_runtime
+from twitch_user_oauth import TwitchUserOAuthTransientError
 
 
 class FakeOAuth:
