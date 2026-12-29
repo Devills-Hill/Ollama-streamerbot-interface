@@ -12080,29 +12080,32 @@ class TwitchRedemptionRecoveryInterruptionDiagnosticsTests(unittest.TestCase):
         self.assertEqual(client._notification_pending_admission_overflow, 1)
 
     def test_failed_recovery_cursor_clear_restores_durable_in_memory_checkpoint(self):
+        import tempfile
+        from pathlib import Path
         from unittest.mock import patch
         from twitch_eventsub import TwitchEventSubWebSocketClient
 
-        client = TwitchEventSubWebSocketClient(
-            broadcaster_user_id="100", bot_user_id="200",
-            subscription_client=None, on_event=lambda event: True,
-            history_path="/tmp/eventsub-recovery-checkpoint-test.json",
-        )
-        checkpoint = {
-            "cursor": "opaque-cursor", "first_seen": 100, "last_seen": 120,
-        }
-        self.assertTrue(client.set_redemption_recovery_progress("300", checkpoint))
-        with client._status_lock:
-            client._connection_history_storage_dirty = True
-        with patch.object(client, "_persist_connection_history", return_value=False):
-            self.assertFalse(client.set_redemption_recovery_progress("300", None))
-        with client._status_lock:
-            self.assertEqual(
-                client._redemption_recovery_progress["300"]["cursor"], "opaque-cursor",
+        with tempfile.TemporaryDirectory() as directory:
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="100", bot_user_id="200",
+                subscription_client=None, on_event=lambda event: True,
+                history_path=Path(directory) / "eventsub-history.json",
             )
-            self.assertEqual(
-                client._redemption_recovery_progress["300"]["last_seen"], 120,
-            )
+            checkpoint = {
+                "cursor": "opaque-cursor", "first_seen": 100, "last_seen": 120,
+            }
+            self.assertTrue(client.set_redemption_recovery_progress("300", checkpoint))
+            with client._status_lock:
+                client._connection_history_storage_dirty = True
+            with patch.object(client, "_persist_connection_history", return_value=False):
+                self.assertFalse(client.set_redemption_recovery_progress("300", None))
+            with client._status_lock:
+                self.assertEqual(
+                    client._redemption_recovery_progress["300"]["cursor"], "opaque-cursor",
+                )
+                self.assertEqual(
+                    client._redemption_recovery_progress["300"]["last_seen"], 120,
+                )
 
     def test_fatal_recovery_cursor_persistence_restores_previous_checkpoint(self):
         from unittest.mock import patch
