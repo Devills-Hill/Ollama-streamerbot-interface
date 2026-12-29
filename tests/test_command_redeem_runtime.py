@@ -466,6 +466,39 @@ class DispatchGateTests(unittest.TestCase):
         self.assertEqual(gate.inspect(p, {}, now=99), (False, "rate_limit"))
         self.assertEqual(gate.reserve(p, {}, now=99)[:2], (False, "rate_limit"))
 
+    def test_inspect_accounts_for_profile_and_user_capacity_without_mutating(self):
+        profile_gate = DispatchGate(max_profiles=1, max_users=4)
+        first = profile(id="first")
+        second = profile(id="second")
+        accepted, _, token = profile_gate.reserve(first, {}, now=1)
+        self.assertTrue(accepted)
+        self.assertEqual(profile_gate.inspect(second, {}, now=2), (False, "capacity"))
+        self.assertTrue(profile_gate.commit(token))
+        # The committed profile is evictable, so a new profile can be admitted.
+        self.assertEqual(profile_gate.inspect(second, {}, now=2), (True, "eligible"))
+
+        user_gate = DispatchGate(max_profiles=4, max_users=1)
+        accepted, _, token = user_gate.reserve(
+            profile(id="first", per_user_cooldown_seconds=10),
+            {"user_id": "alice"}, now=1,
+        )
+        self.assertTrue(accepted)
+        self.assertEqual(
+            user_gate.inspect(
+                profile(id="second", per_user_cooldown_seconds=10),
+                {"user_id": "bob"}, now=2,
+            ),
+            (False, "capacity"),
+        )
+        self.assertTrue(user_gate.release(token))
+        self.assertEqual(
+            user_gate.inspect(
+                profile(id="second", per_user_cooldown_seconds=10),
+                {"user_id": "bob"}, now=2,
+            ),
+            (True, "eligible"),
+        )
+
     def test_inspect_does_not_reserve_or_consume_cooldown(self):
         gate = DispatchGate()
         p = profile(cooldown_seconds=10)
