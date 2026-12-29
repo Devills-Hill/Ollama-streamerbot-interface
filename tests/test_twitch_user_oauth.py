@@ -490,7 +490,6 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             client._refresh_lock.release()
 
     def test_lock_descriptor_close_failure_does_not_mask_token_operation(self):
-        import twitch_user_oauth
         real_close = os.close
         closed = []
         def close_then_raise(fd):
