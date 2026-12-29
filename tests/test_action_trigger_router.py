@@ -8615,6 +8615,48 @@ class TwitchHypeTrainPayloadScopeRegressionTests(unittest.TestCase):
         self.assertTrue(matches_trigger(trigger, self._event()))
 
 
+class TwitchPollVotingPayloadValidationTests(unittest.TestCase):
+    def _event(self, data):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.poll.progress",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="poll-voting-validation",
+            data={"broadcaster_user_id": "100", **data},
+        )
+
+    def test_poll_rejects_malformed_voting_configuration(self):
+        trigger = {"type": "channel.poll", "config": {}}
+        invalid = (
+            {"is_enabled": "yes", "amount_per_vote": 1},
+            {"is_enabled": True, "amount_per_vote": 0},
+            {"is_enabled": False, "amount_per_vote": 1},
+            {"is_enabled": True, "amount_per_vote": True},
+            {"is_enabled": True, "amount_per_vote": 1, "unexpected": 2},
+        )
+        for field in ("bits_voting", "channel_points_voting"):
+            for value in invalid:
+                with self.subTest(field=field, value=value):
+                    self.assertFalse(matches_trigger(trigger, self._event({field: value})))
+
+    def test_poll_rejects_paid_votes_exceeding_total(self):
+        trigger = {"type": "channel.poll", "config": {}}
+        event = self._event({"choices": [{
+            "id": "choice-1", "title": "A", "votes": 3,
+            "channel_points_votes": 2, "bits_votes": 2,
+        }]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_poll_accepts_valid_voting_configuration_and_counts(self):
+        trigger = {"type": "channel.poll", "config": {}}
+        event = self._event({
+            "bits_voting": {"is_enabled": True, "amount_per_vote": 1},
+            "channel_points_voting": {"is_enabled": False, "amount_per_vote": 0},
+            "choices": [{"id": "choice-1", "title": "A", "votes": 3,
+                         "channel_points_votes": 2, "bits_votes": 1}],
+        })
+        self.assertTrue(matches_trigger(trigger, event))
+
+
 class TwitchLifecycleTriggerTimestampContractTests(unittest.TestCase):
     def _event(self, event_type, timestamps):
         return NormalizedEvent(
