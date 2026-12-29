@@ -605,6 +605,22 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             "scopes": sorted(REQUIRED_CHAT_SCOPES), "expires_in": 3600,
         }
 
+    def test_token_issuance_rejects_unusable_clock_without_persisting_credentials(self):
+        for clock in (
+            Mock(side_effect=RuntimeError("clock unavailable")),
+            Mock(return_value=float("nan")), Mock(return_value=float("inf")),
+            Mock(return_value=True), Mock(return_value="1000"),
+            Mock(return_value=253402300799),
+        ):
+            with self.subTest(clock=clock):
+                self.client.clock = clock
+                with self.assertRaises(TwitchUserOAuthTransientError):
+                    self.client._validate_and_store({
+                        "access_token": "access", "refresh_token": "refresh",
+                        "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+                    })
+                self.assertIsNone(self.client.store.read())
+
     def test_scope_configuration_rejects_malformed_and_oversized_sets(self):
         for invalid in (
             frozenset({"user:read:chat", "INVALID"}),
