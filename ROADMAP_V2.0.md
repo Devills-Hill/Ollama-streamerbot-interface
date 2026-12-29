@@ -8557,3 +8557,9 @@
 - Follow-up review of the retry-after regression test exposed a second conversion boundary: the earlier validator called `math.isfinite()` on arbitrary Python integers before range checking. Extremely large integers can raise `OverflowError` there. Reordered validation so integer bounds are checked without float conversion and `math.isfinite()` is used only for actual floats; the later diagnostic conversion already catches overflow.
 - This closes the huge-integer case included in the existing retry-after regression coverage.
 - Commit: `75bbd4a` (service). Tests not executed.
+
+### P1 Native Action safety test generation semantics — December 29, 2026
+
+- Corrected the session-generation regression test: advancing the runtime to a new generation does not itself make the new connected/live session unsafe. The old generation is rejected; the current generation remains eligible until the live-stream interlock is removed.
+- No production authorization behavior changed.
+- Verification: focused host pytest rerun pending.
