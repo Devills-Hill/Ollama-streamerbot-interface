@@ -7877,6 +7877,10 @@
 - Added focused regression coverage for NaN, positive Infinity and negative Infinity at document and nested levels. Tests have not yet been executed in this remote editing session.
 
 
+### P1 Native Commands reject empty supplied identities
+- Command.Triggered root command IDs and nested viewer IDs remain optional/null, but an explicitly supplied empty string is now rejected. This prevents a malformed empty resource ID from silently triggering label-based command fallback and avoids representing an empty viewer identity as a real identity.
+- Added regression coverage for empty, null and omitted identity handling. Tests have not yet been executed in this remote editing session.
+
 ### P1 Streamer.bot command timestamp fractional-second parsing
 - Fixed the Command.Triggered FirstMessageTimestamp RFC3339 expression to recognize a literal fractional-second decimal point. Previously the over-escaped dot rejected valid fractional timestamps and admitted a backslash-prefixed malformed form.
 - Added valid fractional UTC/offset cases and a malformed backslash regression. Tests have not yet been executed in this remote editing session.
