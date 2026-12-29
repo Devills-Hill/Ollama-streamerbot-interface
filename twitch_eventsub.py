@@ -5271,6 +5271,10 @@ class TwitchEventSubWebSocketClient:
                         subscription_type if isinstance(subscription_type, str) else "unknown"
                     )[:128]
                 return
+            if not isinstance(event, NormalizedEvent):
+                raise TwitchEventSubError(
+                    "EventSub notification did not produce a normalized event."
+                )
             # Avoid invoking the injected host clock while either admission
             # or lifecycle locks are held. The subsequent generation fence
             # decides whether this sample still belongs to the active session.
