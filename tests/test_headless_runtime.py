@@ -6134,7 +6134,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="12345",
                 account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None,
-                delivery_id="unowned-event", data={"user_id": "viewer-1"},
+                delivery_id="unowned-event", data={"user_id": "viewer-1", "broadcaster_user_id": "12345"},
             )
             self.assertFalse(runtime.queue_normalized_provider_event(event))
             self.assertTrue(runtime.event_queue.empty())
@@ -6162,7 +6162,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", channel_id=channel_id,
                     account_id=account_id, event_type="channel.follow", actor_id=None, occurred_at=None,
-                    delivery_id="delivery-scope", data={"user_id": "viewer-1"},
+                    delivery_id="delivery-scope", data={"user_id": "viewer-1", "broadcaster_user_id": "12345"},
                 )
                 self.assertFalse(runtime.queue_normalized_provider_event(event))
             self.assertTrue(runtime.event_queue.empty())
@@ -6185,7 +6185,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="12345",
                 account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None,
-                delivery_id="delivery-scoped", data={"user_id": "viewer-1"},
+                delivery_id="delivery-scoped", data={"user_id": "viewer-1", "broadcaster_user_id": "12345"},
             )
             self.assertTrue(runtime.queue_normalized_provider_event(event))
             self.assertEqual(runtime.snapshot()["event_queue_depth"], 1)
@@ -6208,7 +6208,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="12345",
                 account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-overflow",
-                data={"user_id": "viewer-1"},
+                data={"user_id": "viewer-1", "broadcaster_user_id": "12345"},
             )
             for index in range(runtime.event_queue.maxsize):
                 runtime.event_queue.put_nowait(({"index": index}, runtime.session_generation))
@@ -6271,7 +6271,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="12345",
                 account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-stopping",
-                data={"user_id": "viewer-1"},
+                data={"user_id": "viewer-1", "broadcaster_user_id": "12345"},
             )
             generation = runtime._connection_generation
             runtime.stop_event.set()
@@ -6296,7 +6296,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="12345",
                 account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-stale",
-                data={"user_id": "viewer-1"},
+                data={"user_id": "viewer-1", "broadcaster_user_id": "12345"},
             )
             stale_generation = runtime._connection_generation
             runtime.stop()
