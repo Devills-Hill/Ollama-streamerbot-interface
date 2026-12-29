@@ -7580,6 +7580,56 @@ class NativeTwitchSharedChatMappingTests(unittest.TestCase):
         self.assertIsNone(mapped["data"]["actor_id"])
 
 
+class NativeTwitchActorPropagationMappingTests(unittest.TestCase):
+    def test_normalized_actor_identity_reaches_moderation_and_community_payloads(self):
+        base = {
+            "broadcaster_user_id": "100",
+            "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel",
+            "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+        }
+        cases = [
+            ("channel.chat.clear", dict(base)),
+            ("channel.warning.acknowledge", dict(base)),
+            ("channel.unban_request.resolve", {
+                **base, "request_id": "request-1", "moderator_user_id": "300",
+                "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+                "status": "approved",
+            }),
+            ("channel.suspicious_user.update", {
+                **base, "moderator_user_id": "300", "moderator_user_login": "mod",
+                "moderator_user_name": "Moderator", "low_trust_status": "restricted",
+            }),
+            ("channel.shield_mode.begin", {
+                **base, "moderator_user_id": "300", "moderator_user_login": "mod",
+                "moderator_user_name": "Moderator",
+            }),
+            ("channel.vip.add", dict(base)),
+            ("channel.moderator.add", dict(base)),
+            ("channel.shoutout.create", {
+                **base, "to_broadcaster_user_id": "400", "to_broadcaster_user_login": "target",
+                "to_broadcaster_user_name": "Target", "moderator_user_id": "300",
+                "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+                "viewer_count": 5,
+            }),
+            ("channel.shared_chat.end", {
+                **base, "host_broadcaster_user_id": "100",
+                "host_broadcaster_user_login": "channel",
+                "host_broadcaster_user_name": "Channel", "session_id": "session-1",
+            }),
+        ]
+        for index, (event_type, data) in enumerate(cases):
+            with self.subTest(event_type=event_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100", actor_id="300",
+                    occurred_at="2026-12-27T12:00:00Z",
+                    delivery_id=f"actor-{index}", data=data,
+                )
+                mapped = normalized_twitch_event_to_runtime(event)
+                self.assertEqual(mapped["data"].get("actor_id"), "300")
+
+
 class NativeTwitchChannelLifecycleMappingTests(unittest.TestCase):
     def _event(self, event_type, data):
         return NormalizedEvent(
