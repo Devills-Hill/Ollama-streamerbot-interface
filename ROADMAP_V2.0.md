@@ -8610,3 +8610,13 @@
 - Fixed both dispatch-history write handlers in `NativeDispatchService`: they caught `BaseException`, swallowing `SystemExit`, `KeyboardInterrupt`, and other process-control exceptions as ordinary storage degradation. They now catch `Exception`, preserving containment for filesystem/application failures while allowing process shutdown and interrupts to propagate correctly.
 - Replaced the prior regression that expected `SystemExit` to be swallowed with an assertion that process-control exceptions propagate.
 - Commits: `a3dc2a5` (service), `ccdb53c` (test). Tests not executed.
+
+
+### P1 Membership resolver and queue regression follow-up — December 29, 2026
+
+- Fixed two remaining Native Action helpers that still treated the membership store's groups mapping as a list. Points multiplier group lookup and bulk-award member resolution now traverse the canonical mapping and its member mapping.
+- Group points award now falls back to the service-owned membership resolver when no invocation-specific resolver is injected, preserving the application store as the default source.
+- Corrected membership tests to assert the store's actual added/removed operation results, access snapshot members through the group mapping, and inspect the structured StepExecutionOutcome.error field.
+- Corrected the claim-finalization test fixture to bind account_id to channel_id; production delivery binding remains fail-closed.
+- Made queue regressions deterministic: pause before admission when testing pending-job cancellation, and configure full action capacity when isolating worker-slot accounting.
+- Commits: e9e56ca (service), cc89b01 (service tests), 5524c2a (queue tests). Host pytest rerun pending.
