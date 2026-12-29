@@ -5321,7 +5321,33 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # A queued reply may wait behind another inference after its event
             # was accepted. Settings classified as next_inference must therefore
             # be refreshed here, not inherited from the earlier queue snapshot.
-            current_settings = self.settings_provider()
+            try:
+                current_settings = self.settings_provider()
+            except BaseException as exc:
+                self._record_output_diagnostic(
+                    "chat", "twitch", "permanent_failure", "authorization_blocked",
+                )
+                self._record_usage(record_delivery_failure)
+                self._record_activity(
+                    "The addressed reply was not generated because current settings could not be verified.",
+                    "chat",
+                )
+                self._log(
+                    "Addressed chat reply suppressed before inference: settings refresh failed "
+                    f"({type(exc).__name__})."
+                )
+                return
+            if not isinstance(current_settings, dict):
+                self._record_output_diagnostic(
+                    "chat", "twitch", "permanent_failure", "authorization_blocked",
+                )
+                self._record_usage(record_delivery_failure)
+                self._record_activity(
+                    "The addressed reply was not generated because current settings are invalid.",
+                    "chat",
+                )
+                self._log("Addressed chat reply suppressed before inference: settings refresh returned invalid data.")
+                return
             with self._lock:
                 self._generation_active = True
                 self._current_viewer = str(display)[:40]
