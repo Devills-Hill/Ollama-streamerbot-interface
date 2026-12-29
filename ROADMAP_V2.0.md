@@ -1,3 +1,11 @@
+### P0 Native Twitch redemption persistence after ambiguous EventSub callback failure — December 30, 2026
+
+- Found a lost-redemption recovery gap: when the runtime accepted a redemption event but the subsequent durable status-ledger write failed, the adapter retained the event only in `_pending_redemption_deliveries`. EventSub deliberately checkpoints callback exceptions as ambiguous terminal outcomes, so a provider retry is not guaranteed; the reconciliation worker previously retried only the on-disk journal and never drained this in-memory queue.
+- Redemption recovery now retries a bounded batch of retained runtime-admitted events before replaying the durable journal. It removes an in-memory copy only after the delivery is committed, and it recognizes a commit completed by journal replay so it cannot enqueue the runtime event twice.
+- Added a regression that forces the first durable stage write to fail, confirms the runtime callback ran once, then executes recovery and asserts the status and delivery ledger commit without a second callback.
+- Status: IMPLEMENTED — NOT VERIFIED. The focused provider-adapter test and full adapter suite have not been executed in this environment.
+- Required host command: `python -m unittest tests.test_twitch_provider_adapter`.
+
 ### Correction — Native Twitch chat fragment recursion boundary — December 29, 2026
 
 - Reviewing the 1,200-level regression against the full public mapper revealed that the earlier serialization-only handler was not the first failing operation: `normalized_twitch_event_to_runtime()` deep-copies mapped event data before fragment serialization, and that copy itself can raise `RecursionError`. The previous entry overstated the reachability of its handler.
