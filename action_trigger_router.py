@@ -4406,6 +4406,14 @@ class NativeActionTriggerRouter:
                         notice_fields = {}
                         if notice_type == "unraid":
                             notice_fields["isUnraid"] = True
+                        if notice_type in {
+                                "pay_it_forward", "community_pay_it_forward",
+                                "shared_chat_pay_it_forward"}:
+                            notice_fields["isPayItForward"] = True
+                            if notice_type == "community_pay_it_forward":
+                                notice_fields["isCommunityPayItForward"] = True
+                            elif notice_type == "shared_chat_pay_it_forward":
+                                notice_fields["isSharedChatPayItForward"] = True
                         # Twitch's EventSub envelope stores each notice's
                         # fields under a key named by notice_type (sub_gift,
                         # resub, charity_donation, etc.).
