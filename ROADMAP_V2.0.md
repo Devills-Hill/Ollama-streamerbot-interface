@@ -1,3 +1,9 @@
+### Track and display Native Twitch chat delivery outcomes
+- The Twitch chat sender now counts aggregate attempts and six terminal outcomes: sent, rejected, retryable failure, permanent failure, and unknown. Counters contain no message, account, or user identifiers.
+- Adapter diagnostics expose bounded counters; provider registry forwards them only when all counters are non-negative bounded integers and their sum matches attempts.
+- Provider health dashboard displays sent, rejected, retryable, failed, and unknown totals alongside the existing cooldown status.
+- Added sender, adapter, registry and dashboard regression coverage, including malformed/inconsistent counter rejection. Tests added but not executed in this remote editing session.
+
 ### Finish provider-registry cooldown presentation wiring
 - Corrected the dashboard source to consume the nested, allowlisted adapter diagnostic rather than an unavailable top-level field; provider registry is the actual source for this panel.
 - Ensured cooldown text uses a real line break in the provider health card, and hardened both adapter and registry numeric bounds against arbitrarily large integer values before floating-point checks.
