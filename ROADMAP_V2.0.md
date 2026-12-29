@@ -603,3 +603,7 @@
 
 ### Native non-command chat fixture correction
 - The exactly-once native-action dispatch regression contained duplicate `bits` keys (`100` followed by `0`) in one Python dictionary. Python correctly retained the latter, contradicting the assertion that the normalized payload preserved 100 bits. Removed the accidental duplicate and kept the intended 100-bit fixture. Production normalization is unchanged.
+
+
+### Native lifecycle actor-versus-target assertions
+- The broad native prediction/poll/lifecycle test treated every `user_id` payload field as the event actor. That is incorrect for moderator-issued events: `ChannelWarningSent`, `ChannelWarningAcknowledged`, `UnbanRequestResolved`, and `SuspiciousUserUpdate` identify the moderator as actor while retaining the affected/requesting user separately. Narrowed the generic assertion to events where the subject user is actually the actor; retained explicit moderator-actor assertions and the suspicious-user target assertion. No production normalization changed.
