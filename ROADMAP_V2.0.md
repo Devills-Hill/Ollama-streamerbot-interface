@@ -8460,3 +8460,11 @@
 - Fixed the `ai_prompt` command/redeem path to fail closed when the settings provider raises or returns a non-dictionary, recording `authorization_blocked` and activity rather than letting the dispatch worker handle an opaque exception. Moved numeric option/timeout parsing and model discovery inside the inference failure boundary, and bounded `num_predict` to 1–160 so malformed values cannot escape before the handler.
 - Added regression coverage proving a settings-store exception blocks inference and is visible in diagnostics.
 - Commits: `533b35d` (runtime), `4f0ecb8` (test). Tests not executed.
+
+
+### P1 Command/redeem execution and final interlock correction — December 29, 2026
+
+- Follow-up inspection found the earlier AI-command settings guard had landed in the preview path, while the actual `_execute_native_command_redeem` execution boundary still called `settings_provider()` unguarded. Applied the guard at the real execution site: exceptions and invalid settings now stop before serialization/inference with an `authorization_blocked` diagnostic.
+- The final `_native_command_output_safety_check` also read settings unguarded. It now fails closed and records a clear diagnostic instead of allowing a settings-store exception to escape the final outbound interlock.
+- Added regression tests for both actual execution and final safety-check boundaries. This corrects the earlier roadmap claim: prior command execution coverage did not prove the actual path was guarded.
+- Commits: `8bd3a0d` (execution), `d9cf6cf` (execution test), `675aacc` (final interlock), `189e08a` (interlock test). Tests not executed.
