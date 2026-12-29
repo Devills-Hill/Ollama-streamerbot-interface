@@ -378,8 +378,10 @@ class TwitchChatSender:
         try:
             status_code = response.status_code
             if status_code == 401:
-                return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                      detail="Twitch rejected the bot authorization.")
+                return DeliveryResult(
+                    "twitch", "twitch", "permanent_failure",
+                    detail=f"Twitch rejected the selected {account_label} account authorization.",
+                )
             if status_code == 403:
                 # Helix authorization failures are configuration/account
                 # problems, not transient provider outages or message rejects.
