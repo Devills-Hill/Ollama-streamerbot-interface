@@ -7061,3 +7061,8 @@
 - Removed the last injected-clock callback from the EventSub lifecycle critical section. Beta-maintenance revocations now sample and validate the retry clock before acquiring `_status_lock`, then recheck active-session ownership before publishing the revocation and retry deadline.
 - If the injected clock fails or returns an invalid value, the revocation is still recorded and persisted; only automatic retry scheduling is skipped, leaving the operator-visible degraded state intact. This prevents a host clock callback from blocking/re-entering the lifecycle lock or causing a valid Twitch revocation notification to be dropped.
 - Extended regression coverage to assert the callback runs outside the lock and that clock failure does not suppress the revocation record. Tests added/updated, not executed.
+
+### Optional EventSub reconciliation callback isolation
+- Fixed the same lifecycle-lock callback/persistence hazard in optional subscription reconciliation. Its injected monotonic clock and wall-clock timestamp are now sampled before taking `_status_lock`; revocation audit persistence runs once after releasing the lock rather than from inside the per-event loop.
+- If the monotonic clock fails, positively confirmed subscription results are still published and enabled contracts are cleared normally; only new automatic retry deadlines are omitted until a valid clock sample is available. Resolved revocations remain durably recorded even when the clock is unavailable.
+- Added regression coverage for clock execution outside the lock, one-time out-of-lock persistence, and successful reconciliation despite clock failure. Tests added, not executed.
