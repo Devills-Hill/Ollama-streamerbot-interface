@@ -7758,7 +7758,7 @@ class NativeTwitchRecentFollowersAdapterTests(unittest.TestCase):
     def test_recent_followers_returns_minimized_page_and_cursor(self):
         payload = {
             "total": 42,
-            "data": [{"broadcaster_id": "channel-1", "user_id": "123", "user_login": "viewer_1",
+            "data": [{"user_id": "123", "user_login": "viewer_1",
                       "user_name": "Viewer", "followed_at": "2026-12-27T12:00:00Z"}],
             "pagination": {"cursor": "opaque-cursor"},
         }
@@ -7800,7 +7800,7 @@ class NativeTwitchRecentFollowersAdapterTests(unittest.TestCase):
                 get.assert_not_called()
 
     def test_recent_followers_rejects_missing_cursor_when_results_are_truncated(self):
-        record = {"broadcaster_id": "channel-1", "user_id": "123", "user_login": "viewer",
+        record = {"user_id": "123", "user_login": "viewer",
                   "user_name": "Viewer", "followed_at": "2026-12-27T12:00:00Z"}
         payload = {"total": 42, "data": [record], "pagination": {}}
         with tempfile.TemporaryDirectory() as root:
@@ -7810,22 +7810,22 @@ class NativeTwitchRecentFollowersAdapterTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "pagination is incomplete"):
                     adapter.get_recent_followers("channel-1")
 
-    def test_recent_followers_rejects_cross_broadcaster_records(self):
-        for record_broadcaster in ("other-channel", None):
-            payload = {"total": 1, "data": [
-                {"broadcaster_id": record_broadcaster, "user_id": "123",
-                 "user_login": "viewer", "user_name": "Viewer",
-                 "followed_at": "2026-12-27T12:00:00Z"}],
-                "pagination": {}}
-            with self.subTest(broadcaster_id=record_broadcaster), tempfile.TemporaryDirectory() as root:
-                adapter = self.make_adapter(root)
-                with patch("twitch_provider_adapter.requests.get", return_value=self.response(payload)), \
-                     patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
-                    with self.assertRaisesRegex(RuntimeError, "invalid record"):
-                        adapter.get_recent_followers("channel-1")
+    def test_recent_followers_accepts_helix_record_shape_without_broadcaster_id(self):
+        payload = {
+            "total": 1,
+            "data": [{"user_id": "123", "user_login": "viewer",
+                      "user_name": "Viewer", "followed_at": "2026-12-27T12:00:00Z"}],
+            "pagination": {},
+        }
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            with patch("twitch_provider_adapter.requests.get", return_value=self.response(payload)), \
+                 patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
+                result = adapter.get_recent_followers("channel-1")
+        self.assertEqual(result["followers"][0]["user_id"], "123")
 
     def test_recent_followers_rejects_duplicate_identity_and_repeated_cursor(self):
-        record = {"broadcaster_id": "channel-1", "user_id": "123", "user_login": "viewer",
+        record = {"user_id": "123", "user_login": "viewer",
                   "user_name": "Viewer", "followed_at": "2026-12-27T12:00:00Z"}
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
