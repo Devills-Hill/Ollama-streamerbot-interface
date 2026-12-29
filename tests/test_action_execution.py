@@ -3463,6 +3463,56 @@ class ConditionalActionExecutionTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
 
 
+class ConditionalRegexExecutionTests(unittest.TestCase):
+    def _execute(self, pattern, actual="ABC-123"):
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "message",
+                       "operator": "regex_match", "value": pattern},
+            "children": [],
+        }])
+        return ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+            definition, context=ExecutionContext(variables={"message": actual}))
+
+    def test_regex_match_supports_dotnet_named_capture_forms_and_exports_captures(self):
+        context = ExecutionContext(variables={"message": "ABC-123"})
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "message",
+                       "operator": "regex_match",
+                       "value": "(?<word>[A-Z]+)-(?'digits'[0-9]+)"},
+            "children": [],
+        }])
+        result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+            definition, context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.get("match.count"), 3)
+        self.assertEqual(context.variables.get("match[0]"), "ABC-123")
+        self.assertEqual(context.variables.get("match[1]"), "ABC")
+        self.assertEqual(context.variables.get("match[2]"), "123")
+        self.assertEqual(context.variables.get("word"), "ABC")
+        self.assertEqual(context.variables.get("digits"), "123")
+
+    def test_regex_match_rejects_unsafe_constructs_at_runtime(self):
+        for pattern in (r"(a)\\1", r"(?=a)a", r"(?!b)a", r"(?<=a)b",
+                        r"(?<!a)b", r"(?>a)", r"(?(1)a|b)"):
+            with self.subTest(pattern=pattern):
+                result = self._execute(pattern, "aaaa")
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
+    def test_regex_match_rejects_quantified_groups_and_excessive_captures(self):
+        self.assertEqual(self._execute("(ab)+", "abab").status,
+                         ActionExecutionStatus.FAILED)
+        self.assertEqual(self._execute("".join("(a)" for _ in range(33)), "a" * 33).status,
+                         ActionExecutionStatus.FAILED)
+
+    def test_regex_match_enforces_input_and_pattern_limits(self):
+        self.assertEqual(self._execute("a", "a" * 4097).status,
+                         ActionExecutionStatus.FAILED)
+        self.assertEqual(self._execute("a" * 257, "a").status,
+                         ActionExecutionStatus.FAILED)
+
+
 class ConditionalTypeSafetyTests(unittest.TestCase):
     def test_equality_does_not_conflate_boolean_and_number(self):
         registry = SubActionExecutorRegistry()
