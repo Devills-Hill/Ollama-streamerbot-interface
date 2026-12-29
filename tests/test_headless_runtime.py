@@ -8353,7 +8353,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             broadcaster_user_id="channel-1",
             _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
                 "connected": True, "user_id": "moderator-1",
-                "scopes": ["moderator:manage:announcements"],
+                "scopes": ["moderator:manage:chat_messages"],
             })),
             delete_chat_message=delete,
         )
@@ -8395,6 +8395,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             broadcaster_user_id="channel-1",
             _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
                 "connected": True, "user_id": "moderator-1",
+                "scopes": ["moderator:manage:chat_settings"],
             })),
             set_slow_mode=update,
         )
@@ -8419,7 +8420,10 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         update = Mock(return_value=DeliveryResult("twitch", "twitch", "sent"))
         adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "channel-1"),
             broadcaster_user_id="channel-1",
-            _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {"connected": True, "user_id": "moderator-1"})),
+            _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
+                "connected": True, "user_id": "moderator-1",
+                "scopes": ["moderator:manage:chat_settings"],
+            })),
             set_chat_mode=update)
         runtime.native_twitch_adapter = adapter
         runtime.provider_registry.get = lambda identity: adapter
