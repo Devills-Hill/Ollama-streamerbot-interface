@@ -14,6 +14,17 @@ from usage_analytics import read_analytics
 
 
 class HeadlessRuntimeTests(unittest.TestCase):
+    def test_event_with_non_object_data_is_dropped_before_route_classification(self):
+        runtime = self.make_runtime()
+        try:
+            for payload in (["bad"], "bad", 17):
+                before = runtime._dropped_events
+                runtime._handle_event({"source": "Twitch", "type": "AdBreakStarting", "data": payload}, runtime.session_generation)
+                self.assertEqual(runtime._dropped_events, before + 1)
+            self.assertEqual(runtime._handled_events, 0)
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_action_dispatch_records_bounded_activity_only_after_admission(self):
         from provider_contracts import NormalizedEvent
 
