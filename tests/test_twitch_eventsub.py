@@ -9436,6 +9436,33 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         self.assertEqual(client._session_generation, 5)
         self.assertEqual(client.optional_subscription_status, {})
 
+    def test_failed_thread_start_rolls_back_optional_worker_publication(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "session-1"
+            client._session_generation = 3
+
+        class FailedWorker:
+            def __init__(self, **_kwargs):
+                pass
+
+            def start(self):
+                raise RuntimeError("thread start failed")
+
+            def is_alive(self):
+                return False
+
+        with patch("twitch_eventsub.threading.Thread", FailedWorker):
+            self.assertFalse(client._schedule_optional_subscription_recovery(
+                session_id="session-1", session_generation=3,
+            ))
+
+        self.assertIsNone(client._optional_recovery_thread)
+        self.assertEqual(client._retry_scheduler_metrics["optional_runs"], 0)
+
 
 class TwitchEventSubOptionalRecoveryFairnessTests(unittest.TestCase):
     def test_single_family_turns_rotate_across_due_families(self):
