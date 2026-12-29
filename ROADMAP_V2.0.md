@@ -1,3 +1,7 @@
+### Keep failure diagnostics visible after completion
+- Recent terminal outcome cards now retain the last sub-action name/state and sanitized step-level error, so a quick failure remains diagnosable after it leaves the active-execution list.
+- Added dashboard source-contract assertions for completed-job diagnostics. Tests added but not executed in this remote editing session.
+
 ### Expose individual sub-action failure details
 - Native action progress now carries an optional bounded error field (240 characters) through the queue snapshot.
 - Executor failures publish the safe, sanitized step-level failure message; unsupported and structured control-flow failures also close their progress record with an explicit terminal state.
