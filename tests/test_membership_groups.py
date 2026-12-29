@@ -88,6 +88,12 @@ class MembershipGroupTests(unittest.TestCase):
  def test_duplicate_group_name_and_bad_identity_rejected(self):
   with self.assertRaises(ValueError): self.store.create_group("REGULARS")
   with self.assertRaises(ValueError): self.store.add_member("regulars",**self.ident(user_id="１２３"))
+ def test_excessively_nested_membership_state_is_reported_as_invalid(self):
+  self.path.parent.mkdir(parents=True,exist_ok=True)
+  self.path.write_text("["*1500+"0"+"]"*1500)
+  with self.assertRaisesRegex(ValueError,"membership state is invalid"):
+   MembershipGroupStore(self.path)
+
  def test_boolean_schema_version_is_rejected(self):
   self.path.parent.mkdir(parents=True,exist_ok=True)
   self.path.write_text('{"schema_version":true,"revision":0,"groups":{}}')
