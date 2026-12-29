@@ -4443,26 +4443,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # resurrect an old stream state or mutate the new session's context.
             if generation != self.session_generation:
                 return
-        provider_scope = event.get("provider_scope")
-        compatibility_account_id = None
-        compatibility_requires_id = False
-        if provider_scope is not None:
-            if (type(provider_scope) is not dict
-                    or set(provider_scope) != {"provider", "account_id"}
-                    or provider_scope.get("provider") != "streamerbot"
-                    or not isinstance(provider_scope.get("account_id"), str)
-                    or not provider_scope["account_id"].strip()
-                    or len(provider_scope["account_id"]) > 256):
-                self._log("Runtime rejected an invalid compatibility deduplication scope.")
-                return
-            compatibility_account_id = provider_scope["account_id"]
-            compatibility_requires_id = True
-        if self._is_duplicate_event(
-            source, event_type, data, event.get("timestamp"),
-            provider_account_id=compatibility_account_id,
-            require_stable_id=compatibility_requires_id,
-        ):
-            self._log(f"Duplicate Streamer.bot event suppressed: {source}.{event_type}.")
+        if self._is_duplicate_event(source, event_type, data, event.get("timestamp")):
+            self._log(f"Duplicate Twitch event suppressed: {source}.{event_type}.")
             return
         if native_reward_event or native_reward_update_event:
             redemption = data.get("redemption") if isinstance(data.get("redemption"), dict) else {}
@@ -6271,7 +6253,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         self._record_offline_output("chat reply", chunk)
                     offline_mode = True
             if not offline_mode:
-                connection = self.connection
+                connection = self.native_twitch_adapter
                 for index, chunk in enumerate(chunks):
                     with OUTBOUND_EFFECT_LOCK:
                         current_settings = self.settings_provider()
@@ -6301,7 +6283,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         with self._lock:
                             current_generation = self.session_generation
                         if (generation != current_generation or not self.connected.is_set()
-                                or connection is not self.connection):
+                                or connection is not self.native_twitch_adapter):
                             self._record_output_diagnostic("chat", "twitch", "retryable_failure", "provider_disconnected")
                             self._record_usage(record_suppressed_output, len(chunks) - index)
                             self._log("Reply discarded because the stream session or connection changed.")
