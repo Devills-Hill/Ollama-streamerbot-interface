@@ -1422,6 +1422,13 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                      "subscription_id": "private-id-2"},
                 ]
             }
+            adapter._websocket.diagnostics.return_value.update({
+                "optional_recovery_history": [{
+                    "family": "channel.follow", "event_type": "channel.follow",
+                    "result": "recovered", "recorded_at": 1767000000.25,
+                    "duration_ms": 125.5,
+                }],
+            })
             revocations = adapter.runtime_health()["subscription_revocations"]
             self.assertEqual(len(revocations), 2)
             self.assertEqual(revocations[0], {
@@ -1431,7 +1438,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "recovery_action": "reauthorize_account",
                 "retry": {
                     "status": "idle", "attempts": 0,
-                    "last": {"outcome": "none", "at": None, "duration_ms": None},
+                    "last": {"outcome": "recovered", "at": 1767000000.25, "duration_ms": 125.5},
                 },
             })
             self.assertNotIn("private-id", str(revocations))
