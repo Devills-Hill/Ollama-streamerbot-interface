@@ -4433,58 +4433,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     return None
                 self._event_admission_lock.wait(remaining)
 
-    def _queue_compatibility_normalized_event(
-        self, event: Any, *, adapter: StreamerBotProviderAdapter,
-        connection_generation: int,
-    ) -> bool:
-        """Admit a compatibility event only from the currently owned adapter instance."""
-        if type(event) is not NormalizedEvent:
-            self._log("Runtime rejected a compatibility event with an invalid normalized contract.")
-            return False
-        # The instance ID is the compatibility provider's account scope. Check
-        # every identity dimension before converting to the legacy event shape,
-        # which intentionally does not carry the shared contract object onward.
-        identity = adapter.identity
-        if (identity.provider != StreamerBotProviderAdapter.PROVIDER_KEY
-                or identity.platform != "unknown"
-                or event.provider != identity.provider
-                or event.platform != identity.platform
-                or event.account_id != identity.account_id
-                or event.channel_id is not None):
-            with self._lock:
-                self._dropped_events += 1
-            self._log("Runtime rejected a compatibility event outside its registered instance scope.")
-            return False
-        payload = event.data.get("payload")
-        source = event.data.get("source")
-        if not isinstance(payload, dict) or not isinstance(source, str):
-            with self._lock:
-                self._dropped_events += 1
-            self._log("Provider adapter emitted an invalid normalized event.")
-            return False
-        # Keep the owner check and queue admission atomic with respect to a
-        # provider replacement. The queue method uses the same reentrant
-        # admission lock and independently checks the connection generation.
-        with self._event_admission_lock:
-            with self._lock:
-                if (self.provider_adapter is not adapter
-                        or connection_generation != self._connection_generation):
-                    self._stale_connection_events += 1
-                    return False
-            return self._queue_event({
-                "timestamp": event.occurred_at,
-                "source": source,
-                "type": event.event_type,
-                "data": payload,
-                # Keep the authenticated local instance scope beside (not
-                # inside) provider payload data so payload metadata cannot
-                # impersonate or overwrite the runtime-owned identity.
-                "provider_scope": {
-                    "provider": identity.provider,
-                    "account_id": identity.account_id,
-                },
-            }, connection_generation)
-
     def queue_normalized_provider_event(
         self, event: NormalizedEvent, *, connection_generation: int | None = None,
     ) -> bool:
@@ -4533,36 +4481,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 admission_timeout=0.0,
             )
 
-    def _handle_queued_compatibility_event(self, event: dict[str, Any], generation: int) -> bool:
-        """Consume a queued Streamer.bot event only if its type remains subscribed."""
-        connection = self.connection
-        if connection is None:
-            return False
-        # Subscribe holds this same lock until its acknowledgement is committed.
-        # A queued event either completes before an update starts, or waits and
-        # observes the post-acknowledgement subscription set.
-        with connection._subscription_lock:
-            if not self._is_current_runtime_event(generation):
-                return False
-            source = event.get("source")
-            event_type = event.get("type")
-            allowed = (
-                isinstance(source, str) and isinstance(event_type, str)
-                and any(
-                    isinstance(key, str) and key.casefold() == source.casefold()
-                    and isinstance(names, list)
-                    and any(isinstance(name, str) and name.casefold() == event_type.casefold()
-                            for name in names)
-                    for key, names in connection.subscriptions.items()
-                )
-            )
-            if not allowed:
-                with self._lock:
-                    self._dropped_events += 1
-                return False
-            self._handle_event(event, generation)
-            return True
-
     def _is_current_runtime_event(self, generation: int) -> bool:
         """Accept events for the active runtime session, independent of provider transport state."""
         if self.stop_event.is_set():
@@ -4582,12 +4500,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # making shutdown commit mutually exclusive with event work.
                 with self._event_execution_lock:
                     if self._is_current_runtime_event(generation):
-                        provider_scope = event.get("provider_scope") if isinstance(event, dict) else None
-                        if (isinstance(provider_scope, dict)
-                                and provider_scope.get("provider") == "streamerbot"):
-                            self._handle_queued_compatibility_event(event, generation)
-                        else:
-                            self._handle_event(event, generation)
+                        self._handle_event(event, generation)
                 with self._lock:
                     deferred_stop = self._deferred_event_consumer_stop
                     self._deferred_event_consumer_stop = False
