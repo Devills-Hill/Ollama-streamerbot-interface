@@ -306,15 +306,8 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         }
         pay_it_forward_metadata = None
         if normalized_notice_type in pay_it_forward_notice_types:
-            nested_notice_key = (
-                normalized_notice_type
-                if normalized_notice_type.startswith("shared_chat_")
-                or normalized_notice_type == "community_pay_it_forward"
-                else None
-            )
-            pay_it_forward_metadata = (
-                notice_data.get(nested_notice_key) if nested_notice_key else notice_data
-            )
+            nested_notice_key = normalized_notice_type
+            pay_it_forward_metadata = notice_data.get(nested_notice_key)
             if not isinstance(pay_it_forward_metadata, dict):
                 raise ValueError("Normalized Twitch pay-it-forward metadata is invalid.")
             if nested_notice_key:
