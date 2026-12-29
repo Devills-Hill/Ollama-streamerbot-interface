@@ -23,6 +23,37 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                         delivery_id="delivery-2", updated_at="",
                     )
 
+    def test_timestamp_validation_enforces_rfc3339_for_durable_state(self):
+        for timestamp in (
+            "2026-12-26 12:00:00Z", "2026-W52-1T12:00:00Z",
+            "2026-12-26T12:00:00+01:00:30", "2026-12-26t12:00:00Z",
+            "2026-12-26T12:00:00z", "2026-12-26T12:00Z",
+            "2026-13-26T12:00:00Z",
+        ):
+            with self.subTest(timestamp=timestamp):
+                self.assertFalse(TwitchRedemptionStatusStore._valid_timestamp(timestamp))
+        for timestamp in ("", "2026-12-26T12:00:00Z",
+                          "2026-12-26T12:00:00.123456+01:00"):
+            with self.subTest(valid_timestamp=timestamp):
+                self.assertTrue(TwitchRedemptionStatusStore._valid_timestamp(timestamp))
+
+    def test_corrupt_persisted_timestamp_using_iso_extension_is_rejected(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            path.write_text(json.dumps({
+                "schema_version": 6, "revision": 1,
+                "redemptions": {"123:r-1": {
+                    "reward_id": "456", "status": "fulfilled",
+                    "updated_at": "2026-12-26 12:00:00Z",
+                }},
+                "deliveries": [], "pending": {}, "reconcile_pending": None,
+                "reconcile_cursors": {}, "reconcile_last_reward_id": None,
+                "overflow_last_reward_id": None,
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Redemption status record"):
+                TwitchRedemptionStatusStore(path).snapshot()
+
     def test_timestamps_reject_non_ascii_and_control_characters(self):
         for timestamp in ("２０２６-12-26T12:00:00Z", "2026-12-26T12:00:00Z😀",
                           "2026-12-26T12:00:00Z\\n"):
