@@ -5165,3 +5165,12 @@ class NativeActionService:
 - Fixed a production schema idempotency defect: the first validation pass normalized every chat output with `platform: "twitch"`, but the second validation pass for `chat.reply` rejected that same normalized field. As a result, a saved reply action could not be loaded for execution.
 - The reply validator now accepts only Twitch as the platform, normalizes it consistently, and allows the normalized field on subsequent reads. Existing verified-parent-message requirements remain unchanged.
 - Regression verification: rerun the two `native_chat_reply` service tests after pulling this commit; live Twitch delivery remains unverified.
+
+
+### P1 Native Action service fixture contract corrections — December 29, 2026
+
+- Corrected follow-event fixtures to carry valid RFC3339 timestamps. The trigger router intentionally rejects malformed or missing event timestamps; the previous `occurred_at=None` fixtures never exercised delivery deduplication or queue admission.
+- Adjusted the transport safety regression to revoke authorization at the final sender-side check rather than before the transport callback is reached.
+- Updated the sub-counter assertion to the store's documented rollover remainder semantics.
+- Strengthened points-award fixtures with provider, platform, account, and actor identity; strengthened redemption-update acknowledgement fixtures to match the verified provider contract; and changed the reward-create fixture to use a canonical Twitch numeric reward ID.
+- These are test-contract corrections only. The affected tests still need to be run on the development host before they can be considered verified.
