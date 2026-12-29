@@ -9810,6 +9810,35 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
 
 
 
+    def test_serve_drops_malformed_notification_without_reconnecting(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 100.0,
+        )
+        with client._status_lock:
+            client._session_id = "session-live"
+            client._session_generation = 2
+        client._keepalive_timeout = 60
+        reads = []
+        def read(_sock):
+            reads.append(True)
+            if len(reads) == 1:
+                return {"metadata": {"message_type": "notification"}}
+            client._stop.set()
+            return None
+        client._read_json = read
+        def malformed(_frame, **_kwargs):
+            raise TwitchEventSubError("malformed EventSub notification")
+        client._handle_frame = malformed
+
+        client._serve(object())
+
+        self.assertEqual(len(reads), 2)
+        self.assertEqual(client._notification_rejected, 1)
+        self.assertEqual(client._last_activity, 100.0)
+
+
     def test_retired_socket_does_not_dispatch_frame_after_generation_changes(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
