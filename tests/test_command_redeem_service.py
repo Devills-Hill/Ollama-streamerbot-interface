@@ -132,6 +132,8 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-chat-1")
         self.assertEqual(received[0].context["input"], "world")
         self.assertEqual(received[0].context["user_login"], "viewer")
+        self.assertEqual(received[0].context["actor_id"], "23456")
+        self.assertEqual(received[0].context["broadcaster_user_id"], "12345")
         self.assertEqual(received[0].context["user_name"], "Viewer")
         self.assertEqual(received[0].context["user_role"], "viewer")
         self.assertFalse(received[0].context["user_subscribed"])
