@@ -60,11 +60,11 @@ class NoExternalStreamerbotRuntimeTests(unittest.TestCase):
         # intentionally preserves some documented data semantics and disabled
         # legacy profile IDs. Ban actual runtime/deployment integration points.
         forbidden_patterns = (
-            r"(?im)^\\s*(?:from|import)\\s+streamerbot_(?:connection|protocol|provider_adapter)\\b",
-            r"\\bStreamerBot(?:Connection|Protocol|ProviderAdapter)\\b",
-            r"\\b(?:STREAMERBOT|STREAMER_BOT)_[A-Z0-9_]+\\b",
-            r"\\bstreamerbot_(?:host|port|password|url)\\b",
-            r"\\bstreamerbot[-_]command\\.py\\b",
+            r"(?im)^\s*(?:from|import)\s+streamerbot_(?:connection|protocol|provider_adapter)\b",
+            r"\bStreamerBot(?:Connection|Protocol|ProviderAdapter)\b",
+            r"\b(?:STREAMERBOT|STREAMER_BOT)_[A-Z0-9_]+\b",
+            r"\bstreamerbot_(?:host|port|password|url)\b",
+            r"\bstreamerbot[-_]command\.py\b",
         )
         for path in sorted(set(protected_paths)):
             with self.subTest(path=path.relative_to(root).as_posix()):
