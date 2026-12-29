@@ -419,6 +419,41 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
 
 
+    def test_reward_status_sync_requires_rfc3339_timestamp_shape(self):
+        class StatusStore:
+            def __init__(self):
+                self.calls = []
+            def apply_update(self, **kwargs):
+                self.calls.append(kwargs)
+                return "applied"
+
+        for timestamp in (
+            "2026-12-28 10:01:00Z", "2026-W52-1T10:01:00Z",
+            "2026-12-28T10:01:00+01:00:30", "2026-12-28t10:01:00Z",
+            "2026-12-28T10:01:00z", "2026-12-28T10:01Z",
+        ):
+            with self.subTest(timestamp=timestamp):
+                store = StatusStore()
+                context = {
+                    "channel": "12345", "provider_redemption_id": "redemption-1",
+                    "status": "fulfilled", "updated_at": timestamp,
+                }
+                self.assertEqual(NativeDispatchService().sync_twitch_reward_status(
+                    "status-rfc3339", {"id": "42000"}, context, store),
+                    (False, "invalid_redemption_update"))
+                self.assertEqual(store.calls, [])
+
+        store = StatusStore()
+        context = {
+            "channel": "12345", "provider_redemption_id": "redemption-1",
+            "status": "fulfilled", "updated_at": "2026-12-28T10:01:00.123+01:00",
+        }
+        self.assertEqual(NativeDispatchService().sync_twitch_reward_status(
+            "status-rfc3339-valid", {"id": "42000"}, context, store),
+            (True, "status_synchronized"))
+        self.assertEqual(len(store.calls), 1)
+
+
     def test_reward_status_sync_rejects_malformed_timestamp_before_storage(self):
         class StatusStore:
             def __init__(self):
@@ -1384,6 +1419,32 @@ class NativeDispatchServiceTests(unittest.TestCase):
             self.assertNotIn(key, dispatched)
         self.assertNotIn("secret-token", repr(dispatched))
         self.assertNotIn("must-not-propagate", repr(dispatched))
+
+    def test_native_twitch_reward_requires_rfc3339_timestamp_shape(self):
+        service = NativeDispatchService()
+        profile = valid_profile(
+            kind="redeem", id="twitch:12345:redeem:42000",
+            display_name="Hydrate", template="Hydrate!",
+        )
+        base = {
+            "channel": "12345", "redeemer_user_id": "234567",
+            "provider_redemption_id": "redemption-rfc3339",
+        }
+        for timestamp in (
+            "2026-12-28 10:00:00Z", "2026-W52-1T10:00:00Z",
+            "2026-12-28T10:00:00+01:00:30", "2026-12-28t10:00:00Z",
+            "2026-12-28T10:00:00z", "2026-12-28T10:00Z",
+        ):
+            with self.subTest(timestamp=timestamp):
+                self.assertEqual(service.submit_twitch_reward_event(
+                    "delivery-rfc3339", {"id": "42000", "title": "Hydrate", "cost": 100},
+                    {**base, "redeemed_at": timestamp}, [profile]),
+                    (False, "invalid_redemption_timestamp"))
+        self.assertEqual(service.submit_twitch_reward_event(
+            "delivery-rfc3339-valid", {"id": "42000", "title": "Hydrate", "cost": 100},
+            {**base, "provider_redemption_id": "redemption-rfc3339-valid",
+             "redeemed_at": "2026-12-28T10:00:00.123+01:00"}, [profile]),
+            (True, "queued"))
 
     def test_native_twitch_reward_rejects_malformed_allowlisted_context(self):
         service = NativeDispatchService()
