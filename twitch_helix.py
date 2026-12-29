@@ -251,7 +251,7 @@ class TwitchHelixClient:
                 raise TwitchHelixAuthorizationError("Twitch application is not authorized to look up users.")
             if status == 429:
                 raise TwitchHelixRateLimitError("Twitch user lookup is rate limited.")
-            if status >= 500:
+            if status in (408, 425) or status >= 500:
                 raise TwitchHelixTransientError("Twitch user lookup is temporarily unavailable.")
             if status != 200:
                 raise TwitchHelixRequestError("Twitch user lookup was rejected.")
@@ -334,7 +334,7 @@ class TwitchHelixClient:
                 raise TwitchHelixAuthorizationError("The broadcaster grant lacks Channel Points reward-read access.")
             if status == 429:
                 raise TwitchHelixRateLimitError("Twitch custom reward lookup is rate limited.")
-            if status >= 500:
+            if status in (408, 425) or status >= 500:
                 raise TwitchHelixTransientError("Twitch custom reward lookup is temporarily unavailable.")
             if status != 200:
                 raise TwitchHelixRequestError("Twitch custom reward lookup was rejected.")
@@ -457,7 +457,7 @@ class TwitchHelixClient:
             if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
             if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:redemptions.")
             if status == 429: raise TwitchHelixRateLimitError("Twitch reward creation is rate limited; no automatic retry was made.")
-            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have created the reward; verify before retrying.")
+            if status in (408, 425) or status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have created the reward; verify before retrying.")
             if status != 200: raise TwitchHelixRequestError("Twitch rejected custom reward creation.")
             try: data = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
             except (ValueError, TypeError):
@@ -537,7 +537,7 @@ class TwitchHelixClient:
             if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
             if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:redemptions.")
             if status == 429: raise TwitchHelixRateLimitError("Twitch reward update is rate limited; no automatic retry was made.")
-            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have updated the reward; verify before retrying.")
+            if status in (408, 425) or status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have updated the reward; verify before retrying.")
             if status != 200: raise TwitchHelixRequestError("Twitch rejected the custom reward update.")
             try: data = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
             except (ValueError, TypeError):
@@ -584,7 +584,7 @@ class TwitchHelixClient:
             if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
             if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:redemptions.")
             if status == 429: raise TwitchHelixRateLimitError("Twitch reward deletion is rate limited; no automatic retry was made.")
-            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have deleted the reward; verify before retrying.")
+            if status in (408, 425) or status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have deleted the reward; verify before retrying.")
             if status != 204: raise TwitchHelixRequestError("Twitch rejected the custom reward deletion.")
         except requests.RequestException:
             raise TwitchHelixMutationUnknownError("Twitch may have deleted the reward; verify before retrying.") from None
@@ -624,7 +624,7 @@ class TwitchHelixClient:
             if code == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
             if code == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:redemptions.")
             if code == 429: raise TwitchHelixRateLimitError("Twitch redemption update is rate limited; no automatic retry was made.")
-            if code >= 500: raise TwitchHelixMutationUnknownError("Twitch may have changed the redemption; inspect before retrying.")
+            if code in (408, 425) or code >= 500: raise TwitchHelixMutationUnknownError("Twitch may have changed the redemption; inspect before retrying.")
             if code != 200: raise TwitchHelixRequestError("Twitch rejected the redemption status update.")
             try: data = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
             except (ValueError, TypeError):
@@ -668,7 +668,7 @@ class TwitchHelixClient:
                 raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:read:charity.")
             if status == 429:
                 raise TwitchHelixRateLimitError("Twitch charity campaign lookup is rate limited.")
-            if status >= 500:
+            if status in (408, 425) or status >= 500:
                 raise TwitchHelixTransientError("Twitch charity campaign is temporarily unavailable.")
             if status != 200:
                 raise TwitchHelixRequestError("Twitch charity campaign lookup was rejected.")
@@ -758,7 +758,7 @@ class TwitchHelixClient:
             if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
             if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:read:goals.")
             if status == 429: raise TwitchHelixRateLimitError("Twitch creator goals lookup is rate limited.")
-            if status >= 500: raise TwitchHelixTransientError("Twitch creator goals are temporarily unavailable.")
+            if status in (408, 425) or status >= 500: raise TwitchHelixTransientError("Twitch creator goals are temporarily unavailable.")
             if status != 200: raise TwitchHelixRequestError("Twitch creator goals lookup was rejected.")
             try: payload = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
             except (ValueError, TypeError):
@@ -818,7 +818,7 @@ class TwitchHelixClient:
             if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
             if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:read:stream_schedule.")
             if status == 429: raise TwitchHelixRateLimitError("Twitch stream schedule lookup is rate limited.")
-            if status >= 500: raise TwitchHelixTransientError("Twitch stream schedule is temporarily unavailable.")
+            if status in (408, 425) or status >= 500: raise TwitchHelixTransientError("Twitch stream schedule is temporarily unavailable.")
             if status != 200: raise TwitchHelixRequestError("Twitch stream schedule lookup was rejected.")
             try: payload = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
             except (ValueError, TypeError): raise TwitchHelixRequestError("Twitch stream schedule response is invalid or oversized.") from None
@@ -902,7 +902,7 @@ class TwitchHelixClient:
                 raise TwitchHelixAuthorizationError("Twitch application is not authorized to look up channel information.")
             if status == 429:
                 raise TwitchHelixRateLimitError("Twitch channel lookup is rate limited.")
-            if status >= 500:
+            if status in (408, 425) or status >= 500:
                 raise TwitchHelixTransientError("Twitch channel lookup is temporarily unavailable.")
             if status != 200:
                 raise TwitchHelixRequestError("Twitch channel lookup was rejected.")
@@ -995,7 +995,7 @@ class TwitchHelixClient:
                 raise TwitchHelixAuthorizationError("Twitch application is not authorized to look up categories.")
             if status == 429:
                 raise TwitchHelixRateLimitError("Twitch category lookup is rate limited.")
-            if status >= 500:
+            if status in (408, 425) or status >= 500:
                 raise TwitchHelixTransientError("Twitch category lookup is temporarily unavailable.")
             if status != 200:
                 raise TwitchHelixRequestError("Twitch category lookup was rejected.")
@@ -1149,7 +1149,7 @@ class TwitchHelixClient:
             if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
             if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:predictions.")
             if status == 429: raise TwitchHelixRateLimitError("Twitch prediction creation is rate limited; no automatic retry was made.")
-            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have created the prediction; check the Predictions dashboard before retrying.")
+            if status in (408, 425) or status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have created the prediction; check the Predictions dashboard before retrying.")
             if status != 200: raise TwitchHelixRequestError("Twitch rejected prediction creation.")
             try: data = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
             except (ValueError, TypeError, requests.RequestException):
@@ -1201,7 +1201,7 @@ class TwitchHelixClient:
             if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:predictions.")
             if status == 404: raise TwitchHelixRequestError("The prediction was not found for this broadcaster.")
             if status == 429: raise TwitchHelixRateLimitError("Twitch prediction update is rate limited; no automatic retry was made.")
-            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have ended the prediction; inspect the Predictions dashboard before retrying.")
+            if status in (408, 425) or status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have ended the prediction; inspect the Predictions dashboard before retrying.")
             if status != 200: raise TwitchHelixRequestError("Twitch rejected the prediction update.")
             try: data = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
             except (ValueError, TypeError, requests.RequestException):
@@ -1250,7 +1250,7 @@ class TwitchHelixClient:
             if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
             if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:polls.")
             if status == 429: raise TwitchHelixRateLimitError("Twitch poll creation is rate limited; no automatic retry was made.")
-            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have created the poll; check the channel's Polls dashboard before retrying.")
+            if status in (408, 425) or status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have created the poll; check the channel's Polls dashboard before retrying.")
             if status != 200: raise TwitchHelixRequestError("Twitch rejected poll creation.")
             try: data = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
             except (ValueError, TypeError): raise TwitchHelixMutationUnknownError("Twitch may have created the poll but its acknowledgement was unreadable; check the Polls dashboard.") from None
@@ -1297,7 +1297,7 @@ class TwitchHelixClient:
             if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:polls.")
             if status == 404: raise TwitchHelixRequestError("The poll was not found for this broadcaster.")
             if status == 429: raise TwitchHelixRateLimitError("Twitch poll termination is rate limited; no automatic retry was made.")
-            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have terminated the poll; check the Polls dashboard before retrying.")
+            if status in (408, 425) or status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have terminated the poll; check the Polls dashboard before retrying.")
             if status != 200: raise TwitchHelixRequestError("Twitch rejected poll termination.")
             try: data = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
             except (ValueError, TypeError): raise TwitchHelixMutationUnknownError("Twitch may have terminated the poll but its acknowledgement was unreadable.") from None
@@ -1340,7 +1340,7 @@ class TwitchHelixClient:
             if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
             if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:broadcast.")
             if status == 429: raise TwitchHelixRateLimitError("Twitch channel language update is rate limited; no automatic retry was made.")
-            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have applied the channel language; verify before retrying.")
+            if status in (408, 425) or status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have applied the channel language; verify before retrying.")
             raise TwitchHelixRequestError("Twitch rejected the channel language update.")
         finally:
             response.close()
@@ -1387,7 +1387,7 @@ class TwitchHelixClient:
                 raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:broadcast.")
             if status == 429:
                 raise TwitchHelixRateLimitError("Twitch channel tag update is rate limited; no automatic retry was made.")
-            if status >= 500:
+            if status in (408, 425) or status >= 500:
                 raise TwitchHelixMutationUnknownError("Twitch may have applied the channel tags; verify before retrying.")
             raise TwitchHelixRequestError("Twitch rejected the channel tag update.")
         finally:
@@ -1480,7 +1480,7 @@ class TwitchHelixClient:
                 raise TwitchHelixRateLimitError(
                     "Twitch content-classification update is rate limited; no automatic retry was made."
                 )
-            if status >= 500:
+            if status in (408, 425) or status >= 500:
                 raise TwitchHelixMutationUnknownError(
                     "Twitch may have changed content-classification labels; verify channel state before retrying."
                 )
@@ -1525,7 +1525,7 @@ class TwitchHelixClient:
                 )
             if status == 429:
                 raise TwitchHelixRateLimitError("Twitch channel update is rate limited; no automatic retry was made.")
-            if status >= 500:
+            if status in (408, 425) or status >= 500:
                 raise TwitchHelixMutationUnknownError(
                     "Twitch may have applied the channel title change; verify the channel before retrying."
                 )
@@ -1563,7 +1563,7 @@ class TwitchHelixClient:
                 raise TwitchHelixAuthorizationError("Twitch application is not authorized to look up streams.")
             if status == 429:
                 raise TwitchHelixRateLimitError("Twitch stream lookup is rate limited.")
-            if status >= 500:
+            if status in (408, 425) or status >= 500:
                 raise TwitchHelixTransientError("Twitch stream lookup is temporarily unavailable.")
             if status != 200:
                 raise TwitchHelixRequestError("Twitch stream lookup was rejected.")
@@ -1697,7 +1697,7 @@ class TwitchHelixClient:
                 raise TwitchHelixAuthorizationError("Twitch application is not authorized to look up user profiles.")
             if status == 429:
                 raise TwitchHelixRateLimitError("Twitch user profile lookup is rate limited.")
-            if status >= 500:
+            if status in (408, 425) or status >= 500:
                 raise TwitchHelixTransientError("Twitch user profile lookup is temporarily unavailable.")
             if status != 200:
                 raise TwitchHelixRequestError("Twitch user profile lookup was rejected.")
