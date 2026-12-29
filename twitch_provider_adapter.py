@@ -301,6 +301,52 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                         f"Normalized Twitch shared-chat runtime has conflicting {key} metadata."
                     )
                 runtime_notice_data[key] = value
+        pay_it_forward_notice_types = {
+            "pay_it_forward", "community_pay_it_forward", "shared_chat_pay_it_forward",
+        }
+        pay_it_forward_metadata = None
+        if normalized_notice_type in pay_it_forward_notice_types:
+            nested_notice_key = (
+                normalized_notice_type
+                if normalized_notice_type.startswith("shared_chat_")
+                or normalized_notice_type == "community_pay_it_forward"
+                else None
+            )
+            pay_it_forward_metadata = (
+                notice_data.get(nested_notice_key) if nested_notice_key else notice_data
+            )
+            if not isinstance(pay_it_forward_metadata, dict):
+                raise ValueError("Normalized Twitch pay-it-forward metadata is invalid.")
+            if nested_notice_key:
+                for key, value in pay_it_forward_metadata.items():
+                    if key in runtime_notice_data and runtime_notice_data[key] != value:
+                        raise ValueError(
+                            f"Normalized Twitch pay-it-forward metadata has conflicting {key}."
+                        )
+                    runtime_notice_data[key] = value
+            anonymous_gifter = pay_it_forward_metadata.get("gifter_is_anonymous")
+            if not isinstance(anonymous_gifter, bool):
+                raise ValueError("Normalized Twitch pay-it-forward gifter anonymity is invalid.")
+            gifter_fields = ("gifter_user_id", "gifter_user_login", "gifter_user_name")
+            if anonymous_gifter:
+                if any(pay_it_forward_metadata.get(key) is not None for key in gifter_fields):
+                    raise ValueError("Anonymous Twitch pay-it-forward cannot expose gifter identity.")
+                for key in gifter_fields:
+                    runtime_notice_data.pop(key, None)
+            elif any(
+                not isinstance(pay_it_forward_metadata.get(key), str)
+                or not pay_it_forward_metadata[key].strip()
+                for key in gifter_fields
+            ):
+                raise ValueError("Twitch pay-it-forward notice is missing gifter identity.")
+            else:
+                for key in gifter_fields:
+                    value = pay_it_forward_metadata[key]
+                    if key in runtime_notice_data and runtime_notice_data[key] != value:
+                        raise ValueError(
+                            f"Normalized Twitch pay-it-forward metadata has conflicting {key}."
+                        )
+                    runtime_notice_data[key] = value
         if normalized_notice_type in {
                 "gift_paid_upgrade", "shared_chat_gift_paid_upgrade"}:
             upgrade_metadata = nested_notice_metadata if nested_notice_metadata is not None else notice_data.get(
