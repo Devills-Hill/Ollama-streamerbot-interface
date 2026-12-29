@@ -2966,16 +2966,16 @@ class TwitchPollOptionalCounterValidationTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.poll")]), [])
 
-    def test_valid_and_absent_total_votes_remain_supported(self):
+    def test_partial_total_vote_payloads_are_rejected(self):
         router = NativeActionTriggerRouter()
         for index, data in enumerate(({"total_votes": 0}, {})):
             event = NormalizedEvent(provider="twitch", platform="twitch",
                 event_type="channel.poll.begin", channel_id="100",
                 account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
-                delivery_id=f"poll-valid-total-{index}", data=data)
+                delivery_id=f"poll-partial-total-{index}", data=data)
             with self.subTest(data=data):
-                self.assertEqual(len(router.route(event, [action("match",
-                    "channel.poll")])), 1)
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.poll")]), [])
 
 
 class TwitchPredictionOptionalPayloadValidationTests(unittest.TestCase):
@@ -3045,7 +3045,7 @@ class TwitchPollOptionalChoicePayloadValidationTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.poll")]), [])
 
-    def test_zero_and_omitted_choice_votes_remain_valid(self):
+    def test_partial_choice_vote_payloads_are_rejected(self):
         router = NativeActionTriggerRouter()
         for index, data in enumerate((
             {"choices": [{"id": "choice-1", "votes": 0}]},
@@ -3055,10 +3055,10 @@ class TwitchPollOptionalChoicePayloadValidationTests(unittest.TestCase):
             event = NormalizedEvent(provider="twitch", platform="twitch",
                 event_type="channel.poll.begin", channel_id="100",
                 account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
-                delivery_id=f"poll-valid-choice-votes-{index}", data=data)
+                delivery_id=f"poll-partial-choice-votes-{index}", data=data)
             with self.subTest(data=data):
-                self.assertEqual(len(router.route(event, [action("match",
-                    "channel.poll")])), 1)
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.poll")]), [])
 
 
 class TwitchSubscriptionEventTierValidationTests(unittest.TestCase):
