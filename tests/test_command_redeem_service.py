@@ -2232,7 +2232,10 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(store.release_calls, 2)
         self.assertEqual(service.safe_retry_candidates()[0]["provider_event_id"],
                          "retry-after-release-fault")
-        self.assertFalse(service.diagnostics_snapshot()["dedupe_status"] == "degraded")
+        # Retry succeeded, so replay is safe; diagnostics still reports the
+        # transient storage fault once before a successful health check clears it.
+        self.assertEqual(service.diagnostics_snapshot()["dedupe_status"], "degraded")
+        self.assertEqual(service.diagnostics_snapshot()["dedupe_status"], "healthy")
 
     def test_rng_unavailable_allows_same_delivery_retry(self):
         service = NativeDispatchService()
