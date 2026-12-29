@@ -2524,6 +2524,37 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             }},
         }
 
+    def test_fresh_session_preserves_revocation_audit_and_resolves_restored_contracts(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="12345", bot_user_id="67890",
+            subscription_client=self.subscriptions,
+            on_event=self.events.append,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+            clock=lambda: 100.0, sleeper=lambda delay: None,
+        )
+        client._subscription_revocations = [
+            {
+                "type": CHAT_MESSAGE_TYPE, "family": "required",
+                "status": "user_removed", "recovery_action": "restore_subscription_access",
+                "received_at": 10.0, "resolved": False, "resolved_at": None,
+            },
+            {
+                "type": "channel.follow", "family": "follows",
+                "status": "authorization_revoked", "recovery_action": "reauthorize_account",
+                "received_at": 20.0, "resolved": False, "resolved_at": None,
+            },
+        ]
+
+        client._subscribe("session-2")
+
+        history = client.diagnostics()["subscription_revocations"]
+        self.assertEqual(len(history), 2)
+        self.assertTrue(all(item["resolved"] for item in history))
+        self.assertEqual(
+            [item["resolved_at"] for item in history],
+            [100.0, 100.0],
+        )
+
     def test_initial_welcome_subscribes_chat_and_stream_lifecycle(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="12345", bot_user_id="67890",
