@@ -349,6 +349,36 @@ class NativeDispatchService:
             with self._diagnostic_lock:
                 self._safe_retry_inflight.discard(event_id)
 
+    def safe_retry_candidate(self, event_id: str) -> dict[str, Any] | None:
+        """Look up one retry grant by exact event ID, independent of list limits."""
+        if (type(event_id) is not str or not 1 <= len(event_id) <= 256
+                or event_id != event_id.strip()
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in event_id)):
+            raise ValueError("A valid provider event id is required.")
+        now = time.monotonic()
+        with self._diagnostic_lock:
+            grant = self._safe_retry_grants.get(event_id)
+            if grant is None:
+                return None
+            if grant[2] <= now and event_id not in self._safe_retry_inflight:
+                self._safe_retry_grants.pop(event_id, None)
+                self._safe_retry_expired_count += 1
+                return None
+            profile = grant[3]
+            if not isinstance(profile, dict):
+                return None
+            return {
+                "provider_event_id": event_id,
+                "event_fingerprint": hashlib.sha256(event_id.encode("utf-8")).hexdigest()[:24],
+                "kind": grant[0],
+                "profile_id": grant[1],
+                "display_name": str(profile.get("display_name", ""))[:100],
+                "expires_in_seconds": max(0, min(600, int(grant[2] - now))),
+                "in_progress": event_id in self._safe_retry_inflight,
+                "reason": (grant[5] if len(grant) > 5 and grant[5] in {"rng_failed", "rng_unavailable"} else "pre_delivery_failure"),
+            }
+
     def safe_retry_candidates(self, *, limit: int = 100) -> list[dict[str, Any]]:
         """Return bounded operator-visible metadata for currently safe retries."""
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
