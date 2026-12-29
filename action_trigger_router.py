@@ -2486,34 +2486,25 @@ class NativeActionTriggerRouter:
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
                     "broadcaster_user_name"):
                 return False
+            stream_id = event.data.get("stream_id")
+            if stream_id is not None and (
+                    not isinstance(stream_id, str)
+                    or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", stream_id, flags=re.ASCII)):
+                return False
             if event.event_type == "stream.online":
-                if not isinstance(event.data.get("stream_id"), str) or not event.data["stream_id"]:
+                if not stream_id:
                     return False
-                if "stream_id" in event.data and (
-                        not isinstance(event.data["stream_id"], str)
-                        or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", event.data["stream_id"], flags=re.ASCII)):
+                stream_type = event.data.get("stream_type")
+                if (not isinstance(stream_type, str)
+                        or stream_type not in {"live", "playlist", "watch_party", "premiere", "rerun"}):
                     return False
-                if "stream_type" in event.data and (
-                        not isinstance(event.data["stream_type"], str)
-                        or event.data["stream_type"] not in {
-                            "live", "playlist", "watch_party", "premiere", "rerun"}):
-                    return False
-                if "started_at" in event.data and (
-                        not isinstance(event.data["started_at"], str)
-                        or len(event.data["started_at"]) > 64
-                        or not re.fullmatch(
-                            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
-                            event.data["started_at"], flags=re.ASCII)):
+                started_at = event.data.get("started_at")
+                if not _is_rfc3339_timestamp(started_at):
                     return False
             else:
-                if "stream_id" in event.data or "stream_type" in event.data or "started_at" in event.data:
+                if "stream_type" in event.data or "started_at" in event.data:
                     return False
-                if "ended_at" in event.data and (
-                        not isinstance(event.data["ended_at"], str)
-                        or len(event.data["ended_at"]) > 64
-                        or not re.fullmatch(
-                            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
-                            event.data["ended_at"], flags=re.ASCII)):
+                if "ended_at" in event.data and not _is_rfc3339_timestamp(event.data["ended_at"]):
                     return False
             if "stream_id" in config and (
                     event.event_type != "stream.online"
@@ -4096,8 +4087,8 @@ class NativeActionTriggerRouter:
                         "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
                         "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
                         "broadcastUserId": broadcaster_id if broadcaster_valid else None,
-                        "streamId": event.data.get("id"),
-                        "streamType": event.data.get("type"),
+                        "streamId": event.data.get("stream_id"),
+                        "streamType": event.data.get("stream_type"),
                         "startedAt": event.data.get("started_at"),
                     }
                     action_arguments.update({
