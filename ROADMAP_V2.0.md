@@ -8042,3 +8042,9 @@
 - **Native Twitch chat isolation:** single-type EventSub reconciliation now uses Twitch's server-side `type` filter. Required `channel.chat.message` setup no longer parses unrelated optional/legacy subscription records before it can create the chat listener. Focused regression tests cover the query filter and chat-only reconciliation.
 
 - **EventSub keepalive isolation:** optional subscription repair now runs in a single-flight background worker rather than the WebSocket reader. Slow optional API calls cannot block keepalive/chat frame processing; a focused concurrency regression test was added.
+
+
+### Backend dashboard snapshot isolation (2026-12-29)
+- Provider registry health, capability discovery and native Twitch diagnostics are now refreshed through a nonblocking single-flight cache (one-second freshness window). Concurrent dashboard/API requests receive the last known bounded snapshot instead of each entering adapter-owned diagnostic code and exhausting Waitress workers.
+- Added a focused concurrency regression test proving a second runtime snapshot does not wait behind a deliberately blocked provider capability call.
+- This addresses a concrete worker-amplification path; the host still needs to deploy and verify the health endpoint under dashboard load. Tests have not yet been executed in this remote GitHub editing session.
