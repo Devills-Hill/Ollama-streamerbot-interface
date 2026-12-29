@@ -4970,7 +4970,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "user_name": user.get("userName") if isinstance(user.get("userName"), str) else None,
                                 "user": _strip_sensitive_provider_fields(user),
                                 "reply": _strip_sensitive_provider_fields(data.get("reply")) if isinstance(data.get("reply"), dict) else {},
-                                "reply_data": _strip_sensitive_provider_fields(data.get("reply_data")) if isinstance(data.get("reply_data"), dict) else {},
+                                "reply_data": {
+                                    key: _strip_sensitive_provider_fields(value)
+                                    for key, value in data.get("reply_data", {}).items()
+                                    if key != "raw_payload"
+                                } if isinstance(data.get("reply_data"), dict) else {},
                                 "badges": user.get("badges") if isinstance(user.get("badges"), list) else [],
                                 "roles": user.get("roles") if isinstance(user.get("roles"), list) else [],
                                 "color": user.get("color") if isinstance(user.get("color"), str) else None,
