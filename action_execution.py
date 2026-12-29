@@ -3299,8 +3299,8 @@ class ActionExecutionEngine:
                         )
                         # Keep subsequent dispatch operations on safe, hashable values.
                         operator = operator if isinstance(operator, str) else ""
-                    # Accept Streamer.bot percent-wrapped input names while
-                    # retaining the native explicit variable/argument selector.
+                    # Accept percent-wrapped input names while retaining the
+                    # native explicit variable/argument selector.
                     if isinstance(name, str) and len(name) >= 3 and name.startswith("%") and name.endswith("%"):
                         name = name[1:-1]
                     global_resolver = context.metadata.get("_native_action_persisted_global_resolver")
@@ -3353,7 +3353,7 @@ class ActionExecutionEngine:
                         actual = lookup.value
                         expected = config.get("value")
                         # Parse embedded argument/variable and persisted-global tokens.
-                        # This deliberately does not evaluate Streamer.bot inline functions.
+                        # This deliberately does not evaluate external inline-function syntax.
                         if isinstance(expected, (str, list)):
                             token_pattern = re.compile(r"%([A-Za-z0-9_.\[\]-]{1,64})%|~([A-Za-z0-9_.\[\]-]{1,64})~")
                             resolution_failed = False
@@ -3438,8 +3438,8 @@ class ActionExecutionEngine:
                                 # the native collection and stringify only its scalar
                                 # search value when automatic typing is disabled.
                                 if operator == "contains" and isinstance(actual, list):
-                                    # Streamer.bot's disabled auto-type mode compares
-                                    # textual scalar values, including collection items.
+                                    # Disabled auto-type mode compares textual scalar values,
+                                    # including collection items.
                                     actual = [
                                         item if isinstance(item, (str, list, dict)) else str(item)
                                         for item in actual
