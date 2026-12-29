@@ -1354,6 +1354,36 @@ class ProviderRegistryCloseDiagnosticSchemaTests(unittest.TestCase):
                 detail = registry.health_snapshot()[0]["adapter_diagnostics"]
                 self.assertNotIn("chat_delivery_metrics", detail)
 
+    def test_health_snapshot_exposes_validated_eventsub_connection_history(self):
+        history = [{
+            "at": "2026-12-29T00:15:00+00:00", "from": "reconnecting",
+            "to": "connected", "category": "recovered",
+        }]
+        registry = ProviderRegistry()
+        adapter = ProviderRegistryTests().make_adapter()
+        adapter.diagnostics.return_value = self.make_diagnostics(
+            connection_history=history,
+            connection_transition_count=42,
+            connection_history_storage={"status": "healthy", "failures": 0, "dirty": False},
+        )
+        registry.register(adapter)
+        detail = registry.health_snapshot()[0]["adapter_diagnostics"]
+        self.assertEqual(detail["connection_history"], history)
+        self.assertEqual(detail["connection_transition_count"], 42)
+        self.assertEqual(detail["connection_history_storage"], {
+            "status": "healthy", "failures": 0, "dirty": False,
+        })
+
+        for invalid in (
+            {**history[0], "from": "provider-secret"},
+            {**history[0], "category": "secret text"},
+            {**history[0], "at": "x" * 100},
+        ):
+            with self.subTest(invalid=invalid):
+                adapter.diagnostics.return_value = self.make_diagnostics(connection_history=[invalid])
+                detail = registry.health_snapshot()[0]["adapter_diagnostics"]
+                self.assertNotIn("connection_history", detail)
+
     def test_health_snapshot_exposes_only_validated_required_chat_recovery_history(self):
         history = [{
             "session_generation": 3, "event_type": "channel.chat.message",
