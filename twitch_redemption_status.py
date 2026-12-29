@@ -141,6 +141,7 @@ class TwitchRedemptionStatusStore:
         with self._lock:
             fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT |
                          getattr(os, "O_NOFOLLOW", 0), 0o600)
+            lock_acquired = False
             try:
                 info = os.fstat(fd)
                 if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
@@ -150,6 +151,7 @@ class TwitchRedemptionStatusStore:
                         raise OSError("Redemption status lock permissions are unsafe.")
                     import fcntl
                     fcntl.flock(fd, fcntl.LOCK_EX)
+                    lock_acquired = True
                 else:
                     import msvcrt
                     if info.st_size == 0:
@@ -157,13 +159,14 @@ class TwitchRedemptionStatusStore:
                         os.fsync(fd)
                     os.lseek(fd, 0, os.SEEK_SET)
                     msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                    lock_acquired = True
                 yield
             finally:
                 try:
-                    if os.name == "posix":
+                    if lock_acquired and os.name == "posix":
                         import fcntl
                         fcntl.flock(fd, fcntl.LOCK_UN)
-                    else:
+                    elif lock_acquired:
                         import msvcrt
                         os.lseek(fd, 0, os.SEEK_SET)
                         msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
