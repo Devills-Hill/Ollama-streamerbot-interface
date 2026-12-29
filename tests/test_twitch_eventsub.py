@@ -3219,6 +3219,32 @@ class TwitchEventSubOptionalGenerationTests(unittest.TestCase):
 
 
 class TwitchEventSubBroadcasterAggregateStateTests(unittest.TestCase):
+    def test_aggregate_health_inventory_tracks_every_subscribed_optional_family(self):
+        import ast
+        import inspect
+        import textwrap
+        import twitch_eventsub
+
+        source = textwrap.dedent(inspect.getsource(
+            twitch_eventsub.TwitchEventSubWebSocketClient._subscribe
+        ))
+        tree = ast.parse(source)
+        subscribed_families = set()
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            function = node.func
+            if (isinstance(function, ast.Attribute)
+                    and function.attr == "_subscribe_optional"
+                    and node.args and isinstance(node.args[0], ast.Constant)
+                    and isinstance(node.args[0].value, str)):
+                subscribed_families.add(node.args[0].value)
+        self.assertEqual(
+            subscribed_families,
+            set(twitch_eventsub.BROADCASTER_EVENTSUB_HEALTH_FAMILIES),
+            "Aggregate health inventory must track every optional EventSub family",
+        )
+
     def test_initial_health_inventory_includes_every_optional_eventsub_family(self):
         from twitch_eventsub import BROADCASTER_EVENTSUB_HEALTH_FAMILIES
         expected = {
