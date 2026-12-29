@@ -1020,12 +1020,46 @@ class NativeActionTriggerRouter:
                 return False
             if trigger.get("type") == "twitch.automod.message.hold" and event.event_type != "automod.message.hold":
                 return False
+            common_fields = {
+                "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name",
+                "moderator_user_id", "moderator_user_login", "moderator_user_name",
+                "user_id", "user_login", "user_name", "message_id", "message",
+            }
+            if not common_fields.issubset(event.data):
+                return False
+            for key in ("broadcaster_user_id", "moderator_user_id", "user_id"):
+                if not _is_twitch_user_id(event.data.get(key)):
+                    return False
+            for key in ("broadcaster_user_login", "moderator_user_login", "user_login"):
+                if (not isinstance(event.data.get(key), str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data[key], flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name", "moderator_user_name", "user_name"):
+                name = event.data.get(key)
+                if (not isinstance(name, str) or not name.strip() or len(name) > 256
+                        or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in name)):
+                    return False
+            message_id = event.data.get("message_id")
+            message = event.data.get("message")
+            if (not isinstance(message_id, str) or not message_id.strip() or len(message_id) > 256
+                    or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in message_id)
+                    or not isinstance(message, Mapping)
+                    or not isinstance(message.get("text"), str)
+                    or len(message["text"]) > 5000
+                    or any(ord(char) < 32 and char not in "\\t\\n\\r" for char in message["text"])):
+                return False
             if event.event_type == "automod.message.hold":
                 level = event.data.get("level")
                 category = event.data.get("category")
-                if (type(level) is not int or not 0 <= level <= 100
-                        or not isinstance(category, str) or not category
-                        or len(category) > 128):
+                if ("status" in event.data or type(level) is not int or not 0 <= level <= 100
+                        or not isinstance(category, str) or not category or len(category) > 128
+                        or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in category)
+                        or not _is_rfc3339_timestamp(event.data.get("held_at"))):
+                    return False
+            else:
+                status = event.data.get("status")
+                if (any(key in event.data for key in ("held_at", "level", "category"))
+                        or status not in {"approved", "denied"}):
                     return False
             if "status" in config and event.data.get("status") != config["status"]:
                 return False
