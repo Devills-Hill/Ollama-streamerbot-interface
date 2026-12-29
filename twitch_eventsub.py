@@ -7458,17 +7458,30 @@ class TwitchEventSubWebSocketClient:
                     # already started closing this socket, it observes that
                     # in-flight attempt and does not issue a duplicate close.
                     self._retire_socket(old)
-                    with self._status_lock:
-                        self._last_handoff_error = ""
                     if not self._set_state(
                             "connected", expected_session_id=new_id,
                             expected_session_generation=expected_generation):
                         raise TwitchEventSubTransientError(
                             "EventSub handoff ownership changed before connected publication."
                         )
+                    with self._status_lock:
+                        if (self._session_id != new_id
+                                or self._session_generation != expected_generation
+                                or self._stop.is_set()):
+                            raise TwitchEventSubTransientError(
+                                "EventSub handoff ownership changed after reconciliation."
+                            )
+                        self._last_handoff_error = ""
                     session_started_at = self._clock()
+                    if not self._session_matches(new_id, expected_generation):
+                        raise TwitchEventSubTransientError(
+                            "EventSub handoff ownership changed before serving."
+                        )
                     next_url = EVENTSUB_URL
-                    self._serve(candidate)
+                    self._serve(
+                        candidate, expected_session_id=new_id,
+                        expected_session_generation=expected_generation,
+                    )
                 # A peer-initiated clean close can return normally rather than
                 # raising a transport exception. Treat a genuinely stable
                 # session the same as a stable session that later errors.
