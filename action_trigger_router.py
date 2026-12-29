@@ -4408,6 +4408,7 @@ class NativeActionTriggerRouter:
                             "raid": "isRaid",
                             "unraid": "isUnraid",
                             "announcement": "isAnnouncement",
+                            "shared_chat_announcement": "isAnnouncement",
                             "charity_donation": "isCharityDonation",
                             "watch_streak": "isWatchStreak",
                             "modiversary": "isModiversary",
