@@ -307,6 +307,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._connection_generation = 0
         self._background_shutdown = threading.Event()
         self._lock = threading.RLock()
+        # Provider diagnostics can execute adapter-owned code. Only one caller may refresh
+        # them at a time; concurrent dashboard requests receive the last bounded snapshot.
+        self._provider_observability_lock = threading.Lock()
+        self._provider_observability_cache: dict[str, Any] | None = None
+        self._provider_observability_cached_at = 0.0
         # Serialize queue admission, dequeue and lifecycle drains. Condition
         # waits release this lock so consumers can free primary-queue capacity
         # without allowing producers to overtake an existing overflow backlog.
@@ -595,6 +600,61 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "event_queue_pressure": pressure,
             }
 
+    def _provider_observability_snapshot(self) -> dict[str, Any]:
+        """Return cached provider diagnostics without letting request bursts pile up.
+
+        Adapter diagnostics/capability discovery are provider-owned calls and may
+        block on transport or storage locks. A nonblocking single-flight refresh
+        lets one caller perform the refresh while every concurrent caller serves
+        the last known bounded result instead of consuming another Waitress worker.
+        """
+        fallback = {
+            "provider_registry": [],
+            "provider_capabilities": [],
+            "native_twitch_eventsub": {
+                "available": False,
+                "reason": "diagnostics_refresh_pending",
+                "state": self.native_twitch_state,
+                "detail": self.native_twitch_detail,
+            },
+        }
+        if not self._provider_observability_lock.acquire(blocking=False):
+            return self._provider_observability_cache or fallback
+        try:
+            now = time.monotonic()
+            cached = self._provider_observability_cache
+            if cached is not None and now - self._provider_observability_cached_at < 1.0:
+                return cached
+            refreshed: dict[str, Any] = {
+                "provider_registry": list(self.provider_registry.health_snapshot()),
+                "provider_capabilities": list(self.provider_registry.capability_snapshot()),
+            }
+            with self._lock:
+                native_adapter = self.native_twitch_adapter
+            if native_adapter is not None:
+                health_reader = getattr(native_adapter, "runtime_health", None)
+                diagnostic_reader = getattr(native_adapter, "diagnostics", None)
+                try:
+                    if callable(health_reader):
+                        refreshed["native_twitch"] = health_reader()
+                    elif callable(diagnostic_reader):
+                        refreshed["native_twitch"] = {"transport": diagnostic_reader()}
+                    else:
+                        refreshed["native_twitch"] = {
+                            "transport": {"transport": "eventsub", "state": "unavailable"},
+                        }
+                except BaseException as exc:
+                    refreshed["native_twitch"] = {
+                        "transport": {"transport": "eventsub", "state": "unavailable"},
+                        "diagnostics_error": type(exc).__name__[:80],
+                    }
+            refreshed["native_twitch_eventsub"] = self.native_twitch_eventsub_diagnostics()
+            self._provider_observability_cache = refreshed
+            self._provider_observability_cached_at = time.monotonic()
+            return refreshed
+        finally:
+            self._provider_observability_lock.release()
+
     def snapshot(self) -> dict[str, Any]:
         event_queue_diagnostics = self._event_queue_diagnostics_snapshot()
         # Adapter capability discovery may execute provider-owned code and can
@@ -665,35 +725,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "generation": 0,
                 "last_error": type(exc).__name__[:80],
             }
-        snapshot["provider_registry"] = list(self.provider_registry.health_snapshot())
-        snapshot["provider_capabilities"] = list(self.provider_registry.capability_snapshot())
-        with self._lock:
-            native_adapter = self.native_twitch_adapter
-        if native_adapter is not None:
-            # Prefer the provider's combined health contract so the dashboard
-            # sees transport, notification admission and redemption worker
-            # health together. Keep the older transport-only fallback for
-            # adapters supplied by integrations during rolling upgrades.
-            health_reader = getattr(native_adapter, "runtime_health", None)
-            diagnostic_reader = getattr(native_adapter, "diagnostics", None)
-            try:
-                if callable(health_reader):
-                    snapshot["native_twitch"] = health_reader()
-                elif callable(diagnostic_reader):
-                    snapshot["native_twitch"] = {"transport": diagnostic_reader()}
-                else:
-                    snapshot["native_twitch"] = {
-                        "transport": {"transport": "eventsub", "state": "unavailable"},
-                    }
-            except BaseException as exc:
-                snapshot["native_twitch"] = {
-                    "transport": {"transport": "eventsub", "state": "unavailable"},
-                    "diagnostics_error": type(exc).__name__[:80],
-                }
-        # Keep the EventSub panel on the same live snapshot/event stream as
-        # the dashboard. The browser expects this dedicated key; publishing
-        # only `native_twitch` left the panel permanently in "Not available".
-        snapshot["native_twitch_eventsub"] = self.native_twitch_eventsub_diagnostics()
+        snapshot.update(self._provider_observability_snapshot())
         dispatch_service = getattr(self, "command_redeem_dispatch", None)
         if dispatch_service is not None:
             try:
