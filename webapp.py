@@ -4167,6 +4167,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(409, {"error": "Native Twitch EventSub session is not active.", **result})
                 elif result.get("reason") in {
                     "recovery_unavailable", "diagnostics_unavailable", "recovery_failed",
+                    "invalid_retry_state",
                 }:
                     self.send_json(503, {"error": "Provider-history recovery is unavailable.", **result})
                 elif result.get("reason") in {"no_recoverable_overflow", "recovery_window_unavailable"}:
