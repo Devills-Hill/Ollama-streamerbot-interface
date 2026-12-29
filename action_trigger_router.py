@@ -4053,10 +4053,18 @@ class NativeActionTriggerRouter:
                         _is_twitch_user_id(broadcaster_id)
                         and isinstance(event.channel_id, str)
                         and event.channel_id == broadcaster_id
+                        and event.account_id == broadcaster_id
                     )
                     requester_valid = (
                         _is_twitch_user_id(requester_id)
+                        and event.actor_id == requester_id
                     )
+                    # EventSub's actor is the optional ad-break requester.
+                    # Reject identity drift rather than exposing mismatched data.
+                    if (not broadcaster_valid
+                            or (requester_id is None and event.actor_id is not None)
+                            or (requester_id is not None and not requester_valid)):
+                        return False
                     ad_break_identity = {
                         "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
                         "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
