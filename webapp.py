@@ -3306,7 +3306,7 @@ class Handler(BaseHTTPRequestHandler):
             snapshot = runtime.snapshot() if runtime else {"running": False, "connected": False}
             discovery = runtime.capability_snapshot() if runtime else {"status": "disconnected", "capabilities": {}}
             manifest = build_capability_manifest(
-                safe_settings(), llama_check(), tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT),
+                safe_settings(), llama_check(), {"connected": false, "status": "inactive", "integration": "streamerbot"},
                 snapshot, discovery, emergency_stop_active(DATA_DIR),
             )
             self.send_json(200, manifest)
@@ -3347,7 +3347,7 @@ class Handler(BaseHTTPRequestHandler):
                 obs_setup = {"configured": False, "connected": False, "configuration_valid": False, "error_type": type(error).__name__[:80]}
             overview = build_setup_overview(
                 DATA_DIR, setup_settings, llama_check(),
-                tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT), snapshot, capabilities,
+                {"connected": false, "status": "inactive", "integration": "streamerbot"}, snapshot, capabilities,
                 hardware=hardware_dashboard_snapshot(), obs=obs_setup,
                 emergency_stop=emergency_stop_active(DATA_DIR),
             )
@@ -3414,7 +3414,7 @@ class Handler(BaseHTTPRequestHandler):
             result = build_diagnostics(
                 runtime=snapshot,
                 llama=llama_check(),
-                streamerbot=tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT),
+                streamerbot={"connected": false, "status": "inactive", "integration": "streamerbot"},
                 capabilities=capabilities,
                 data_dir=DATA_DIR,
                 model_dir=MODEL_DIR,
@@ -3477,7 +3477,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": "Backup failed validation or could not be inspected."})
         elif self.path in {"/api/health", "/api/v1/health"}:
             llama = llama_check()
-            streamerbot = tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT)
+            streamerbot = {"connected": false, "status": "inactive", "integration": "streamerbot"}
             self.send_json(200, {
                 "application": "LocalCast AI",
                 "status": "ok",
@@ -4799,7 +4799,7 @@ class Handler(BaseHTTPRequestHandler):
                 # Sample external/live readiness before locking persisted stores;
                 # never hold application-data locks across network or model probes.
                 inference_status = llama_check()
-                streamerbot_status = tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT)
+                streamerbot_status = {"connected": false, "status": "inactive", "integration": "streamerbot"}
                 # Read persisted readiness and commit the setup-state transition
                 # under the same application snapshot lock. A settings, hardware,
                 # profile or safety change cannot slip between preflight and commit.
