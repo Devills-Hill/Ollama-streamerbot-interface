@@ -245,6 +245,20 @@ def _matches_twitch_identity_filter(config: Mapping[str, Any], event: Normalized
     """Validate Twitch identity filters and compare login/display names case-insensitively."""
     if event.provider != "twitch":
         return False
+    if (
+        event.event_type in {"channel.chat.message", "chat.message"}
+        and any(key in config for key in (id_key, login_key, name_key) if key is not None)
+    ):
+        # A chat identity filter must bind the payload's chatter to the
+        # normalized envelope actor. Matching only user_id/user_login from
+        # payload data would allow inconsistent normalized events to pass.
+        payload_actor_id = event.data.get("user_id")
+        if (
+            not _is_twitch_user_id(payload_actor_id)
+            or not _is_twitch_user_id(event.actor_id)
+            or event.actor_id != payload_actor_id
+        ):
+            return False
     if id_key in config and (
             not _is_twitch_user_id(config[id_key])
             or event.data.get(id_key) != config[id_key]):
