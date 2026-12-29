@@ -5544,6 +5544,23 @@ class TwitchEventSubWebSocketClient:
                         }
                 return
 
+        # Clock and wall-time providers are injectable host code. Sample
+        # them before taking the lifecycle lock so failures/re-entrancy cannot
+        # strand session state or suppress a valid reconciliation result.
+        retry_now = None
+        try:
+            candidate_now = self._clock()
+            if (not isinstance(candidate_now, bool)
+                    and isinstance(candidate_now, (int, float))
+                    and math.isfinite(candidate_now)):
+                retry_now = float(candidate_now)
+        except Exception:
+            pass
+        try:
+            resolved_at = round(time.time(), 3)
+        except Exception:
+            resolved_at = None
+        persist_history = False
         with self._status_lock:
             if (self._stop.is_set()
                     or (expected_session_generation is not None
@@ -5566,7 +5583,6 @@ class TwitchEventSubWebSocketClient:
                     "status": family_status, "reason": reasons[0] if reasons else "",
                     "events": dict(value),
                 }
-                now = self._clock()
                 for event_type, event_state in value.items():
                     key = (name, event_type)
                     if event_state.get("status") == "enabled":
@@ -5576,25 +5592,28 @@ class TwitchEventSubWebSocketClient:
                         for revocation in self._subscription_revocations:
                             if (type(revocation) is dict
                                     and revocation.get("family") == name
-                                    and revocation.get("type") == event_type):
+                                    and revocation.get("type") == event_type
+                                    and not revocation.get("resolved")):
                                 revocation["resolved"] = True
-                                revocation["resolved_at"] = round(time.time(), 3)
-                                self._persist_connection_history()
+                                revocation["resolved_at"] = resolved_at
+                                persist_history = True
                         existing_retry = self._optional_retry_state.get(key, {})
                         # The retry scheduler owns running claims until it has
                         # published the matching attempt's recovery record.
                         if not (type(existing_retry) is dict
                                 and existing_retry.get("_claim_token") is not None):
                             self._optional_retry_state.pop(key, None)
-                    elif event_state.get("status") == "unavailable":
+                    elif event_state.get("status") == "unavailable" and retry_now is not None:
                         self._optional_retry_state.setdefault(key, {
-                            "attempts": 0, "next_retry_at": now + 30.0,
+                            "attempts": 0, "next_retry_at": retry_now + 30.0,
                             "status": "scheduled",
                         })
             else:
                 self.optional_subscription_status[name] = {
                     "status": "unavailable", "reason": "invalid_reconciliation_result",
                 }
+        if persist_history:
+            self._persist_connection_history()
 
     def _session_is_ready(self, session_id, expected_generation=None):
         """Confirm this exact session generation owns a reconciled runtime."""
