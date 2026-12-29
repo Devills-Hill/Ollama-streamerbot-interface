@@ -177,10 +177,11 @@ class TwitchChatSender:
             os.replace(temporary, path)
             temporary = None
             self._delivery_metrics = merged
-        except Exception:
+        except BaseException:
             # Telemetry persistence is strictly best-effort. Filesystem,
             # locking, serializers and platform adapters may fail; none may
-            # replace an already determined delivery result.
+            # replace an already determined delivery result, including when
+            # a host adapter raises a process-level exception.
             pass
         finally:
             if temporary is not None:
@@ -220,7 +221,13 @@ class TwitchChatSender:
                         self._delivery_metrics["attempts"] += 1
                         if result.status in self._delivery_metrics:
                             self._delivery_metrics[result.status] += 1
-                        self._persist_delivery_metrics(result.status)
+                        try:
+                            self._persist_delivery_metrics(result.status)
+                        except BaseException:
+                            # The provider result is authoritative. A metrics
+                            # adapter replaced in tests/hosts must not turn a
+                            # confirmed public send into an apparent failure.
+                            pass
             return result
 
     def _send_chat_serialized(self, message: OutboundMessage) -> DeliveryResult:
