@@ -10,6 +10,7 @@ from twitch_helix import (
     TwitchHelixTransientError, TwitchHelixRequestError, TwitchHelixAuthorizationError,
     TwitchHelixMutationUnknownError, USERS_URL,
 )
+from twitch_app_token import TwitchTokenTransientError
 
 
 class FakeTokenProvider:
@@ -814,6 +815,17 @@ class TwitchHelixTests(unittest.TestCase):
     def test_empty_data_is_not_found(self):
         self.session.response = FakeResponse(payload={"data": []})
         self.assertIsNone(self.client.resolve_viewer("missing"))
+
+    def test_transient_application_token_failure_is_exposed_as_retryable_helix_error(self):
+        class TemporarilyUnavailableTokens(FakeTokenProvider):
+            def get_access_token(self):
+                raise TwitchTokenTransientError("sanitized token outage")
+        client = TwitchHelixClient(
+            "client-id", TemporarilyUnavailableTokens(), session=self.session
+        )
+        with self.assertRaises(TwitchHelixTransientError):
+            client.get_users(logins=["someuser"])
+        self.assertEqual(self.session.calls, [])
 
     def test_validates_lookup_count_and_empty_input(self):
         with self.assertRaises(ValueError):
