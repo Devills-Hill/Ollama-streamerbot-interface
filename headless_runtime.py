@@ -299,8 +299,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._runtime_start_settings: dict[str, Any] | None = None
         self._runtime_connection_url_source = ""
         self.reply_worker: threading.Thread | None = None
-        self.connection: StreamerBotConnection | None = None
-        self.provider_adapter: StreamerBotProviderAdapter | None = None
         self.native_twitch_adapter: NativeTwitchProviderAdapter | None = None
         self.native_twitch_state = "stopped"
         self.native_twitch_detail = "Native Twitch runtime is stopped."
@@ -923,8 +921,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise RuntimeError("Previous OBS transport state is unavailable; retry Stop before starting again.") from exc
         if obs_snapshot.get("configured"):
             raise RuntimeError("Previous OBS transport has not shut down; retry Stop before starting again.")
-        if (self.native_twitch_adapter is not None or self.provider_adapter is not None
-                or self.connection is not None):
+        if self.native_twitch_adapter is not None:
             raise RuntimeError(
                 "A previous provider transport has not shut down; retry Stop before starting again."
             )
@@ -966,8 +963,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._stream_state_revision += 1
             self.capabilities = {}
             self.capability_status = "connecting"
-        self.connection = None
-        self.provider_adapter = None
         native_adapter = None
         identity = None
         registered = False
@@ -1476,43 +1471,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         else:
             self.native_twitch_state = "stopped"
 
-        adapter = self.provider_adapter
-        connection = self.connection
-        if adapter is not None and not shutdown_pending:
-            try:
-                registered_identity = self.provider_registry.identity_for_adapter(adapter)
-                removed = False
-                if registered_identity is None:
-                    shutdown_pending = True
-                    self._log("Streamer.bot provider registration could not be resolved for shutdown retry.")
-                else:
-                    removed = self.provider_registry.unregister(registered_identity)
-            except BaseException as exc:
-                shutdown_pending = True
-                self._log(
-                    "Streamer.bot provider shutdown failed; registration retained for retry "
-                    f"({type(exc).__name__})."
-                )
-            else:
-                if removed or (registered_identity is not None and self.provider_registry.get(registered_identity) is None):
-                    self.provider_adapter = None
-                    self.connection = None
-                else:
-                    shutdown_pending = True
-                    self._log("Streamer.bot provider remains registered; shutdown will need to be retried.")
-        elif adapter is not None:
-            self._log("Streamer.bot disconnect deferred until runtime workers have exited.")
-        elif connection is not None and not shutdown_pending:
-            try:
-                connection.stop()
-            except BaseException as exc:
-                shutdown_pending = True
-                self._log(f"Streamer.bot transport shutdown failed; retry is required ({type(exc).__name__}).")
-            else:
-                self.connection = None
-        elif connection is not None:
-            self._log("Streamer.bot transport shutdown deferred until runtime workers have exited.")
-
         worker = self.worker
         if worker and worker is not threading.current_thread():
             try:
@@ -1542,8 +1500,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             shutdown_pending = True
         shutdown_pending = shutdown_pending or any((
             self.native_twitch_adapter is not None,
-            self.provider_adapter is not None,
-            self.connection is not None,
         ))
         self._status("Stopping" if shutdown_pending else "Stopped")
 
@@ -3424,7 +3380,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         allow_offline: bool = False, offline_test: bool = False,
         output_kind: str = "chat", event_source: str = "", event_type: str = "",
     ) -> bool:
-        connection = self.connection
+        connection = self.native_twitch_adapter
         if not answer:
             return False
         chunks = self._chat_chunks(answer)
@@ -3461,7 +3417,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return False
             with self._lock:
                 if (generation != self.session_generation or not self.connected.is_set()
-                        or connection is not self.connection
+                        or connection is not self.native_twitch_adapter
                         or (expected_activity is not None and self.last_chat_activity != expected_activity)):
                     return False
                 current_event_context = list(self.stream_event_context[-12:])
@@ -3703,7 +3659,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if (generation != current_generation or not activity_unchanged
                         or not self.connected.is_set()
                         or (not self.stream_live.is_set() and not allow_offline)
-                        or connection is not self.connection):
+                        or connection is not self.native_twitch_adapter):
                     self._record_output_diagnostic(output_kind, platform, "retryable_failure", "provider_disconnected")
                     self._record_usage(record_suppressed_output, len(chunks) - index)
                     return False
