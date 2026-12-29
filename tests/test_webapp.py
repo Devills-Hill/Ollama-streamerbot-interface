@@ -6405,7 +6405,7 @@ class TwitchEventSubRetryDashboardTests(unittest.TestCase):
     def test_provider_health_panel_renders_validated_twitch_chat_cooldown(self):
         root = Path(webapp.__file__).parent
         script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
-        self.assertIn("item.chat_delivery_cooldown", script)
+        self.assertIn("adapterDiagnostics.chat_delivery_cooldown", script)
         self.assertIn('cooldown.active&&cooldown.remaining_seconds>0?"rate limited · retry in "', script)
         self.assertIn('cooldown.remaining_seconds.toFixed(1)+"s":"ready"', script)
         self.assertIn("Number.isFinite(cooldown.remaining_seconds)", script)
