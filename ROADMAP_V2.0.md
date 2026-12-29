@@ -1,4 +1,9 @@
 ### Surface persisted EventSub connection reliability in provider health
+- Provider adapter now projects the EventSub connection transition history, lifetime transition count, and history-storage state into its bounded diagnostics response. Provider registry forwards only a validated closed-schema subset, rejecting malformed state/category/timestamp records.
+- Dashboard provider health shows transition totals, recent recoveries, history-storage status, and the latest connection-state change alongside existing recovery and delivery metrics.
+- Added adapter, registry, and dashboard regression coverage. Tests added but not executed in this remote editing session.
+
+### Surface persisted EventSub connection reliability in provider health
 - Provider registry now forwards a bounded, closed-schema subset of EventSub connection transitions, lifetime transition count, and history-storage health. It rejects malformed state/category/timestamp records rather than forwarding arbitrary provider diagnostics.
 - The provider health dashboard now shows transition totals, recent recoveries, history-storage status, and the latest connection-state change alongside existing recovery and delivery metrics.
 - Added provider-registry validation and dashboard source-contract regression coverage. Tests added but not executed in this remote editing session.
