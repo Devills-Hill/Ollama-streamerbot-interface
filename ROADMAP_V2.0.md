@@ -1,3 +1,7 @@
+### P1 Native Action skipped traversal work bounds
+- Skipped-branch traversal now avoids copying the remaining top-level step slice and enforces a visit budget as well as a record budget. This bounds comment-only nested branches that otherwise produce no telemetry records.
+- Added a deeply nested comment-only regression. Tests have not yet been executed.
+
 ### P1 Native Action skipped-branch memory bounds
 - Skipped-branch telemetry now uses iterator frames rather than copying all abandoned descendants into temporary lists. The existing record budget is applied during traversal, including both sequence cancellation and condition/switch branch handling.
 - Added a 50,000-item flat-branch regression capped at the configured execution budget. Tests have not yet been executed.
