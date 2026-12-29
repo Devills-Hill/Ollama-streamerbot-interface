@@ -5325,7 +5325,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
 
     def _model_id(self, settings: dict[str, Any]) -> str:
-        response = requests.get(self.llama_url + "/models", timeout=5)
+        # Keep model discovery under the same endpoint allowlist as completion.
+        # The settings validator permits a trailing slash, so normalize it before
+        # appending the API route rather than issuing a //models request.
+        base_url = validate_local_llama_url(
+            self.llama_url, allowed_hosts={"llama"},
+        ).rstrip("/")
+        response = requests.get(base_url + "/models", timeout=5)
         response.raise_for_status()
         payload = response.json()
         entries = payload.get("data", []) if isinstance(payload, dict) else []
