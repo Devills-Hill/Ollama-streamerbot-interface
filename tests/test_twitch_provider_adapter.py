@@ -4222,7 +4222,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             data={"message": "hello", "message_id": "message-recursive",
                   "user_id": "viewer-1", "message_fragments": [fragment]},
         )
-        with self.assertRaisesRegex(ValueError, "fragments are invalid"):
+        with self.assertRaisesRegex(ValueError, "supported nesting depth"):
             normalized_twitch_event_to_runtime(event)
 
     def test_normalized_chat_event_requires_safe_message_identity(self):
