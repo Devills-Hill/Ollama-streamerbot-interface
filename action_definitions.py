@@ -61,9 +61,10 @@ def _validate_json_object(value: Any, label: str, *, max_bytes: int = 16_384) ->
         raise ValueError(f"{label} must be an object.")
     try:
         encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-    except (TypeError, ValueError, RecursionError) as exc:
+        encoded_size = len(encoded.encode("utf-8"))
+    except (TypeError, ValueError, UnicodeError, RecursionError) as exc:
         raise ValueError(f"{label} must contain JSON-compatible values.") from exc
-    if len(encoded.encode("utf-8")) > max_bytes:
+    if encoded_size > max_bytes:
         raise ValueError(f"{label} exceeds the supported size.")
     return json.loads(encoded)
 
