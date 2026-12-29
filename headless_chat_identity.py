@@ -9,7 +9,7 @@ def normalize_bot_login(value: Any) -> str:
 
 
 def normalize_chat_identity(chatter: dict[str, Any], data: dict[str, Any]) -> tuple[str, str]:
-    """Return normalized account login and a display label from Streamer.bot fields."""
+    """Return normalized account login and display label from the native Twitch event envelope."""
     login = str(
         chatter.get("userLogin") or chatter.get("login") or data.get("username")
         or chatter.get("userName") or ""
@@ -22,7 +22,7 @@ def normalize_chat_identity(chatter: dict[str, Any], data: dict[str, Any]) -> tu
 
 
 def reply_target_login(reply: Any) -> str:
-    """Return a normalized login from common Streamer.bot reply metadata."""
+    """Return a normalized login from native Twitch reply metadata."""
     if not isinstance(reply, dict):
         return ""
     return str(
