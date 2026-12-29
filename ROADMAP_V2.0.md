@@ -1,3 +1,11 @@
+### P1 Native Action membership conditions — December 29, 2026
+
+- Fixed a valid-condition execution path that read the condition outcome before initialization. This raised `UnboundLocalError` before recording the first step, so membership-group conditions (including verified Twitch actor membership) failed with only the generic action error.
+- Valid condition evaluation now begins from a deterministic successful outcome; invalid configuration and lookup/comparison failures still override it and fail closed.
+- Unexpected engine exceptions now emit only their exception class to the native execution logger. Exception text and action/provider payloads are deliberately excluded.
+- Regression coverage includes verified viewer identity flowing through dispatch into a membership resolver, and a separate assertion that unexpected exception diagnostics do not leak exception text.
+- Focused test execution is pending.
+
 ### P1 Native Action announcement template interpolation — December 29, 2026
 
 - Fixed Twitch chat announcement interpolation to pass the execution argument and variable scopes required by the shared template resolver.
