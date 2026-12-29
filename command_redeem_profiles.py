@@ -429,7 +429,14 @@ class ProfileStore:
     @contextmanager
     def _guard(self):
         """Serialize profile read/modify/write transactions across processes."""
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        parent = self.path.parent.lstat()
+        if not stat.S_ISDIR(parent.st_mode) or stat.S_ISLNK(parent.st_mode):
+            raise OSError("Unsafe command/redeem profile directory.")
+        if os.name == "posix":
+            if parent.st_uid != os.geteuid():
+                raise OSError("Command/redeem profile directory owner is unsafe.")
+            os.chmod(self.path.parent, 0o700)
         with self._lock:
             fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
             try:
