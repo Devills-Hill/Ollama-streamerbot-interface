@@ -5242,6 +5242,37 @@ class TwitchEventSubShutdownTimeoutTests(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertEqual(client.state, "stopped")
 
+    def test_stop_waits_for_optional_recovery_worker(self):
+        entered = threading.Event()
+        release = threading.Event()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+        )
+        with client._status_lock:
+            client._session_id = "session-1"
+            client._session_generation = 1
+
+        def slow_recovery(**_kwargs):
+            entered.set()
+            release.wait(timeout=2)
+
+        client._retry_unavailable_optional_subscriptions = slow_recovery
+        self.assertTrue(client._schedule_optional_subscription_recovery(
+            session_id="session-1", session_generation=1,
+        ))
+        self.assertTrue(entered.wait(timeout=1))
+        self.assertFalse(client.stop(timeout=0.01))
+        self.assertEqual(client.state, "stopping")
+        release.set()
+        worker = client._optional_recovery_thread
+        if worker is not None:
+            worker.join(timeout=1)
+        self.assertTrue(client.stop(timeout=0.2))
+        self.assertEqual(client.state, "stopped")
+
 class TwitchEventSubSharedCloseDeadlineTests(unittest.TestCase):
     def test_stop_joins_preexisting_close_workers_with_one_shared_deadline(self):
         entered = [threading.Event(), threading.Event()]
