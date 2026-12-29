@@ -413,6 +413,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "user": {
                     "userId": "viewer-1", "userLogin": "viewer",
                     "userName": "Viewer", "roles": ["vip", "subscriber"],
+                    "access_token": "must-not-propagate-either",
                     "badges": [{"set_id": "vip", "id": "1"}],
                     "color": "#123456", "first_message": True,
                 },
@@ -442,6 +443,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.data["message_data"]["message_type"], "text")
         self.assertTrue(normalized.data["shared_chat"])
         self.assertEqual(normalized.data["user"]["userLogin"], "viewer")
+        self.assertNotIn("access_token", normalized.data["user"])
         self.assertNotIn("meta", normalized.data)
         self.assertEqual(normalized.data["reply_data"]["parent_message_id"], "parent-1")
         self.assertEqual(normalized.data["badges"], [{"set_id": "vip", "id": "1"}])
