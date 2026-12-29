@@ -1620,6 +1620,11 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     if (not isinstance(text, str) or not text.strip() or len(text) > 500
             or not isinstance(user_id, str) or not user_id):
         raise ValueError("Normalized Twitch chat event is incomplete or exceeds Twitch message limits.")
+    message_id = data.get("message_id")
+    if (not isinstance(message_id, str) or not message_id or len(message_id) > 256
+            or any(ord(char) < 33 or ord(char) == 127
+                   or 0xD800 <= ord(char) <= 0xDFFF for char in message_id)):
+        raise ValueError("Normalized Twitch chat message identity is missing or invalid.")
     if event.actor_id is not None and event.actor_id != user_id:
         raise ValueError("Normalized Twitch chat event actor does not match the chatter identity.")
     if login is not None and not isinstance(login, str):
@@ -1755,7 +1760,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         "delivery_id": event.delivery_id,
         "data": {
             "message": {
-                "text": text, "message_id": data.get("message_id"),
+                "text": text, "message_id": message_id,
                 "fragments": copy.deepcopy(fragments),
                 **({"bits": bits} if bits is not None else {}),
                 "message_type": "chat",
