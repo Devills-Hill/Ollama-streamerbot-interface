@@ -3351,7 +3351,7 @@ class ActionExecutionEngine:
                         try:
                             if outcome_status == ActionExecutionStatus.FAILED:
                                 raise ValueError("Condition comparison value is missing.")
-                            raw_value_operator = operator in {"truthy", "falsy", "is_empty", "null_or_empty", "is_not_empty"}
+                            raw_value_operator = operator in {"truthy", "falsy", "is_empty", "null_or_empty", "is_not_empty", "exists", "not_exists"}
                             if raw_value_operator:
                                 # These operators inspect native values, not their textual representation.
                                 pass
