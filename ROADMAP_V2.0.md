@@ -7237,3 +7237,7 @@
 ### OAuth refresh lock descriptors are close-on-exec
 - The shared token-store lock helper already opened its lock descriptor with `O_CLOEXEC`, but the client's refresh/revoke guard maintained a duplicate lock-opening path without that flag. If the process spawned a child while holding the refresh lock, the child could inherit the descriptor and keep the inter-process lock alive after the parent released it, causing other workers to report a false busy condition until the child exited.
 - Added `O_CLOEXEC` to the refresh/revoke lock open flags and a focused regression test that captures the flags used by `_refresh_guard()`. Test added, not executed.
+
+### Chat telemetry failures cannot override Twitch delivery outcomes
+- Native chat delivery already treated metrics as best-effort for ordinary filesystem `OSError`s, but `_persist_delivery_metrics()` allowed other ordinary exceptions from serialization wrappers or platform/filesystem adapters to escape. Because this runs after the Twitch POST and acknowledgement, such an exception could hide a confirmed `sent` result and make upstream execution treat the delivery as failed, risking a duplicate retry.
+- Metrics persistence now contains all ordinary `Exception` failures while preserving in-memory counters and the already-determined `DeliveryResult`. Process-control exceptions remain uncaught. Added a regression test that injects a `RuntimeError` after a confirmed send and verifies the result remains `sent` with one HTTP attempt. Test added, not executed.
