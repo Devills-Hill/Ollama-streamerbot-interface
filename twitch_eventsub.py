@@ -2563,8 +2563,8 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
             raise ValueError("An EventSub desired subscription is invalid.")
         kind, version = spec.get("type"), spec.get("version")
         condition, transport = spec.get("condition"), spec.get("transport")
-        if (not isinstance(kind, str) or not kind or len(kind) > 128
-                or not isinstance(version, str) or not version or len(version) > 32
+        if (not _safe_eventsub_text(kind, maximum=128)
+                or not _safe_eventsub_text(version, maximum=32)
                 or not isinstance(condition, dict) or not isinstance(transport, dict)
                 or transport.get("method") != "websocket"):
             raise ValueError("An EventSub desired subscription is invalid.")
@@ -2603,7 +2603,12 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
             raise ValueError("An EventSub inventory record is invalid.")
         seen_ids.add(sub_id)
         record_session = transport.get("session_id")
-        if record_session is not None and not isinstance(record_session, str):
+        if (not _safe_eventsub_text(sub_id, maximum=256)
+                or not _safe_eventsub_text(kind, maximum=128)
+                or not _safe_eventsub_text(version, maximum=32)
+                or not _safe_eventsub_text(status, maximum=64)):
+            raise ValueError("An EventSub inventory record contains invalid metadata.")
+        if record_session is not None and not _safe_eventsub_text(record_session, maximum=256):
             raise ValueError("An EventSub inventory session is invalid.")
         validate_condition(condition, "inventory")
         try:
