@@ -2115,8 +2115,17 @@ class NativeActionTriggerRouter:
             broadcaster_id = event.data.get("broadcaster_user_id")
             session_id = event.data.get("session_id")
             settings_event = event.event_type == "channel.guest_star_settings.update"
+            expected_actor_id = (
+                event.data.get("guest_user_id")
+                if event.event_type == "channel.guest_star_guest.update"
+                else event.data.get("host_user_id")
+                if event.event_type == "channel.guest_star_session.end"
+                else None
+            )
             if (not _is_twitch_user_id(broadcaster_id)
                     or event.channel_id != broadcaster_id
+                    or event.account_id != broadcaster_id
+                    or event.actor_id != expected_actor_id
                     or (not settings_event and (
                         not isinstance(session_id, str) or not session_id or len(session_id) > 256))):
                 return False
