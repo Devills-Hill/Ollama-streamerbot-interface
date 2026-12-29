@@ -1,3 +1,7 @@
+### P1 Native Action random chooser exception handling
+- Random-group chooser failures now catch ordinary exceptions only. Process-control exceptions such as KeyboardInterrupt and SystemExit are no longer swallowed and converted into action failures.
+- Added a KeyboardInterrupt propagation regression. Tests have not yet been executed.
+
 ### P1 Native Action loop-control frame safety
 - Loop Break/Continue now require the active frame to be a mutable dictionary before updating its signal. Malformed caller-supplied frame entries fail closed instead of raising an uncaught TypeError.
 - Added malformed-frame loop-control regression coverage. Tests have not yet been executed.
