@@ -98,8 +98,6 @@ class Settings:
     event_dedup_window_seconds: int = 10
     max_pending_replies: int = 25
     action_allowlist_json: str = "[]"
-    streamerbot_global_allowlist_json: str = "[]"
-    streamerbot_global_context_enabled: bool = False
     action_argument_defaults_json: str = "{}"
     action_argument_schemas_json: str = "{}"
     action_execution_enabled: bool = False
