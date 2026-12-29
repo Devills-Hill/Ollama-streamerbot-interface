@@ -3389,8 +3389,9 @@ class ActionExecutionEngine:
                                 matched = actual is True
                             elif operator == "not_exists":
                                 matched = actual is False
-                            elif operator == "equals":
-                                matched = type(actual) is type(expected) and actual == expected
+                            elif operator in {"equals", "not_equals"}:
+                                equal = type(actual) is type(expected) and actual == expected
+                                matched = equal if operator == "equals" else not equal
                             elif operator == "regex_match":
                                 if not isinstance(actual, str) or not isinstance(expected, str):
                                     raise TypeError("Regex Match requires text input and a text pattern.")
