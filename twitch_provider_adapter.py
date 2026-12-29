@@ -4256,7 +4256,8 @@ class NativeTwitchProviderAdapter:
                 )
             except (TypeError, ValueError, OverflowError):
                 valid_redeemed_at = False
-            if (not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
+            if (item.get("broadcaster_id") != self.broadcaster_user_id
+                    or not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
                     or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)
                     or redemption_id in seen or not isinstance(reward, dict)
                     or reward.get("id") != reward_id
