@@ -88,8 +88,23 @@ class TwitchRedemptionStatusStore:
 
     @staticmethod
     def _valid_timestamp(value: Any) -> bool:
-        return (type(value) is str and value.isascii() and len(value) <= 64
-                and all(ord(ch) >= 32 and ord(ch) != 127 for ch in value))
+        """Accept empty legacy timestamps or strict timezone-aware RFC3339 values."""
+        if value == "":
+            return True
+        if (type(value) is not str or not value.isascii() or len(value) > 64
+                or re.fullmatch(
+                    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+                    r"(?:\\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+                    value,
+                ) is None):
+            return False
+        try:
+            parsed = datetime.fromisoformat(
+                value[:-1] + "+00:00" if value.endswith("Z") else value
+            )
+        except ValueError:
+            return False
+        return parsed.tzinfo is not None and parsed.utcoffset() is not None
 
     @contextmanager
     def _guard(self):
