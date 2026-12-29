@@ -47,3 +47,19 @@ def reply_target_login(reply: Any) -> str:
         reply.get("userLogin") or reply.get("parentUserLogin")
         or reply.get("parent_user_login") or ""
     ).strip().casefold()
+
+def message_fragments_mention_bot(fragments: Any, bot_login: str) -> bool:
+    """Match Twitch's typed mention fragments, even when rendered text omits @login."""
+    login = str(bot_login or "").strip().lstrip("@").casefold()
+    if not login or not isinstance(fragments, list):
+        return False
+    for fragment in fragments:
+        if not isinstance(fragment, dict) or fragment.get("type") != "mention":
+            continue
+        mentioned_login = fragment.get("user_login") or fragment.get("userLogin")
+        if isinstance(mentioned_login, str) and mentioned_login.strip().lstrip("@").casefold() == login:
+            return True
+        fragment_text = fragment.get("text")
+        if isinstance(fragment_text, str) and fragment_text.strip().casefold() == "@" + login:
+            return True
+    return False
