@@ -1,3 +1,7 @@
+### Enforce RFC3339 command-event timestamps
+- Tightened Streamer.bot `FirstMessageTimestamp` validation to the RFC3339 wire format before parsing. ISO-8601 extensions accepted by Python (space separators, week dates, offset seconds, and comma fractions) no longer pass as provider timestamps.
+- Retained calendar/time validation and timezone awareness; added focused rejection cases for the non-RFC3339 forms. Tests added but not executed in this remote GitHub editing session.
+
 ### Native Commands profile identity validation
 - Hardened command-event profile resolution so malformed stored command IDs and labels (oversized values, surrounding whitespace, control characters, or Unicode surrogates) cannot participate in matching. A malformed provider-ID match still fails closed without falling back to a command label.
 - Added focused regression coverage for malformed IDs and labels alongside a valid matching profile. Tests added; not executed in this remote GitHub editing session.
