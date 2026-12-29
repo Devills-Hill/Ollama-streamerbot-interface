@@ -60,6 +60,17 @@ class TwitchRedemptionStatusStore:
         """Require canonical ASCII decimal Twitch account/reward identifiers."""
         return type(value) is str and re.fullmatch(r"[0-9]{1,64}", value) is not None
 
+    @staticmethod
+    def _reward_identity(value: Any) -> bool:
+        """Accept Twitch custom reward UUIDs and legacy numeric identifiers."""
+        return type(value) is str and (
+            re.fullmatch(r"[0-9]{1,64}", value) is not None
+            or re.fullmatch(
+                r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}",
+                value,
+            ) is not None
+        )
+
     @classmethod
     def _compare_timestamps(cls, incoming: str, previous: str) -> int | None:
         """Compare timezone-aware ISO timestamps; return None when unordered."""
@@ -214,7 +225,7 @@ class TwitchRedemptionStatusStore:
                     or not self._redemption_identity(parts[1])
                     or type(record) is not dict
                     or set(record) != {"reward_id", "status", "updated_at"}
-                    or not self._numeric_identity(record.get("reward_id"))
+                    or not self._reward_identity(record.get("reward_id"))
                     or type(record.get("status")) is not str
                     or record["status"] not in _STATUSES
                     or not self._valid_timestamp(record.get("updated_at"))):
@@ -223,19 +234,19 @@ class TwitchRedemptionStatusStore:
                 or len(set(data["deliveries"])) != len(data["deliveries"])):
             raise ValueError("Redemption delivery history is invalid.")
         last_reward_id = data["reconcile_last_reward_id"]
-        if last_reward_id is not None and not self._numeric_identity(last_reward_id):
+        if last_reward_id is not None and not self._reward_identity(last_reward_id):
             raise ValueError("Last reconciliation reward identity is invalid.")
         overflow_last_reward_id = data["overflow_last_reward_id"]
-        if overflow_last_reward_id is not None and not self._numeric_identity(overflow_last_reward_id):
+        if overflow_last_reward_id is not None and not self._reward_identity(overflow_last_reward_id):
             raise ValueError("Last overflow recovery reward identity is invalid.")
         for reward_id, offset in data["reconcile_cursors"].items():
-            if (not self._numeric_identity(reward_id) or type(offset) is not int
+            if (not self._reward_identity(reward_id) or type(offset) is not int
                     or offset < 0 or offset > self.max_redemptions):
                 raise ValueError("Redemption reconciliation cursor is invalid.")
         checkpoint = data["reconcile_pending"]
         if checkpoint is not None:
             if (type(checkpoint) is not dict or set(checkpoint) != {"reward_id", "redemption_ids"}
-                    or not self._numeric_identity(checkpoint.get("reward_id"))
+                    or not self._reward_identity(checkpoint.get("reward_id"))
                     or type(checkpoint.get("redemption_ids")) is not list
                     or not 1 <= len(checkpoint["redemption_ids"]) <= 50
                     or any(not self._redemption_identity(item) for item in checkpoint["redemption_ids"])
@@ -249,7 +260,7 @@ class TwitchRedemptionStatusStore:
                     or pending["kind"] not in {"creation", "update"}
                     or not self._redemption_identity(pending.get("redemption_id"))
                     or not self._numeric_identity(pending.get("broadcaster_id"))
-                    or not self._numeric_identity(pending.get("reward_id"))
+                    or not self._reward_identity(pending.get("reward_id"))
                     or not self._valid_timestamp(pending.get("updated_at"))):
                 raise ValueError("Pending redemption delivery is invalid.")
             validator = (self.validate_creation if pending["kind"] == "creation"
@@ -306,7 +317,7 @@ class TwitchRedemptionStatusStore:
             return self._read()["overflow_last_reward_id"]
 
     def save_overflow_recovery_last_reward_id(self, reward_id: str) -> None:
-        if not self._numeric_identity(reward_id):
+        if not self._reward_identity(reward_id):
             raise ValueError("Overflow recovery reward identity is invalid.")
         with self._guard():
             data = self._read()
@@ -317,7 +328,7 @@ class TwitchRedemptionStatusStore:
             self._write(data)
 
     def reconciliation_cursor(self, reward_id: str) -> int:
-        if not self._numeric_identity(reward_id):
+        if not self._reward_identity(reward_id):
             raise ValueError("Redemption reward identity is invalid.")
         with self._guard():
             return self._read()["reconcile_cursors"].get(reward_id, 0)
@@ -326,13 +337,13 @@ class TwitchRedemptionStatusStore:
                                        redemption_ids: list[str],
                                        next_offset: int | None = None,
                                        last_reward_id: str | None = None) -> None:
-        if (not self._numeric_identity(reward_id) or type(redemption_ids) is not list
+        if (not self._reward_identity(reward_id) or type(redemption_ids) is not list
                 or not 1 <= len(redemption_ids) <= 50
                 or any(not self._redemption_identity(item) for item in redemption_ids)
                 or len(set(redemption_ids)) != len(redemption_ids)
                 or (next_offset is not None and
                     (type(next_offset) is not int or not 0 <= next_offset <= self.max_redemptions))
-                or (last_reward_id is not None and not self._numeric_identity(last_reward_id))):
+                or (last_reward_id is not None and not self._reward_identity(last_reward_id))):
             raise ValueError("Redemption reconciliation checkpoint is invalid.")
         checkpoint = {"reward_id": reward_id, "redemption_ids": list(redemption_ids)}
         with self._guard():
@@ -544,7 +555,7 @@ class TwitchRedemptionStatusStore:
             raise ValueError("A canonical redemption delivery identity is required.")
         if not cls._redemption_identity(redemption_id):
             raise ValueError("A canonical Twitch redemption identity is required.")
-        if (not cls._numeric_identity(broadcaster_id) or not cls._numeric_identity(reward_id)
+        if (not cls._numeric_identity(broadcaster_id) or not cls._reward_identity(reward_id)
                 or type(status) is not str or status != "unfulfilled"):
             raise ValueError("Twitch redemption creation state must be unfulfilled.")
         if not cls._valid_timestamp(created_at):
@@ -562,7 +573,7 @@ class TwitchRedemptionStatusStore:
             raise ValueError("A canonical redemption delivery identity is required.")
         if not cls._redemption_identity(redemption_id):
             raise ValueError("A canonical Twitch redemption identity is required.")
-        if not cls._numeric_identity(broadcaster_id) or not cls._numeric_identity(reward_id):
+        if not cls._numeric_identity(broadcaster_id) or not cls._reward_identity(reward_id):
             raise ValueError("Twitch account and reward IDs must be numeric.")
         if type(status) is not str or status not in _STATUSES - {"unfulfilled"}:
             raise ValueError("A terminal redemption status is required.")
@@ -674,7 +685,7 @@ class TwitchRedemptionStatusStore:
                 raise ValueError("A canonical provider identity is required.")
         if not self._redemption_identity(redemption_id):
             raise ValueError("A canonical Twitch redemption identity is required.")
-        if (not self._numeric_identity(broadcaster_id) or not self._numeric_identity(reward_id)
+        if (not self._numeric_identity(broadcaster_id) or not self._reward_identity(reward_id)
                 or type(status) is not str or status not in _STATUSES):
             raise ValueError("Helix redemption state is invalid.")
         if not self._valid_timestamp(updated_at):
@@ -718,7 +729,7 @@ class TwitchRedemptionStatusStore:
                                 records: list[dict[str, str]]) -> list[tuple[str, str]]:
         """Atomically apply one validated Helix page; return per-record outcomes."""
         if (not self._numeric_identity(broadcaster_id)
-                or not self._numeric_identity(reward_id)
+                or not self._reward_identity(reward_id)
                 or type(records) is not list or len(records) > 50):
             raise ValueError("Helix redemption batch is invalid.")
         seen: set[str] = set()
@@ -787,7 +798,7 @@ class TwitchRedemptionStatusStore:
                 raise ValueError("A canonical redemption identity is required.")
         if not self._redemption_identity(redemption_id):
             raise ValueError("A canonical Twitch redemption identity is required.")
-        if (not self._numeric_identity(broadcaster_id) or not self._numeric_identity(reward_id)
+        if (not self._numeric_identity(broadcaster_id) or not self._reward_identity(reward_id)
                 or type(status) is not str or status not in _STATUSES):
             raise ValueError("Confirmed redemption state is invalid.")
         if not self._valid_timestamp(updated_at):
