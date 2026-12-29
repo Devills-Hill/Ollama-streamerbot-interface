@@ -2525,7 +2525,14 @@ class ActionDefinitionStore:
             return result
 
         try:
-            raw = json.loads(encoded.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
+            def reject_nonstandard_constant(value: str) -> Any:
+                raise ValueError(f"Stored action definitions contain non-standard JSON constant: {value}.")
+
+            raw = json.loads(
+                encoded.decode("utf-8"),
+                object_pairs_hook=reject_duplicate_keys,
+                parse_constant=reject_nonstandard_constant,
+            )
         except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
             raise ValueError("Stored action definitions are unreadable.") from exc
         if (not isinstance(raw, dict) or type(raw.get("schema_version")) is not int
