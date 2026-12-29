@@ -3083,6 +3083,11 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertIsNone(self.client._read_json(sock))
         self.assertEqual(sock.pongs, [b"ping-data"])
 
+    def test_websocket_client_read_timeout_is_an_idle_poll(self):
+        sock = FakeSocket()
+        self.assertIsNone(self.client._read_json(sock))
+        self.assertEqual(self.client.state, "disconnected")
+
     def test_closed_socket_exception_is_normalized_as_transient(self):
         class ClosedSocket:
             def recv_data(self, control_frame=True):
