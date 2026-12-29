@@ -139,6 +139,14 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
         runtime._queue_reply.assert_not_called()
         runtime.command_redeem_dispatch.submit_normalized_twitch_event.assert_called_once()
+        diagnostic = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual(diagnostic["kind"], "command_redeem")
+        self.assertEqual(diagnostic["status"], "rejected")
+        self.assertEqual(diagnostic["reason"], "dispatch_admission_failed")
+        self.assertTrue(any(
+            "Native Twitch command was not admitted" in item["message"]
+            for item in runtime.snapshot()["recent_activity"]
+        ))
         runtime.native_action_service.shutdown()
 
     def test_native_automod_event_dispatches_flat_provider_adapter_payload(self):
