@@ -1,3 +1,10 @@
+### P0 Native Twitch redemption recovery failure metrics deduplicate journal-backed admissions — December 30, 2026
+
+- Root-cause review of partial journal commits found that a failed `commit_pending_delivery` was counted once by durable journal recovery and again when the same delivery remained in the in-memory admission map. The operator health API could report two failures for one redemption.
+- Recovery now snapshots durable pending delivery IDs and only adds an in-memory persistence failure when that delivery is not already represented in the durable journal. Journal-backed failures remain counted by the journal recovery result.
+- Added a regression that forces the initial commit, in-memory retry and durable-journal retry to fail, then asserts one pending delivery and exactly one `OSError` failure.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_twitch_provider_adapter` on the development host.
+
 ### P0 Native Twitch redemption recovery pending-count deduplication — December 30, 2026
 
 - Reviewing the in-memory recovery addition against its partial-write case found that the same delivery ID can exist simultaneously in the in-memory pending map and the durable journal (stage succeeded, commit failed). Health and reconciliation previously added collection sizes, overstating pending work and potentially reporting a phantom extra delivery.
