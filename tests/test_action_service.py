@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
-from action_service import NativeActionService, _twitch_delivery_confirmed
+from action_service import NativeActionService, _twitch_delivery_confirmed, _valid_pinned_chat_read_result
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 
 
@@ -28,6 +28,15 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_pinned_chat_read_requires_exact_boolean_presence_flag(self):
+        self.assertTrue(_valid_pinned_chat_read_result({"found": True}))
+        self.assertTrue(_valid_pinned_chat_read_result({"found": False, "message": None}))
+        self.assertFalse(_valid_pinned_chat_read_result({"found": 1}))
+        self.assertFalse(_valid_pinned_chat_read_result({"found": 0}))
+        self.assertFalse(_valid_pinned_chat_read_result({"found": "true"}))
+        self.assertFalse(_valid_pinned_chat_read_result([]))
+        self.assertFalse(_valid_pinned_chat_read_result({}))
+
     def test_native_twitch_action_delivery_requires_twitch_provider_and_platform(self):
         from provider_contracts import DeliveryResult
 
