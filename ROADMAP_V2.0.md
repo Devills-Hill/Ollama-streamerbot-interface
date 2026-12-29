@@ -7948,3 +7948,7 @@
 - Fixed the malformed indentation in the replacement-session clean-close handling inside the EventSub reconnect handoff. The block now remains inside its nested `try`, allowing the reconnect/authentication/transport exception handlers to parse correctly.
 - The backend startup traceback reported `twitch_eventsub.py:7777` as a SyntaxError; this prevented the chatbot runtime from importing while leaving the basic Waitress health/access endpoints available.
 - Committed as `6617f55ac4560ab069b278087c23e406ca869417`. Runtime compilation and focused tests have not yet been executed in this remote edit session.
+
+
+### P0 EventSub revocation index initialization
+- Moved the reverse revocation-family index to the end of `twitch_eventsub.py`, after every event-family constant it references has been initialized. Added a regression covering subscription-family index entries. Runtime import and focused tests still require execution in the deployed environment.
