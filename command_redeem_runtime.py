@@ -259,6 +259,22 @@ class DispatchGate:
             # Match reserve(): a future-dated retained event (for example\n            # after a wall-clock/test-clock rollback) still occupies capacity.\n            # Inspection must never claim eligibility when admission will deny.\n            recent = sum(1 for stamp, _ in events if timestamp - stamp < 60)
             if recent >= limit:
                 return False, "rate_limit"
+
+            # Inspection must predict the same admission result as reserve(),
+            # including bounded-state capacity. It remains read-only: it only
+            # determines whether an existing unreserved entry could be evicted.
+            retained_profiles = set(self._profile_last) | set(self._profile_events)
+            if profile_key not in retained_profiles and len(retained_profiles) >= self._max_profiles:
+                reserved_profiles = {item[0] for item in self._reservations.values()}
+                eviction_order = list(self._profile_last) + [
+                    key for key in self._profile_events if key not in self._profile_last
+                ]
+                if not any(key not in reserved_profiles for key in eviction_order):
+                    return False, "capacity"
+            if (user_key is not None and user_key not in self._user_last
+                    and len(self._user_last) >= self._max_users
+                    and not any(value[1] is None for value in self._user_last.values())):
+                return False, "capacity"
         return True, "eligible"
 
     def commit(self, token: object) -> bool:
