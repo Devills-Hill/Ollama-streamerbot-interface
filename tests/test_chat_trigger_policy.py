@@ -10,6 +10,13 @@ def test_exact_bot_mention_triggers_without_matching_username_prefix():
     assert result["is_reply_to_bot"] is False
 
 
+def test_malformed_double_at_and_embedded_mentions_do_not_trigger():
+    for message in ("@@localcast", "hello@@localcast", "hello@localcast"):
+        result = evaluate_chat_trigger(message, "localcast", {})
+        assert result["mentioned"] is False
+        assert result["should_trigger"] is False
+
+
 def test_direct_reply_to_bot_triggers_and_reply_to_viewer_is_separate():
     bot_reply = evaluate_chat_trigger("thanks", "localcast", {"userLogin": "LocalCast"})
     viewer_reply = evaluate_chat_trigger("thanks", "localcast", {"parentUserLogin": "someone"})
