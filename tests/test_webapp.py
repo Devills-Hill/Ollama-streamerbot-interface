@@ -3058,7 +3058,7 @@ class NativeTwitchEventSubRetryApiContractTests(unittest.TestCase):
                                 source.index('if self.path == "/api/v1/twitch/eventsub/retry":')]
         optional_route = source[source.index('if self.path == "/api/v1/twitch/eventsub/retry":'):
                                 source.index('if self.path == "/api/v1/twitch/oauth/disconnect"')]
-        self.assertIn('"recovery_unavailable", "recovery_failed"', delivery_route)
+        self.assertIn('"recovery_unavailable", "recovery_failed", "invalid_retry_state"', delivery_route)
         self.assertIn('"recovery_failed", "clock_unavailable"', optional_route)
         self.assertIn('self.send_json(503,', delivery_route)
         self.assertIn('self.send_json(503,', optional_route)
