@@ -313,6 +313,12 @@ class NativeActionTriggerRouter:
         trigger_type = trigger.get("type")
         if not isinstance(trigger_type, str) or trigger_type not in accepted:
             return False
+        raw_config = trigger.get("config", {})
+        # Validate before alias triggers copy/modify their configuration.
+        # dict(None) and dict(non-mappings) otherwise escape the matcher as
+        # TypeError instead of safely rejecting malformed saved definitions.
+        if not isinstance(raw_config, Mapping):
+            return False
         # Dedicated gift triggers are narrow aliases over the real EventSub
         # contracts: recipient gifts arrive as channel.subscribe with is_gift,
         # while a Gift Bomb is the channel.subscription.gift batch event.
@@ -321,7 +327,7 @@ class NativeActionTriggerRouter:
                 return False
             trigger = dict(trigger)
             trigger["type"] = "channel.subscription"
-            config = dict(trigger.get("config", {}))
+            config = dict(raw_config)
             config["is_gift"] = True
             config["event_types"] = ["channel.subscribe"]
             trigger["config"] = config
@@ -333,7 +339,7 @@ class NativeActionTriggerRouter:
                 return False
             trigger = dict(trigger)
             trigger["type"] = "channel.subscription"
-            config = dict(trigger.get("config", {}))
+            config = dict(raw_config)
             config["event_types"] = ["channel.subscription.gift"]
             config.setdefault("minimum_gifts", 2)
             trigger["config"] = config
