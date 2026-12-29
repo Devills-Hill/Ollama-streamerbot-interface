@@ -3492,6 +3492,17 @@ class ConditionalExistenceOperatorTests(unittest.TestCase):
                 self.assertEqual(calls, expected)
 
 
+class RuntimeSafetyCheckExceptionTests(unittest.TestCase):
+    def test_safety_check_does_not_swallow_keyboard_interrupt(self):
+        registry = SubActionExecutorRegistry()
+        registry.register("record", lambda config, context, cancel: None)
+        context = ExecutionContext(metadata={
+            "_native_action_safety_check": lambda: (_ for _ in ()).throw(KeyboardInterrupt())
+        })
+        with self.assertRaises(KeyboardInterrupt):
+            ActionExecutionEngine(registry).execute(
+                action([step("run", "record", {})]), context=context)
+
 class LoopFrameMetadataValidationTests(unittest.TestCase):
     def test_loop_control_rejects_malformed_frame_entry_without_crashing(self):
         registry = SubActionExecutorRegistry()
