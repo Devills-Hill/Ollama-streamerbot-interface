@@ -8806,6 +8806,11 @@ class TwitchAutoModSuspiciousUserPayloadValidationRegressionTests(unittest.TestC
         trigger = {"type": "channel.suspicious_user", "config": {}}
         self.assertFalse(matches_trigger(trigger, self._suspicious({"low_trust_status": "unknown"})))
 
+    def test_suspicious_user_rejects_explicit_null_low_trust_status_filter(self):
+        trigger = {"type": "channel.suspicious_user", "config": {"low_trust_status": None}}
+        self.assertFalse(matches_trigger(trigger, self._suspicious()))
+
+
     def test_suspicious_user_rejects_invalid_shared_ban_ids(self):
         trigger = {"type": "channel.suspicious_user", "config": {}}
         self.assertFalse(matches_trigger(trigger, self._suspicious({"shared_ban_channel_ids": ["bad"]})))
