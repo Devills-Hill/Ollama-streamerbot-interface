@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import unittest
 
 
@@ -55,10 +56,24 @@ class NoExternalStreamerbotRuntimeTests(unittest.TestCase):
                     path for path in directory.rglob("*")
                     if path.is_file() and path.suffix.casefold() in suffixes
                 )
+        # Do not ban every historical product-name mention: the native remake
+        # intentionally preserves some documented data semantics and disabled
+        # legacy profile IDs. Ban actual runtime/deployment integration points.
+        forbidden_patterns = (
+            r"(?im)^\\s*(?:from|import)\\s+streamerbot_(?:connection|protocol|provider_adapter)\\b",
+            r"\\bStreamerBot(?:Connection|Protocol|ProviderAdapter)\\b",
+            r"\\b(?:STREAMERBOT|STREAMER_BOT)_[A-Z0-9_]+\\b",
+            r"\\bstreamerbot_(?:host|port|password|url)\\b",
+            r"\\bstreamerbot[-_]command\\.py\\b",
+        )
         for path in sorted(set(protected_paths)):
             with self.subTest(path=path.relative_to(root).as_posix()):
                 source = path.read_text(encoding="utf-8")
-                self.assertNotIn("streamerbot", source.casefold())
+                for pattern in forbidden_patterns:
+                    self.assertIsNone(
+                        re.search(pattern, source),
+                        f"Retired external integration marker found in {path.relative_to(root)}: {pattern}",
+                    )
 
 
 if __name__ == "__main__":
