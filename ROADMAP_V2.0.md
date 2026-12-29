@@ -7821,3 +7821,8 @@
 ### Native Actions Switch branch field validation parity
 - Runtime Switch validation now rejects unsupported branch fields, including `else_children`, rather than silently ignoring schema-invalid branch structure.
 - Added regression coverage for forbidden else-children and unknown branch fields. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions Switch branch metadata validation parity
+- Runtime now validates branch IDs, names and weights against the action-definition contract before selecting or executing a branch.
+- Added regression coverage for malformed IDs, blank/overlong names, boolean/zero/oversized weights. Tests have not been executed in this remote GitHub editing session.
