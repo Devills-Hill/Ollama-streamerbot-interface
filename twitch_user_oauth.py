@@ -425,6 +425,10 @@ class TwitchUserOAuthClient:
                 timeout=self._request_timeout(timeout, timeout_provider), stream=True,
             )
             try:
+                if response.status_code in (408, 425, 429) or response.status_code >= 500:
+                    raise TwitchUserOAuthTransientError(
+                        "Twitch user token validation is temporarily unavailable."
+                    )
                 if response.status_code != 200:
                     raise TwitchUserOAuthError("Twitch user token validation failed.")
                 validated = read_bounded_json(response, max_bytes=_MAX_TOKEN_BYTES)
