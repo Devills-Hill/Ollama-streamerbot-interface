@@ -390,5 +390,35 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
         self.assertEqual(scheduler.snapshot()["status"], "stopped")
 
 
+
+    def test_stop_rejects_invalid_timeouts_before_changing_scheduler_state(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": []}
+        scheduler = NativeActionTimerScheduler(Store(), lambda *args, **kwargs: "job")
+        for timeout in (True, -1, float("nan"), float("inf"), "1", None):
+            with self.subTest(timeout=timeout):
+                with self.assertRaises(ValueError):
+                    scheduler.stop(timeout=timeout)
+        self.assertEqual(scheduler.snapshot()["status"], "stopped")
+
+    def test_stop_clamps_arbitrarily_large_integer_before_join(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": []}
+        class Worker:
+            def __init__(self):
+                self.join_timeout = None
+            def is_alive(self):
+                return True
+            def join(self, timeout):
+                self.join_timeout = timeout
+        scheduler = NativeActionTimerScheduler(Store(), lambda *args, **kwargs: "job")
+        worker = Worker()
+        scheduler._thread = worker
+        scheduler.stop(timeout=10**10000)
+        self.assertEqual(worker.join_timeout, 5.0)
+
+
 if __name__ == "__main__":
     unittest.main()
