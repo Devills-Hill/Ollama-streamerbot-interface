@@ -303,6 +303,19 @@ class TwitchRedemptionStatusStore:
                 stream.write(encoded)
                 stream.flush()
                 os.fsync(stream.fileno())
+            # Refuse to replace an unsafe target if another local process
+            # changed the state path after it was read.
+            try:
+                destination_info = os.lstat(self.path)
+            except FileNotFoundError:
+                destination_info = None
+            if destination_info is not None and (
+                    not stat.S_ISREG(destination_info.st_mode)
+                    or destination_info.st_nlink != 1
+                    or (os.name == "posix" and (
+                        destination_info.st_uid != os.geteuid()
+                        or stat.S_IMODE(destination_info.st_mode) & 0o077))):
+                raise ValueError("Redemption status state file is unsafe.")
             os.replace(temporary, self.path)
             if os.name == "posix":
                 directory_fd = os.open(self.path.parent, os.O_RDONLY)
