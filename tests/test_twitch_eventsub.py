@@ -3709,6 +3709,59 @@ class TwitchEventSubReconnectReconciliationTests(unittest.TestCase):
 
 
 class TwitchEventSubRecoverySessionFenceTests(unittest.TestCase):
+    def test_optional_family_result_is_not_published_if_identity_changes_during_validation(self):
+        client = None
+        class ReplacingInt(int):
+            def __eq__(self, other):
+                with client._status_lock:
+                    client._session_id = "replacement-session"
+                return int(self) == other
+
+        class Reconciler:
+            def __init__(self):
+                self.calls = 0
+            def reconcile_subscriptions(self, specs, **kwargs):
+                self.calls += 1
+                desired = specs[0]
+                outcome_condition = {"broadcaster_user_id": ReplacingInt(1)}
+                return {
+                    "matched": [{
+                        "desired": desired,
+                        "subscription_id": "subscription-1",
+                        "status": "enabled",
+                    }],
+                    "created": [], "missing": [],
+                    "outcomes": [{
+                        "type": desired["type"], "version": desired["version"],
+                        "condition": outcome_condition, "status": "matched",
+                        "subscription_id": "subscription-1",
+                    }],
+                }
+
+        desired_condition = {"broadcaster_user_id": ReplacingInt(1)}
+        spec = {
+            "type": "channel.follow", "version": "2",
+            "condition": desired_condition,
+            "transport": {"method": "websocket", "session_id": "original-session"},
+        }
+        reconciler = Reconciler()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=reconciler, on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "original-session"
+            client._session_generation = 3
+        result = {}
+        client._subscribe_optional(
+            "follows", None, result, desired_specs=[spec],
+            reconciliation_client=reconciler,
+            expected_session_generation=3, session_id="original-session",
+        )
+        self.assertEqual(reconciler.calls, 1)
+        self.assertEqual(result, {})
+
+
     def test_optional_registry_merge_rejects_stale_session_id_with_same_generation(self):
         class Reconciler:
             def __init__(self):
