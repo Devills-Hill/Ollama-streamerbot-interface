@@ -3716,6 +3716,33 @@ class HeadlessRuntimeTests(unittest.TestCase):
         sent = adapter.send_chat.call_args.args[0]
         self.assertEqual(sent.reply_parent_message_id, "incoming-message-123")
 
+    def test_rejected_native_chat_delivery_is_not_misreported_as_unknown(self):
+        from provider_contracts import DeliveryResult, ProviderIdentity
+
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        adapter = Mock()
+        adapter.identity = ProviderIdentity("twitch", "twitch", "123456789")
+        adapter.is_connected = True
+        adapter.send_chat.return_value = DeliveryResult("twitch", "twitch", "rejected")
+        runtime.native_twitch_adapter = adapter
+        runtime.provider_registry.register(adapter)
+        runtime.connection = Mock()
+        settings = {"send_platform": "twitch", "chat_output_enabled": True, "context_messages": 0}
+        with patch.object(runtime, "_model_id", return_value="localcast-model"), \\
+             patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello there!"}}]}), \\
+             patch("headless_runtime.llama_response_text", return_value="Hello there!"):
+            runtime._generate_and_send_inner(
+                "Alice", "@localcastbot hello", settings, runtime.session_generation,
+            )
+
+        diagnostics = runtime.snapshot()["output_diagnostics"]
+        chat_attempts = [item for item in diagnostics if item["kind"] == "chat"]
+        self.assertEqual(len(chat_attempts), 1)
+        self.assertEqual(chat_attempts[0]["status"], "rejected")
+        self.assertEqual(chat_attempts[0]["reason"], "provider_rejected")
+        runtime.native_action_service.shutdown()
+
     def test_addressed_reply_uses_90_second_default_inference_timeout(self):
         runtime = self.make_runtime()
         runtime.connected.set()
