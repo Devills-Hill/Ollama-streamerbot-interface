@@ -7997,3 +7997,7 @@
 - EventSub inventory condition validation now distinguishes malformed condition structure, unsafe keys/values, and non-string or malformed account IDs. Diagnostics expose only a fixed category, never Twitch condition values.
 - Added regression coverage for non-string account IDs and field-format failures. Tests have not been executed.
 - Commits: `472e7f7fb68f2f9a9d04c240671ffc027023063f` (runtime), `130b1a92910f0942cf4e8c03b41a08c76ed4f392` (tests).
+
+### P0 Native Twitch bot-login resolution
+- Addressed-chat routing now prefers the explicit dashboard bot login and falls back to the login from the authenticated native bot OAuth grant, but only when the stored OAuth user ID matches the adapter's bot identity. This prevents a blank optional setting from silently suppressing every mention while avoiding accidental use of the broadcaster identity when bot and broadcaster differ.
+- Added focused resolver and native chat-routing regression coverage. Tests have not been executed in this remote GitHub editing session.
