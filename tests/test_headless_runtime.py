@@ -7576,6 +7576,38 @@ class NativeCommandRedeemPreviewEligibilityTests(unittest.TestCase):
             runtime.command_redeem_dispatch.stop_workers(timeout=0)
 
 class NativeCommandRedeemAIPromptTests(unittest.TestCase):
+    def test_ai_command_settings_failure_is_diagnosed_before_inference(self):
+        from types import SimpleNamespace
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: (_ for _ in ()).throw(
+                RuntimeError("private settings backend detail")
+            ),
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="native-command-settings-")),
+        )
+        runtime._llama_inference = Mock(
+            side_effect=AssertionError("inference must not run")
+        )
+        envelope = SimpleNamespace(
+            profile={"mode": "ai_prompt", "prompt": "Respond briefly."},
+            context={"kind": "command", "input": "hello"},
+        )
+        try:
+            result = runtime._execute_native_command_redeem(
+                envelope, runtime.session_generation,
+            )
+            self.assertFalse(result)
+            runtime._llama_inference.assert_not_called()
+            diagnostic = runtime.snapshot()["output_diagnostics"][-1]
+            self.assertEqual(diagnostic["kind"], "command_redeem")
+            self.assertEqual(diagnostic["reason"], "authorization_blocked")
+            self.assertTrue(any(
+                "settings could not be verified" in item["message"]
+                for item in runtime.snapshot()["recent_activity"]
+            ))
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_ai_prompt_uses_separate_untrusted_event_data_and_final_output_boundary(self):
         from types import SimpleNamespace
         from provider_contracts import DeliveryResult
