@@ -783,7 +783,7 @@ class TwitchUserOAuthClient:
                             error_payload = read_bounded_json(
                                 response, max_bytes=_MAX_TOKEN_BYTES,
                             )
-                        except (ValueError, TypeError):
+                        except (ValueError, TypeError, RecursionError):
                             error_payload = {}
                         if not isinstance(error_payload, dict):
                             error_payload = {}
