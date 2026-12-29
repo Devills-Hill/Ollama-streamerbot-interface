@@ -38,7 +38,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 runtime.session_generation,
             )
             self.assertEqual(runtime._dropped_events, before_dropped)
-            self.assertEqual(runtime._handled_events, before_handled)
+            # Missing data is normalized to an empty compatibility envelope.
+            # Unknown event types are accepted and accounted as handled; only
+            # malformed non-object payloads increment the dropped counter.
+            self.assertEqual(runtime._handled_events, before_handled + 1)
         finally:
             runtime.native_action_service.shutdown()
 
