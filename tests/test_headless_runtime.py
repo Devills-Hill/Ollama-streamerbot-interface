@@ -2845,6 +2845,34 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
         runtime.native_action_service.shutdown()
 
+    def test_optional_eventsub_retry_adapter_failure_is_sanitized(self):
+        runtime = self.make_runtime()
+        class BrokenAdapter:
+            def retry_optional_subscriptions(self, **_kwargs):
+                raise RuntimeError("private subscription and credential detail")
+        runtime.native_twitch_adapter = BrokenAdapter()
+        runtime.native_twitch_state = "connected"
+
+        result = runtime.retry_native_twitch_optional_subscriptions(family="channel")
+        self.assertEqual(result, {"scheduled": 0, "reason": "recovery_failed"})
+        self.assertNotIn("credential", repr(result))
+        runtime.native_action_service.shutdown()
+
+    def test_pending_eventsub_delivery_retry_adapter_failure_is_sanitized(self):
+        runtime = self.make_runtime()
+        class BrokenAdapter:
+            def retry_pending_eventsub_deliveries(self):
+                raise RuntimeError("private delivery payload")
+        runtime.native_twitch_adapter = BrokenAdapter()
+        runtime.native_twitch_state = "connected"
+
+        result = runtime.retry_native_twitch_pending_eventsub_deliveries()
+        self.assertEqual(result, {
+            "retried": 0, "pending": 0, "reason": "recovery_failed",
+        })
+        self.assertNotIn("private", repr(result))
+        runtime.native_action_service.shutdown()
+
     def test_native_eventsub_diagnostics_failure_is_sanitized_in_runtime_snapshot(self):
         class BrokenDiagnosticAdapter:
             def runtime_health(self):
