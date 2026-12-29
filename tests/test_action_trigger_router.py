@@ -10630,6 +10630,30 @@ class TwitchRaidAndUnraidActionVariableTests(unittest.TestCase):
 
 
 class TwitchExtendedChatNoticeActionVariableTests(unittest.TestCase):
+    def test_subscription_notice_types_expose_semantic_boolean_flags(self):
+        cases = (
+            ("sub_gift", "isGift"),
+            ("community_sub_gift", "isCommunityGift"),
+            ("shared_chat_sub_gift", "isGift"),
+            ("shared_chat_community_sub_gift", "isCommunityGift"),
+            ("gift_paid_upgrade", "isGiftUpgrade"),
+            ("shared_chat_gift_paid_upgrade", "isGiftUpgrade"),
+            ("prime_paid_upgrade", "isPrimeUpgrade"),
+            ("shared_chat_prime_paid_upgrade", "isPrimeUpgrade"),
+            ("resub", "isResubscription"),
+            ("shared_chat_resub", "isResubscription"),
+        )
+        for notice_type, flag in cases:
+            with self.subTest(notice_type=notice_type):
+                args = self._route_notice(notice_type, {})
+                self.assertIs(args[flag], True)
+                other_flags = {
+                    "isGift", "isCommunityGift", "isGiftUpgrade",
+                    "isPrimeUpgrade", "isResubscription",
+                } - {flag}
+                for other_flag in other_flags:
+                    self.assertNotIn(other_flag, args)
+
     def test_extended_notice_types_expose_semantic_boolean_flags(self):
         cases = (
             ("announcement", "isAnnouncement"),
