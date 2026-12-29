@@ -6951,7 +6951,7 @@ class TwitchEventSubWebSocketClient:
                 )
                 self._optional_recovery_thread = worker
                 worker.start()
-            except BaseException:
+            except Exception:
                 # Construction/start failures never enter the worker's finally
                 # block. Roll back publication so future scheduling and health
                 # diagnostics cannot mistake a nonexistent worker for active work.
