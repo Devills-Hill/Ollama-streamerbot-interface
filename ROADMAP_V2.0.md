@@ -7952,3 +7952,8 @@
 
 ### P0 EventSub revocation index initialization
 - Moved the reverse revocation-family index to the end of `twitch_eventsub.py`, after every event-family constant it references has been initialized. Added a regression covering subscription-family index entries. Runtime import and focused tests still require execution in the deployed environment.
+
+
+### Runtime import recovery follow-up
+- Restored the deterministic legacy command-profile identity helper required by the command catalog. This keeps old catalog/profile matching importable while the active provider/runtime work proceeds; it does not add a Streamer.bot connection or runtime integration.
+- Rebuild and import verification are still pending on the deployment host.
