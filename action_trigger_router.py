@@ -1020,6 +1020,13 @@ class NativeActionTriggerRouter:
                 return False
             if trigger.get("type") == "twitch.automod.message.hold" and event.event_type != "automod.message.hold":
                 return False
+            if event.event_type == "automod.message.hold":
+                level = event.data.get("level")
+                category = event.data.get("category")
+                if (type(level) is not int or not 0 <= level <= 100
+                        or not isinstance(category, str) or not category
+                        or len(category) > 128):
+                    return False
             if "status" in config and event.data.get("status") != config["status"]:
                 return False
             if "category" in config and event.data.get("category") != config["category"]:
