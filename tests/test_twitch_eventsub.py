@@ -4670,6 +4670,28 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             client._set_state("connecting")
             self.assertEqual(client.diagnostics()["connection_history_storage"]["status"], "healthy")
 
+    def test_state_transition_persists_after_releasing_status_lock(self):
+        client = self.make_client()
+        observations = []
+        client._persist_connection_history = lambda: observations.append(
+            client._status_lock._is_owned()
+        )
+        self.assertTrue(client._set_state("connecting"))
+        self.assertEqual(observations, [False])
+        self.assertEqual(client._state, "connecting")
+
+    def test_history_retry_persists_after_releasing_status_lock(self):
+        client = self.make_client()
+        client._connection_history_storage_dirty = True
+        observations = []
+        def persist():
+            observations.append(client._status_lock._is_owned())
+            client._connection_history_storage_dirty = False
+        client._persist_connection_history = persist
+        self.assertTrue(client._retry_pending_connection_history())
+        self.assertEqual(observations, [False])
+        self.assertFalse(client._connection_history_retry_in_progress)
+
     def make_client(self, history_path=None):
         return TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
