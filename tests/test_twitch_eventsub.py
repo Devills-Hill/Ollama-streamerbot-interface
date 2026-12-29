@@ -2270,6 +2270,35 @@ class TwitchEventSubTests(unittest.TestCase):
                         session_id="s",
                     )
 
+    def test_reconciliation_planner_validates_scalar_values_inside_condition_lists(self):
+        from twitch_eventsub import plan_subscription_reconciliation
+
+        def desired_with(condition):
+            return [{
+                "type": "channel.raid", "version": "1",
+                "condition": condition,
+                "transport": {"method": "websocket", "session_id": "s"},
+            }]
+
+        invalid_conditions = (
+            {"metadata": [float("nan")]},
+            {"metadata": [[float("inf)]]},
+            {"metadata": ["x" * 4097]},
+            {"metadata": [object()]},
+        )
+        for condition in invalid_conditions:
+            with self.subTest(condition=condition):
+                with self.assertRaises(ValueError):
+                    plan_subscription_reconciliation(
+                        desired_with(condition), [], session_id="s",
+                    )
+
+        valid = desired_with({"metadata": ["event", 2, 1.5, True, None, ["nested"]]})
+        self.assertEqual(
+            len(plan_subscription_reconciliation(valid, [], session_id="s")["missing"]),
+            1,
+        )
+
     def test_reconciliation_planner_bounds_nested_condition_structure(self):
         from twitch_eventsub import plan_subscription_reconciliation
 
