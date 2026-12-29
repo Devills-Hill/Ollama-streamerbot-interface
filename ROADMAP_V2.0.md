@@ -5210,3 +5210,10 @@ class NativeActionService:
 - Fixed the trigger router's invalid-event projection path: malformed provider payloads now skip the affected action instead of returning a boolean from the list-returning router API and causing dispatch to fail with a type error.
 - Strengthened the subscription lifecycle alias regression fixture with the required Twitch EventSub anonymity and subscription-message fields. This keeps validation strict while testing delivery-ID deduplication across lifecycle aliases.
 - Verification pending: focused action-service regression batch on the developer's host.
+
+
+### P0 Runtime regression-suite fixture repair — December 29, 2026
+
+- The full `tests/test_headless_runtime.py` run completed with 149 failures, 239 passes and 98 passing subtests. Initial failure aggregation showed 34 failures caused by `CompatibilityDeduplicationScopeTests` lacking the shared runtime fixture and two failures caused by `NativeCommandRedeemAIPromptTests` lacking it.
+- Added explicit `make_runtime()` helpers to those isolated test classes, delegating to the established `HeadlessRuntimeTests` fixture. This repairs test setup only; it does not change runtime authorization or provider lifecycle behavior.
+- Other failures remain under investigation. In particular, legacy runtime action tests still reference the removed `execute_allowed_action` API, and provider-contract, settings-failure, and Twitch identity/scope failures require separate diagnosis. The 149-failure baseline is not considered resolved.
