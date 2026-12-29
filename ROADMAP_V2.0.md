@@ -589,3 +589,7 @@
 - The headless suite exposed a stale unit fixture invoking the permission resolver as an unbound class method and asserting that bare role strings grant privilege. The production resolver is intentionally instance-bound: elevated chat roles require an active native Twitch adapter, configured broadcaster identity, matching channel and actor IDs, and a normalized command context.
 - Updated the regression to construct that trusted runtime context for positive subscriber/VIP/moderator checks, retain negative checks for missing/mismatched role evidence, and shut down the runtime action service. The production fail-closed permission boundary is unchanged.
 - Status: IMPLEMENTED — AWAITING HOST TEST. No live Twitch role lookup is claimed.
+
+
+### Native command reply threading regression fixture
+- The first-chunk reply-threading test constructed its execution envelope with `SimpleNamespace` but omitted the standard-library import, causing collection-time execution to fail before exercising production behavior. Added the missing test import; no runtime behavior or reply-threading contract changed.
