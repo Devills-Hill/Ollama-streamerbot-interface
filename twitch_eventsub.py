@@ -2795,13 +2795,21 @@ class TwitchEventSubSubscriptionClient:
             raise TwitchEventSubTransientError("Twitch EventSub subscription request failed.") from None
         try:
             if response.status_code == 401:
-                raise TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
+                error = TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
+                error.safe_diagnostic = "http_401"
+                raise error
             if response.status_code == 409:
-                raise TwitchEventSubConflictError("Twitch reports an existing EventSub subscription.")
+                error = TwitchEventSubConflictError("Twitch reports an existing EventSub subscription.")
+                error.safe_diagnostic = "http_409"
+                raise error
             if response.status_code in (408, 425, 429) or response.status_code >= 500:
-                raise TwitchEventSubTransientError("Twitch EventSub subscription service is temporarily unavailable.")
+                error = TwitchEventSubTransientError("Twitch EventSub subscription service is temporarily unavailable.")
+                error.safe_diagnostic = f"http_{int(response.status_code)}"
+                raise error
             if response.status_code != 202:
-                raise TwitchEventSubError("Twitch rejected an EventSub subscription.")
+                error = TwitchEventSubError("Twitch rejected an EventSub subscription.")
+                error.safe_diagnostic = f"http_{int(response.status_code)}"
+                raise error
             try:
                 payload = read_bounded_json(response, _MAX_SUBSCRIPTION_RESPONSE_BYTES)
                 records = payload["data"]
@@ -2821,7 +2829,9 @@ class TwitchEventSubSubscriptionClient:
             except requests.RequestException:
                 raise TwitchEventSubTransientError("Twitch EventSub subscription response failed.") from None
             except (ValueError, TypeError, KeyError, IndexError, RecursionError):
-                raise TwitchEventSubError("Twitch returned an invalid subscription response.") from None
+                error = TwitchEventSubError("Twitch returned an invalid subscription response.")
+                error.safe_diagnostic = "create_response"
+                raise error from None
             if (not _safe_eventsub_text(subscription_id, maximum=256)
                     or status != "enabled" or kind != expected_type
                     or not isinstance(accepted_version, str)
@@ -2831,9 +2841,11 @@ class TwitchEventSubSubscriptionClient:
                     or accepted_condition != body.get("condition")
                     or accepted_method != "websocket"
                     or accepted_session != session_id):
-                raise TwitchEventSubError(
+                error = TwitchEventSubError(
                     "Twitch did not enable the exact requested EventSub subscription contract."
                 )
+                error.safe_diagnostic = "create_contract"
+                raise error
             return {"subscription_id": subscription_id, "status": status,
                     "session_id": accepted_session, "type": expected_type}
         finally:
@@ -2883,25 +2895,32 @@ class TwitchEventSubSubscriptionClient:
                 raise TwitchEventSubTransientError("Twitch EventSub inventory request failed.") from None
             try:
                 if response.status_code == 401:
-                    raise TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
+                    error = TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
+                    error.safe_diagnostic = "http_401"
+                    raise error
                 if response.status_code in (408, 425, 429) or response.status_code >= 500:
-                    raise TwitchEventSubTransientError("Twitch EventSub inventory is temporarily unavailable.")
+                    error = TwitchEventSubTransientError("Twitch EventSub inventory is temporarily unavailable.")
+                    error.safe_diagnostic = f"http_{int(response.status_code)}"
+                    raise error
                 if response.status_code != 200:
                     error = TwitchEventSubError("Twitch rejected the EventSub inventory request.")
                     # HTTP status is safe operational metadata; never expose the
                     # provider response body, headers, URL or authorization data.
                     error.safe_diagnostic = f"http_{int(response.status_code)}"
                     raise error
+                diagnostic_stage = "inventory_json"
                 try:
                     payload = read_bounded_json(response, _MAX_INVENTORY_RESPONSE_BYTES)
                     if should_stop is not None and should_stop():
                         raise TwitchEventSubShutdownError("EventSub inventory stopped during shutdown.")
+                    diagnostic_stage = "inventory_page"
                     page = payload["data"]
                     pagination = payload.get("pagination", {})
                     if (not isinstance(page, list) or len(page) > 100
                             or not isinstance(pagination, dict)
                             or set(pagination) - {"cursor"}):
                         raise ValueError
+                    diagnostic_stage = "inventory_record"
                     for item in page:
                         if not isinstance(item, dict):
                             raise ValueError
@@ -2934,6 +2953,7 @@ class TwitchEventSubSubscriptionClient:
                         if record["transport"]["method"] != "websocket" and record["transport"]["session_id"] is not None:
                             raise ValueError
                         records.append(record)
+                    diagnostic_stage = "inventory_cursor"
                     next_cursor = pagination.get("cursor")
                     if next_cursor is None:
                         return records
@@ -2945,9 +2965,13 @@ class TwitchEventSubSubscriptionClient:
                 except TwitchEventSubShutdownError:
                     raise
                 except requests.RequestException:
-                    raise TwitchEventSubTransientError("Twitch EventSub inventory response failed.") from None
+                    error = TwitchEventSubTransientError("Twitch EventSub inventory response failed.")
+                    error.safe_diagnostic = "inventory_transport"
+                    raise error from None
                 except (ValueError, TypeError, KeyError, RecursionError):
-                    raise TwitchEventSubError("Twitch returned an invalid EventSub inventory.") from None
+                    error = TwitchEventSubError("Twitch returned an invalid EventSub inventory.")
+                    error.safe_diagnostic = diagnostic_stage
+                    raise error from None
             finally:
                 _close_eventsub_response(response)
         raise TwitchEventSubError("Twitch EventSub inventory exceeded the pagination limit.")
