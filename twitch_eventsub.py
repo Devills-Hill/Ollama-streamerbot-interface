@@ -7284,8 +7284,16 @@ class TwitchEventSubWebSocketClient:
                 # A peer-initiated clean close can return normally rather than
                 # raising a transport exception. Treat a genuinely stable
                 # session the same as a stable session that later errors.
-                if session_started_at is not None and self._clock() - session_started_at >= 30.0:
-                    backoff = 1.0
+                if session_started_at is not None:
+                    if self._clock() - session_started_at >= 30.0:
+                        backoff = 1.0
+                    elif not self._stop.is_set():
+                        # A short clean close is still a failed session. Apply
+                        # backoff here too; otherwise normal peer closes can
+                        # create a tight reconnect loop without raising.
+                        self._set_state("reconnecting", "EventSub session closed; reconnecting.")
+                        self._wait(min(30.0, backoff) + random.random() * 0.25)
+                        backoff = min(30.0, backoff * 2)
             except _ReconnectRequested as reconnect:
                 # A reconnect signal can race with stop() after _serve exits.
                 # Do not open a replacement transport once shutdown is visible.
@@ -7341,8 +7349,13 @@ class TwitchEventSubWebSocketClient:
                 # A peer-initiated clean close can return normally rather than
                 # raising a transport exception. Treat a genuinely stable
                 # session the same as a stable session that later errors.
-                if session_started_at is not None and self._clock() - session_started_at >= 30.0:
-                    backoff = 1.0
+                if session_started_at is not None:
+                    if self._clock() - session_started_at >= 30.0:
+                        backoff = 1.0
+                    elif not self._stop.is_set():
+                        self._set_state("reconnecting", "EventSub handoff session closed; reconnecting.")
+                        self._wait(min(30.0, backoff) + random.random() * 0.25)
+                        backoff = min(30.0, backoff * 2)
                 except _ReconnectRequested as reconnect_again:
                     # A replacement session can itself request another
                     # handoff. Carry its URL into the outer worker loop rather
