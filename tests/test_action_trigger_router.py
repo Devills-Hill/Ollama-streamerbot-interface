@@ -11368,6 +11368,27 @@ class NativeTwitchCheerPayloadTests(unittest.TestCase):
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0][1].arguments.snapshot()["bits"], 100)
 
+    def test_runtime_chat_channel_scope_supplies_broadcaster_identity(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="200",
+            occurred_at="2026-12-29T12:00:00Z", delivery_id="chat-channel-scope",
+            data={
+                "message": "hello", "user_id": "200", "user_login": "viewer",
+                "roles": ["moderator"], "broadcaster_user_id": "100",
+            },
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("broadcaster-filter", "chat.message", config={
+                "broadcaster_user_id": "100", "required_roles": ["moderator"],
+            }),
+        ])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments.snapshot()
+        self.assertEqual(args["broadcastUserId"], "100")
+        self.assertEqual(args["userId"], "200")
+        self.assertEqual(args["role"], 3)
+
     def test_runtime_chat_message_data_bits_are_used_for_cheer_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
