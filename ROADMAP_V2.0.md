@@ -8635,3 +8635,10 @@
 - Corrected the claim-finalization regression fixture to use the same broadcaster account and channel ID, as required for durable Twitch delivery idempotency.
 - Corrected remaining membership test assertions to retrieve the group's member mapping by value rather than the obsolete list index.
 - Commits: `a845bd2` (group-points mapping), `0ae6170` (regression fixtures). Host pytest rerun pending.
+
+
+### P1 Dispatch pool health on unexpected consumer exit — December 29, 2026
+
+- Fixed a monitoring gap in `_worker_loop`: process-control exceptions correctly terminated a consumer, but the thread exited without updating pool diagnostics, allowing the service to appear healthy while its consumer capacity had been lost. The worker now records a bounded exception class/timestamp, increments the worker error count, and marks pool health degraded before re-raising the process-control exception.
+- Updated the worker termination regression to assert the worker exits and the pool reports degraded health.
+- Commits: `118d760` (service), `ccce7c1` (test). Tests not executed.
