@@ -4538,15 +4538,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                             delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
                             data={
+                                # Retain provider chat fields (fragments, bits,
+                                # message type, shared-chat metadata, etc.) for
+                                # Native Actions while excluding transport-only
+                                # metadata and overriding identity/text with the
+                                # values validated by the chat ingress path.
+                                **{
+                                    key: value for key, value in data.items()
+                                    if key not in {"meta", "event_type"}
+                                },
                                 "text": message.get("text") if isinstance(message.get("text"), str) else "",
                                 "message": message.get("text") if isinstance(message.get("text"), str) else "",
+                                "message_data": dict(message),
                                 "message_id": message.get("message_id") if isinstance(message.get("message_id"), str) else None,
                                 "user_id": actor_id,
                                 "user_login": user.get("userLogin") if isinstance(user.get("userLogin"), str) else None,
                                 "user_name": user.get("userName") if isinstance(user.get("userName"), str) else None,
-                                # Keep native chat context available to Action
-                                # subactions (thread/reply triggers, badge and
-                                # role filters) instead of flattening it away.
+                                "user": dict(user),
                                 "reply": data.get("reply") if isinstance(data.get("reply"), dict) else {},
                                 "reply_data": data.get("reply_data") if isinstance(data.get("reply_data"), dict) else {},
                                 "badges": user.get("badges") if isinstance(user.get("badges"), list) else [],
