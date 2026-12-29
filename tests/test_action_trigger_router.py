@@ -11126,3 +11126,28 @@ class TwitchRewardRedemptionRequiredPayloadParityTests(unittest.TestCase):
             data["reward"].pop(missing)
             with self.subTest(missing=missing):
                 self.assertFalse(matches_trigger(trigger, self._event(data)))
+
+
+class TwitchFollowIdentityProjectionRegressionTests(unittest.TestCase):
+    def test_follow_projects_validated_actor_identity_without_name_error(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="123", account_id="123", actor_id="456",
+            occurred_at="2026-12-29T12:00:00Z", delivery_id="follow-projection",
+            data={
+                "broadcaster_user_id": "123",
+                "broadcaster_user_name": "Broadcaster",
+                "broadcaster_user_login": "broadcaster",
+                "user_id": "456", "user_name": "Viewer", "user_login": "viewer",
+            },
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("follow", "channel.follow"),
+        ])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertEqual(arguments["broadcastUserId"], "123")
+        self.assertEqual(arguments["userId"], "456")
+        self.assertEqual(arguments["user"], "Viewer")
+        self.assertEqual(arguments["userName"], "viewer")
+        self.assertEqual(arguments["userType"], "twitch")
