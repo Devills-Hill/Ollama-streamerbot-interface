@@ -1144,9 +1144,12 @@ class NativeDispatchService:
                     envelope.context["random_values"] = {}
                 try:
                     handler_result = handler(envelope)
-                except Exception:
-                    # Ordinary handler failures may follow an external side effect;
-                    # report an ambiguous failure without replaying automatically.
+                except BaseException:
+                    # Provider handlers are an isolation boundary. Even
+                    # process-control exceptions from an adapter must not kill
+                    # a dispatch worker or bypass queue acknowledgement; the
+                    # external side effect may already have happened, so retain
+                    # the delivery claim and report an ambiguous failure.
                     outcome["reason"] = "handler_failed"
                     return "handler_failed"
                 # Provider adapters return an explicit DeliveryResult.
