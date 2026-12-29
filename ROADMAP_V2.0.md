@@ -8272,3 +8272,4 @@
 - The final per-chunk settings refresh is now guarded and validated before any Twitch side effect. A failed or malformed refresh records an authorization-blocked diagnostic and visible activity instead of escaping the worker without a stage-specific explanation.
 - No delivery retry was added: inference and provider outcomes remain non-retriable automatically to avoid duplicate public messages.
 - Tests have not been executed in this remote editing session.
+- Follow-up correction: registered both new inference/empty-response reason codes in the bounded output-diagnostic allowlist, so the dashboard retains their true cause instead of normalizing them to generic provider rejection.
