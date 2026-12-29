@@ -1606,9 +1606,10 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     login = data.get("user_login")
     display_name = data.get("user_name")
     if (not isinstance(text, str) or not text.strip() or len(text) > 500
-            or not isinstance(user_id, str) or not user_id
-            or (event.actor_id is not None and event.actor_id != user_id)):
-        raise ValueError("Normalized Twitch chat event is incomplete or has mismatched actor identity.")
+            or not isinstance(user_id, str) or not user_id):
+        raise ValueError("Normalized Twitch chat event is incomplete or exceeds Twitch message limits.")
+    if event.actor_id is not None and event.actor_id != user_id:
+        raise ValueError("Normalized Twitch chat event actor does not match the chatter identity.")
     if login is not None and not isinstance(login, str):
         raise ValueError("Normalized Twitch login is invalid.")
     if display_name is not None and not isinstance(display_name, str):
