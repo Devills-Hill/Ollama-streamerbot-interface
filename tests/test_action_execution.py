@@ -3493,6 +3493,24 @@ class ConditionalExistenceOperatorTests(unittest.TestCase):
 
 
 class ConditionalSkippedBranchTelemetryTests(unittest.TestCase):
+    def test_condition_comment_only_branch_has_a_visit_budget(self):
+        registry = SubActionExecutorRegistry()
+        nested = {"id": "comment-leaf", "type": "comment", "enabled": True,
+                  "config": {}, "children": []}
+        for index in range(1000):
+            nested = {"id": f"comment-{index}", "type": "comment", "enabled": True,
+                      "config": {}, "children": [nested]}
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "flag",
+                       "operator": "equals", "value": True},
+            "children": [nested], "else_children": [],
+        }])
+        context = ExecutionContext(variables={"flag": False})
+        result = ActionExecutionEngine(registry, max_steps=32).execute(definition, context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertLessEqual(len(result.steps), 32)
+
     def test_loop_control_records_only_remaining_top_level_steps_as_skipped(self):
         registry = SubActionExecutorRegistry()
         observed = []
