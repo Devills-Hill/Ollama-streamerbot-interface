@@ -8148,3 +8148,9 @@
 - Centralized canonical Twitch reward ID validation in the provider adapter and applied it consistently to EventSub normalization and Helix redemption-history queries. UUID custom reward IDs and legacy numeric IDs are accepted; malformed printable strings are rejected before network access.
 - Added a focused invalid-ID boundary regression test. Tests have not been executed in this remote GitHub editing session.
 - Commits: `acace0cd181f380a12f32f9fef3bb987a518bba1`, `bf346b5d421f3d8df4f7add569e99393fca254a7`.
+
+
+### Native Twitch overflow recovery UUID validation (2026-12-29)
+- Applied the canonical Twitch reward-ID validator at the overflow-recovery catalog boundary, preventing malformed reward identities from entering durable recovery cursors or Helix history queries.
+- Added an end-to-end overflow recovery regression covering a canonical UUID reward ID through catalog selection, Helix-page lookup, and normalized event delivery.
+- Tests have not been executed in this remote GitHub editing session.
