@@ -858,7 +858,14 @@ class NativeDispatchService:
         if type(reward) is not dict:
             return False, "invalid_reward"
         reward_id = reward.get("id")
-        if type(reward_id) is not str or not re.fullmatch(r"[0-9]{1,64}", reward_id):
+        # Twitch custom reward IDs are UUIDs, not numeric counters. Keep the
+        # historical numeric form readable for existing local profiles while
+        # accepting canonical UUIDs from the real Helix/EventSub API.
+        if (type(reward_id) is not str
+                or not (re.fullmatch(r"[0-9]{1,64}", reward_id)
+                        or re.fullmatch(
+                            r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}",
+                            reward_id))):
             return False, "reward_identity_missing"
         # This service is a domain boundary and must not rely solely on an
         # upstream adapter having validated the reward. Keep the reward fields
