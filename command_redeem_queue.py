@@ -156,7 +156,7 @@ class BoundedDispatchQueue:
                     break
                 if envelope is not None:
                     break
-                remaining = deadline - __import__("time").monotonic()
+                remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     return False, None
                 self._queue.not_empty.wait(remaining)
