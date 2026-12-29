@@ -125,7 +125,7 @@ window.LocalCastCommandRedeemHealth = (() => {
         typeof item.profile_id === "string" && item.profile_id.length <= 200 &&
         typeof item.display_name === "string" && item.display_name.length <= 100 &&
         validCount(item.expires_in_seconds) !== null &&
-        item.reason === "pre_delivery_failure")) throw new Error("Invalid recovery response");
+        ["pre_delivery_failure", "rng_failed", "rng_unavailable"].includes(item.reason))) throw new Error("Invalid recovery response");
    const fragment = document.createDocumentFragment();
    if (!result.items.length) {
     const empty = document.createElement("p");
@@ -139,7 +139,7 @@ window.LocalCastCommandRedeemHealth = (() => {
     row.className = "live-dashboard-audit-item";
     const detail = document.createElement("span");
     detail.textContent = (item.kind === "redeem" ? "Redeem" : "Command") + " · " +
-     (item.display_name || item.profile_id) + " · expires in " + item.expires_in_seconds + "s";
+     (item.display_name || item.profile_id) + " · " + ({rng_failed:"Random-value storage failed",rng_unavailable:"Random-value store unavailable",pre_delivery_failure:"Failed before output handler"}[item.reason] || "Pre-delivery failure") + " · expires in " + item.expires_in_seconds + "s";
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button button-secondary";
