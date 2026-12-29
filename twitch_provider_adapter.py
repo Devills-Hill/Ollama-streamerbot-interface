@@ -1885,7 +1885,11 @@ class NativeTwitchProviderAdapter:
                                         self._redemption_recovery_health["last_success_at"]),
                     "pending": recovery["remaining"], "recovered": recovered,
                     "failed": recovery["failed"],
-                    "failure_types": dict(recovery["failure_types"]), "last_error": None,
+                    "failure_types": dict(recovery["failure_types"]),
+                    "last_error": (
+                        next(iter(recovery["failure_types"]), None)
+                        if recovery["failed"] else None
+                    ),
                 })
                 return recovered
             except Exception as exc:
