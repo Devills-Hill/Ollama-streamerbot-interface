@@ -6855,3 +6855,5 @@
 - Verification: source edits only; tests not executed in this remote GitHub editing session.
 
 - Corrected focused Native Twitch tests to account for optional subscription reconciliation after required chat, establish a ready restarted EventSub session, and use numeric broadcaster IDs plus an active adapter at the runtime callback trust boundary. Tests not yet executed in remote editing session.
+
+- Refined focused Twitch tests for the full optional EventSub reconciliation sequence, restart readiness, numeric broadcaster identity, active-adapter callback fencing, and bounded queue admission fixtures. Tests not run in the remote GitHub editing session.
