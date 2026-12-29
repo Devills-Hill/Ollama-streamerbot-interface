@@ -7870,3 +7870,8 @@
 ### Native Actions persisted JSON ambiguity protection
 - Persisted action-store loading now rejects duplicate keys in any JSON object instead of silently accepting the last occurrence, preventing ambiguous or shadowed configuration fields.
 - Added top-level and nested duplicate-key regression cases. Tests have not been executed in this remote GitHub editing session.
+
+
+### P1 Native Action persisted JSON standards compliance
+- Persisted action-store reads now reject Python JSON's non-standard NaN and Infinity constants, including when nested in otherwise ignored or action configuration fields. Duplicate-key rejection remains enforced by the same strict parser.
+- Added focused regression coverage for NaN, positive Infinity and negative Infinity at document and nested levels. Tests have not yet been executed in this remote editing session.
