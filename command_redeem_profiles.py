@@ -31,7 +31,6 @@ _NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
 _PROFILE_ID_RE = re.compile(r"^[a-zA-Z0-9:_-]{1,200}$")
 _TWITCH_SCOPED_PROFILE_RE = re.compile(r"^twitch:([0-9]{1,32}):(command|redeem):([A-Za-z0-9:_-]{1,160})$")
 _TWITCH_LEGACY_PROFILE_RE = re.compile(r"^twitch:(command|redeem):([A-Za-z0-9:_-]{1,160})$")
-_STREAMERBOT_PROFILE_RE = re.compile(r"^streamerbot:(command|command-name):([A-Za-z0-9:_-]{1,160})$")
 _ALLOWED_MODES = {"ai_prompt", "fixed_template", "built_in", "observe_only"}
 _BUILTIN_HANDLERS = {"greet_user", "random_roll"}
 _ALLOWED_PLACEHOLDERS = {
@@ -129,7 +128,6 @@ def validate_profile(value: Any) -> dict[str, Any]:
         raise ValueError("Profile kind must be command or redeem.")
     scoped = _TWITCH_SCOPED_PROFILE_RE.fullmatch(profile_id)
     legacy_twitch = _TWITCH_LEGACY_PROFILE_RE.fullmatch(profile_id)
-    streamerbot = _STREAMERBOT_PROFILE_RE.fullmatch(profile_id)
     if scoped:
         identity_provider, account_id, resource_kind, resource_id, identity_scope = (
             "twitch", scoped.group(1), scoped.group(2), scoped.group(3), "account_scoped"
@@ -137,10 +135,6 @@ def validate_profile(value: Any) -> dict[str, Any]:
     elif legacy_twitch:
         identity_provider, account_id, resource_kind, resource_id, identity_scope = (
             "twitch", "", legacy_twitch.group(1), legacy_twitch.group(2), "legacy_unscoped"
-        )
-    elif streamerbot:
-        identity_provider, account_id, resource_kind, resource_id, identity_scope = (
-            "streamerbot", "local-instance", "command", streamerbot.group(2), "instance_scoped"
         )
     else:
         identity_provider, account_id, resource_kind, resource_id, identity_scope = (
