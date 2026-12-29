@@ -4866,6 +4866,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         "command_redeem",
                     )
                     self._log(f"Native Twitch command admission unavailable ({type(exc).__name__}).")
+                    # Never let an admission failure fall through into ordinary
+                    # addressed-chat routing: a command could otherwise trigger
+                    # an unrelated conversational reply while its profile state
+                    # and authorization are unavailable.
+                    return
         if source.casefold() == "twitch" and event_type.casefold() == "rewardredemption":
             meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
             reward = data.get("reward") if isinstance(data.get("reward"), dict) else {}
