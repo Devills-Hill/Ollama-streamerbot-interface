@@ -3529,6 +3529,21 @@ class TwitchEventSubWebSocketClient:
             return self._stop.is_set()
         return self._stop.wait(max(0.0, delay))
 
+    def _session_stable_for_backoff(self, session_started_at):
+        """Reset reconnect backoff only when a session's age is verifiable."""
+        if (isinstance(session_started_at, bool)
+                or not isinstance(session_started_at, (int, float))
+                or not math.isfinite(session_started_at)):
+            return False
+        try:
+            now = self._clock()
+        except BaseException:
+            return False
+        if (isinstance(now, bool) or not isinstance(now, (int, float))
+                or not math.isfinite(now)):
+            return False
+        return now >= session_started_at and now - session_started_at >= 30.0
+
     @property
     def state(self):
         with self._state_lock:
@@ -7731,7 +7746,7 @@ class TwitchEventSubWebSocketClient:
                     # ever reaching the normal transport-failure backoff.
                     if not self._stop.is_set():
                         self._set_state("reconnecting")
-                        if session_started_at is not None and self._clock() - session_started_at >= 30.0:
+                        if self._session_stable_for_backoff(session_started_at):
                             backoff = 1.0
                         self._wait(min(30.0, backoff) + random.random() * 0.25)
                         backoff = min(30.0, backoff * 2)
@@ -7751,7 +7766,7 @@ class TwitchEventSubWebSocketClient:
                     # This restores transport availability, not lost events.
                     if not self._stop.is_set():
                         self._set_state("reconnecting", "EventSub handoff failed: " + type(exc).__name__[:80])
-                        if session_started_at is not None and self._clock() - session_started_at >= 30.0:
+                        if self._session_stable_for_backoff(session_started_at):
                             backoff = 1.0
                         next_url = EVENTSUB_URL
                         self._wait(min(30.0, backoff) + random.random() * 0.25)
@@ -7765,7 +7780,7 @@ class TwitchEventSubWebSocketClient:
                         self._handoff_failure_count += 1
                     if not self._stop.is_set():
                         self._set_state("reconnecting", "EventSub handoff integration failed.")
-                        if session_started_at is not None and self._clock() - session_started_at >= 30.0:
+                        if self._session_stable_for_backoff(session_started_at):
                             backoff = 1.0
                         next_url = EVENTSUB_URL
                         self._wait(min(30.0, backoff) + random.random() * 0.25)
@@ -7798,7 +7813,7 @@ class TwitchEventSubWebSocketClient:
                     # connection or welcome fails, retry from Twitch's fresh
                     # EventSub endpoint rather than reusing an expired URL.
                     next_url = EVENTSUB_URL
-                    if session_started_at is not None and self._clock() - session_started_at >= 30.0:
+                    if self._session_stable_for_backoff(session_started_at):
                         backoff = 1.0
                     self._wait(min(30.0, backoff) + random.random() * 0.25)
                     backoff = min(30.0, backoff * 2)
@@ -7809,7 +7824,7 @@ class TwitchEventSubWebSocketClient:
                 if not self._stop.is_set():
                     self._set_state("reconnecting", "EventSub transport integration failed.")
                     next_url = EVENTSUB_URL
-                    if session_started_at is not None and self._clock() - session_started_at >= 30.0:
+                    if self._session_stable_for_backoff(session_started_at):
                         backoff = 1.0
                     self._wait(min(30.0, backoff) + random.random() * 0.25)
                     backoff = min(30.0, backoff * 2)
