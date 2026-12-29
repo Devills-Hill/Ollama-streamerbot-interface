@@ -4240,7 +4240,14 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(404, {"error": "Unknown optional EventSub family.", **result})
                     elif result.get("reason") == "invalid_event_type":
                         self.send_json(400, {"error": "Invalid optional EventSub event type.", **result})
-                    elif result.get("reason") == "recovery_unavailable":
+                    elif result.get("reason") == "no_unavailable_matching_subscriptions":
+                        self.send_json(409, {
+                            "error": "No matching unavailable EventSub subscriptions need recovery.",
+                            **result,
+                        })
+                    elif result.get("reason") in {
+                        "recovery_unavailable", "clock_unavailable", "invalid_retry_state",
+                    }:
                         self.send_json(503, {"error": "Native Twitch EventSub recovery is unavailable.", **result})
                     else:
                         if result.get("scheduled", 0):
