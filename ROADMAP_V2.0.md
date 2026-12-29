@@ -5066,3 +5066,10 @@ class NativeActionService:
 
     def cancel(self, job_id: str) -> bool:
         return self.scheduler.cancel(job_id)
+
+
+### P1 Dispatch shutdown backlog correctness — December 29, 2026
+
+- Fixed `stop_workers()` returning success when all consumer threads had exited even though the bounded dispatch queue still contained admitted events. It now distinguishes thread termination from a completed drain and returns `False` whenever queued work remains. It still finalizes the dead generation so operators/runtime can start a replacement worker generation and process the retained backlog.
+- Added a regression that simulates a dead consumer with an admitted queued event, asserts shutdown reports incomplete, then starts a replacement worker and verifies the event is processed exactly once.
+- Commits: `8473253` (service), `56b7bcd` (test). Tests not executed.
