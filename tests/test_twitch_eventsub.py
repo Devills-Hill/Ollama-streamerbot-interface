@@ -2525,9 +2525,28 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         }
 
     def test_fresh_session_preserves_revocation_audit_and_resolves_restored_contracts(self):
+        class ReconciledSubscriptions(FakeSubscriptionClient):
+            def reconcile_subscriptions(inner_self, desired, *, session_id):
+                matched = []
+                outcomes = []
+                for index, spec in enumerate(desired):
+                    subscription_id = f"restored-{index}-{spec['type']}"
+                    matched.append({
+                        "subscription_id": subscription_id, "status": "enabled",
+                        "desired": spec,
+                    })
+                    outcomes.append({
+                        "type": spec["type"], "version": spec["version"],
+                        "condition": spec["condition"],
+                        "subscription_id": subscription_id, "status": "matched",
+                    })
+                return {
+                    "matched": matched, "created": [], "missing": [],
+                    "outcomes": outcomes,
+                }
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="12345", bot_user_id="67890",
-            subscription_client=self.subscriptions,
+            subscription_client=ReconciledSubscriptions(),
             on_event=self.events.append,
             websocket_factory=lambda *args, **kwargs: FakeSocket(),
             clock=lambda: 100.0, sleeper=lambda delay: None,
