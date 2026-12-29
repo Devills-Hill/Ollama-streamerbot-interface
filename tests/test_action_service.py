@@ -1826,7 +1826,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 checks = {"count": 0}
                 def becomes_fatal():
                     checks["count"] += 1
-                    if checks["count"] >= 3:
+                    if checks["count"] >= 4:
                         raise SystemExit("sensitive execution safety detail")
                     return True
                 job_id = service.submit("native-test", safety_check=becomes_fatal)
@@ -2831,7 +2831,7 @@ class NativeModerationBanExecutorTests(unittest.TestCase):
             if operation == "moderation.ban":
                 item["triggers"] = [{"id": "ban-command", "type": "chat.command", "enabled": True,
                     "config": {"command": "!ban"}}]
-            item["subactions"] = [{"id": operation, "type": operation, "enabled": True,
+            item["subactions"] = [{"id": "step-" + operation, "type": operation, "enabled": True,
                 "name": operation, "config": config}]
             store.save(item, 0)
             calls = []
@@ -4088,7 +4088,7 @@ class NativeOfflineSafeFlowControlTests(unittest.TestCase):
                 )
                 outcome = service.executors.get("twitch.channel_points.redemption.reconcile")(
                     {
-                        "reward_id": "{{rewardId}}", "redemption_id": "{{redemptionId}}",
+                        "reward_id": "${rewardId}", "redemption_id": "${redemptionId}",
                         "status": "FULFILLED",
                     },
                     context, threading.Event(),
@@ -4124,7 +4124,7 @@ class NativeOfflineSafeFlowControlTests(unittest.TestCase):
                 )
                 outcome = service.executors.get("twitch.channel_points.redemption.update")(
                     {
-                        "reward_id": "{{rewardId}}", "redemption_id": "{{redemptionId}}",
+                        "reward_id": "${rewardId}", "redemption_id": "${redemptionId}",
                         "status": "FULFILLED",
                     },
                     context, threading.Event(),
@@ -5458,7 +5458,7 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                 identity = {
                     "provider": "twitch", "platform": "twitch",
                     "account_id": "broadcaster-1", "actor_id": "viewer-7",
-                    "key": "twitch:twitch:broadcaster-1:viewer-7",
+                    "key": '["twitch","twitch","broadcaster-1","viewer-7"]',
                 }
                 self.assertTrue(service.membership_group_resolver(group["id"], {"actor_identity": identity}))
                 other_account = {**identity, "account_id": "broadcaster-2"}
@@ -5534,7 +5534,7 @@ class TwitchStreamScheduleActionTests(unittest.TestCase):
                     metadata={"_native_action_safety_check": lambda: True},
                 )
                 outcome = service.executors.get("twitch.channel.schedule")(
-                    {"cursor": "{{pageCursor}}", "variable_name": "pageSchedule"},
+                    {"cursor": "${pageCursor}", "variable_name": "pageSchedule"},
                     context, threading.Event(),
                 )
                 self.assertTrue(outcome.has_result)
@@ -5588,7 +5588,7 @@ class TwitchChannelTagsActionTests(unittest.TestCase):
                     metadata={"_native_action_safety_check": lambda: True},
                 )
                 outcome = service.executors.get("twitch.channel.set_tags")(
-                    {"tags": ["{{firstTag}}", "Cozy"]}, context, threading.Event(),
+                    {"tags": ["${firstTag}", "Cozy"]}, context, threading.Event(),
                 )
                 self.assertTrue(outcome.has_result)
                 self.assertEqual(outcome.result, {
@@ -5613,7 +5613,7 @@ class TwitchChannelTagsActionTests(unittest.TestCase):
                 context = ExecutionContext(arguments={"channel_id": "123", "lang": "en"},
                     metadata={"_native_action_safety_check": lambda: True})
                 outcome = service.executors.get("twitch.channel.set_language")(
-                    {"language": "{{lang}}"}, context, threading.Event())
+                    {"language": "${lang}"}, context, threading.Event())
                 self.assertTrue(outcome.has_result)
                 self.assertEqual(outcome.result, {"confirmed": True, "broadcaster_id": "123", "language": "en"})
                 self.assertEqual(calls, [("123", "en")])
@@ -5766,7 +5766,7 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
                     arguments={"channel_id": "123", "redemptionId": "redemption-1"},
                 )
                 outcome = service.executors.get("twitch.channel_points.redemptions.get")(
-                    {"reward_id": "reward-1", "redemption_id": "{{redemptionId}}"},
+                    {"reward_id": "reward-1", "redemption_id": "${redemptionId}"},
                     context, threading.Event(),
                 )
                 self.assertTrue(outcome.has_result)
@@ -5806,11 +5806,11 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
 
     def test_redemption_lookup_rejects_oversized_or_malformed_provider_pages(self):
         from action_execution import ExecutionContext
-        invalid_pages = (
+        invalid_pages = [
             {"redemptions": [{"id": "1"}, {"id": "2"}], "next_cursor": None},
             {"redemptions": ["not-an-object"], "next_cursor": None},
             {"redemptions": [], "next_cursor": "x" * 513},
-        )
+        ]
         with tempfile.TemporaryDirectory() as directory:
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
