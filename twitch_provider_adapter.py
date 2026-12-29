@@ -1227,6 +1227,17 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     "Normalized Twitch subscription gift has an invalid cumulative total."
                 )
         subscription = dict(data)
+        for flag_name in ("is_prime", "is_free_trial"):
+            if flag_name in data:
+                if event.event_type != "channel.subscribe":
+                    raise ValueError(
+                        f"Twitch {flag_name} is only valid on channel.subscribe events."
+                    )
+                if type(data[flag_name]) is not bool:
+                    raise ValueError(
+                        f"Normalized Twitch subscribe event has an invalid {flag_name} flag."
+                    )
+                subscription[flag_name] = data[flag_name]
         subscription["event_type"] = event.event_type
         subscription["notice_type"] = {
             "channel.subscribe": "sub",
