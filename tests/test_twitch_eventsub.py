@@ -3708,6 +3708,48 @@ class TwitchEventSubReconnectReconciliationTests(unittest.TestCase):
         self.assertEqual(client._session_id, "handoff-session")
 
 
+class TwitchEventSubRecoverySessionFenceTests(unittest.TestCase):
+    def test_retired_socket_cannot_schedule_required_or_optional_recovery(self):
+        class Reconciler:
+            def __init__(self):
+                self.calls = []
+            def reconcile_subscriptions(self, desired, **kwargs):
+                self.calls.append((desired, kwargs))
+                return {"matched": [], "created": [], "missing": desired}
+
+        reconciler = Reconciler()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=reconciler, on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "replacement-session"
+            client._session_generation = 22
+            client._required_chat_spec = {
+                "type": "channel.chat.message", "version": "1",
+                "condition": {}, "transport": {},
+            }
+            client._required_chat_retry_state = {
+                "attempts": 0, "next_retry_at": 0.0, "status": "manual_pending",
+            }
+            client._optional_subscription_specs = {
+                "follows": (reconciler, [{
+                    "type": "channel.follow", "version": "2",
+                    "condition": {}, "transport": {},
+                }]),
+            }
+        client._retry_required_chat_subscription(
+            expected_session_id="retired-session",
+            expected_session_generation=21,
+        )
+        client._retry_unavailable_optional_subscriptions(
+            max_families=1, expected_session_id="retired-session",
+            expected_session_generation=21,
+        )
+        self.assertEqual(reconciler.calls, [])
+        self.assertEqual(client._required_chat_retry_state["status"], "manual_pending")
+
+
 class TwitchEventSubRetiredSocketCleanupTests(unittest.TestCase):
     def test_fatal_old_socket_close_does_not_discard_successful_handoff(self):
         reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
