@@ -324,7 +324,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.actor_id, "viewer-1")
         self.assertEqual(normalized.data["message_id"], "opaque-message-1")
         self.assertEqual(normalized.data["message"]["text"], "held message")
+        self.assertEqual(normalized.data["user_id"], "viewer-1")
+        self.assertEqual(normalized.data["moderator_user_id"], "moderator-1")
+        self.assertEqual(normalized.data["broadcaster_user_id"], "channel-1")
         self.assertEqual(normalized.data["level"], 4)
+        self.assertEqual(normalized.data["held_at"], "2026-12-28T12:00:00Z")
+        self.assertNotIn("meta", normalized.data)
         runtime.native_action_service.shutdown()
 
     def test_native_automod_decision_update_alias_dispatches_to_actions(self):
