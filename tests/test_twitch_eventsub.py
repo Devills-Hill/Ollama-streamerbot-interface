@@ -12285,3 +12285,31 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         client._retry_required_chat_subscription()
         self.assertEqual(client._required_chat_retry_state["status"], "scheduled")
 
+
+
+class TwitchEventSubFrameMetadataSafetyTests(unittest.TestCase):
+    def _frame(self, **metadata):
+        value = {
+            "message_type": "notification",
+            "message_id": "delivery-1",
+            "subscription_type": "channel.chat.message",
+            "subscription_version": "1",
+        }
+        value.update(metadata)
+        return json.dumps({"metadata": value, "payload": {"event": {}}})
+
+    def test_notification_metadata_rejects_control_characters(self):
+        for field in ("message_type", "message_id", "subscription_type", "subscription_version"):
+            with self.subTest(field=field):
+                with self.assertRaises(TwitchEventSubError):
+                    parse_eventsub_frame(self._frame(**{field: "invalid\\nmetadata"}))
+
+    def test_notification_metadata_rejects_unpaired_surrogates(self):
+        for field in ("message_type", "message_id", "subscription_type", "subscription_version"):
+            with self.subTest(field=field):
+                with self.assertRaises(TwitchEventSubError):
+                    parse_eventsub_frame(self._frame(**{field: "invalid\\ud800metadata"}))
+
+    def test_valid_notification_metadata_remains_accepted(self):
+        frame = parse_eventsub_frame(self._frame())
+        self.assertEqual(frame["metadata"]["subscription_type"], "channel.chat.message")
