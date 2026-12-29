@@ -6925,3 +6925,26 @@ class TwitchRedemptionDeliveryRecoveryDashboardTests(unittest.TestCase):
         self.assertIn('!Number.isSafeInteger(snapshot.pending)', script)
         self.assertIn('(snapshot.pending !== null && !Number.isSafeInteger(snapshot.pending))', script)
         self.assertIn("failure_types", script)
+
+class CommandRedeemSafeRetryProfileRefreshApiTests(unittest.TestCase):
+    def test_safe_retry_uses_latest_saved_profile_for_the_retained_event(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        start = source.index('if self.path == "/api/v1/commands-redeems/retry-safe-delivery":')
+        end = source.index('if self.path == "/api/v1/commands-redeems/profile/state":', start)
+        route = source[start:end]
+        self.assertIn("dispatch.safe_retry_candidates(limit=100)", route)
+        self.assertIn('item.get("provider_event_id") == event_id', route)
+        self.assertIn("COMMAND_REDEEM_PROFILE_STORE.get(", route)
+        self.assertIn("raw_profile=current_profile", route)
+        self.assertIn("profile no longer exists", route)
+        self.assertIn("could not be loaded for safe recovery", route)
+
+    def test_safe_retry_does_not_replay_when_saved_profile_was_deleted(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        start = source.index('if self.path == "/api/v1/commands-redeems/retry-safe-delivery":')
+        end = source.index('if self.path == "/api/v1/commands-redeems/profile/state":', start)
+        route = source[start:end]
+        missing_profile = route.index("if current_profile is None:")
+        retry_call = route.index("dispatch.retry_safe_delivery(")
+        self.assertLess(missing_profile, retry_call)
+        self.assertIn('"outcome": "profile_not_found"', route[missing_profile:retry_call])
