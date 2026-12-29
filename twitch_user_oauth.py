@@ -278,7 +278,13 @@ class TwitchOAuthTransactionStore:
         for path in self.data_dir.glob(self.prefix + "*.json"):
             if not pattern.fullmatch(path.name):
                 continue
-            record = _read_private_json(path, _MAX_TRANSACTION_BYTES)
+            try:
+                record = _read_private_json(path, _MAX_TRANSACTION_BYTES)
+            except ValueError:
+                # Pending state is disposable, single-use data. A corrupt or
+                # replaced record must not block every future OAuth attempt.
+                path.unlink(missing_ok=True)
+                continue
             if (not isinstance(record, dict) or not isinstance(record.get("expires_at"), int)
                     or isinstance(record.get("expires_at"), bool)
                     or not 0 < record["expires_at"] <= 253402300799
