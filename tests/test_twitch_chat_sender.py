@@ -79,6 +79,26 @@ class TwitchChatSenderTests(unittest.TestCase):
         session = FakeSession(response, error)
         return TwitchChatSender("client-1", tokens, "channel-1", session=session), session, tokens
 
+    def test_delivery_metrics_count_confirmed_rejected_retryable_unknown_and_permanent(self):
+        sender, session, tokens = self.make_sender()
+        self.assertEqual(sender.send_chat(OutboundMessage("twitch", "sent")).status, "sent")
+        session.response = FakeResponse(status=400)
+        self.assertEqual(sender.send_chat(OutboundMessage("twitch", "rejected")).status, "rejected")
+        session.response = FakeResponse(status=500)
+        self.assertEqual(sender.send_chat(OutboundMessage("twitch", "unknown")).status, "unknown")
+        session.response = FakeResponse(status=429, headers={"Retry-After": "invalid"})
+        with sender._cooldown_lock:
+            sender._cooldown_until = 0.0
+        self.assertEqual(sender.send_chat(OutboundMessage("twitch", "limited")).status, "retryable_failure")
+        with sender._cooldown_lock:
+            sender._cooldown_until = 0.0
+        tokens.store.value["connected"] = False
+        self.assertEqual(sender.send_chat(OutboundMessage("twitch", "offline")).status, "permanent_failure")
+        self.assertEqual(sender.delivery_health(), {
+            "attempts": 5, "sent": 1, "rejected": 1,
+            "retryable_failure": 1, "permanent_failure": 1, "unknown": 1,
+        })
+
     def test_sends_with_authorized_bot_identity_and_user_token(self):
         sender, session, _ = self.make_sender()
         result = sender.send_chat(OutboundMessage("twitch", "hello"))
