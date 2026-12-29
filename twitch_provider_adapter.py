@@ -1681,7 +1681,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     try:
         if len(json.dumps(fragments, ensure_ascii=False, allow_nan=False).encode("utf-8")) > 16_384:
             raise ValueError("Normalized Twitch chat fragments exceed the supported size.")
-    except (TypeError, ValueError, UnicodeError):
+    except (TypeError, ValueError, UnicodeError, RecursionError):
         raise ValueError("Normalized Twitch chat fragments are invalid.") from None
     bits = data.get("bits")
     if bits is not None and (type(bits) is not int or not 1 <= bits <= 2_147_483_647):
