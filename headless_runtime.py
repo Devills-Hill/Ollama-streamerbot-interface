@@ -5481,7 +5481,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 or any(char.isspace() or ord(char) < 33 for char in command_prefix)):
             command_prefix = "!"
         is_command_invocation = bool(re.match(
-            r"^\\s*" + re.escape(command_prefix) + r"[a-z0-9_-]+(?:\\s|$)",
+            r"^\s*" + re.escape(command_prefix) + r"[a-z0-9_-]+(?:\s|$)",
             text, re.IGNORECASE,
         ))
         trigger = (
