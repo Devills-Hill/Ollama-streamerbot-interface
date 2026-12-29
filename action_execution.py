@@ -2984,18 +2984,20 @@ class ActionExecutionEngine:
             return ActionExecutionStatus.FAILED, "Maximum nested group depth exceeded."
         if not isinstance(steps, list):
             return ActionExecutionStatus.FAILED, "Sub-actions must be an ordered list."
-        def record_skipped(items: list[Any]) -> None:
-            # Iterator frames preserve depth-first order without copying entire
-            # abandoned branches into a temporary stack.
+        def record_skipped(items: Any, start_index: int = 0) -> None:
+            # Iterator frames avoid copying abandoned branches. A separate visit
+            # budget also bounds comment-only or malformed cyclic structures.
             pending = [iter(items)]
+            visited = 0
             recorded = 0
             remaining = max(0, self.max_steps - counter[0] - len(records))
-            while pending and recorded < remaining:
+            while pending and visited < remaining and recorded < remaining:
                 try:
                     item = next(pending[-1])
                 except StopIteration:
                     pending.pop()
                     continue
+                visited += 1
                 if not isinstance(item, Mapping):
                     continue
                 if item.get("type") != "comment":
@@ -3008,10 +3010,6 @@ class ActionExecutionEngine:
                         StepExecutionStatus.SKIPPED, skipped_at, skipped_at,
                     ))
                     recorded += 1
-                else:
-                    # Comments do not create telemetry records, but their nested
-                    # persisted structure is still traversed consistently.
-                    pass
                 for branch_name in ("else_children", "children"):
                     nested = item.get(branch_name)
                     if isinstance(nested, list) and nested:
@@ -3019,7 +3017,7 @@ class ActionExecutionEngine:
 
         for step_index, step in enumerate(steps):
             if context.metadata.get("_native_action_stop_requested") is True:
-                record_skipped(steps[step_index:])
+                record_skipped(steps, step_index)
                 return ActionExecutionStatus.COMPLETED, None
             loop_frames = context.metadata.get("_native_action_loop_frames")
             if isinstance(loop_frames, list) and loop_frames and loop_frames[-1].get("signal") in {"break", "continue"}:
