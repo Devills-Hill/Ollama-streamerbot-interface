@@ -2994,9 +2994,11 @@ class Handler(BaseHTTPRequestHandler):
             if runtime is None:
                 self.send_json(200, {
                     "advertised_types": [], "registered_types": [],
+                    "engine_native_types": [], "executable_types": [],
                     "unsupported_types": [], "unadvertised_registered_types": [],
                     "advertised_count": 0, "registered_count": 0,
-                    "unsupported_count": 0, "runtime_available": False,
+                    "executable_count": 0, "unsupported_count": 0,
+                    "runtime_available": False,
                 })
             else:
                 self.send_json(200, {
