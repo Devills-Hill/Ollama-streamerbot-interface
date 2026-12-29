@@ -2379,15 +2379,13 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.diagnostics_snapshot()["history_status"], "enabled")
         self.assertEqual(len(history.records), 1)
 
-    def test_fatal_history_write_failure_is_contained(self):
+    def test_process_control_exception_from_history_write_is_not_swallowed(self):
         class FatalHistory:
             def append(self, *_):
-                raise SystemExit("sensitive history detail")
+                raise SystemExit("process shutdown")
         service = NativeDispatchService(history_store=FatalHistory())
-        self.assertEqual(service.submit(
-            "fatal-history", valid_profile(), {"kind": "command"}),
-            (True, "queued"))
-        self.assertTrue(service.diagnostics_snapshot()["history_status"] == "degraded")
+        with self.assertRaises(SystemExit):
+            service.submit("fatal-history", valid_profile(), {"kind": "command"})
 
 
     def test_diagnostic_record_ignores_malformed_profile_identity(self):
