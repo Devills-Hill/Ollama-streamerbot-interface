@@ -1740,6 +1740,28 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(client._notification_unsupported, 1)
         self.assertEqual(client._notification_last_unsupported_type, "channel.future.event")
 
+    def test_unknown_notification_refreshes_active_session_activity(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            clock=lambda: 250.0,
+        )
+        with client._status_lock:
+            client._session_id = "active-session"
+            client._session_generation = 3
+            client._last_activity = 100.0
+        client._handle_frame(
+            {"metadata": {
+                "message_type": "notification",
+                "subscription_type": "channel.future.event",
+            }, "payload": {"event": {}}},
+            update_activity=True,
+            expected_session_id="active-session",
+            expected_session_generation=3,
+        )
+        self.assertEqual(client._last_activity, 250.0)
+        self.assertEqual(client._notification_unsupported, 1)
+
     def test_parse_validates_json_envelope_and_frame_size(self):
         parsed = parse_eventsub_frame(json.dumps(self.frame()))
         self.assertEqual(parsed["metadata"]["message_id"], "delivery-1")
