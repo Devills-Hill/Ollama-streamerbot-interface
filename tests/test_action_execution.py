@@ -4631,6 +4631,30 @@ class SwitchBranchValidationTests(unittest.TestCase):
 
 
 class SwitchSkippedBranchBudgetTests(unittest.TestCase):
+    def test_prior_execution_does_not_double_charge_skipped_branch_record_budget(self):
+        registry = SubActionExecutorRegistry()
+        registry.register("test", lambda config, context, cancel: None)
+        preceding = [step(f"before-{index}", "test") for index in range(20)]
+        branches = [
+            {"id": "selected", "type": "logic.case", "enabled": True,
+             "config": {"value": "match"}, "children": []},
+        ] + [
+            {"id": f"skipped-{index}", "type": "logic.case", "enabled": True,
+             "config": {"value": f"other-{index}"}, "children": []}
+            for index in range(30)
+        ]
+        definition = action(preceding + [{
+            "id": "switch", "type": "logic.switch", "enabled": True,
+            "config": {"source": "variable", "name": "choice"}, "children": branches,
+        }])
+        result = ActionExecutionEngine(registry, max_steps=64).execute(
+            definition, context=ExecutionContext(variables={"choice": "match"}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        skipped = [record for record in result.steps
+                   if record.step_id.startswith("skipped-")]
+        self.assertEqual(len(skipped), 30)
+        self.assertLessEqual(len(result.steps), 64)
+
     def test_unselected_switch_branches_share_one_traversal_budget(self):
         class CountingBranches(list):
             iterations = []
