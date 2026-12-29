@@ -9621,6 +9621,7 @@ class NativeAutoModHeldTimestampTests(unittest.TestCase):
                     delivery_id="automod-held-time",
                     data={
                         "broadcaster_user_id": "100", "user_id": "200",
+                        "category": "SPAM", "level": 1, "message": {"text": "held"},
                         "held_at": held_at,
                     },
                 )
