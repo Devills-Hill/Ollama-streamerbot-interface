@@ -36,7 +36,7 @@ class WsgiRequestTelemetryTests(unittest.TestCase):
             self.assertEqual(captured["status"], "200 OK")
             self.assertEqual(b"".join(response), b"ok")
             warning.assert_called_once()
-            self.assertIn("path=/api/v1/test", warning.call_args.args[0])
+            self.assertEqual(warning.call_args.args[2], "/api/v1/test")
             self.assertNotIn("private=value", str(warning.call_args))
 
         with webapp._WSGI_REQUEST_METRICS_LOCK:
