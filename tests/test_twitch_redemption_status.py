@@ -619,6 +619,24 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                     status="fulfilled", delivery_id="d", updated_at="bad" + chr(0xD800),
                 )
 
+    def test_write_refuses_to_replace_unsafe_existing_state_target(self):
+        if not hasattr(os, "symlink"):
+            self.skipTest("symlinks are unavailable")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "outside.json"
+            target.write_text("preserve", encoding="utf-8")
+            state_path = root / "state.json"
+            state_path.symlink_to(target)
+            store = TwitchRedemptionStatusStore(state_path)
+            with self.assertRaisesRegex(ValueError, "unsafe"):
+                store.record_creation(
+                    broadcaster_id="123", redemption_id="456",
+                    reward_id="789", status="unfulfilled",
+                    delivery_id="delivery-unsafe-target",
+                )
+            self.assertEqual(target.read_text(encoding="utf-8"), "preserve")
+
     def test_duplicate_nested_json_keys_are_rejected_as_invalid_json(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "state.json"
