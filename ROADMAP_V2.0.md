@@ -1,3 +1,8 @@
+### Complete Twitch chat cooldown health propagation
+- Wired the cooldown from the actual Twitch chat sender through `NativeTwitchProviderAdapter.diagnostics()` and the provider registry's closed diagnostic schema. The provider registry health endpoint is the data source used by the dashboard panel; runtime-only health data alone was insufficient.
+- Dashboard now reads the validated nested `adapter_diagnostics.chat_delivery_cooldown` value, showing either ready or a bounded remaining rate-limit delay.
+- Added adapter, provider-registry, and dashboard regression coverage, including malformed/non-finite duration rejection. Tests added but not executed in this remote editing session.
+
 ### Verify provider cooldown health contract
 - Added Native Twitch adapter regression coverage proving active cooldown time is rounded and bounded before entering runtime health, while non-finite timing data fails closed to an inactive zero-duration state.
 - Dashboard and adapter coverage now exercise both sides of the rate-limit visibility path. Tests added but not executed in this remote editing session.
