@@ -9908,6 +9908,35 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
                 with self.assertRaises(TwitchEventSubError):
                     client._handle_frame(frame)
 
+    def test_serve_continues_after_websocket_client_read_timeout(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 100.0,
+        )
+        with client._status_lock:
+            client._session_id = "session-live"
+            client._session_generation = 2
+        client._keepalive_timeout = 60
+
+        class TimedSocket:
+            def __init__(self):
+                self.reads = 0
+
+            def recv_data(self, control_frame=True):
+                self.reads += 1
+                if self.reads == 1:
+                    raise websocket.WebSocketTimeoutException("idle")
+                client._stop.set()
+                return (
+                    websocket.ABNF.OPCODE_TEXT,
+                    json.dumps({"metadata": {"message_type": "session_keepalive"}}),
+                )
+
+        sock = TimedSocket()
+        client._serve(sock)
+        self.assertEqual(sock.reads, 2)
+
     def test_serve_drops_malformed_notification_without_reconnecting(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
