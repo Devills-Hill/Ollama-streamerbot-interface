@@ -3858,9 +3858,9 @@ class TwitchEventSubWebSocketClient:
                             "required_chat_recovery_history": self._required_chat_recovery_history[-32:],
                             "subscription_revocations": self._subscription_revocations[-32:],
                         }
-                    encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
-                    if len(encoded) > 65536:
-                        raise ValueError("file_too_large")
+                        encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
+                        if len(encoded) > 65536:
+                            raise ValueError("file_too_large")
                 path.parent.mkdir(parents=True, exist_ok=True)
                 if path.is_symlink():
                     raise ValueError("unsafe_file")
