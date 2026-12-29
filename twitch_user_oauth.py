@@ -160,7 +160,12 @@ def _read_private_json(path: Path, max_bytes: int) -> dict[str, Any] | None:
         raise ValueError("OAuth storage is unreadable.") from exc
     finally:
         if fd >= 0:
-            os.close(fd)
+            try:
+                os.close(fd)
+            except OSError:
+                # A read/validation error must remain the primary failure;
+                # descriptor cleanup is best-effort just like token writes.
+                pass
 
 
 class TwitchOAuthTransactionStore:
