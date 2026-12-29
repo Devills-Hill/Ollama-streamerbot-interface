@@ -22,7 +22,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
-from action_definitions import ActionDefinitionStore
+from action_definitions import ActionDefinitionStore, _ALLOWED_SUBACTION_TYPES
 from action_execution import ActionExecutionEngine, ActionExecutionStatus, ExecutionBudget, ExecutionContext, SubActionExecutorRegistry, StepExecutionOutcome, register_core_scope_executors
 from action_history import ActionExecutionHistoryStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError, QueueFullError
@@ -4749,6 +4749,25 @@ class NativeActionService:
                     # An injected scheduler belongs to its caller. A timer
                     # startup failure must not shut down that external owner.
                     raise
+
+    def executor_capabilities(self) -> dict[str, Any]:
+        """Report which persisted sub-action types have live native executors.
+
+        The definition schema intentionally accepts the broader editor catalogue;
+        this runtime inventory lets clients distinguish saveable definitions from
+        operations executable by this particular configured runtime.
+        """
+        registered = set(self.executors.supported_types())
+        advertised = set(_ALLOWED_SUBACTION_TYPES)
+        return {
+            "advertised_types": sorted(advertised),
+            "registered_types": sorted(registered),
+            "unsupported_types": sorted(advertised - registered),
+            "unadvertised_registered_types": sorted(registered - advertised),
+            "advertised_count": len(advertised),
+            "registered_count": len(registered),
+            "unsupported_count": len(advertised - registered),
+        }
 
     def health_snapshot(self) -> dict[str, Any]:
         queue_snapshot = self.scheduler.snapshot(include_completed=True)
