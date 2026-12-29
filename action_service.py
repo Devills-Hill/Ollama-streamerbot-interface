@@ -1777,10 +1777,20 @@ class NativeActionService:
                     "Chat delivery outcome is unknown "
                     f"({type(exc).__name__}); do not retry automatically."
                 )
-            if not isinstance(delivery, DeliveryResult):
-                return StepExecutionOutcome("Chat provider returned an invalid delivery result.")
+            if (not isinstance(delivery, DeliveryResult)
+                    or delivery.platform.casefold() != platform.casefold()
+                    or delivery.provider.casefold() != platform.casefold()):
+                return StepExecutionOutcome("Chat provider returned a mismatched or invalid delivery result.")
             if delivery.status != "sent":
-                return StepExecutionOutcome(f"Chat delivery was not confirmed ({delivery.status}).")
+                detail = delivery.detail[:240].strip()
+                retry = (
+                    f" Retry after {delivery.retry_after_seconds:g} seconds."
+                    if delivery.retry_after_seconds is not None else ""
+                )
+                suffix = f" {detail}" if detail else ""
+                return StepExecutionOutcome(
+                    f"Chat delivery was not confirmed ({delivery.status}).{suffix}{retry}"
+                )
             return StepExecutionOutcome(result={
                 "provider": delivery.provider, "platform": delivery.platform,
                 "status": delivery.status, "deliveryId": delivery.delivery_id,
