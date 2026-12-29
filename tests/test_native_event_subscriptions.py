@@ -25,6 +25,12 @@ class NativeEventSubscriptionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_subscriptions('{"Twitch":["' + ("x" * 161) + '"]}')
 
+    def test_parser_rejects_utf8_oversize_within_character_limit(self):
+        raw = "😀" * 65_537
+        self.assertLessEqual(len(raw), 256 * 1024)
+        with self.assertRaises(ValueError):
+            parse_subscriptions(raw)
+
     def test_lookup_is_safe_for_malformed_inputs(self):
         self.assertEqual(subscription_events([], "Twitch"), [])
         self.assertEqual(subscription_events({"Twitch": "not-a-list"}, "Twitch"), [])
