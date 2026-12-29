@@ -481,14 +481,14 @@ class TwitchUserOAuthClient:
 
     @contextmanager
     def _refresh_guard(self, timeout, timeout_provider):
-        if timeout_provider is None:
-            self._refresh_lock.acquire()
-        else:
-            lock_timeout = min(self._request_timeout(timeout, timeout_provider))
-            if not self._refresh_lock.acquire(timeout=lock_timeout):
-                raise TwitchUserOAuthTransientError(
-                    "Twitch user token refresh is busy; retry shortly."
-                )
+        # Waiting for another token operation is part of the caller's bounded
+        # OAuth budget too. Never let a stalled refresh/revoke serialize every
+        # caller indefinitely, including the default token API.
+        lock_timeout = min(self._request_timeout(timeout, timeout_provider))
+        if not self._refresh_lock.acquire(timeout=lock_timeout):
+            raise TwitchUserOAuthTransientError(
+                "Twitch user token refresh is busy; retry shortly."
+            )
         try:
             yield
         finally:
