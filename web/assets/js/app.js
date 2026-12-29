@@ -162,7 +162,8 @@ function settingApplyLabel(key){
 }
 
 let mutationFeedbackSequence=0;
-const API_MAX_CONCURRENT_REQUESTS=8;let apiActiveRequests=0;const apiRequestWaiters=[];
+// Keep dashboard startup bursts from monopolizing the backend when several panels refresh together.
+const API_MAX_CONCURRENT_REQUESTS=4;let apiActiveRequests=0;const apiRequestWaiters=[];
 async function acquireApiRequestSlot(){
  if(apiActiveRequests<API_MAX_CONCURRENT_REQUESTS){apiActiveRequests++;return}
  await new Promise(resolve=>apiRequestWaiters.push(resolve));
