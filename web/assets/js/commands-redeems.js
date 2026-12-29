@@ -119,7 +119,12 @@ function profileId(item){
  let hash=2166136261;
  for(let index=0;index<canonicalName.length;index++){hash^=canonicalName.charCodeAt(index);hash=Math.imul(hash,16777619)>>>0;}
  const slug=canonicalName.replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,120)||"command";
- return "streamerbot:command-name:"+slug+"-"+hash.toString(16).padStart(8,"0");
+ if(nativeBroadcasterId&&/^[a-z0-9_-]{1,120}$/.test(slug)){
+  // Match the same account-scoped identity used by the native command
+  // creation flow; unscoped legacy IDs are deliberately not active profiles.
+  return "twitch:"+nativeBroadcasterId+":command:"+slug;
+ }
+ return "legacy:command-name:"+slug+"-"+hash.toString(16).padStart(8,"0");
 }
 function renderList(){
  const root=$("commands-redeems-list");if(!root)return;root.replaceChildren();
