@@ -8363,6 +8363,12 @@ class TwitchBanUnbanPayloadValidationRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.ban", "config": {}}
         self.assertFalse(matches_trigger(trigger, self._event(data={"banned_at": "yesterday"})))
 
+    def test_ban_accepts_rfc3339_timezone_offset_timestamps(self):
+        trigger = {"type": "channel.ban", "config": {}}
+        self.assertTrue(matches_trigger(trigger, self._event(data={
+            "banned_at": "2026-12-27T13:00:00+01:00",
+            "ends_at": "2026-12-27T14:00:00+01:00"})))
+
     def test_ban_rejects_non_boolean_permanence(self):
         trigger = {"type": "channel.ban", "config": {}}
         self.assertFalse(matches_trigger(trigger, self._event(data={"is_permanent": 1})))
@@ -8538,6 +8544,11 @@ class TwitchUnbanRequestPayloadValidationRegressionTests(unittest.TestCase):
         valid = self._event("channel.unban_request.create", {
             "created_at": "2026-12-27T12:00:00Z"})
         self.assertTrue(matches_trigger(trigger, valid))
+
+        offset = self._event("channel.unban_request.resolve", {
+            "created_at": "2026-12-27T13:00:00+01:00",
+            "resolved_at": "2026-12-27T13:05:00+01:00"})
+        self.assertTrue(matches_trigger(trigger, offset))
         invalid = self._event("channel.unban_request.create", {
             "created_at": "yesterday"})
         self.assertFalse(matches_trigger(trigger, invalid))
