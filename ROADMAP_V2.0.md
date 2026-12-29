@@ -8295,3 +8295,9 @@
 - Changed the condition's backing lock to threading.RLock. This preserves the existing atomic adapter-replacement fence and queue admission serialization while allowing the intentional nested acquisition.
 - Extended the normalized Twitch event admission regression test to take a runtime snapshot immediately after admission and assert queue depth. This verifies that the condition is released and remains readable after the callback returns.
 - Code and regression test committed to develop. Tests have not yet been executed, and the live container has not yet been rebuilt with this fix. The captured dump proves the old process was blocked; it does not prove the repaired live workflow.
+
+### Twitch mention envelope correction — December 29, 2026
+- Follow-up tracing of the actual provider mapper showed native EventSub fragments are nested at `data.message.fragments` in the runtime envelope, not at `data.message_fragments`.
+- Corrected the chat handler to pass the nested fragment list into trigger evaluation. This fixes the handoff between the provider adapter and the addressed-chat policy.
+- Added a provider-mapper contract test that maps a normalized EventSub chat event and confirms the typed mention reaches trigger evaluation.
+- Tests have not been executed; remote GitHub edits only.
