@@ -1152,6 +1152,22 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0][1].arguments.snapshot()["role"], 0)
 
+    def test_twitch_founder_receives_subscriber_numeric_role_level(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="founder-numeric-role",
+            data={
+                "message": "hello", "user_id": "200",
+                "broadcaster_user_id": "100", "roles": ["founder"],
+            },
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("founder-role", "chat.message"),
+        ])
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0][1].arguments.snapshot()["role"], 1)
+
     def test_chat_message_required_roles_match_authoritative_twitch_roles(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
