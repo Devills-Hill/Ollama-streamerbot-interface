@@ -5291,6 +5291,7 @@ class TwitchEventSubWebSocketClient:
                     # telemetry; a failing host clock must not drop Twitch events.
                     activity_timestamp = None
             persist_admission = False
+            fatal_callback_error = None
             with self._notification_lock:
                 # Session replacement uses the same notification -> status
                 # lock order, making this ownership check the atomic admission
@@ -5346,6 +5347,16 @@ class TwitchEventSubWebSocketClient:
                         # from repeating those ambiguous effects.
                         self._remember_notification_delivery(delivery_key, delivery_fingerprint)
                         persist_admission = True
+                    except BaseException as exc:
+                        # Fatal host exceptions are still ambiguous callback
+                        # outcomes. Defer propagation until the terminal
+                        # deduplication checkpoint has been persisted.
+                        self._notification_callback_errors += 1
+                        self._notification_rejected += 1
+                        self._notification_retry_last_outcome = "callback_error"
+                        self._remember_notification_delivery(delivery_key, delivery_fingerprint)
+                        persist_admission = True
+                        fatal_callback_error = exc
                     else:
                         if admitted is False:
                             # False is the callback's explicit no-admission signal. Keep
@@ -5364,6 +5375,8 @@ class TwitchEventSubWebSocketClient:
                         persist_admission = True
             if persist_admission:
                 self._persist_connection_history()
+            if fatal_callback_error is not None:
+                raise fatal_callback_error
             return
         if kind == "revocation":
             subscription = _object(
