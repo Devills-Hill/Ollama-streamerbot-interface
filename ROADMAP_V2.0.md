@@ -1,3 +1,7 @@
+### P1 EventSub RFC3339 ASCII digit parity
+- Tightened the shared EventSub timestamp lexical validator to ASCII digits, matching RFC3339's ASCII wire format and the Native Action router.
+- Added regression coverage for non-ASCII decimal digits in both date components. Tests have not yet been executed.
+
 ### P1 Native Action lowercase RFC3339 chronology parity
 - Added a shared parser for validated RFC3339 timestamps and applied it to remaining poll, prediction, and goal chronology comparisons.
 - These routes previously accepted lowercase `t`/`z` in validation but parsed only uppercase `Z`, causing valid EventSub events to be rejected at runtime.
