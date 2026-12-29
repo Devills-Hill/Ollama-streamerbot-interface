@@ -478,7 +478,7 @@ class NativeActionServiceTests(unittest.TestCase):
                     "definitionId": "credits", "platform": "twitch", "balance": 42,
                 })
 
-                service.points_store.award = lambda *args, **kwargs: 52
+                service.points_store.award_with_multipliers = lambda *args, **kwargs: 52
                 award_context = ExecutionContext(
                     arguments={"provider": "twitch", "platform": "twitch", "account_id": "broadcaster-1", "actor_id": "viewer-a"},
                     metadata={"_native_action_safety_check": lambda: True},
@@ -822,8 +822,16 @@ class NativeActionServiceTests(unittest.TestCase):
             store.save(item, 0)
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
-                account_id="channel", channel_id="channel", actor_id="viewer",
-                occurred_at="2026-12-29T12:00:00Z", delivery_id="restart-safe-delivery", data={},
+                account_id="52669597", channel_id="52669597", actor_id="1171297606",
+                occurred_at="2026-12-29T12:00:00Z", delivery_id="restart-safe-delivery", data={
+                    "broadcaster_user_id": "52669597",
+                    "broadcaster_user_login": "devills_hill",
+                    "broadcaster_user_name": "Devills_Hill",
+                    "user_id": "1171297606",
+                    "user_login": "saint_prototype_nr5",
+                    "user_name": "Saint_Prototype_NR5",
+                    "followed_at": "2026-12-28T12:00:00Z",
+                },
             )
             first = NativeActionService(
                 store, ActionExecutionHistoryStore(history_path),
@@ -862,8 +870,16 @@ class NativeActionServiceTests(unittest.TestCase):
             store.save(item, 0)
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
-                account_id="channel", channel_id="channel", actor_id="viewer",
-                occurred_at="2026-12-29T12:00:00Z", delivery_id="durable-delivery-id", data={},
+                account_id="52669597", channel_id="52669597", actor_id="1171297606",
+                occurred_at="2026-12-29T12:00:00Z", delivery_id="durable-delivery-id", data={
+                    "broadcaster_user_id": "52669597",
+                    "broadcaster_user_login": "devills_hill",
+                    "broadcaster_user_name": "Devills_Hill",
+                    "user_id": "1171297606",
+                    "user_login": "saint_prototype_nr5",
+                    "user_name": "Saint_Prototype_NR5",
+                    "followed_at": "2026-12-28T12:00:00Z",
+                },
             )
             expected = hashlib.sha256(json.dumps(
                 [event.deduplication_key, item["id"]], ensure_ascii=False,
@@ -939,8 +955,16 @@ class NativeActionServiceTests(unittest.TestCase):
             store.save(item, 0)
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
-                account_id="channel", channel_id="channel", actor_id="viewer",
-                occurred_at="2026-12-29T12:00:00Z", delivery_id="claim-finalize-failure", data={},
+                account_id="52669597", channel_id="52669597", actor_id="1171297606",
+                occurred_at="2026-12-29T12:00:00Z", delivery_id="claim-finalize-failure", data={
+                    "broadcaster_user_id": "52669597",
+                    "broadcaster_user_login": "devills_hill",
+                    "broadcaster_user_name": "Devills_Hill",
+                    "user_id": "1171297606",
+                    "user_login": "saint_prototype_nr5",
+                    "user_name": "Saint_Prototype_NR5",
+                    "followed_at": "2026-12-28T12:00:00Z",
+                },
             )
             try:
                 from action_execution import ExecutionContext
@@ -988,7 +1012,15 @@ class NativeActionServiceTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
                 channel_id="channel", account_id="channel", actor_id="viewer", occurred_at=None,
-                delivery_id="ambiguous-action-id", data={},
+                delivery_id="ambiguous-action-id", data={
+                    "broadcaster_user_id": "52669597",
+                    "broadcaster_user_login": "devills_hill",
+                    "broadcaster_user_name": "Devills_Hill",
+                    "user_id": "1171297606",
+                    "user_login": "saint_prototype_nr5",
+                    "user_name": "Saint_Prototype_NR5",
+                    "followed_at": "2026-12-28T12:00:00Z",
+                },
             )
             try:
                 with patch.object(store, "snapshot", return_value={"actions": [first, second]}):
@@ -1005,8 +1037,16 @@ class NativeActionServiceTests(unittest.TestCase):
         def event(delivery_id):
             return NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
-                account_id="channel", channel_id="channel", actor_id="viewer",
-                occurred_at="2026-12-29T12:00:00Z", delivery_id=delivery_id, data={},
+                account_id="52669597", channel_id="52669597", actor_id="1171297606",
+                occurred_at="2026-12-29T12:00:00Z", delivery_id=delivery_id, data={
+                    "broadcaster_user_id": "52669597",
+                    "broadcaster_user_login": "devills_hill",
+                    "broadcaster_user_name": "Devills_Hill",
+                    "user_id": "1171297606",
+                    "user_login": "saint_prototype_nr5",
+                    "user_name": "Saint_Prototype_NR5",
+                    "followed_at": "2026-12-28T12:00:00Z",
+                },
             )
         definition = [{
             "id": "follow-action", "enabled": True,
@@ -5384,7 +5424,15 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                         provider="twitch", platform="twitch", event_type="channel.follow",
                         channel_id="broadcaster-1", account_id=account_id,
                         actor_id="viewer-7", occurred_at=None,
-                        delivery_id="unbound-action-delivery", data={},
+                        delivery_id="unbound-action-delivery", data={
+                    "broadcaster_user_id": "52669597",
+                    "broadcaster_user_login": "devills_hill",
+                    "broadcaster_user_name": "Devills_Hill",
+                    "user_id": "1171297606",
+                    "user_login": "saint_prototype_nr5",
+                    "user_name": "Saint_Prototype_NR5",
+                    "followed_at": "2026-12-28T12:00:00Z",
+                },
                     )
                     with self.subTest(account_id=account_id):
                         with self.assertRaisesRegex(ValueError, "not bound to its broadcaster account"):
@@ -5433,7 +5481,15 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                     provider="twitch", platform="twitch", event_type="channel.follow",
                     channel_id="broadcaster-1", account_id="broadcaster-1",
                     actor_id="viewer-7", occurred_at=None,
-                    delivery_id="membership-identity-dispatch", data={},
+                    delivery_id="membership-identity-dispatch", data={
+                    "broadcaster_user_id": "52669597",
+                    "broadcaster_user_login": "devills_hill",
+                    "broadcaster_user_name": "Devills_Hill",
+                    "user_id": "1171297606",
+                    "user_login": "saint_prototype_nr5",
+                    "user_name": "Saint_Prototype_NR5",
+                    "followed_at": "2026-12-28T12:00:00Z",
+                },
                 )
                 self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), ["captured-job"])
                 self.assertEqual(submitted["source_event_type"], "channel.follow")
