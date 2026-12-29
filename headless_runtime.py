@@ -6624,9 +6624,28 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             )
                             if delivery_status != "sent":
                                 self._record_usage(record_delivery_failure)
+                                # The native sender deliberately returns bounded,
+                                # sanitized provider explanations (for example,
+                                # Twitch drop_reason codes). Preserve that useful
+                                # cause in operator diagnostics without trusting
+                                # arbitrary adapter text or allowing log injection.
+                                raw_detail = getattr(delivery, "detail", None)
+                                detail = (
+                                    " ".join(raw_detail.split())[:180]
+                                    if isinstance(raw_detail, str) else ""
+                                )
+                                explanation = (
+                                    f"; detail: {detail}" if detail else ""
+                                )
+                                self._record_activity(
+                                    "The generated reply was not delivered to Twitch "
+                                    f"({str(delivery_status)[:48]}){explanation}.",
+                                    "chat",
+                                )
                                 self._log(
                                     "Native chat reply was rejected by the provider "
-                                    f"({str(delivery_status)[:48]}); automatic retry suppressed."
+                                    f"({str(delivery_status)[:48]}){explanation}; "
+                                    "automatic retry suppressed."
                                 )
                                 return ""
                         except BaseException as exc:
