@@ -1,3 +1,7 @@
+### P1 Align Shield Mode timestamp routing with EventSub normalization
+- Native Shield Mode Action matching now uses the shared RFC3339 validator for start/end timestamps, accepting valid timezone offsets and rejecting malformed calendar/time values consistently with EventSub normalization.
+- Added offset timestamp regressions for begin and end notifications. Tests have not yet been executed.
+
 ### P1 Reject empty Shared Chat participant payloads in Native Actions
 - Native Shared Chat routing now rejects an explicitly empty participant list, matching EventSub normalization for begin/update notifications, which requires at least one participant.
 - Added a focused regression alongside the 100/101 participant boundary tests. Tests have not yet been executed.
