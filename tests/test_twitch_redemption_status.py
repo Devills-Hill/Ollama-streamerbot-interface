@@ -620,6 +620,19 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                     status="fulfilled", delivery_id="d", updated_at="bad" + chr(0xD800),
                 )
 
+    @unittest.skipUnless(os.name == "posix", "POSIX flock behavior")
+    def test_guard_does_not_unlock_when_lock_validation_fails(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            invalid_info = os.stat_result((0, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+            with patch("twitch_redemption_status.os.fstat", return_value=invalid_info):
+                with patch("fcntl.flock") as flock:
+                    with self.assertRaisesRegex(OSError, "Unsafe redemption status lock"):
+                        with store._guard():
+                            self.fail("unsafe lock must not be yielded")
+                    flock.assert_not_called()
+
     def test_write_closes_temp_descriptor_when_fchmod_fails(self):
         if not hasattr(os, "fchmod"):
             self.skipTest("fchmod is unavailable")
