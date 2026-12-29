@@ -3463,6 +3463,44 @@ class ConditionalActionExecutionTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
 
 
+class ConditionalRawValueOperatorTests(unittest.TestCase):
+    def _run(self, operator, value, auto_type=False):
+        calls = []
+        registry = SubActionExecutorRegistry()
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "value",
+                       "operator": operator, "auto_type": auto_type},
+            "children": [step("yes", "record", {"value": "yes"})],
+            "else_children": [step("no", "record", {"value": "no"})],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"value": value}))
+        return result, calls
+
+    def test_empty_operators_preserve_none_and_empty_values_when_auto_type_disabled(self):
+        for operator in ("is_empty", "null_or_empty"):
+            with self.subTest(operator=operator):
+                result, calls = self._run(operator, None)
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertEqual(calls, ["yes"])
+        result, calls = self._run("is_not_empty", None)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["no"])
+        result, calls = self._run("is_empty", "")
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["yes"])
+
+    def test_truthy_and_falsy_use_native_value_when_auto_type_disabled(self):
+        result, calls = self._run("truthy", None)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["no"])
+        result, calls = self._run("falsy", None)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["yes"])
+
+
 class ConditionalNotEqualsExecutionTests(unittest.TestCase):
     def _execute(self, actual, expected, auto_type=True):
         definition = action([{
