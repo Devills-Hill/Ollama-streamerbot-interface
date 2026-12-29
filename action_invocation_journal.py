@@ -561,7 +561,9 @@ class ActionInvocationJournal:
             write_error = exc
             try:
                 os.unlink(temp)
-            except OSError:
+            except BaseException:
+                # Cleanup is secondary: never replace the write/replace error
+                # that explains why this journal commit did not complete.
                 pass
             raise
         finally:
