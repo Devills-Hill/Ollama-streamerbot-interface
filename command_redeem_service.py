@@ -663,6 +663,7 @@ class NativeDispatchService:
             provider, platform = event.provider, event.platform
             event_type, channel_id = event.event_type, event.channel_id
             account_id, delivery_id, data = event.account_id, event.delivery_id, event.data
+            normalized_actor_id = event.actor_id
         except (AttributeError, TypeError):
             return False, "invalid_normalized_event"
         if (provider != "twitch" or platform != "twitch"
@@ -680,6 +681,9 @@ class NativeDispatchService:
         if event_type == "channel.chat.message":
             if data.get("broadcaster_user_id") != channel_id:
                 return False, "broadcaster_identity_mismatch"
+            payload_actor_id = data.get("user_id")
+            if normalized_actor_id is not None and normalized_actor_id != payload_actor_id:
+                return False, "actor_identity_mismatch"
             # EventSub chat messages always identify the chatter by login.
             # Keep the lower-level direct dispatch API backward-compatible,
             # but do not admit an incomplete normalized provider event whose
@@ -707,6 +711,9 @@ class NativeDispatchService:
         if event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             if data.get("broadcaster_user_id") != channel_id:
                 return False, "broadcaster_identity_mismatch"
+            payload_actor_id = data.get("user_id")
+            if normalized_actor_id is not None and normalized_actor_id != payload_actor_id:
+                return False, "actor_identity_mismatch"
             reward = data.get("reward")
             if type(reward) is not dict:
                 return False, "invalid_reward"
