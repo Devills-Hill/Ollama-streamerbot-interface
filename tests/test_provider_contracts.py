@@ -195,6 +195,12 @@ class ProviderContractTests(unittest.TestCase):
         )
         self.assertIsNone(event.deduplication_key)
 
+    def test_outbound_message_rejects_control_characters_and_surrogates(self):
+        for invalid in ("hello\x00world", "hello\nworld", "hello\x7fworld", "hello\ud800world"):
+            with self.subTest(message=repr(invalid)), self.assertRaises(ValueError):
+                OutboundMessage("twitch", invalid)
+
+
     def test_outbound_message_validates_optional_reply_parent_identity(self):
         message = OutboundMessage("twitch", "hello", reply_parent_message_id="parent-1", reply_channel_id="123456")
         self.assertEqual(message.reply_parent_message_id, "parent-1")
