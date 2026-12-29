@@ -8481,3 +8481,8 @@
 - The actual command/redeem AI execution path previously logged inference exceptions but did not emit a typed output diagnostic or recent-activity entry; empty model output silently returned `False`. It now records `ollama_inference_failed` as retryable and `empty_model_response` as terminal, with safe activity messages and no raw provider exception details exposed.
 - Added regression tests for timeout/inference failure sanitization and empty model output.
 - Commits: `b4d0917` (runtime), `8d8a86b` (tests). Tests not executed.
+
+
+### P0 Twitch command-prefix recognition in addressed-chat guard — December 29, 2026
+- Fixed the ordinary chat trigger guard to use whitespace regex tokens rather than literal backslash sequences. The previous over-escaped pattern failed to recognize both simple and hyphenated command invocations, allowing command text that replied to the bot to enter the LLM reply queue.
+- Existing regression tests cover `!ppcheck eonert_12` and `!my-command`; focused execution is pending after pull.
