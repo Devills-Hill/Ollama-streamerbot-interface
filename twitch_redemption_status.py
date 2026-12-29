@@ -94,7 +94,7 @@ class TwitchRedemptionStatusStore:
         if (type(value) is not str or not value.isascii() or len(value) > 64
                 or re.fullmatch(
                     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
-                    r"(?:\\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+                    r"(?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
                     value,
                 ) is None):
             return False
