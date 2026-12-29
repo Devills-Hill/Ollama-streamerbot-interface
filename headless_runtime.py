@@ -3396,7 +3396,34 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # Settings can change while inference is running. Re-read the
                 # durable controls immediately before any public delivery so an
                 # event disabled during generation cannot leak a late reaction.
-                latest = self.settings_provider()
+                try:
+                    latest = self.settings_provider()
+                except Exception as exc:
+                    self._record_output_diagnostic(
+                        "event", "twitch", "permanent_failure", "authorization_blocked",
+                    )
+                    self._record_activity(
+                        f"Event reaction cancelled for {source}.{event_type}: current settings could not be verified before delivery.",
+                        "event",
+                    )
+                    self._log(
+                        f"Event reaction cancelled before delivery for {source}.{event_type}: "
+                        f"settings refresh failed ({type(exc).__name__})."
+                    )
+                    return
+                if not isinstance(latest, dict):
+                    self._record_output_diagnostic(
+                        "event", "twitch", "permanent_failure", "authorization_blocked",
+                    )
+                    self._record_activity(
+                        f"Event reaction cancelled for {source}.{event_type}: current settings are invalid.",
+                        "event",
+                    )
+                    self._log(
+                        f"Event reaction cancelled before delivery for {source}.{event_type}: "
+                        "settings refresh returned invalid data."
+                    )
+                    return
                 try:
                     latest_on = json.loads(latest.get("stream_events_json", "{}"))
                     latest_react = json.loads(latest.get("event_response_events_json", "{}"))
