@@ -5264,10 +5264,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         trigger = (
             {"should_trigger": False}
             if is_command_invocation
-            else evaluate_chat_trigger(text, bot_login, reply, message.get("fragments") if isinstance(message, dict) else None)
+            else evaluate_chat_trigger(text, bot_login, reply, message_data.get("fragments"))
         )
         if trigger["should_trigger"]:
-            incoming_message_id = message.get("message_id")
+            incoming_message_id = message_data.get("message_id")
             accepted = self._queue_reply(
                 display, text, settings, generation, viewer_id,
                 incoming_message_id if isinstance(incoming_message_id, str) else None,
