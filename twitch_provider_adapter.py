@@ -1615,8 +1615,22 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     if display_name is not None and not isinstance(display_name, str):
         raise ValueError("Normalized Twitch display name is invalid.")
     first_message = data.get("chatter_is_first_time")
+    if first_message is None:
+        first_message = data.get("first_message")
     if first_message is not None and type(first_message) is not bool:
         raise ValueError("Normalized Twitch first-message flag is invalid.")
+    fragments = data.get("message_fragments", [])
+    if (not isinstance(fragments, list) or len(fragments) > 100
+            or any(not isinstance(fragment, dict) for fragment in fragments)):
+        raise ValueError("Normalized Twitch chat fragments are invalid.")
+    try:
+        if len(json.dumps(fragments, ensure_ascii=False, allow_nan=False).encode("utf-8")) > 16_384:
+            raise ValueError("Normalized Twitch chat fragments exceed the supported size.")
+    except (TypeError, ValueError, UnicodeError):
+        raise ValueError("Normalized Twitch chat fragments are invalid.") from None
+    bits = data.get("bits")
+    if bits is not None and (type(bits) is not int or not 1 <= bits <= 2_147_483_647):
+        raise ValueError("Normalized Twitch chat cheer bits are invalid.")
     user = {"userId": user_id}
     if login:
         user["userLogin"] = login
@@ -1660,7 +1674,12 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         "type": "ChatMessage",
         "delivery_id": event.delivery_id,
         "data": {
-            "message": {"text": text, "message_id": data.get("message_id")},
+            "message": {
+                "text": text, "message_id": data.get("message_id"),
+                "fragments": copy.deepcopy(fragments),
+                **({"bits": bits} if bits is not None else {}),
+                "message_type": "chat",
+            },
             "reply": ({
                 "parentMessageId": data["reply"]["parent_message_id"],
                 "parentUserId": data["reply"]["parent_user_id"],
