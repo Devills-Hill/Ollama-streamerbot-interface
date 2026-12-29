@@ -29,6 +29,12 @@ def _is_rfc3339_timestamp(value: object) -> bool:
         return False
     return parsed.tzinfo is not None and parsed.utcoffset() is not None
 
+ 
+def _parse_rfc3339_timestamp(value: str) -> datetime:
+    """Parse a validated RFC3339 timestamp, including lowercase UTC markers."""
+    normalized = value[:-1] + "+00:00" if value[-1:] in {"Z", "z"} else value
+    return datetime.fromisoformat(normalized)
+
 
 EVENT_TRIGGER_TYPES = {
     "channel.chat.message": {"chat.message", "chat.command"},
@@ -2827,11 +2833,11 @@ class NativeActionTriggerRouter:
                 return False
             if not _is_rfc3339_timestamp(event.data["started_at"]):
                 return False
-            started = datetime.fromisoformat(event.data["started_at"].replace("Z", "+00:00"))
+            started = _parse_rfc3339_timestamp(event.data["started_at"])
             if kind == "end":
                 if "ended_at" not in event.data or not _is_rfc3339_timestamp(event.data["ended_at"]):
                     return False
-                ended = datetime.fromisoformat(event.data["ended_at"].replace("Z", "+00:00"))
+                ended = _parse_rfc3339_timestamp(event.data["ended_at"])
                 if ended < started:
                     return False
             elif "ended_at" in event.data:
@@ -2911,14 +2917,14 @@ class NativeActionTriggerRouter:
             if (not _is_rfc3339_timestamp(event.data.get("started_at"))
                     or not _is_rfc3339_timestamp(event.data.get("locks_at"))):
                 return False
-            started = datetime.fromisoformat(event.data["started_at"].replace("Z", "+00:00"))
-            locks = datetime.fromisoformat(event.data["locks_at"].replace("Z", "+00:00"))
+            started = _parse_rfc3339_timestamp(event.data["started_at"])
+            locks = _parse_rfc3339_timestamp(event.data["locks_at"])
             if locks < started:
                 return False
             if kind in {"lock", "end"}:
                 if not _is_rfc3339_timestamp(event.data.get("locked_at")):
                     return False
-                locked = datetime.fromisoformat(event.data["locked_at"].replace("Z", "+00:00"))
+                locked = _parse_rfc3339_timestamp(event.data["locked_at"])
                 if locked < locks:
                     return False
             elif "locked_at" in event.data:
@@ -2926,7 +2932,7 @@ class NativeActionTriggerRouter:
             if kind == "end":
                 if not _is_rfc3339_timestamp(event.data.get("ended_at")):
                     return False
-                ended = datetime.fromisoformat(event.data["ended_at"].replace("Z", "+00:00"))
+                ended = _parse_rfc3339_timestamp(event.data["ended_at"])
                 if ended < locked:
                     return False
             elif any(field in event.data for field in ("ended_at", "winning_outcome_id", "top_predictors")):
@@ -3111,14 +3117,14 @@ class NativeActionTriggerRouter:
             for timestamp_field in ("started_at", "ends_at"):
                 if not _is_rfc3339_timestamp(event.data.get(timestamp_field)):
                     return False
-            started = datetime.fromisoformat(event.data["started_at"].replace("Z", "+00:00"))
-            ends = datetime.fromisoformat(event.data["ends_at"].replace("Z", "+00:00"))
+            started = _parse_rfc3339_timestamp(event.data["started_at"])
+            ends = _parse_rfc3339_timestamp(event.data["ends_at"])
             if ends < started:
                 return False
             if kind == "end":
                 if not _is_rfc3339_timestamp(event.data.get("ended_at")):
                     return False
-                ended = datetime.fromisoformat(event.data["ended_at"].replace("Z", "+00:00"))
+                ended = _parse_rfc3339_timestamp(event.data["ended_at"])
                 if ended < started:
                     return False
                 if "winning_vote_id" not in event.data:
