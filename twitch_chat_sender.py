@@ -14,6 +14,7 @@ import threading
 from pathlib import Path
 
 import requests
+import re
 
 from provider_contracts import DeliveryResult, OutboundMessage
 from twitch_user_oauth import TwitchUserOAuthError, TwitchUserOAuthTransientError
