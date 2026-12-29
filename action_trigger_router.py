@@ -1571,26 +1571,27 @@ class NativeActionTriggerRouter:
                         or any(not isinstance(role, str) or role not in supported_roles - {"viewer"}
                                for role in actual_roles)):
                     return False
-                # Twitch founder badges identify founding subscribers. Streamer.bot
-                # treats them as subscribers for role gating. A valid chat event
-                # with no elevated role badges is an ordinary viewer.
+                # Role badges are only authoritative when the event is
+                # bound to the broadcaster/channel identity. Never let a
+                # forged or cross-channel badge grant an action permission.
+                actor_id = event.data.get("user_id")
+                broadcaster_id = event.data.get("broadcaster_user_id")
+                identity_valid = (
+                    _is_twitch_user_id(actor_id)
+                    and _is_twitch_user_id(broadcaster_id)
+                    and isinstance(event.channel_id, str)
+                    and event.channel_id == broadcaster_id
+                )
+                if not identity_valid:
+                    return False
                 effective_roles = set(actual_roles)
+                if "broadcaster" in effective_roles and actor_id != broadcaster_id:
+                    effective_roles.discard("broadcaster")
+                # Twitch Founder badges identify founding subscribers.
                 if "founder" in effective_roles:
                     effective_roles.add("subscriber")
                 if not effective_roles:
-                    # An empty badge list means viewer only when the EventSub
-                    # actor and broadcaster identities are valid and channel-
-                    # scoped. Missing identity is unknown, not an ordinary viewer.
-                    actor_id = event.data.get("user_id")
-                    broadcaster_id = event.data.get("broadcaster_user_id")
-                    identity_valid = (
-                        _is_twitch_user_id(actor_id)
-                        and _is_twitch_user_id(broadcaster_id)
-                        and isinstance(event.channel_id, str)
-                        and event.channel_id == broadcaster_id
-                    )
-                    if identity_valid:
-                        effective_roles.add("viewer")
+                    effective_roles.add("viewer")
                 for key in ("required_roles", "excluded_roles"):
                     if key not in config:
                         continue
