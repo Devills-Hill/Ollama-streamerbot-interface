@@ -1648,11 +1648,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Offline Test Mode simulates delivery, but the shared chat-output
         # permission still governs whether a reply may enter the outbound pipeline.
         if current_settings.get("chat_output_enabled", True) is not True:
+            self._log("Addressed chat reply blocked: chat output is disabled.")
             return False
         if emergency_stop_active(self.data_dir) and current_settings.get("offline_mode") is not True:
+            self._log("Addressed chat reply blocked: emergency stop is active.")
             return False
         with self._lock:
             if self.stop_event.is_set() or generation != self.session_generation:
+                self._log("Addressed chat reply discarded: the Twitch session is no longer current.")
                 return False
             # qsize() and put_nowait() must be one atomic producer operation
             # relative to other producers to enforce the configured limit.
@@ -1670,7 +1673,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 except queue.Full:
                     accepted = False
         if not accepted:
-            self._log("Reply queue full; discarded one addressed chat message.")
+            self._log("Addressed chat reply discarded: reply queue is full.")
         return accepted
 
     def _reply_worker_loop(self) -> None:
@@ -5239,12 +5242,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             else evaluate_chat_trigger(text, bot_login, reply)
         )
         if trigger["should_trigger"]:
-            self._record_activity(f"{display} addressed the bot; queued a chat reply.", "chat")
             incoming_message_id = message.get("message_id")
-            self._queue_reply(
+            accepted = self._queue_reply(
                 display, text, settings, generation, viewer_id,
                 incoming_message_id if isinstance(incoming_message_id, str) else None,
             )
+            if accepted:
+                self._record_activity(f"{display} addressed the bot; reply queued.", "chat")
+            else:
+                self._record_activity(
+                    f"{display} addressed the bot, but the reply was blocked or the queue was full.",
+                    "chat",
+                )
         else:
             self._record_activity(f"Chat message received from {display}; no reply requested.", "chat")
 
