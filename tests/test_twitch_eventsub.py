@@ -265,9 +265,36 @@ class TwitchEventSubInventoryDiagnosticTests(unittest.TestCase):
         )
         with self.assertRaises(TwitchEventSubError) as caught:
             client.list_subscriptions()
-        self.assertEqual(caught.exception.safe_diagnostic, "inventory_record")
+        self.assertEqual(caught.exception.safe_diagnostic, "inventory_record_transport")
         self.assertNotIn("provider-secret", str(caught.exception))
         self.assertTrue(session.response.closed)
+
+    def test_inventory_record_failures_report_bounded_field_stage(self):
+        valid = {
+            "id": "sub-1", "status": "enabled", "type": "channel.chat.message",
+            "version": "1", "condition": {"broadcaster_user_id": "52669597"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }
+        cases = (
+            ({"id": "sub-1", "status": "enabled", "type": "x", "version": "1",
+              "condition": {},}, "inventory_record_transport"),
+            ({**valid, "condition": {"broadcaster_user_id": "not-an-id"}}, "inventory_record_condition"),
+            ({**valid, "id": "bad\n-id"}, "inventory_record_metadata"),
+            ({**valid, "transport": {"method": "unknown", "session_id": None}}, "inventory_record_method"),
+            ({**valid, "transport": {"method": "websocket", "session_id": "bad\n-session"}}, "inventory_record_session"),
+        )
+        for item, expected in cases:
+            with self.subTest(expected=expected):
+                class InventorySession:
+                    def get(self, url, **kwargs):
+                        return FakeResponse(status=200, payload={"data": [item], "pagination": {}})
+                client = TwitchEventSubSubscriptionClient(
+                    "client-id", FakeTokenProvider(), session=InventorySession(),
+                )
+                with self.assertRaises(TwitchEventSubError) as caught:
+                    client.list_subscriptions()
+                self.assertEqual(caught.exception.safe_diagnostic, expected)
+                self.assertNotIn("bad", str(caught.exception))
 
     def test_inventory_auth_failure_exposes_only_safe_http_code(self):
         class InventorySession:
