@@ -7777,3 +7777,8 @@
 
 ### Native Actions collection condition parity
 - Preserved list-valued condition sources for Contains when auto_type is disabled, so collection membership continues to work while scalar comparisons retain string conversion. Added regression tests; not executed in this remote editing session.
+
+
+### Native Actions Switch default-branch validation
+- Switch execution now rejects multiple enabled default branches instead of silently selecting the last one. This prevents ambiguous routing and avoids executing a definition whose default semantics are not deterministic.
+- Added a regression proving duplicate defaults fail closed before any branch executes. Tests have not been executed in this remote GitHub editing session.
