@@ -1,3 +1,11 @@
+### P0 Native Twitch redemption recovery health includes retained admissions — December 30, 2026
+
+- Follow-up review found the recovery health accessor overwrote the reconciliation snapshot's pending count with only the durable journal size. A runtime-admitted redemption retained in memory after a failed first journal write was therefore invisible to the dashboard/health API (reported as zero pending), even though the reconciliation worker could retry it.
+- Health now reports durable journal entries plus retained in-memory admissions, taking the two locks separately to preserve the established lock ordering.
+- Extended the ledger-write failure regression to assert the pending count is one before recovery succeeds.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_twitch_provider_adapter` on the development host.
+- Production and regression changes committed on `develop`; focused tests remain unexecuted.
+
 ### P0 Native Twitch redemption persistence after ambiguous EventSub callback failure — December 30, 2026
 
 - Found a lost-redemption recovery gap: when the runtime accepted a redemption event but the subsequent durable status-ledger write failed, the adapter retained the event only in `_pending_redemption_deliveries`. EventSub deliberately checkpoints callback exceptions as ambiguous terminal outcomes, so a provider retry is not guaranteed; the reconciliation worker previously retried only the on-disk journal and never drained this in-memory queue.
