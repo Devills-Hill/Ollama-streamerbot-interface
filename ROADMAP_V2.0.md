@@ -1,3 +1,7 @@
+### P1 Stream Marker payload-bound parity
+- Native Stream Marker Action routing now accepts the full EventSub `position_seconds` range (0 through 2^31−1), rather than imposing an unrelated one-day ceiling.
+- Added boundary regression coverage. Tests have not yet been executed.
+
 ### P1 Align additional Twitch event timestamps with EventSub normalization
 - AutoMod hold, Shoutout, and reward-redemption Action routing now use the shared RFC3339 validator, accepting valid timezone offsets consistently with EventSub normalization.
 - Added focused regression cases for offset timestamps. Tests have not yet been executed.
