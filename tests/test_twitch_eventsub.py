@@ -250,6 +250,37 @@ class TwitchEventSubInventoryDiagnosticTests(unittest.TestCase):
         self.assertNotIn("private", str(caught.exception))
         self.assertTrue(session.response.closed)
 
+    def test_invalid_inventory_shape_exposes_safe_stage_without_provider_data(self):
+        class InventorySession:
+            def __init__(self):
+                self.response = FakeResponse(status=200, payload={
+                    "data": [{"private": "provider-secret"}], "pagination": {},
+                })
+            def get(self, url, **kwargs):
+                return self.response
+
+        session = InventorySession()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=session,
+        )
+        with self.assertRaises(TwitchEventSubError) as caught:
+            client.list_subscriptions()
+        self.assertEqual(caught.exception.safe_diagnostic, "inventory_record")
+        self.assertNotIn("provider-secret", str(caught.exception))
+        self.assertTrue(session.response.closed)
+
+    def test_inventory_auth_failure_exposes_only_safe_http_code(self):
+        class InventorySession:
+            def get(self, url, **kwargs):
+                return FakeResponse(status=401, payload={"message": "private"})
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=InventorySession(),
+        )
+        with self.assertRaises(TwitchEventSubAuthenticationError) as caught:
+            client.list_subscriptions()
+        self.assertEqual(caught.exception.safe_diagnostic, "http_401")
+        self.assertNotIn("private", str(caught.exception))
+
 
 class TwitchEventSubReconciliationShutdownTests(unittest.TestCase):
     def test_inventory_pagination_stops_before_requesting_next_page(self):
