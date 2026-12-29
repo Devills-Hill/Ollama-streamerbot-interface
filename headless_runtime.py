@@ -5222,7 +5222,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Native command invocations are handled by Commands/Redeems, not chat inference.
         # Never let a command message also trigger an LLM chat reply, including when
         # Twitch attaches reply metadata pointing at the bot.
-        is_command_invocation = bool(re.match(r"^\s*![a-z0-9_-]+(?:\s|$)", text, re.IGNORECASE))
+        command_prefix = settings.get("twitch_command_prefix", "!")
+        if (not isinstance(command_prefix, str) or not command_prefix
+                or len(command_prefix) > 8 or not command_prefix.isascii()
+                or any(char.isspace() or ord(char) < 33 for char in command_prefix)):
+            command_prefix = "!"
+        is_command_invocation = bool(re.match(
+            r"^\\s*" + re.escape(command_prefix) + r"[a-z0-9_-]+(?:\\s|$)",
+            text, re.IGNORECASE,
+        ))
         trigger = (
             {"should_trigger": False}
             if is_command_invocation
