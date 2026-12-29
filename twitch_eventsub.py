@@ -4303,6 +4303,12 @@ class TwitchEventSubWebSocketClient:
                     raise RuntimeError("A previous Twitch EventSub socket is still closing.")
                 if self._sockets:
                     raise RuntimeError("A previous Twitch EventSub socket still requires cleanup.")
+            with self._status_lock:
+                recovery_worker = self._optional_recovery_thread
+                if recovery_worker is not None and recovery_worker.is_alive():
+                    raise RuntimeError(
+                        "A previous Twitch EventSub recovery worker is still running."
+                    )
             with self._state_lock:
                 self._stop.clear()
             try:
