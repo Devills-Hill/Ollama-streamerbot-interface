@@ -2030,6 +2030,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         context.get("message_id") if index == 0
                         and isinstance(context.get("message_id"), str) else None
                     ),
+                    reply_channel_id=(
+                        getattr(self.native_twitch_adapter, "broadcaster_user_id", None)
+                        if index == 0 and isinstance(context.get("message_id"), str) else None
+                    ),
                 ),
                 safety_check=lambda: self._native_command_output_safety_check(generation),
                 diagnostic_kind="command_redeem",
