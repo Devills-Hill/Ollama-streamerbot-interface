@@ -392,7 +392,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "message": {
                     "text": "hello", "message_id": "message-1",
                     "fragments": [
-                        {"type": "text", "text": "hello", "access_token": "fragment-secret"},
+                        {"type": "text", "text": "hello", "access_token": "fragment-secret",
+                         "X-API-Key": "fragment-api-secret", "Set-Cookie": "fragment-cookie"},
                         {"type": "mention", "text": "@LocalCastBot",
                          "user_id": "bot-123", "user_login": "LocalCastBot"},
                     ],
@@ -408,12 +409,14 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "threadMessageId": "thread-1",
                     "threadUserId": "thread-owner",
                     "access_token": "must-not-propagate",
+                    "apiKey": "reply-api-secret", "proxy-authorization": "reply-auth-secret",
                 },
                 "reply_data": {"parent_message_id": "parent-1", "raw_payload": {"secret": "excluded"}},
                 "user": {
                     "userId": "viewer-1", "userLogin": "viewer",
                     "userName": "Viewer", "roles": ["vip", "subscriber"],
                     "access_token": "must-not-propagate-either",
+                    "cookie": "user-cookie-secret",
                     "badges": [{"set_id": "vip", "id": "1"}],
                     "color": "#123456", "first_message": True,
                 },
@@ -432,6 +435,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.event_type, "channel.chat.message")
         self.assertEqual(normalized.data["reply"]["parentMessageId"], "parent-1")
         self.assertNotIn("access_token", normalized.data["reply"])
+        self.assertNotIn("apiKey", normalized.data["reply"])
+        self.assertNotIn("proxy-authorization", normalized.data["reply"])
         self.assertEqual(normalized.data["reply_data"], {"parent_message_id": "parent-1"})
         self.assertEqual(normalized.data["badges"], [{"set_id": "vip", "id": "1"}])
         self.assertEqual(normalized.data["message_data"]["fragments"][0]["text"], "hello")
@@ -444,7 +449,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(normalized.data["shared_chat"])
         self.assertEqual(normalized.data["user"]["userLogin"], "viewer")
         self.assertNotIn("access_token", normalized.data["user"])
+        self.assertNotIn("cookie", normalized.data["user"])
         self.assertNotIn("access_token", normalized.data["message_data"]["fragments"][0])
+        self.assertNotIn("X-API-Key", normalized.data["message_data"]["fragments"][0])
+        self.assertNotIn("Set-Cookie", normalized.data["message_data"]["fragments"][0])
         self.assertNotIn("meta", normalized.data)
         self.assertEqual(normalized.data["reply_data"]["parent_message_id"], "parent-1")
         self.assertEqual(normalized.data["badges"], [{"set_id": "vip", "id": "1"}])
