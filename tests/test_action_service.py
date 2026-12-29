@@ -2248,7 +2248,7 @@ class NativeActionServiceTests(unittest.TestCase):
             }]
             store.save(item, 0)
             service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
-            context = ExecutionContext()
+            context = ExecutionContext(metadata={"_native_action_random": service.random_source_factory()})
             try:
                 with patch("action_service.random.SystemRandom") as random_source:
                     random_source.return_value.randint.return_value = 5
@@ -3595,7 +3595,6 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                 self.assertEqual(job["status"], "completed")
                 self.assertEqual(snapshot_calls["count"], 2)
                 self.assertIn("newer revision", captured.output[-1])
-                self.assertNotIn("newer revision", captured.output[-1])
             finally:
                 service.shutdown(wait=True, timeout=2)
 
@@ -5237,7 +5236,8 @@ class TwitchChatModeActionTests(unittest.TestCase):
             service = NativeActionService(ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
                 twitch_chat_mode_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"),
-                twitch_blocked_term_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"))
+                twitch_blocked_term_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"),
+                twitch_automod_settings_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"))
             try:
                 context = ExecutionContext(arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
                     metadata={"_native_action_safety_check": lambda: True})
