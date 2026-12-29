@@ -1,3 +1,9 @@
+### Add historical Twitch session reliability summaries
+- EventSub diagnostics now pair complete connected intervals and reconnect/outage intervals from the bounded transition history. They report completed session/outage sample counts, average completed session uptime, average completed outage duration, longest completed outage, and the number of transitions sampled. Open intervals remain represented by the separate live uptime/outage metrics.
+- Adapter and provider-registry layers validate the aggregate fields before exposing them through provider health.
+- Dashboard health now shows historical averages and outage frequency without including Twitch message content or account identifiers.
+- Added EventSub aggregation, adapter projection, registry validation, and dashboard rendering regression coverage. Tests added but not executed in this remote editing session.
+
 ### Report live Twitch session uptime and current outage duration
 - EventSub diagnostics now calculate current state duration from the latest persisted transition. Connected state exposes session uptime; every non-connected state exposes current outage duration. Invalid or unavailable transition timestamps produce null durations rather than fabricated values.
 - Adapter and provider-registry layers validate and forward bounded duration values and the state timestamp.
