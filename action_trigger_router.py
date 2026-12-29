@@ -2555,13 +2555,14 @@ class NativeActionTriggerRouter:
             for key in ("minimum_position_seconds", "maximum_position_seconds"):
                 if key in config and (
                         isinstance(config[key], bool) or not isinstance(config[key], int)
-                        or not 0 <= config[key] <= 86400):
+                        or not 0 <= config[key] <= 2**31 - 1):
                     return False
             if ("minimum_position_seconds" in config and "maximum_position_seconds" in config
                     and config["minimum_position_seconds"] > config["maximum_position_seconds"]):
                 return False
             if "minimum_position_seconds" in config or "maximum_position_seconds" in config:
-                if isinstance(position, bool) or not isinstance(position, int) or not 0 <= position <= 86400:
+                if (isinstance(position, bool) or not isinstance(position, int)
+                        or not 0 <= position <= 2**31 - 1):
                     return False
                 if ("minimum_position_seconds" in config
                         and position < config["minimum_position_seconds"]):
