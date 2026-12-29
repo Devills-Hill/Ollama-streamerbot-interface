@@ -314,7 +314,8 @@ class NativeActionTriggerRouter:
         # never match a similarly named event emitted by another provider.
         twitch_native_triggers = {
             "channel.follow", "channel.subscription", "channel.subscription.gift_subscription",
-            "channel.subscription.gift_bomb", "channel.raid",
+            "channel.subscription.gift_bomb", "channel.subscription.pay_it_forward",
+            "channel.raid",
             "channel.chat.notification", "channel.chat.message_moderation",
             "channel.chat.message_delete", "channel.chat.clear",
             "channel.warning", "channel.unban_request", "channel.suspicious_user",
