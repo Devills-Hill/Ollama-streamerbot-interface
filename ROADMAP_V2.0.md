@@ -8377,3 +8377,10 @@
 - Updated the bounded fragment projection to retain validated mention identity (`user_id` up to 256 chars and `user_login` up to 64 chars), allowing exact identity-based mention matching even when message text does not contain a textual `@login`.
 - Existing provider contract test verifies mention identity survives provider mapping; focused runtime sanitization test still needs to be added and the suite run.
 - Commit: 4f7243c. Tests not executed.
+
+
+### P1 Runtime mention-fragment regression coverage — December 29, 2026
+
+- Extended the existing native chat action-context runtime test with a real mention fragment carrying `user_id` and `user_login`; it now asserts the sanitizer preserves the exact identity fields while retaining the existing bounded message-context checks.
+- This closes the missing regression coverage at the precise boundary where the previous fix was needed: provider-mapped event into `headless_runtime.py`'s sanitized message envelope.
+- Commit: d7c4420. Tests not executed.
