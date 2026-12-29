@@ -3492,6 +3492,30 @@ class ConditionalExistenceOperatorTests(unittest.TestCase):
                 self.assertEqual(calls, expected)
 
 
+class ConditionalMembershipAutoTypeTests(unittest.TestCase):
+    def test_one_of_and_not_one_of_stringify_list_values_when_auto_type_is_disabled(self):
+        registry = SubActionExecutorRegistry()
+        observed = []
+        registry.register("record", lambda config, context, cancel: observed.append(config["value"]))
+        for operator, value, expected in (
+            ("one_of", 7, ["matched"]),
+            ("not_one_of", 8, ["matched"]),
+            ("not_one_of", 7, ["not-matched"]),
+        ):
+            observed.clear()
+            definition = action([{
+                "id": "condition", "type": "condition", "enabled": True,
+                "config": {"source": "variable", "name": "target",
+                           "operator": operator, "auto_type": False, "value": [7]},
+                "children": [step("yes", "record", {"value": "matched"})],
+                "else_children": [step("no", "record", {"value": "not-matched"})],
+            }])
+            result = ActionExecutionEngine(registry).execute(
+                definition, context=ExecutionContext(variables={"target": value}))
+            self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+            self.assertEqual(observed, expected)
+
+
 class ConditionalRawValueOperatorTests(unittest.TestCase):
     def _run(self, operator, value, auto_type=False):
         calls = []
