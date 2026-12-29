@@ -1,3 +1,8 @@
+### Remove legacy Streamer.bot network probes from the web runtime
+- Removed Streamer.bot host/port environment reads from `webapp.py`; dashboard activity, capabilities, setup, diagnostics and health now receive an explicit inactive integration status instead of opening a TCP connection to a legacy automation host.
+- Added a health endpoint regression test that fails if the legacy TCP probe is invoked.
+- Tests added but not executed in this remote GitHub editing session. Legacy action/command compatibility surfaces are still present and will be assessed separately rather than deleted blindly.
+
 ### Remove Streamer.bot configuration from Docker deployment
 - Removed the Streamer.bot host, port and password environment variables from the standalone backend service. Fresh Docker deployments no longer inject legacy automation-host connection settings.
 - Added a deployment contract regression test that rejects those variables in the Compose manifest. This is the first P0 deployment cleanup slice; executable integration and stale UI/docs remain to be removed.
