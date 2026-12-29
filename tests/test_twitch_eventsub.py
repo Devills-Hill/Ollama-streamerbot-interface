@@ -5289,7 +5289,7 @@ class TwitchEventSubShutdownTimeoutTests(unittest.TestCase):
         try:
             with self.assertRaisesRegex(RuntimeError, "recovery worker is still running"):
                 client.start()
-            self.assertFalse(client._stop.is_set() is False and client._thread is not None)
+            self.assertIsNone(client._thread)
         finally:
             release.set()
             worker.join(timeout=1)
