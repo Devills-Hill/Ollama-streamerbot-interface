@@ -1,3 +1,8 @@
+### P0 external integration regression guard
+- Added a focused source-level regression test asserting that the active headless runtime, web application, native Twitch adapter and Docker Compose deployment contain no external Streamer.bot references.
+- A targeted HEAD audit of those four shipped surfaces found no remaining references. The only remaining repository paths named for the retired product are the notice-only legacy entrypoint and the historical reference audit archive; these are not runtime integrations.
+- The full repository-wide reference inventory and accumulated test/clean-startup verification gate remain open. The new test was committed but not executed in this remote editing session.
+
 ### Remove obsolete Streamer.bot settings and deployment guidance
 - Reconciled the current settings inventory with the standalone native Twitch runtime: legacy connection/event labels now describe native Twitch ownership, guarded action wording refers to native Actions, and obsolete host/port/password deployment instructions explicitly state that no such integration is supported.
 - Updated secret guidance to cover Twitch OAuth credentials only; removed instructions to configure or retain Streamer.bot authentication and routing.
