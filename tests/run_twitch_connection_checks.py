@@ -61,7 +61,13 @@ def load_test_module(filename: str):
 
 def main() -> int:
     modules = {}
-    suite = unittest.TestSuite()
+    class DiagnosticSuite(unittest.TestSuite):
+        def _handleClassSetUp(self, test, result):
+            cls = test.__class__
+            print(f"CLASS SETUP {cls.__module__}.{cls.__qualname__}", flush=True)
+            return super()._handleClassSetUp(test, result)
+
+    suite = DiagnosticSuite()
     loader = unittest.defaultTestLoader
     try:
         for filename, class_name, method_name in TARGETS:
