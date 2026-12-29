@@ -3099,7 +3099,10 @@ class TwitchEventSubSubscriptionClient:
                         raise
                     candidate_conflicts += 1
                     conflicts += 1
-                    inventory = self.list_subscriptions(should_stop=should_stop, deadline=deadline)
+                    inventory = self.list_subscriptions(
+                        subscription_type=next(iter(desired_types)) if len(desired_types) == 1 else None,
+                        should_stop=should_stop, deadline=deadline,
+                    )
                     check_shutdown()
                     inventory_ids = {item["id"] for item in inventory}
                     inventory.extend(
