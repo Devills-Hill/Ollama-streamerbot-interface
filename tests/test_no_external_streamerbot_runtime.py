@@ -17,8 +17,22 @@ class NoExternalStreamerbotRuntimeTests(unittest.TestCase):
             for path in root.glob(pattern)
             if path.name != "streamerbot_ai.py"
         )
+        # Include shipped browser assets and nested deployment scripts too;
+        # external-provider UI or startup wiring must not reappear below root.
+        for directory, suffixes in (
+            (root / "web", {".js", ".html", ".css"}),
+            (root / "scripts", {".sh", ".py", ".yml", ".yaml"}),
+            (root / "deploy", {".sh", ".py", ".yml", ".yaml", ".service", ".conf"}),
+            (root / "systemd", {".service", ".conf"}),
+        ):
+            if directory.is_dir():
+                protected_paths.extend(
+                    path for path in directory.rglob("*")
+                    if path.is_file() and path.suffix.casefold() in suffixes
+                )
         protected_paths.extend((
             root / "docker-compose.yml",
+            root / "Dockerfile",
         ))
         for path in sorted(set(protected_paths)):
             with self.subTest(path=path.relative_to(root).as_posix()):
