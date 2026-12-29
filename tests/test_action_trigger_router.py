@@ -7903,6 +7903,23 @@ class TwitchStreamLifecyclePayloadRegressionTests(unittest.TestCase):
                 "stream_type": "live"})
         self.assertFalse(matches_trigger(trigger, event))
 
+    def test_stream_lifecycle_rejects_mismatched_account_identity(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="stream.online", channel_id="100", account_id="999",
+            actor_id=None, data={"broadcaster_user_id": "100", "stream_id": "stream-1",
+                "stream_type": "live", "started_at": "2026-12-27T12:00:00Z"})
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("stream-online", "stream.online"),
+        ]), [])
+
+    def test_stream_lifecycle_rejects_actor_identity(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="stream.offline", channel_id="100", account_id="100",
+            actor_id="200", data={"broadcaster_user_id": "100", "stream_id": "stream-1"})
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("stream-offline", "stream.offline"),
+        ]), [])
+
 
 class TwitchHypeTrainContributionPayloadRegressionTests(unittest.TestCase):
     def test_hype_train_rejects_oversized_contribution_total_without_filter(self):
