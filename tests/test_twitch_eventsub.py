@@ -855,6 +855,37 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(diagnostics["callback_errors"], 1)
         self.assertEqual(len(calls), 1)
 
+    def test_fatal_notification_callback_error_is_not_masked_by_checkpoint_failure(self):
+        from unittest.mock import patch
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda _event: (_ for _ in ()).throw(SystemExit("original notification failure")),
+        )
+        frame = {
+            "metadata": {
+                "message_type": "notification",
+                "subscription_type": "channel.follow",
+                "subscription_version": "2",
+                "message_id": "fatal-notification-delivery",
+            },
+            "payload": {"event": {
+                "user_id": "user-1", "user_login": "viewer",
+                "user_name": "Viewer", "followed_at": "2026-12-29T12:00:00Z",
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+            }},
+        }
+        with patch.object(
+            client, "_persist_connection_history",
+            side_effect=KeyboardInterrupt("secondary checkpoint failure"),
+        ):
+            with self.assertRaisesRegex(SystemExit, "original notification failure"):
+                client._handle_frame(frame)
+        self.assertEqual(client._notification_callback_errors, 1)
+
     def test_fatal_retry_callback_error_is_not_masked_by_checkpoint_failure(self):
         from unittest.mock import patch
 
