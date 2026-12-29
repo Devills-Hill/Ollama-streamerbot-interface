@@ -312,7 +312,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if not isinstance(queue_id, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", queue_id):
                 raise ValueError("Queue blocking control requires an existing queue ID.")
             state = config.get("state", "Enabled")
-            if state not in {"Enabled", "Disabled", "Toggle"}:
+            if not isinstance(state, str) or state not in {"Enabled", "Disabled", "Toggle"}:
                 raise ValueError("Queue blocking state must be Enabled, Disabled or Toggle.")
             if set(config) - {"queue_id", "state"}:
                 raise ValueError("Queue blocking control contains unsupported configuration fields.")
@@ -1222,7 +1222,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             _validate_id(config.get("subaction_id"), "Target sub-action id")
             if kind == "action.set_subaction_state":
                 state = config.get("state", "Enabled")
-                if state not in {"Enabled", "Disabled", "Toggle"}:
+                if not isinstance(state, str) or state not in {"Enabled", "Disabled", "Toggle"}:
                     raise ValueError("Sub-action state must be Enabled, Disabled or Toggle.")
                 config["state"] = state
                 expected = {"action_id", "subaction_id", "state"}
@@ -1237,7 +1237,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             _validate_id(config.get("action_id"), "Parent action id")
             _validate_id(config.get("trigger_id"), "Target timer trigger id")
             state = config.get("state", "Enabled")
-            if state not in {"Enabled", "Disabled", "Toggle"}:
+            if not isinstance(state, str) or state not in {"Enabled", "Disabled", "Toggle"}:
                 raise ValueError("Timer state must be Enabled, Disabled or Toggle.")
             config["state"] = state
             if set(config) != {"action_id", "trigger_id", "state"}:
@@ -1246,7 +1246,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             _validate_id(config.get("action_id"), "Parent action id")
             _validate_id(config.get("trigger_id"), "Target trigger id")
             state = config.get("state", "Enabled")
-            if state not in {"Enabled", "Disabled", "Toggle"}:
+            if not isinstance(state, str) or state not in {"Enabled", "Disabled", "Toggle"}:
                 raise ValueError("Trigger state must be Enabled, Disabled or Toggle.")
             config["state"] = state
             if set(config) != {"action_id", "trigger_id", "state"}:
@@ -1258,7 +1258,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 expected = {"action_id", "variable_name"}
             else:
                 state = config.get("state")
-                if state not in {"Enabled", "Disabled", "Toggle"}:
+                if not isinstance(state, str) or state not in {"Enabled", "Disabled", "Toggle"}:
                     raise ValueError("Action state must be Enabled, Disabled or Toggle.")
                 expected = {"action_id", "state"}
             if set(config) != expected:
@@ -1277,7 +1277,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 expected = {"group", *names}
             else:
                 state = config.get("state")
-                if state not in {"Enabled", "Disabled", "Toggle"}:
+                if not isinstance(state, str) or state not in {"Enabled", "Disabled", "Toggle"}:
                     raise ValueError("Action group state must be Enabled, Disabled or Toggle.")
                 expected = {"group", "state"}
             if set(config) != expected:
@@ -2733,7 +2733,7 @@ class ActionDefinitionStore:
         """Enable, disable or toggle one timer.interval trigger atomically."""
         _validate_id(action_id, "Parent action id")
         _validate_id(trigger_id, "Target timer trigger id")
-        if state not in {"Enabled", "Disabled", "Toggle"}:
+        if not isinstance(state, str) or state not in {"Enabled", "Disabled", "Toggle"}:
             raise ValueError("Timer state must be Enabled, Disabled or Toggle.")
         with self._lock:
             document = self._read()
@@ -2762,7 +2762,7 @@ class ActionDefinitionStore:
         """Enable, disable or toggle one native file-tail trigger atomically."""
         _validate_id(action_id, "Parent action id")
         _validate_id(trigger_id, "Target file-tail trigger id")
-        if state not in {"Enabled", "Disabled", "Toggle"}:
+        if not isinstance(state, str) or state not in {"Enabled", "Disabled", "Toggle"}:
             raise ValueError("File-tail state must be Enabled, Disabled or Toggle.")
         with self._lock:
             document = self._read()
@@ -2788,7 +2788,7 @@ class ActionDefinitionStore:
         """Enable, disable or toggle one uniquely identified trigger atomically."""
         _validate_id(action_id, "Parent action id")
         _validate_id(trigger_id, "Target trigger id")
-        if state not in {"Enabled", "Disabled", "Toggle"}:
+        if not isinstance(state, str) or state not in {"Enabled", "Disabled", "Toggle"}:
             raise ValueError("Trigger state must be Enabled, Disabled or Toggle.")
         with self._lock:
             document = self._read()
@@ -2814,7 +2814,7 @@ class ActionDefinitionStore:
     def set_subaction_state(self, action_id: Any, subaction_id: Any, state: Any) -> dict[str, Any]:
         _validate_id(action_id, "Parent action id")
         _validate_id(subaction_id, "Target sub-action id")
-        if state not in {"Enabled", "Disabled", "Toggle"}:
+        if not isinstance(state, str) or state not in {"Enabled", "Disabled", "Toggle"}:
             raise ValueError("Sub-action state must be Enabled, Disabled or Toggle.")
         with self._lock:
             document = self._read()
@@ -2883,7 +2883,7 @@ class ActionDefinitionStore:
 
     def set_action_state(self, action_id: Any, state: Any) -> dict[str, Any]:
         _validate_id(action_id, "Target action id")
-        if state not in {"Enabled", "Disabled", "Toggle"}:
+        if not isinstance(state, str) or state not in {"Enabled", "Disabled", "Toggle"}:
             raise ValueError("Action state must be Enabled, Disabled or Toggle.")
         with self._lock:
             document = self._read()
@@ -2912,7 +2912,7 @@ class ActionDefinitionStore:
 
     def set_action_group_state(self, group: Any, state: Any) -> dict[str, Any]:
         name = _bounded_text(group, "Action group", 80)
-        if state not in {"Enabled", "Disabled", "Toggle"}:
+        if not isinstance(state, str) or state not in {"Enabled", "Disabled", "Toggle"}:
             raise ValueError("Action group state must be Enabled, Disabled or Toggle.")
         with self._lock:
             document = self._read()
