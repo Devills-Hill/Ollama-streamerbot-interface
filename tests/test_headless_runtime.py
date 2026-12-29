@@ -7839,12 +7839,17 @@ class NativeCommandRedeemAIPromptTests(unittest.TestCase):
             )
             self.assertFalse(result)
             runtime._llama_inference.assert_not_called()
-            diagnostic = runtime.snapshot()["output_diagnostics"][-1]
+            snapshot = runtime.snapshot()
+            diagnostic = snapshot["output_diagnostics"][-1]
             self.assertEqual(diagnostic["kind"], "command_redeem")
             self.assertEqual(diagnostic["reason"], "authorization_blocked")
+            self.assertIsNone(snapshot["offline_mode"])
+            self.assertFalse(snapshot["settings_available"])
+            self.assertEqual(snapshot["settings_error"], "RuntimeError")
+            self.assertNotIn("private settings backend detail", repr(snapshot))
             self.assertTrue(any(
                 "settings could not be verified" in item["message"]
-                for item in runtime.snapshot()["recent_activity"]
+                for item in snapshot["recent_activity"]
             ))
         finally:
             runtime.native_action_service.shutdown()
@@ -8348,6 +8353,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             broadcaster_user_id="channel-1",
             _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
                 "connected": True, "user_id": "moderator-1",
+                "scopes": ["moderator:manage:announcements"],
             })),
             delete_chat_message=delete,
         )
