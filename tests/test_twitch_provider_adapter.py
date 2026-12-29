@@ -5199,6 +5199,28 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             })
             self.assertTrue(response.closed)
 
+    def test_reward_discovery_rejects_wrong_broadcaster_identity(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            response = self.Response(200, {"data": [{
+                "id": "reward-1", "broadcaster_id": "another-channel",
+                "title": "Hydrate", "cost": 100,
+            }]})
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                with self.assertRaisesRegex(ConnectionError, "invalid reward"):
+                    adapter.list_custom_rewards(force_refresh=True)
+            self.assertTrue(response.closed)
+
     def test_reward_discovery_rejects_duplicate_or_malformed_reward_ids(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
