@@ -3104,8 +3104,10 @@ class ActionExecutionEngine:
                     else:
                         selected_branch = None
                         default_branch = None
+                        default_index = None
+                        case_values = []
                         valid_branches = True
-                        for branch in branches:
+                        for branch_index, branch in enumerate(branches):
                             if (not isinstance(branch, Mapping)
                                     or not isinstance(branch.get("type"), str)
                                     or branch.get("type") not in {"logic.case", "logic.default"}
@@ -3117,20 +3119,28 @@ class ActionExecutionEngine:
                             if not isinstance(branch_config, Mapping):
                                 valid_branches = False
                                 break
-                            if branch.get("enabled", True) is False:
-                                continue
                             if branch.get("type") == "logic.default":
                                 if branch_config or default_branch is not None:
                                     valid_branches = False
                                     break
                                 default_branch = branch
+                                default_index = branch_index
                             elif set(branch_config) == {"value"}:
                                 candidate = branch_config["value"]
-                                if type(candidate) is type(lookup.value) and candidate == lookup.value and selected_branch is None:
+                                if any(type(candidate) is type(previous) and candidate == previous
+                                       for previous in case_values):
+                                    valid_branches = False
+                                    break
+                                case_values.append(candidate)
+                                if (branch.get("enabled", True) is True
+                                        and type(candidate) is type(lookup.value)
+                                        and candidate == lookup.value and selected_branch is None):
                                     selected_branch = branch
                             else:
                                 valid_branches = False
                                 break
+                        if default_index is not None and default_index != len(branches) - 1:
+                            valid_branches = False
                         if not valid_branches:
                             outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Switch branch definition is invalid."
                         else:
