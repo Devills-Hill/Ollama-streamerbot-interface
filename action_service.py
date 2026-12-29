@@ -73,6 +73,25 @@ def _valid_pinned_chat_read_result(result: Any) -> bool:
     return isinstance(result, dict) and type(result.get("found")) is bool
 
 
+def _valid_twitch_record_list(result: Any, *, maximum: int = 100) -> bool:
+    """Bound lookup collections and reject malformed record entries."""
+    return isinstance(result, list) and len(result) <= maximum and all(
+        isinstance(item, Mapping) for item in result
+    )
+
+
+def _valid_twitch_schedule(result: Any) -> bool:
+    """Require a bounded, structurally valid stream schedule response."""
+    if not isinstance(result, Mapping):
+        return False
+    segments = result.get("segments")
+    cursor = result.get("cursor")
+    return (
+        _valid_twitch_record_list(segments, maximum=25)
+        and (cursor is None or isinstance(cursor, str) and len(cursor) <= 512)
+    )
+
+
 def _twitch_delivery_confirmed(result: Any) -> bool:
     """Accept success only from the expected native Twitch transport."""
     return (
@@ -3263,6 +3282,8 @@ class NativeActionService:
                 if not isinstance(broadcaster_id, str) or not broadcaster_id.isdigit() or len(broadcaster_id) > 32:
                     raise ValueError("A numeric broadcaster ID is required.")
                 goals = self.twitch_creator_goals_lookup(broadcaster_id)
+                if not _valid_twitch_record_list(goals, maximum=100):
+                    raise ValueError("Twitch creator goals response is invalid.")
                 context.variables.set(base, goals)
                 context.variables.set(base + "Count", len(goals))
                 context.variables.set(base + "Found", bool(goals))
@@ -3327,7 +3348,10 @@ class NativeActionService:
                 if not isinstance(bid,str) or not bid.isdigit() or len(bid)>32: raise ValueError("A numeric broadcaster ID is required.")
                 cursor=config.get("cursor")
                 if cursor: cursor=interpolate_template(cursor,context.arguments,context.variables)
-                schedule=self.twitch_stream_schedule_lookup(bid,cursor);segments=schedule.get("segments",[])
+                schedule=self.twitch_stream_schedule_lookup(bid,cursor)
+                if not _valid_twitch_schedule(schedule):
+                    raise ValueError("Twitch stream schedule response is invalid.")
+                segments=schedule["segments"]
                 context.variables.set(base,schedule);context.variables.set(base+"Segments",segments);context.variables.set(base+"Count",len(segments));context.variables.set(base+"Found",bool(segments));context.variables.set(base+"Cursor",schedule.get("cursor"))
                 context.variables.set("twitchSchedule",schedule);context.variables.set("twitchScheduleSegments",segments);context.variables.set("twitchScheduleCount",len(segments));context.variables.set("twitchScheduleCursor",schedule.get("cursor"))
                 return StepExecutionOutcome(result=schedule,has_result=True)
