@@ -8048,3 +8048,8 @@
 - Provider registry health, capability discovery and native Twitch diagnostics are now refreshed through a nonblocking single-flight cache (one-second freshness window). Concurrent dashboard/API requests receive the last known bounded snapshot instead of each entering adapter-owned diagnostic code and exhausting Waitress workers.
 - Added a focused concurrency regression test proving a second runtime snapshot does not wait behind a deliberately blocked provider capability call.
 - This addresses a concrete worker-amplification path; the host still needs to deploy and verify the health endpoint under dashboard load. Tests have not yet been executed in this remote GitHub editing session.
+
+### P0 Dashboard request-thread isolation — December 29, 2026
+- Moved the full dashboard snapshot collection (llama.cpp readiness, runtime/provider diagnostics, GPU telemetry, settings and audit reads) onto a single-flight daemon refresh worker. The HTTP handler now returns the last complete snapshot immediately, including a safe pending baseline on first load, so a stalled dependency cannot occupy Waitress request workers or amplify its queue.
+- Added a focused regression that blocks snapshot collection and verifies concurrent dashboard reads return promptly from cache.
+- Source changes committed; focused test execution and live Docker verification remain pending.
