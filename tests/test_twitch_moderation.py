@@ -1026,7 +1026,7 @@ class TwitchPinnedChatTransportTests(unittest.TestCase):
                     response = FakeResponse(status)
                     getattr(self.session, method).return_value = response
                     result = operation("msg-abc", 300) if method == "put" else (
-                        operation("msg-abc", "new text") if method == "patch"
+                        operation("msg-abc", 300) if method == "patch"
                         else operation("msg-abc")
                     )
                     self.assertEqual(result.status, "unknown")
