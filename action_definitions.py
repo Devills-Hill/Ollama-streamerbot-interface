@@ -2430,7 +2430,7 @@ def _validated_group_package(bundle: Any) -> tuple[str, list[dict[str, Any]], bo
     try:
         package_size = len(json.dumps(bundle, ensure_ascii=False, sort_keys=True,
                                       separators=(",", ":"), allow_nan=False).encode("utf-8"))
-    except (TypeError, ValueError, UnicodeError) as exc:
+    except (TypeError, ValueError, UnicodeError, RecursionError) as exc:
         raise ValueError("Action group package cannot be serialized.") from exc
     if package_size > MAX_ACTION_GROUP_PACKAGE_BYTES:
         raise ValueError("Action group package exceeds the supported 2 MiB size.")
@@ -2445,7 +2445,7 @@ def _validated_group_package(bundle: Any) -> tuple[str, list[dict[str, Any]], bo
         payload = {key: value for key, value in bundle.items() if key != "integrity"}
         try:
             expected = _canonical_package_digest(payload)
-        except (TypeError, ValueError, UnicodeError) as exc:
+        except (TypeError, ValueError, UnicodeError, RecursionError) as exc:
             raise ValueError("Action group package cannot be canonicalized.") from exc
         if not hmac.compare_digest(expected, integrity["digest"]):
             raise ValueError("Action group package integrity check failed.")
@@ -2482,14 +2482,14 @@ def _validated_action_store_backup(bundle: Any) -> tuple[int, list[dict[str, Any
     try:
         encoded_size = len(json.dumps(bundle, ensure_ascii=False, sort_keys=True,
                                       separators=(",", ":"), allow_nan=False).encode("utf-8"))
-    except (TypeError, ValueError, UnicodeError) as exc:
+    except (TypeError, ValueError, UnicodeError, RecursionError) as exc:
         raise ValueError("Action store backup cannot be serialized.") from exc
     if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
         raise ValueError("Action store backup exceeds the supported size.")
     payload = {key: value for key, value in bundle.items() if key != "integrity"}
     try:
         expected_digest = _canonical_package_digest(payload)
-    except (TypeError, ValueError, UnicodeError) as exc:
+    except (TypeError, ValueError, UnicodeError, RecursionError) as exc:
         raise ValueError("Action store backup cannot be canonicalized.") from exc
     if not hmac.compare_digest(expected_digest, integrity["digest"]):
         raise ValueError("Action store backup integrity check failed.")
