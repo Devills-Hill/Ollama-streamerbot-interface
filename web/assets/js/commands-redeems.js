@@ -56,8 +56,26 @@ function renderSafeRetryCandidates(candidates){
    const result=await api("/api/v1/commands-redeems/retry-safe-delivery",{method:"POST",body:JSON.stringify({provider_event_id:item.provider_event_id})});
    status("Safe retry queued ("+result.outcome+").");await loadProfiles();
   }catch(error){status("Safe retry was not queued. "+error.message);button.disabled=false;}
-  finally{busy=false;renderSafeRetryCandidates(dispatchHealth?.safe_retry_candidates);}};
+  finally{busy=false;await refreshSafeRetryCandidates();}};
   row.append(label,button);root.append(row);
+ }
+}
+async function refreshSafeRetryCandidates(){
+ try{
+  const result=await api("/api/v1/commands-redeems/safe-retries",{feedback:false,timeoutMs:8000});
+  if(!result||typeof result.available!=="boolean"||!Array.isArray(result.items)||result.items.length>100||
+     !result.items.every(item=>item&&typeof item.provider_event_id==="string"&&item.provider_event_id.length<=256&&
+      ["command","redeem"].includes(item.kind)&&typeof item.profile_id==="string"&&item.profile_id.length<=200&&
+      typeof item.display_name==="string"&&item.display_name.length<=100&&
+      Number.isSafeInteger(item.expires_in_seconds)&&item.expires_in_seconds>=0&&item.expires_in_seconds<=600&&
+      ["pre_delivery_failure","rng_failed","rng_unavailable"].includes(item.reason)&&
+      typeof item.in_progress==="boolean"))throw new Error("Invalid safe-retry response");
+  dispatchHealth={...(dispatchHealth||{}),safe_retry_candidates:result.available?result.items:[]};
+  renderSafeRetryCandidates(dispatchHealth.safe_retry_candidates);
+ }catch(_error){
+  dispatchHealth={...(dispatchHealth||{}),safe_retry_candidates:[]};
+  const root=$("commands-redeems-safe-retries");
+  if(root)root.textContent="Safe recovery list unavailable; refresh dispatch health before retrying.";
  }
 }
 function redemptionRecoveryIsCurrent(result){
@@ -885,6 +903,7 @@ async function load(forceRewardRefresh=false){
   $("commands-redeems-discovery-status").dataset.discoveryText=discoveryText;
   $("commands-redeems-discovery-status").textContent=discoveryText;
   startRedemptionStatusPolling();
+  await refreshSafeRetryCandidates();
   const exportButton=$("commands-redeems-export-profiles"),importButton=$("commands-redeems-import-profiles"),importFile=$("commands-redeems-import-file");
  if(exportButton)exportButton.onclick=exportProfileBackup;
  if(importButton&&importFile){importButton.onclick=()=>importFile.click();importFile.onchange=()=>{const file=importFile.files?.[0];importFile.value="";if(file)importProfileBackup(file);};}
