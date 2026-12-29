@@ -1,3 +1,6 @@
+### P1 Native Action regex safety enforcement correction
+- Corrected over-escaped regex guards in definition validation and execution. Backreferences, lookarounds, atomic/conditional groups and quantified groups are now detected as intended; .NET named-capture forms are normalized correctly. Added regressions for blocked constructs and accepted named captures. Tests have not yet been executed.
+
 ### P1 Native Action regex schema/runtime parity
 - Regex condition patterns are now checked at definition-validation time against the runtime's safe subset, syntax, and 32-capture limit, preventing invalid or unsupported patterns from being saved. Added focused schema regressions. Tests have not yet been executed.
 
