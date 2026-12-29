@@ -8425,3 +8425,10 @@
 - Fixed 29 double-escaped newline sequences in `headless_runtime.py`. They were being passed to the model as literal `\\n` text instead of line breaks across chat, event-reaction, and related prompt templates, reducing prompt readability and weakening the intended separation of instructions, metadata and untrusted event content.
 - Added a focused addressed-chat regression test asserting real line breaks in the system and user prompts.
 - Commits: `2404343` (runtime), `baeeff9` (test). Tests not executed.
+
+
+### P1 Ollama model-discovery endpoint consistency — December 29, 2026
+
+- `_model_id()` previously concatenated `/models` directly onto `llama_url` without applying the same local-host allowlist used by chat completion. It also preserved a permitted trailing `/`, producing a double-slash route. It now validates against loopback plus the explicitly trusted Docker `llama` host and normalizes the base URL before requesting `/models`.
+- Added regression coverage for trailing-slash normalization and rejection of an untrusted host before any HTTP request.
+- Commits: `0d1e1e1` (runtime), `8f11a29` (test). Tests not executed.
