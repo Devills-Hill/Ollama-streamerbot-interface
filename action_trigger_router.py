@@ -2887,15 +2887,38 @@ class NativeActionTriggerRouter:
                     return False
                 if set(outcome_payload) != {"id", "title", "color", "channel_points", "users"}:
                     return False
-            if "winning_outcome_id" in event.data:
+            if kind == "end":
+                if "winning_outcome_id" not in event.data or "top_predictors" not in event.data:
+                    return False
                 winning_payload_id = event.data["winning_outcome_id"]
-                if (kind != "end" or not isinstance(winning_payload_id, str)
-                        or not winning_payload_id or len(winning_payload_id) > 256
+                if winning_payload_id is not None and (
+                        not isinstance(winning_payload_id, str) or not winning_payload_id
+                        or len(winning_payload_id) > 256
                         or any(ord(char) < 32 or ord(char) == 127 for char in winning_payload_id)):
                     return False
-                if "outcomes" in event.data and winning_payload_id not in {
-                        item.get("id") for item in event.data["outcomes"] if isinstance(item, Mapping)}:
+                if winning_payload_id is not None and winning_payload_id not in outcome_ids:
                     return False
+                predictors = event.data["top_predictors"]
+                if not isinstance(predictors, list) or len(predictors) > 10:
+                    return False
+                for predictor in predictors:
+                    if not isinstance(predictor, Mapping):
+                        return False
+                    user_id, login, name = (predictor.get("user_id"), predictor.get("user_login"),
+                                            predictor.get("user_name"))
+                    used, won = predictor.get("channel_points_used"), predictor.get("channel_points_won")
+                    if (not _is_twitch_user_id(user_id)
+                            or not isinstance(login, str) or not login or len(login) > 64
+                            or not isinstance(name, str) or not name or len(name) > 128
+                            or isinstance(used, bool) or not isinstance(used, int)
+                            or not 0 <= used <= 1_000_000_000_000
+                            or isinstance(won, bool) or not isinstance(won, int)
+                            or not 0 <= won <= 1_000_000_000_000
+                            or set(predictor) != {"user_id", "user_login", "user_name",
+                                                  "channel_points_used", "channel_points_won"}):
+                        return False
+            elif any(field in event.data for field in ("winning_outcome_id", "top_predictors")):
+                return False
             if "winning_outcome_id" in config:
                 winning_id = config["winning_outcome_id"]
                 if (kind != "end" or not isinstance(winning_id, str) or not winning_id
@@ -2906,10 +2929,11 @@ class NativeActionTriggerRouter:
                     return False
             for dimension, field in (("points", "channel_points"), ("users", "users")):
                 minimum_key, maximum_key = "minimum_" + dimension, "maximum_" + dimension
+                dimension_limit = 1_000_000_000_000 if dimension == "points" else 100_000_000
                 for key in (minimum_key, maximum_key):
                     value = config.get(key)
                     if key in config and (isinstance(value, bool) or not isinstance(value, int)
-                            or not 0 <= value <= 10_000_000_000):
+                            or not 0 <= value <= dimension_limit):
                         return False
                 if (minimum_key in config and maximum_key in config
                         and config[minimum_key] > config[maximum_key]):
@@ -2917,7 +2941,7 @@ class NativeActionTriggerRouter:
                 if minimum_key in config or maximum_key in config:
                     totals = [item.get(field) for item in event.data.get("outcomes", []) if isinstance(item, Mapping)]
                     if (not totals or any(isinstance(v, bool) or not isinstance(v, int)
-                            or not 0 <= v <= 10_000_000_000 for v in totals)
+                            or not 0 <= v <= dimension_limit for v in totals)
                             or (minimum_key in config and max(totals) < config[minimum_key])
                             or (maximum_key in config and max(totals) > config[maximum_key])):
                         return False
