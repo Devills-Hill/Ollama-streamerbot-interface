@@ -220,7 +220,6 @@ def build_diagnostics(
     *,
     runtime: dict | None,
     llama: dict,
-    streamerbot: dict,
     capabilities: dict,
     data_dir: Path,
     model_dir: Path,
@@ -230,7 +229,6 @@ def build_diagnostics(
 ) -> dict:
     runtime = runtime if isinstance(runtime, dict) else {}
     llama = llama if isinstance(llama, dict) else {}
-    streamerbot = streamerbot if isinstance(streamerbot, dict) else {}
     capabilities = capabilities if isinstance(capabilities, dict) else {}
     caps = capabilities.get("capabilities", {})
     if not isinstance(caps, dict):
@@ -247,7 +245,6 @@ def build_diagnostics(
             continue
         capability_states[name] = status
     llama_ready = llama.get("connected") is True
-    streamerbot_reachable = streamerbot.get("connected") is True
     runtime_running = runtime.get("running") is True
     runtime_connected = runtime.get("connected") is True
     provider_health = runtime.get("provider_registry", [])
@@ -259,8 +256,7 @@ def build_diagnostics(
             continue
         provider_name = provider.get("provider")
         state = provider.get("state")
-        if (isinstance(provider_name, str) and provider_name.casefold() not in {"streamerbot", "streamer.bot", "compatibility"}
-                and isinstance(state, str) and state in {"registered", "connecting", "connected", "reconnecting", "handoff", "disconnecting", "error"}):
+        if (isinstance(provider_name, str) and isinstance(state, str) and state in {"registered", "connecting", "connected", "reconnecting", "handoff", "disconnecting", "error"}):
             error_detail = provider.get("last_error_detail")
             if not isinstance(error_detail, dict):
                 error_detail = {}
@@ -313,7 +309,7 @@ def build_diagnostics(
             native_provider_states.append(row)
     native_provider_connected = any(item["state"] == "connected" for item in native_provider_states)
     native_provider_failures = [item for item in native_provider_states if item["state"] == "error"]
-    provider_connected = native_provider_connected or streamerbot_reachable
+    provider_connected = native_provider_connected
 
     # Capability discovery is provider-owned code. Publish only validated
     # identifiers and closed state labels; omit free-form reasons entirely.
@@ -380,11 +376,6 @@ def build_diagnostics(
             "reachable": llama.get("reachable") is True,
             "model_count": len(llama.get("models", [])) if isinstance(llama.get("models"), list) else 0,
         },
-        "streamerbot_socket": {
-            "state": "connected" if streamerbot_reachable else ("optional_disconnected" if native_provider_connected else "disconnected"),
-            "required": not native_provider_connected,
-            "target": _safe_connection_target(streamerbot.get("target", "")),
-        },
         "chatbot_runtime": {
             "state": "connected" if runtime_running and (runtime_connected or native_provider_connected) else (
                 "running_disconnected" if runtime_running else "stopped"
@@ -443,10 +434,6 @@ def build_diagnostics(
             "failed_inventories": failed_capability_inventories,
             "totals": capability_totals,
             "providers": native_capability_providers,
-        },
-        "streamerbot_capabilities": {
-            "state": capabilities.get("status") if isinstance(capabilities.get("status"), str) and capabilities.get("status") in {"ok", "ready", "degraded", "failed", "unknown"} else "unknown",
-            "endpoints": capability_states,
         },
         "native_actions": {"state": "unknown", "scheduler": {}, "history": {}, "timers": {}},
     }
@@ -609,12 +596,10 @@ def build_diagnostics(
     warnings = []
     if not llama_ready:
         warnings.append("llama.cpp is not reporting a loaded model. Check model selection and inference-container readiness.")
-    if not streamerbot_reachable and not native_provider_connected:
-        warnings.append("No native provider is connected and the Streamer.bot compatibility WebSocket is unreachable. Connect a supported provider or check the compatibility endpoint.")
+    if not native_provider_connected:
+        warnings.append("No native Twitch provider is connected. Review Twitch credentials, EventSub lifecycle and network connectivity.")
     if failed_capability_inventories:
         warnings.append("One or more native provider capability inventories could not be collected. Treat affected capabilities as unknown until provider discovery recovers.")
-    elif not streamerbot_reachable and native_provider_connected:
-        warnings.append("Streamer.bot compatibility is disconnected; native provider connectivity is active, so Streamer.bot is not required for the current runtime.")
     if runtime_running and not (runtime_connected or native_provider_connected):
         warnings.append("The chatbot runtime is running but no event provider is connected; review native provider lifecycle and compatibility connection status.")
     if native_provider_failures:
@@ -797,15 +782,11 @@ def build_diagnostics(
                   "The local inference endpoint is not reporting a loaded model.",
                   "Check the selected GGUF, model volume availability and llama.cpp readiness before starting the chatbot runtime.",
                   possible_cause="The model may not have been loaded, the selected file may be unavailable, or the inference service may not be ready.")
-    if not streamerbot_reachable and not native_provider_connected:
-        add_issue("Event providers", "warning", "No event provider is connected",
-                  "No native provider is connected and the Streamer.bot compatibility WebSocket is unreachable.",
-                  "Connect a supported native provider, or configure and start Streamer.bot if compatibility mode is intended.",
-                  possible_cause="Native provider credentials, lifecycle startup, compatibility endpoint routing or network policy may be preventing event intake.")
-    elif not streamerbot_reachable and native_provider_connected:
-        add_issue("Streamer.bot compatibility", "info", "Compatibility adapter is disconnected",
-                  "Native provider connectivity is active; the optional Streamer.bot compatibility endpoint is not connected.",
-                  "No action is required unless Streamer.bot compatibility is intentionally in use.")
+    if not native_provider_connected:
+        add_issue("Native Twitch", "warning", "Native Twitch provider is not connected",
+                  "The native Twitch EventSub provider is not connected.",
+                  "Review Twitch credentials, EventSub lifecycle diagnostics and network connectivity.",
+                  possible_cause="Twitch authorization, subscription reconciliation or network connectivity may be preventing event intake.")
     for provider in native_provider_states:
         if provider["state"] == "error":
             add_issue("Native provider", "warning", "Native provider lifecycle failed",
