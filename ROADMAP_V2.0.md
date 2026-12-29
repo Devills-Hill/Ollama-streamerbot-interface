@@ -1,3 +1,8 @@
+### Remove external Streamer.bot command discovery and profile identities
+- Native Commands/Redeems no longer query the legacy `GetCommands` capability or import the Streamer.bot protocol for subscription validation. Twitch chat commands are treated as native local profiles; reward discovery remains through Twitch Helix.
+- Removed the Streamer.bot command identity generator and stopped recognizing legacy `streamerbot:command:...` profile IDs as an active provider. Such stored profiles now resolve as legacy/unscoped and cannot remain enabled without migration.
+- Added/updated focused profile regression coverage. Tests were not executed in this remote GitHub editing session.
+
 ### Remove legacy Streamer.bot protocol from native event settings
 - Extracted bounded event-subscription parsing and category normalization into `native_event_subscriptions.py`; the web runtime no longer imports the external Streamer.bot handshake/event protocol module for native subscription validation.
 - Added focused tests for provider-category normalization, case-insensitive merging, malformed/oversized input, and safe lookups. Tests added but not executed in this remote GitHub editing session.
