@@ -5315,6 +5315,25 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
                 Path(root) / "twitch-chat-delivery-metrics.json",
             )
 
+    def test_adapter_diagnostics_include_bounded_connection_history(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._websocket.diagnostics = Mock(return_value={
+                "connection_history": [{
+                    "at": "2026-12-29T00:15:00+00:00", "from": "reconnecting",
+                    "to": "connected", "category": "recovered",
+                }, {"at": "secret", "from": "provider-secret", "to": "connected",
+                    "category": "recovered"}],
+                "connection_transition_count": 8,
+                "connection_history_storage": {
+                    "status": "healthy", "failures": 0, "dirty": False,
+                },
+            })
+            result = adapter.diagnostics()
+            self.assertEqual(len(result["connection_history"]), 1)
+            self.assertEqual(result["connection_transition_count"], 8)
+            self.assertEqual(result["connection_history_storage"]["status"], "healthy")
+
     def test_adapter_diagnostics_include_aggregate_chat_delivery_metrics(self):
         with tempfile.TemporaryDirectory() as root:
             sender = Mock()
