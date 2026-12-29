@@ -5285,3 +5285,10 @@ class NativeActionService:
 - The next fail-fast traceback reached the intended empty-response branch and confirmed its diagnostic, but the test then indexed `snapshot()["activity"]`. The runtime snapshot exposes the bounded activity timeline as `recent_activity`; other tests and the dashboard already use that canonical field.
 - Corrected the regression assertion to read `recent_activity`. No production behavior was changed.
 - Development-host verification remains pending; no full-suite or live Twitch success is inferred.
+
+
+### P1 Addressed-chat inference exception test uses canonical activity field — December 29, 2026
+
+- The next fail-fast run passed the empty-model-response regression and exposed the same stale snapshot key in the adjacent inference-exception test. Its diagnostic assertion already confirms `retryable_failure / ollama_inference_failed`; only the activity assertion incorrectly reads `activity` instead of `recent_activity`.
+- Corrected the test fixture assertion only. Production inference error reporting was not changed.
+- Host rerun pending.
