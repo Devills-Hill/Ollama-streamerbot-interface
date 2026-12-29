@@ -4339,6 +4339,9 @@ class TwitchHypeTrainTriggerTests(unittest.TestCase):
         self.assertEqual(len(router.route(event, [matching])), 1)
         self.assertEqual(router.route(event, [action("hype-no", "channel.hype_train", config={"event_types":["end"]})]), [])
         self.assertEqual(router.route(event, [action("hype-invalid", "channel.hype_train", config={"minimum_level":True})]), [])
+        self.assertEqual(router.route(event, [
+            action("hype-null-types", "channel.hype_train", config={"event_types": None})
+        ]), [])
 
 
 
@@ -4979,6 +4982,9 @@ class TwitchShieldModeActionTriggerTests(unittest.TestCase):
         }
         definition[0]["triggers"][0]["config"]["event_types"] = ["end"]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("shield-null-types", "channel.shield_mode", config={"event_types": None})
+        ]), [])
 
 
 class TwitchShieldModeLifecycleActionVariableTests(unittest.TestCase):
@@ -10933,7 +10939,7 @@ class TwitchSubscriptionChatNoticeAliasTests(unittest.TestCase):
 
 
 class TwitchGenericSubscriptionEnvelopeTests(unittest.TestCase):
-    def _route(self, subtype, extra=None, delivery_id="generic-subscription"):
+    def _route(self, subtype, extra=None, delivery_id="generic-subscription", config=None):
         data = {
             "event_type": subtype,
             "broadcaster_user_id": "100",
@@ -10952,7 +10958,7 @@ class TwitchGenericSubscriptionEnvelopeTests(unittest.TestCase):
             delivery_id=delivery_id, data=data,
         )
         return NativeActionTriggerRouter().route(
-            event, [action("generic-subscription", "channel.subscription")])
+            event, [action("generic-subscription", "channel.subscription", config=config or {})])
 
     def test_generic_envelope_projects_resubscription_lifecycle_and_message(self):
         matches = self._route(
@@ -10983,6 +10989,8 @@ class TwitchGenericSubscriptionEnvelopeTests(unittest.TestCase):
         self.assertTrue(args["anonymous"])
         self.assertEqual(args["totalGifts"], 5)
         self.assertEqual(args["totalSubsGifted"], 21)
+        self.assertEqual(self._route(
+            "channel.subscription.message", config={"event_types": None}), [])
         self.assertNotIn("userId", args)
         self.assertNotIn("gifterId", args)
 
@@ -11222,6 +11230,10 @@ class TwitchGuestStarEnvelopeIdentityTests(unittest.TestCase):
             "channel.guest_star_session.end", actor_id="999")))
         self.assertTrue(matches_trigger(trigger, self._event(
             "channel.guest_star_session.end", actor_id="200")))
+
+    def test_guest_star_rejects_explicit_null_event_type_filter(self):
+        trigger = {"type": "channel.guest_star", "config": {"event_types": None}}
+        self.assertFalse(matches_trigger(trigger, self._event()))
 
 class TwitchModeratorVipEnvelopeIdentityTests(unittest.TestCase):
     def _event(self, event_type="channel.moderator.add", *, account_id="100", actor_id=None):
