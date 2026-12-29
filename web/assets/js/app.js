@@ -957,8 +957,8 @@ function renderProviderRegistryHealth(runtime){
    const connectionHistory=Array.isArray(transport.connection_history)?transport.connection_history:[];
    const transitionCount=Number.isSafeInteger(transport.connection_transition_count)&&transport.connection_transition_count>=0?transport.connection_transition_count:0;
    const latestConnection=connectionHistory.length?connectionHistory[connectionHistory.length-1]:null;
-   const connectionHistoryDetail="\\n  Connection reliability: "+transitionCount+" transitions · "+connectionHistory.filter(item=>item&&item.category==="recovered").length+" recent recoveries · history "+(transport.connection_history_storage&&typeof transport.connection_history_storage.status==="string"?transport.connection_history_storage.status:"unknown")+(latestConnection&&typeof latestConnection.from==="string"&&typeof latestConnection.to==="string"?" · latest "+latestConnection.from+" → "+latestConnection.to:"");
-   transportDetail+=""+connectionHistoryDetail;
+   const connectionHistoryDetail="\n  Connection reliability: "+transitionCount+" transitions · "+connectionHistory.filter(item=>item&&item.category==="recovered").length+" recent recoveries · history "+(transport.connection_history_storage&&typeof transport.connection_history_storage.status==="string"?transport.connection_history_storage.status:"unknown")+(latestConnection&&typeof latestConnection.from==="string"&&typeof latestConnection.to==="string"?" · latest "+latestConnection.from+" → "+latestConnection.to:"");
+   transportDetail+=connectionHistoryDetail;
    const health=transport.connection_health&&typeof transport.connection_health==="object"?transport.connection_health:null;
    const healthDetail=health&&typeof health.status==="string"?"\\n  EventSub health: "+health.status+" · "+(typeof health.issue==="string"?health.issue:"unknown")+(typeof health.action==="string"&&health.action?" · "+health.action:""):"";
    const notifications=transport.notifications&&typeof transport.notifications==="object"?transport.notifications:null;
