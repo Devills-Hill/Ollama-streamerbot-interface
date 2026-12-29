@@ -5342,3 +5342,9 @@ class NativeActionService:
 
 - The concurrent-snapshot regression fixture registered a structural adapter without the required `send_chat(OutboundMessage) -> DeliveryResult` method. `ProviderRegistry` correctly rejected it under the runtime-checkable `ProviderAdapter` contract.
 - Added the missing inert send method to the test adapter; production contract enforcement is unchanged. Host verification pending.
+
+### Test fixture correction: stream conversation history
+
+- The stream-history test relied on the retired `runtime.connection` mock to imply a working outbound transport. The runtime now requires its native Twitch adapter and a confirmed delivery result before treating a reply as publicly sent.
+- The test's subject is history continuity, not transport delivery, so it now enables Offline Test Mode and verifies generated assistant turns remain in transient in-memory context without attempting a public send. Outbound authorization behavior is unchanged.
+- Host verification pending; no live Twitch delivery is claimed.
