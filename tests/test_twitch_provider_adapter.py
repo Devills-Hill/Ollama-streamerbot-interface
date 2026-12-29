@@ -3989,6 +3989,18 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
         self.assertEqual(mapped["data"]["meta"]["account_id"], "channel-1")
 
+    def test_normalized_chat_event_rejects_mismatched_actor_identity(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", account_id="channel-1",
+            actor_id="different-viewer", delivery_id="actor-mismatch",
+            data={"message": "hello", "user_id": "viewer-1", "roles": []},
+        )
+        with self.assertRaisesRegex(ValueError, "actor does not match"):
+            normalized_twitch_event_to_runtime(event)
+
     def test_normalized_chat_event_preserves_badges_and_color(self):
         from provider_contracts import NormalizedEvent
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
