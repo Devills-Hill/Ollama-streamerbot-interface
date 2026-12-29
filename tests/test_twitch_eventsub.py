@@ -2800,6 +2800,21 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(self.client.state, "authorization_revoked")
         self.assertTrue(self.client._stop.is_set())
 
+    def test_revocation_persists_audit_after_releasing_lifecycle_lock(self):
+        observations = []
+        def persist():
+            observations.append(self.client._status_lock._is_owned())
+        self.client._persist_connection_history = persist
+        frame = {
+            "metadata": {"message_id": "revoke-outside-lock", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": FOLLOW_EVENT_TYPE, "status": "authorization_revoked",
+            }},
+        }
+        self.client._handle_frame(frame)
+        self.assertEqual(observations, [False])
+        self.assertEqual(len(self.client._subscription_revocations), 1)
+
     def test_revocation_marks_only_affected_optional_family_unavailable(self):
         self.client.optional_subscription_status = {
             "follows": {"status": "enabled", "reason": ""},
