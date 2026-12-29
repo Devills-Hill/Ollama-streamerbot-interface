@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 from twitch_credentials import save_twitch_credentials
 from twitch_user_oauth import (
     OPTIONAL_MODERATOR_SCOPES, OPTIONAL_BROADCASTER_SCOPES, REQUIRED_BROADCASTER_SCOPES, REQUIRED_CHAT_SCOPES, REQUESTED_BROADCASTER_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient,
-    TwitchUserOAuthError, TwitchUserOAuthTransientError, TwitchUserTokenStore, TOKEN_URL, VALIDATE_URL,
+    TwitchUserOAuthError, TwitchUserOAuthTransientError, TwitchUserTokenStore, TOKEN_URL, VALIDATE_URL,\n    _atomic_private_json,
 )
 
 
@@ -52,6 +52,20 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.clock = Mock(return_value=1000)
+
+    def test_atomic_oauth_json_fsyncs_file_and_parent_directory(self):
+        target = self.root / "oauth-state.json"
+        real_fsync = os.fsync
+        fsync_calls = []
+        def record_fsync(fd):
+            fsync_calls.append(os.fstat(fd).st_mode)
+            return real_fsync(fd)
+        with patch("twitch_user_oauth.os.fsync", side_effect=record_fsync):
+            _atomic_private_json(target, {"state": "opaque"}, 4096)
+        self.assertEqual(len(fsync_calls), 2)
+        self.assertTrue(target.is_file())
+        self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(json.loads(target.read_text(encoding="utf-8")), {"state": "opaque"})
 
     def test_oauth_transaction_namespaces_are_isolated_by_grant(self):
         root = Path(tempfile.mkdtemp())
