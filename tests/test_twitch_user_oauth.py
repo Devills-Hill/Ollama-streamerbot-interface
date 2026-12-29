@@ -103,6 +103,29 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         self.assertEqual(len(set(successes)), 16)
 
 
+    def test_transaction_creation_rejects_unusable_clock_without_writing_state(self):
+        for clock in (
+            Mock(side_effect=RuntimeError("clock unavailable")),
+            Mock(return_value=float("nan")), Mock(return_value=float("inf")),
+            Mock(return_value=True), Mock(return_value="1000"),
+            Mock(return_value=-1), Mock(return_value=253402300800),
+        ):
+            with self.subTest(clock=clock):
+                store = TwitchOAuthTransactionStore(self.root, clock=clock)
+                with self.assertRaises(TwitchUserOAuthTransientError):
+                    store.create(session_binding="c" * 48)
+                self.assertEqual(list(self.root.glob("twitch-oauth-pending-*.json")), [])
+
+    def test_transaction_consume_clock_failure_is_retryable_and_preserves_state(self):
+        store = TwitchOAuthTransactionStore(self.root, clock=self.clock)
+        transaction = store.create(session_binding="c" * 48)
+        store.clock = Mock(side_effect=RuntimeError("clock unavailable"))
+        with self.assertRaises(TwitchUserOAuthTransientError):
+            store.consume(state=transaction["state"], session_binding="c" * 48)
+        self.assertTrue(store._path_for_state(transaction["state"]).is_file())
+        store.clock = Mock(return_value=1000)
+        self.assertTrue(store.consume(state=transaction["state"], session_binding="c" * 48))
+
     def test_broadcaster_authorization_omits_unsupported_stream_schedule_scope(self):
         from urllib.parse import parse_qs, urlsplit
         self.assertNotIn("channel:read:stream_schedule", OPTIONAL_BROADCASTER_SCOPES)
