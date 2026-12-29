@@ -4811,6 +4811,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if meta.get("provider") == "twitch":
                 delivery_id = event.get("delivery_id")
                 try:
+                    admission_settings = self.settings_provider()
+                    if not isinstance(admission_settings, dict):
+                        raise ValueError("invalid runtime settings")
+                    command_prefix = admission_settings.get("twitch_command_prefix", "!")
+                    if not isinstance(command_prefix, str) or not command_prefix or len(command_prefix) > 8:
+                        command_prefix = "!"
                     profiles = self.command_redeem_profile_store.snapshot()["profiles"]
                     # Serialize the final dispatch admission with lifecycle generation
                     # changes. Profile loading above may take time; without this fence an
@@ -4838,7 +4844,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         )
                         accepted, reason = self.command_redeem_dispatch.submit_normalized_twitch_event(
                             normalized, profiles,
-                            command_prefix=self.settings_provider().get("twitch_command_prefix", "!"),
+                            command_prefix=command_prefix,
                             runtime_generation=generation,
                         )
                     if accepted:
@@ -4852,6 +4858,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         self._log(f"Native Twitch command was not admitted ({reason}).")
                         return
                 except Exception as exc:
+                    self._record_output_diagnostic(
+                        "command_redeem", "twitch", "retryable_failure", "authorization_blocked",
+                    )
+                    self._record_activity(
+                        "Native Twitch command was not queued because command settings or admission state could not be verified.",
+                        "command_redeem",
+                    )
                     self._log(f"Native Twitch command admission unavailable ({type(exc).__name__}).")
         if source.casefold() == "twitch" and event_type.casefold() == "rewardredemption":
             meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
