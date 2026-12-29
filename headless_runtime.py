@@ -1401,6 +1401,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             reconciled_state = self.stream_state
         self._status("Native Twitch stream state " + reconciled_state)
 
+    def _reset_command_subscription_retry(self) -> None:
+        """Cancel any retry scheduled for the provider session being stopped."""
+        timer = self._command_subscription_retry_timer
+        self._command_subscription_retry_timer = None
+        self._command_subscription_retry_attempt = 0
+        if timer is not None:
+            try:
+                timer.cancel()
+            except Exception as exc:
+                self._log(
+                    "Command subscription retry cancellation failed ("
+                    + type(exc).__name__ + ")."
+                )
+
     def _stop_locked(self) -> None:
         # Wait for the currently executing event handler before committing
         # shutdown. The consumer holds this lock for the complete dispatch, so
