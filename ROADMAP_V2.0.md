@@ -7033,3 +7033,5 @@
 - Fixed fresh-session reconciliation discarding the entire subscription-revocation history. Revocations are durable audit records, not session-scoped retry state, so reconnect now retains them.
 - When the new session positively confirms required chat or an optional event contract, the matching prior revocation is marked resolved with a timestamp. Unrestored contracts remain active; unrelated revocations remain untouched. Existing in-session recovery behavior is preserved.
 - Added a reconnect regression test that reconciles both required chat and a revoked optional follow contract, then verifies both audit records survive and are resolved. Test added, not executed.
+
+- Reconnect-time optional revocation resolutions are persisted immediately, so a process restart after subscription restoration does not resurrect stale active warnings.
