@@ -8286,6 +8286,28 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
                 "description": "moment\nmarker", "position_seconds": 1})
         self.assertFalse(matches_trigger(trigger, event))
 
+    def test_stream_marker_accepts_valid_https_url(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+            channel_id="123", data={"broadcaster_user_id": "123",
+                "position_seconds": 1, "url": "https://www.twitch.tv/videos/123"})
+        self.assertTrue(matches_trigger(trigger, event))
+
+    def test_stream_marker_rejects_unsafe_urls(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        for url in (
+            "http://example.com/marker",
+            "https://user:pass@example.com/marker",
+            "https://example.com/marker#fragment",
+            "https://example.com:444/marker",
+            "https://example.com:invalid/marker",
+        ):
+            with self.subTest(url=url):
+                event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+                    channel_id="123", data={"broadcaster_user_id": "123",
+                        "position_seconds": 1, "url": url})
+                self.assertFalse(matches_trigger(trigger, event))
+
     def test_stream_marker_filter_accepts_eventsub_maximum_position(self):
         trigger = {"type": "channel.stream_marker",
             "config": {"maximum_position_seconds": 2**31 - 1}}
