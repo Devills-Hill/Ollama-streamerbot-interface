@@ -2268,6 +2268,31 @@ class NativeDispatchServiceTests(unittest.TestCase):
             self.assertEqual(service.run_one(lambda _: None),
                              (True, "dispatched_to_handler"))
 
+    def test_fatal_rng_store_failure_isolated_and_safe_to_retry(self):
+        service = NativeDispatchService()
+        profile = valid_profile(random_values=[
+            {"name": "roll", "minimum": 1, "maximum": 10},
+        ])
+        service.roll_store = type("FatalRollStore", (), {
+            "values_for_event": lambda *_args: (_ for _ in ()).throw(
+                SystemExit("sensitive roll-store failure"))
+        })()
+        self.assertEqual(service.submit(
+            "fatal-rng-delivery", profile, {"kind": "command"}),
+            (True, "queued"))
+        self.assertEqual(service.run_one(lambda _: self.fail(
+            "handler must not run when persistent RNG fails")),
+            (False, "rng_failed"))
+        self.assertEqual(service.retry_safe_delivery("fatal-rng-delivery"),
+                         (False, "rng_failed"))
+        self.assertEqual(service.submit(
+            "later-rng-delivery", valid_profile(), {"kind": "command"}),
+            (True, "queued"))
+        reached = []
+        self.assertEqual(service.run_one(reached.append),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(len(reached), 1)
+
     def test_fatal_handler_failure_isolated_and_duplicate_delivery_suppressed(self):
         service = NativeDispatchService()
         profile = valid_profile()
