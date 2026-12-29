@@ -698,7 +698,17 @@ class TwitchUserOAuthClient:
             record = self.store.read()
             if record is None:
                 raise TwitchUserOAuthError("A Twitch bot account has not been connected.")
-            if record["expires_at"] > int(self.clock()) + 120:
+            try:
+                now = self.clock()
+                if (isinstance(now, bool) or not isinstance(now, (int, float))
+                        or not math.isfinite(now) or now < 0 or now > 253402300799):
+                    raise ValueError("Invalid OAuth clock value.")
+                now = int(now)
+            except Exception:
+                raise TwitchUserOAuthTransientError(
+                    "Twitch user token expiry could not be checked; retry shortly."
+                ) from None
+            if record["expires_at"] > now + 120:
                 return record["access_token"]
             credentials = read_twitch_credentials(self.data_dir)
             if credentials is None:
