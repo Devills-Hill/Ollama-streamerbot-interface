@@ -1,3 +1,6 @@
+### P1 Correct Poll terminal status parity with Twitch EventSub
+- A follow-up source-to-source comparison found the prior `TERMINATED` acceptance was incorrect: the active EventSub normalizer explicitly permits only `COMPLETED` and `ARCHIVED` for Poll end notifications. Reverted the unsupported status and changed the regression test to ensure it is rejected. This keeps the Native Action boundary aligned with the actual ingestion contract.
+
 ### P1 Accept all terminal Twitch Poll lifecycle statuses
 - Corrected the Native Action router's Poll status contract: EventSub end notifications may be `COMPLETED`, `ARCHIVED`, or `TERMINATED`; the router previously rejected `TERMINATED` despite it being a valid terminal state.
 - Added a terminated-end regression case. Tests added; execution remains pending.
