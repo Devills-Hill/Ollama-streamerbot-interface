@@ -1,4 +1,5 @@
 ### P0 external integration guard coverage expansion
+- Strengthened the Docker build contract to validate every local `COPY` source, including single-file destinations such as the requirements manifest; the previous check only covered directory-style `/app/` copies. Focused test execution remains pending.
 - Extended the retired-integration regression test to scan environment templates, dependency manifests, Compose variants, and additional deployment configuration formats, in addition to active Python, browser, and deployment sources. This closes gaps where stale endpoint variables or optional client dependencies could re-enter a fresh install unnoticed. Focused test execution remains pending.
 
 ### P1 Native Action switch skipped-branch budget
