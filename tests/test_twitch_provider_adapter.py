@@ -5300,6 +5300,21 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
             adapter._websocket.diagnostics.return_value["pending_socket_close_count"] = 99999
             self.assertEqual(adapter.diagnostics()["pending_socket_close_count"], 0)
 
+    def test_default_chat_sender_uses_runtime_data_directory_for_durable_metrics(self):
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}', encoding="utf-8")
+            credentials.chmod(0o600)
+            with patch("twitch_provider_adapter.TwitchChatSender") as sender_factory:
+                NativeTwitchProviderAdapter(
+                    data_dir=root, broadcaster_user_id="channel-1",
+                    on_event=lambda _event: None, oauth_client=FakeOAuth(),
+                )
+            self.assertEqual(
+                sender_factory.call_args.kwargs["metrics_path"],
+                Path(root) / "twitch-chat-delivery-metrics.json",
+            )
+
     def test_adapter_diagnostics_include_aggregate_chat_delivery_metrics(self):
         with tempfile.TemporaryDirectory() as root:
             sender = Mock()
