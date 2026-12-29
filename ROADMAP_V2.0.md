@@ -7968,3 +7968,11 @@
 - Removed obsolete dirty-state and save-busy checks for the retired legacy action allowlist/cooldown editor. Their state variables no longer exist, and evaluating the navigation guard raised `ReferenceError: savedActionSettings is not defined`, preventing every tab change.
 - The current native Actions workspace remains intact; this only removes references to the retired settings editor.
 - Commit: `807671ac7f506ee8ab5af7ddf4266889c1c2d9f8`. Browser verification is pending deployment.
+
+
+### P1 Dashboard request-pressure reduction (2026-12-29)
+- Added a shared eight-request browser API concurrency limit so dashboard startup and optional workspace refreshes cannot fan out dozens of simultaneous backend requests.
+- Removed the competing one-second GPU telemetry poll; the live dashboard snapshot remains the telemetry source. Runtime/download polling now runs every five seconds and no longer redundantly reads GPU telemetry or hardware settings.
+- Reduced the separate general health/runtime refresh cadence to 15 seconds. The runtime polling endpoint now returns only runtime and model-download state.
+- Commits: `34b9465d208df5781524286035ae2a13f2e12caa` (dashboard) and `539f020a58a686397dba6806d1ac9fc98f7a747e` (backend).
+- Focused tests and deployed verification have not yet been run. This reduces known request amplification; the precise cause of worker starvation still needs confirmation from the next host-side health check.
