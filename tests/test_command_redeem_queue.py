@@ -138,6 +138,16 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         self.assertEqual(dispatch.dropped, 1)
         self.assertEqual(dispatch.size, 1)
 
+    def test_release_event_id_is_idempotent_after_historical_eviction(self):
+        dispatch = BoundedDispatchQueue(maxsize=4, dedupe_entries=1)
+        self.assertEqual(dispatch.submit("completed", {}, {}), (True, "queued"))
+        self.assertEqual(dispatch.submit("newer", {}, {}), (True, "queued"))
+        self.assertTrue(dispatch.run_one(lambda _: None))
+        self.assertTrue(dispatch.run_one(lambda _: None))
+        self.assertNotIn("completed", dispatch._seen)
+        self.assertTrue(dispatch.release_event_id("completed"))
+        self.assertTrue(dispatch.submit("completed", {}, {})[0])
+
     def test_duplicate_is_suppressed_until_dedupe_eviction(self):
         dispatch = BoundedDispatchQueue(maxsize=4, dedupe_entries=1)
         self.assertTrue(dispatch.submit("event-1", {}, {})[0])
