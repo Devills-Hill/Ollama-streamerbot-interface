@@ -892,7 +892,7 @@ function formatDiscoveredEntries(result,field,label){if(!result||result.status!=
 let streamerBotCapabilityRefreshBusy=false;
 function renderStreamerBotCapabilityRefreshState(){const button=$("capability-refresh");if(button)button.disabled=true}
 async function refreshStreamerBotCapabilities(){announceStatus("capability-status","Optional Streamer.bot integration is inactive in standalone V2.0. Native Twitch discovery is handled by the Twitch and Commands & Redeems workspaces.");return false}
-async function requestCapabilityRefresh(){announceStatus("capability-status","Streamer.bot discovery is unavailable in standalone V2.0; no connection or request was attempted.");return false}
+async function requestCapabilityRefresh(){announceStatus("capability-status","Native capability inventory is unavailable in standalone V2.0; no connection or request was attempted.");return false}
 
 function searchModels(){return window.LocalCastModelManager.searchModels()}
 function startDirectUrlDownload(url){return window.LocalCastModelManager.startDirectUrlDownload(url)}
@@ -2403,83 +2403,6 @@ $("unlock").onclick=unlockDashboard;
 $("token").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();unlockDashboard()}});
 $("refresh").onclick=refresh;
 $("capability-refresh").onclick=requestCapabilityRefresh;
-function updateActionExecuteState(){const button=$("action-execute"),help=$("action-execute-help");if(!button||!help)return;const id=$("action-select").value;let allowed=[];try{if(savedActionSettings!==null)allowed=JSON.parse(JSON.parse(savedActionSettings).action_allowlist_json||"[]")}catch{}const option=$("action-select").selectedOptions[0];const isEnabled=Boolean(id&&option&&!option.disabled);const isAllowed=Array.isArray(allowed)&&allowed.includes(id);const confirmation=$("action-confirmation").value.trim();const ready=savedActionSettings!==null&&isEnabled&&isAllowed&&confirmation==="RUN "+id;button.disabled=!ready;help.textContent=!id?"Select a discovered Streamer.bot action first.":!isEnabled?"This action is disabled in Streamer.bot; enable it there before use.":savedActionSettings===null?"Refresh saved action settings before executing an action.":!isAllowed?"This exact action ID is not in the saved allowlist. Save the allowlist change before execution.":confirmation!=="RUN "+id?"Type RUN followed by the exact action ID: RUN "+id+".":"Ready to submit. The backend still enforces global permissions, emergency stop and cooldowns."}
-function renderActionAllowlist(){
- const root=$("action-allowlist-list");root.replaceChildren();
- let ids=[];try{ids=JSON.parse($("action-allowlist-json").value||"[]")}catch(error){$("action-result").textContent="Saved action allowlist is invalid; correct it through a validated import or reset.";announceStatus("action-status","Saved action allowlist is invalid. Correct it through a validated import or reset.")}
- if(!Array.isArray(ids))ids=[];
- if(!ids.length){const empty=document.createElement("div");empty.className="empty-state";const heading=document.createElement("h4");heading.textContent="No actions are allowlisted";const description=document.createElement("p");description.textContent="Guarded Streamer.bot execution starts with an empty allowlist. Refresh capabilities, review a discovered action, add only an exact ID you trust, then save the settings. The master Actions permission and typed confirmation remain required; adding an ID alone does not enable execution.";empty.append(heading,description);root.appendChild(empty)}
- ids.forEach(id=>{const row=document.createElement("div");row.className="row";const name=document.createElement("code");name.textContent=id;row.appendChild(name);const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Remove";remove.title="Remove "+id+" from the action allowlist";remove.setAttribute("aria-label","Remove Streamer.bot action "+id+" from the allowlist");remove.disabled=actionSettingsSaveBusy;remove.onclick=()=>{if(actionSettingsSaveBusy)return;const next=ids.filter(value=>value!==id);$("action-allowlist-json").value=JSON.stringify(next);renderActionAllowlist();announceStatus("action-status","Removed "+id+" from the local allowlist. Save action safety settings to persist the change.")};row.appendChild(remove);root.appendChild(row)});
- updateActionExecuteState();
- updateActionSettingsSaveState();
-}
-$("action-select").addEventListener("change",updateActionExecuteState);
-$("action-confirmation").addEventListener("input",updateActionExecuteState);
-$("action-allow-selected").onclick=()=>{if(actionSettingsSaveBusy)return;try{const id=$("action-select").value;if(!id)throw new Error("Select a discovered action first.");const ids=JSON.parse($("action-allowlist-json").value||"[]");if(!Array.isArray(ids))throw new Error("Allowlist is invalid.");if(!ids.includes(id))ids.push(id);$("action-allowlist-json").value=JSON.stringify(ids);renderActionAllowlist();announceStatus("action-status","Added "+id+" to the local allowlist. Save action safety settings to persist changes.")}catch(e){$("action-result").textContent=e.message;announceStatus("action-status","Could not add action: "+e.message)}};
-let savedActionSettings=null;
-let actionSettingsSaveBusy=false;
-function currentActionSettings(){return JSON.stringify({action_allowlist_json:$("action-allowlist-json").value||"[]",action_cooldown_seconds:Number($("action-cooldown").value)})}
-function acceptActionSettings(snapshot=currentActionSettings()){savedActionSettings=snapshot;updateActionExecuteState()}
-function updateActionSettingsSaveState(message){
- const dirty=savedActionSettings!==null&&currentActionSettings()!==savedActionSettings;
- const button=$("action-settings-save"),status=$("action-settings-edit-state");
- button.disabled=!dirty||actionSettingsSaveBusy;
- $("action-cooldown").disabled=actionSettingsSaveBusy;
- $("action-select").disabled=actionSettingsSaveBusy;
- $("action-allow-selected").disabled=actionSettingsSaveBusy;
- $("action-allowlist-list").querySelectorAll("button").forEach(control=>{control.disabled=actionSettingsSaveBusy});
- if(status)status.textContent=message||(actionSettingsSaveBusy?"Saving action allowlist and cooldown settings…":dirty?"Unsaved action allowlist or cooldown changes.":savedActionSettings===null?"Action safety settings have not loaded yet.":"Action safety settings saved.");
-}
-$("action-cooldown").addEventListener("input",()=>updateActionSettingsSaveState());
-$("action-cooldown").addEventListener("change",()=>updateActionSettingsSaveState());
-async function readBackActionSettings(){
- const result=await api("/api/v1/settings");
- if(!result||!result.settings||typeof result.settings.action_allowlist_json!=="string"||!Number.isInteger(result.settings.action_cooldown_seconds)||result.settings.action_cooldown_seconds<1||result.settings.action_cooldown_seconds>3600)throw new Error("The saved action settings response is incomplete or invalid.");
- let ids;try{ids=JSON.parse(result.settings.action_allowlist_json)}catch(error){throw new Error("The saved action allowlist is not valid JSON.")}
- if(!Array.isArray(ids)||ids.length>100||ids.some(id=>typeof id!=="string"||!id.trim()||id.length>128)||new Set(ids).size!==ids.length)throw new Error("The saved action allowlist contains invalid or duplicate IDs.");
- return JSON.stringify({action_allowlist_json:JSON.stringify(ids),action_cooldown_seconds:result.settings.action_cooldown_seconds});
-}
-$("action-settings-save").onclick=async()=>{
- if(actionSettingsSaveBusy||savedActionSettings===null||currentActionSettings()===savedActionSettings)return;
- const submitted=currentActionSettings(),snapshot=JSON.parse(submitted);let allowlist=[];
- try{allowlist=JSON.parse(snapshot.action_allowlist_json)}catch(error){updateActionSettingsSaveState("The action allowlist JSON is invalid: "+error.message);return}
- const serializedAllowlist=JSON.stringify(allowlist);
- if(!Array.isArray(allowlist)||allowlist.length>100||serializedAllowlist.length>4000||allowlist.some(id=>typeof id!=="string"||!id||id.length>128)||new Set(allowlist).size!==allowlist.length){updateActionSettingsSaveState("The action allowlist must be a unique list of up to 100 exact, non-empty action IDs (128 characters maximum each; 4000 characters total).");return}
- if(!Number.isInteger(snapshot.action_cooldown_seconds)||snapshot.action_cooldown_seconds<1||snapshot.action_cooldown_seconds>3600){updateActionSettingsSaveState("Action cooldown must be a whole number from 1 to 3600 seconds.");return}
- const submittedSnapshot=JSON.stringify({action_allowlist_json:serializedAllowlist,action_cooldown_seconds:snapshot.action_cooldown_seconds});
- actionSettingsSaveBusy=true;updateActionSettingsSaveState("Saving action allowlist and cooldown settings…");
- let saveError=null,saveRequestSubmitted=false;
- try{
-  const changes={action_allowlist_json:JSON.stringify(allowlist),action_cooldown_seconds:snapshot.action_cooldown_seconds};
-  const baseline=JSON.parse(savedActionSettings);
-  const expected_values={action_allowlist_json:baseline.action_allowlist_json,action_cooldown_seconds:baseline.action_cooldown_seconds};
-  const request=api("/api/v1/settings",{method:"POST",body:JSON.stringify({...changes,expected_values})});
-  saveRequestSubmitted=true;
-  const result=await request;
-  if(!result||result.saved!==true||!result.settings||!Object.entries(changes).every(([key,value])=>result.settings[key]===value)||!validateSettingsApplyAcknowledgement(result,{action_allowlist_json:"next_action",action_cooldown_seconds:"next_action"}))throw new Error("The server did not confirm the submitted action allowlist, cooldown values and exact apply metadata.");
-  acceptActionSettings(submittedSnapshot);
-  $("action-result").textContent="Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.";announceStatus("action-status","Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.");
- }catch(error){
-  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
-  if(!saveRequestSubmitted){
-   saveError="Action safety settings were not submitted: "+error.message;
-   $("action-result").textContent=saveError;announceStatus("action-status",saveError);
-  }else{
-   try{
-    const canonical=await readBackActionSettings();savedActionSettings=canonical;
-    const matches=canonical===submittedSnapshot;
-    saveError=error.status===409?"The action safety settings changed in another editor. This stale save was rejected; canonical settings were refreshed and your current draft was preserved. Review before retrying.":matches?"Save response was uncertain, but canonical read-back confirms the submitted action allowlist and cooldown are saved.": "Save response was uncertain. Canonical read-back found different saved action settings; your current editor draft was preserved. Review before retrying.";
-    $("action-result").textContent=saveError;announceStatus("action-status",saveError);
-   }catch(readError){
-    savedActionSettings=null;
-    saveError="Action settings save outcome is unknown: "+error.message+" Canonical read-back failed: "+readError.message+" Refresh saved settings before another save or action execution.";
-    $("action-result").textContent=saveError;announceStatus("action-status",saveError);
-   }
-  }
- }
- finally{actionSettingsSaveBusy=false;updateActionSettingsSaveState(saveError||undefined);updateActionExecuteState()}
-};
-$("action-execute").onclick=async()=>{if($("action-execute").disabled)return;const button=$("action-execute");button.disabled=true;let requestSubmitted=false;announceStatus("action-status","Submitting the explicitly confirmed Streamer.bot action request…");try{const request=api("/api/v1/actions/execute",{method:"POST",body:JSON.stringify({action_id:$("action-select").value,confirmation:$("action-confirmation").value})});requestSubmitted=true;const result=await request;$("action-result").textContent=JSON.stringify(result,null,2);$("action-confirmation").value="";announceStatus("action-status","Streamer.bot action request completed. Review the returned result below.")}catch(e){requestSubmitted=requestSubmitted||e.requestSubmitted===true;$("action-result").textContent=e.message;if(requestSubmitted)$("action-confirmation").value="";announceStatus("action-status",requestSubmitted?"Streamer.bot action outcome is unconfirmed: "+e.message+" The action may already have executed. Its typed confirmation was cleared to prevent accidental resubmission. Check Streamer.bot’s action history/state before entering a new confirmation.":"Streamer.bot action request was not submitted: "+e.message)}finally{updateActionExecuteState()}};
 $("hf-direct-download").onclick=()=>startDirectUrlDownload();
 $("hf-direct-url").addEventListener("paste",event=>{
  const pasted=(event.clipboardData||window.clipboardData)?.getData("text")?.trim()||"";
@@ -5688,7 +5611,7 @@ async function refreshCapabilities({afterCheck=false}={}){
  announceStatus("capabilities-status","Inspecting capabilities…");
  try{
   const result=await api("/api/v1/capabilities");if(!result||!Array.isArray(result.capabilities)||result.capabilities.some(item=>!item||typeof item!=="object"||typeof (item.title||item.name)!=="string"||typeof item.state!=="string"||typeof item.description!=="string")||typeof result.discovery_status!=="string"||!Array.isArray(result.discovered_capability_names)||result.discovered_capability_names.some(name=>typeof name!=="string"))throw new Error("The capability response has an invalid shape.");const fragment=document.createDocumentFragment();
-  if(!result.capabilities.length){const empty=document.createElement("div");empty.className="empty-state";const message=document.createElement("p");message.className="muted";const discoveredNames=result.discovered_capability_names;message.textContent=discoveredNames.length?"Streamer.bot discovery reported "+discoveredNames.length+" capability name(s), but no registered capability entries are available to manage. Discovered names: "+discoveredNames.join(", ")+". Check the installed capability manifests and integration compatibility.":"No registered capability entries are currently available. Streamer.bot discovery status: "+result.discovery_status+". Run the safe connection checks after the backend and integrations reconnect; these checks inspect reachability and do not send chat messages or execute actions.";const check=document.createElement("button");check.type="button";check.className="secondary";check.textContent="Run safe connection checks";check.setAttribute("aria-describedby","capabilities-status");check.disabled=capabilityInventoryBusy;check.addEventListener("click",()=> $("capabilities-check")?.click());empty.append(message,check);fragment.appendChild(empty)}
+  if(!result.capabilities.length){const empty=document.createElement("div");empty.className="empty-state";const message=document.createElement("p");message.className="muted";const discoveredNames=result.discovered_capability_names;message.textContent=discoveredNames.length?"Native capability inventory reported "+discoveredNames.length+" capability name(s), but no registered capability entries are available to manage. Discovered names: "+discoveredNames.join(", ")+". Check the installed capability manifests and integration compatibility.":"No registered capability entries are currently available. Native capability inventory status: "+result.discovery_status+". Run the safe connection checks after the backend and integrations reconnect; these checks inspect reachability and do not send chat messages or execute actions.";const check=document.createElement("button");check.type="button";check.className="secondary";check.textContent="Run safe connection checks";check.setAttribute("aria-describedby","capabilities-status");check.disabled=capabilityInventoryBusy;check.addEventListener("click",()=> $("capabilities-check")?.click());empty.append(message,check);fragment.appendChild(empty)}
   result.capabilities.forEach(item=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=(item.title||item.name||"Unnamed capability")+" · "+String(item.state||"unknown").toUpperCase()+" · v"+(item.capability_version||"unknown");card.appendChild(title);
@@ -5701,10 +5624,10 @@ async function refreshCapabilities({afterCheck=false}={}){
    const compatibility=document.createElement("p");compatibility.className="muted";compatibility.textContent="Compatible app versions: "+((item.compatibility&&item.compatibility.minimum_app_version)||"unknown")+" – "+((item.compatibility&&item.compatibility.maximum_app_version)||"unknown");card.appendChild(compatibility);
    const health=document.createElement("p");health.className="muted";health.textContent="Health: "+(item.health||"unknown")+" · "+(item.configured?"configured":"not configured");card.appendChild(health);
    if(item.last_successful_operation){const last=document.createElement("p");last.className="muted";last.textContent="Last successful operation: "+item.last_successful_operation;card.appendChild(last)}
-   const control=item.control||"System";const action=document.createElement("button");action.className="secondary";action.textContent="Open "+control;action.title="Open the "+control+" workspace for capability "+(item.title||item.name||"Unnamed capability");action.setAttribute("aria-label","Open "+control+" workspace for capability "+(item.title||item.name||"Unnamed capability"));action.onclick=()=>activateTab(control==="Models"?"models":control==="Streamer.bot"?"stream":"system");card.appendChild(action);
+   const control=item.control||"System";const action=document.createElement("button");action.className="secondary";action.textContent="Open "+control;action.title="Open the "+control+" workspace for capability "+(item.title||item.name||"Unnamed capability");action.setAttribute("aria-label","Open "+control+" workspace for capability "+(item.title||item.name||"Unnamed capability"));action.onclick=()=>activateTab(control==="Models"?"models":control==="Twitch"?"stream":"system");card.appendChild(action);
    fragment.appendChild(card);
   });
-  $("capabilities-discovered").textContent="Streamer.bot discovery: "+result.discovery_status+"\nDiscovered capability names: "+(result.discovered_capability_names||[]).join(", ");
+  $("capabilities-discovered").textContent="Native capability inventory: "+result.discovery_status+"\nDiscovered capability names: "+(result.discovered_capability_names||[]).join(", ");
   root.replaceChildren(fragment);
   announceStatus("capabilities-status",result.capabilities.length+" capabilities inspected.");
  }catch(error){announceStatus("capabilities-status","Capability inspection failed: "+error.message+(hadPrevious?" The previous capability inventory remains displayed.":""))}
@@ -5714,7 +5637,7 @@ $("capabilities-refresh").onclick=refreshCapabilities;
 $("capabilities-check").onclick=async()=>{
  if(capabilityInventoryBusy)return;
  capabilityInventoryBusy=true;renderCapabilityInventoryState();
- announceStatus("capabilities-status","Checking local inference and Streamer.bot reachability…");
+ announceStatus("capabilities-status","Checking local inference and Native Twitch and inference readiness…");
  try{const result=await api("/api/v1/diagnostics");await refreshCapabilities({afterCheck:true});announceStatus("capabilities-status","Safe checks completed: "+result.overall+". No messages or actions were sent.")}
  catch(error){announceStatus("capabilities-status","Safe connection checks failed: "+error.message)}finally{capabilityInventoryBusy=false;renderCapabilityInventoryState()}
 };
@@ -5745,11 +5668,11 @@ async function refreshPermissions({discard=false,afterSave=false}={}){
  const panel=$("system-central-permissions-and-outbound-controls");
  permissionRefreshBusy=true;panel?.setAttribute("aria-busy","true");updatePermissionEditState();
  try{
-  const result=await api("/api/v1/permissions");const p=result&&result.permissions,sections=["chat_output","event_reactions","streamerbot_actions","proactive_messages","viewer_memory_writes","stream_memory","offline_test_mode","emergency_stop"];
+  const result=await api("/api/v1/permissions");const p=result&&result.permissions,sections=["chat_output","event_reactions","native_actions","proactive_messages","viewer_memory_writes","stream_memory","offline_test_mode","emergency_stop"];
   if(!p||sections.some(key=>!p[key]||typeof p[key]!=="object"||typeof p[key].enabled!=="boolean"))throw new Error("The permissions response has an invalid shape.");
   $("permission-chat-output").checked=p.chat_output.enabled!==false;
   $("permission-event-reactions").checked=p.event_reactions.enabled===true;
-  $("permission-actions").checked=p.streamerbot_actions.enabled===true;
+  $("permission-actions").checked=p.native_actions.enabled===true;
   $("permission-proactive").checked=p.proactive_messages.enabled===true;
   $("permission-viewer-memory").checked=p.viewer_memory_writes.enabled===true;
   $("permission-stream-memory").checked=p.stream_memory.enabled===true;
@@ -5757,7 +5680,7 @@ async function refreshPermissions({discard=false,afterSave=false}={}){
   $("permissions-summary").textContent=[
    "Chat output: "+(p.chat_output.enabled?"enabled":"disabled")+" ("+p.chat_output.platform+")",
    "Event reactions: "+(p.event_reactions.enabled?"enabled":"disabled")+" · "+p.event_reactions.selected_event_count+" selected response event(s)",
-   "Streamer.bot actions: "+(p.streamerbot_actions.enabled?"enabled":"disabled")+" · "+p.streamerbot_actions.allowlisted_action_count+" allowlisted action(s) · confirmation required",
+   "Native Actions: "+(p.native_actions.enabled?"enabled":"disabled")+" · "+p.native_actions.allowlisted_action_count+" allowlisted action(s) · confirmation required",
    "Proactive messages: "+(p.proactive_messages.enabled?"enabled":"disabled"),
    "Viewer memory writes: "+(p.viewer_memory_writes.enabled?"enabled":"disabled")+" · retention "+p.viewer_memory_writes.retention_days+" day(s)",
    "Temporary stream memory: "+(p.stream_memory.enabled?"enabled":"disabled"),
@@ -5772,12 +5695,12 @@ async function refreshPermissions({discard=false,afterSave=false}={}){
 $("permissions-refresh").onclick=()=>refreshPermissions();
 async function readBackPermissionValues(){
  const result=await api("/api/v1/permissions");
- const p=result&&result.permissions,sections=["chat_output","event_reactions","streamerbot_actions","proactive_messages","viewer_memory_writes","stream_memory","offline_test_mode","emergency_stop"];
+ const p=result&&result.permissions,sections=["chat_output","event_reactions","native_actions","proactive_messages","viewer_memory_writes","stream_memory","offline_test_mode","emergency_stop"];
  if(!p||sections.some(key=>!p[key]||typeof p[key]!=="object"||typeof p[key].enabled!=="boolean"))throw new Error("The canonical permissions response has an invalid shape.");
  return {
   "permission-chat-output":p.chat_output.enabled,
   "permission-event-reactions":p.event_reactions.enabled,
-  "permission-actions":p.streamerbot_actions.enabled,
+  "permission-actions":p.native_actions.enabled,
   "permission-proactive":p.proactive_messages.enabled,
   "permission-viewer-memory":p.viewer_memory_writes.enabled,
   "permission-stream-memory":p.stream_memory.enabled
