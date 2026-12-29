@@ -6798,6 +6798,24 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         client._serve(object())
         self.assertEqual(reads, [])
 
+    def test_serve_rejects_replaced_generation_before_capturing_socket(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 1.0,
+        )
+        with client._status_lock:
+            client._session_id = "replacement-session"
+            client._session_generation = 22
+        reads = []
+        client._read_json = lambda _sock: reads.append(True)
+        client._serve(
+            object(),
+            expected_session_id="retired-session",
+            expected_session_generation=21,
+        )
+        self.assertEqual(reads, [])
+
     def test_serve_stops_before_retry_work_when_clock_replaces_session(self):
         calls = []
         client = None
