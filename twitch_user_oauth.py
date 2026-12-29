@@ -348,12 +348,18 @@ class TwitchUserTokenStore:
             if record is None:
                 return None
             required = {"access_token", "refresh_token", "expires_at", "scopes", "user_id", "login"}
-            if (set(record) != required or not all(isinstance(record.get(k), str) and record[k] for k in
-                    ("access_token", "refresh_token", "user_id", "login"))
+            if (set(record) != required
+                    or not all(isinstance(record.get(k), str) and record[k] for k in
+                               ("access_token", "refresh_token", "user_id", "login"))
+                    or any(len(record[key]) > 8192 for key in ("access_token", "refresh_token"))
+                    or any(ord(ch) < 33 for key in
+                           ("access_token", "refresh_token", "user_id", "login")
+                           for ch in record[key])
                     or not _valid_twitch_identity(record.get("user_id"), record.get("login"))
                     or not isinstance(record.get("expires_at"), int)
                     or isinstance(record.get("expires_at"), bool)
                     or not isinstance(record.get("scopes"), list)
+                    or len(record["scopes"]) > 64
                     or _validated_scope_set(record["scopes"]) is None
                     or record["scopes"] != sorted(set(record["scopes"]))):
                 raise ValueError("Twitch user token storage has an invalid format.")
