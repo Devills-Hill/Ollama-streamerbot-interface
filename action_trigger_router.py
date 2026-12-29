@@ -3456,10 +3456,17 @@ class NativeActionTriggerRouter:
                                 ("reward_title", reward_title),
                                 ("status", status.casefold())):
                 expected = config.get(key)
-                if key in config and (
-                        not isinstance(expected, str) or not expected.strip()
-                        or len(expected) > (64 if key == "reward_id" else 45)
-                        or expected != actual):
+                if key not in config:
+                    continue
+                if (not isinstance(expected, str) or not expected.strip()
+                        or len(expected) > (64 if key == "reward_id" else 256)):
+                    return False
+                if key == "status":
+                    if expected.casefold() not in {"unfulfilled", "fulfilled", "canceled"}:
+                        return False
+                    if expected.casefold() != actual:
+                        return False
+                elif expected != actual:
                     return False
             if "redemption_id" in config:
                 expected_redemption_id = config["redemption_id"]
