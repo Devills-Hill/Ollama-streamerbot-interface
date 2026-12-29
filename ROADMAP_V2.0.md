@@ -7044,3 +7044,7 @@
 - Fixed reconnect backoff reset for sessions that remain healthy for at least 30 seconds and then close cleanly. Previously the stability reset happened only in exception handlers, so a normal peer close could carry an unnecessarily elevated retry delay into the next connection attempt.
 - Applied to both fresh EventSub sessions and successful reconnect handoffs. Short-lived/flapping sessions still retain exponential backoff; only a stable session earns the reset.
 - Added a focused worker-loop regression test for a stable session that returns normally before the next connection attempt. Test added, not executed.
+
+### EventSub short clean-close retry throttling
+- Follow-up to stable-session backoff: clean peer closes under the 30-second stability threshold now use the same bounded exponential reconnect backoff as transport failures. Previously the worker reset backoff for stable clean closes but immediately retried short clean closes, allowing a server-side close loop to spin without any exception.
+- Both fresh sessions and successful reconnect-handoff sessions now pause and increase backoff after short normal returns; sessions lasting at least 30 seconds reset backoff. Added a focused worker-loop regression test for the short clean-close case. Test added, not executed.
