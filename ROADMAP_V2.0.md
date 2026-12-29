@@ -1,3 +1,12 @@
+### P0 Dashboard API queue timeout cancellation — December 29, 2026
+
+- Fixed the dashboard's four-request concurrency queue so an API request whose timeout expires while waiting for capacity is removed from the FIFO queue and rejected before `fetch()` is called. Previously, timed-out waiters remained queued and could later be dispatched with an already-aborted signal; the UI also described this pre-submission timeout as an unconfirmed backend outcome.
+- The API helper now passes its abort signal into queue admission, checks the signal before dispatch, and distinguishes queue-capacity timeout (not submitted) from a timeout after request submission. Live waiters still receive transferred capacity without changing the active-request count.
+- Added Node regression tests for cancellation/removal, live waiter handoff, and already-aborted admission in `tests/test_action_editor_coverage.js`.
+- Isolated Node reproduction executed successfully for all three queue behaviors. The committed dashboard test file and full frontend/backend suites have not been executed against the repository in this environment.
+- Status: IMPLEMENTED — NOT VERIFIED.
+- Commits: `9760611` (dashboard queue), `607be39` (regressions).
+
 ### P1 Native Action configuration Unicode validation — December 29, 2026
 
 - Moved UTF-8 byte-size encoding inside the JSON-config validation boundary. With `ensure_ascii=False`, a lone surrogate can pass `json.dumps` but fail during UTF-8 encoding; previously that raw `UnicodeEncodeError` escaped the validator's normalized “JSON-compatible values” error.
