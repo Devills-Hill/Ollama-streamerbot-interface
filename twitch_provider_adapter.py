@@ -1479,7 +1479,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "channel.shared_chat.end": "SharedChatSessionEnded",
             }[event.event_type],
             "delivery_id": event.delivery_id,
-            "data": {**data,
+            "data": {**data, "actor_id": event.actor_id,
                 "participants": normalized_participants if participants is not None else None,
                 "broadcaster": {
                     "userId": data["broadcaster_user_id"],
