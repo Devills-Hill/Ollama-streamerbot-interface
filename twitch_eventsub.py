@@ -7769,6 +7769,9 @@ class TwitchEventSubWebSocketClient:
                 # session the same as a stable session that later errors.
                 if session_started_at is not None:
                     if self._clock() - session_started_at >= 30.0:
+                        self._set_state(
+                            "reconnecting", "EventSub session closed; reconnecting.",
+                        )
                         backoff = 1.0
                     elif not self._stop.is_set():
                         # A short clean close is still a failed session. Apply
@@ -7847,6 +7850,9 @@ class TwitchEventSubWebSocketClient:
                     # session the same as a stable session that later errors.
                     if session_started_at is not None:
                         if self._clock() - session_started_at >= 30.0:
+                            self._set_state(
+                                "reconnecting", "EventSub handoff session closed; reconnecting.",
+                            )
                             backoff = 1.0
                         elif not self._stop.is_set():
                             self._set_state("reconnecting", "EventSub handoff session closed; reconnecting.")
