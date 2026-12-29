@@ -3822,38 +3822,42 @@ class TwitchEventSubWebSocketClient:
             temporary = None
             temporary_descriptor = None
             try:
-                with self._status_lock:
-                    if self._connection_history_storage_dirty and not force:
-                        retry_clock = time.monotonic()
-                        if retry_clock < self._next_history_storage_retry:
-                            return
-                    document = {
-                        "schema_version": 9,
-                        "transition_count": self._connection_transition_count,
-                        "records": self._connection_history[-64:],
-                        "notification_metrics": {
-                            "admitted": self._notification_admitted,
-                            "rejected": self._notification_rejected,
-                            "callback_errors": self._notification_callback_errors,
-                            "duplicates_suppressed": self._notification_duplicate_count,
-                            "pending_admission_overflow": self._notification_pending_admission_overflow,
-                            "pending_admission_overflow_by_type": dict(self._notification_pending_admission_overflow_by_type),
-                            "pending_admission_overflow_first_seen_by_type": dict(self._notification_pending_admission_overflow_first_seen_by_type),
-                            "pending_admission_overflow_last_seen_by_type": dict(self._notification_pending_admission_overflow_last_seen_by_type),
-                        },
-                        "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
-                        "redemption_recovery_progress": {
-                            reward_id: dict(progress)
-                            for reward_id, progress in self._redemption_recovery_progress.items()
-                        },
-                        "pending_notification_admissions": [
-                            {"delivery_id": delivery_id, "event": event, "fingerprint": fingerprint}
-                            for delivery_id, (event, fingerprint) in self._notification_pending_admissions.items()
-                        ],
-                        "optional_recovery_history_archive": self._optional_recovery_history_archive[-128:],
-                        "required_chat_recovery_history": self._required_chat_recovery_history[-32:],
-                        "subscription_revocations": self._subscription_revocations[-32:],
-                    }
+                # Snapshot notification-owned state first, then lifecycle
+                # state, matching the global notification -> status lock order.
+                # Both locks are released before any filesystem operation.
+                with self._notification_lock:
+                    with self._status_lock:
+                        if self._connection_history_storage_dirty and not force:
+                            retry_clock = time.monotonic()
+                            if retry_clock < self._next_history_storage_retry:
+                                return
+                        document = {
+                            "schema_version": 9,
+                            "transition_count": self._connection_transition_count,
+                            "records": self._connection_history[-64:],
+                            "notification_metrics": {
+                                "admitted": self._notification_admitted,
+                                "rejected": self._notification_rejected,
+                                "callback_errors": self._notification_callback_errors,
+                                "duplicates_suppressed": self._notification_duplicate_count,
+                                "pending_admission_overflow": self._notification_pending_admission_overflow,
+                                "pending_admission_overflow_by_type": dict(self._notification_pending_admission_overflow_by_type),
+                                "pending_admission_overflow_first_seen_by_type": dict(self._notification_pending_admission_overflow_first_seen_by_type),
+                                "pending_admission_overflow_last_seen_by_type": dict(self._notification_pending_admission_overflow_last_seen_by_type),
+                            },
+                            "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
+                            "redemption_recovery_progress": {
+                                reward_id: dict(progress)
+                                for reward_id, progress in self._redemption_recovery_progress.items()
+                            },
+                            "pending_notification_admissions": [
+                                {"delivery_id": delivery_id, "event": event, "fingerprint": fingerprint}
+                                for delivery_id, (event, fingerprint) in self._notification_pending_admissions.items()
+                            ],
+                            "optional_recovery_history_archive": self._optional_recovery_history_archive[-128:],
+                            "required_chat_recovery_history": self._required_chat_recovery_history[-32:],
+                            "subscription_revocations": self._subscription_revocations[-32:],
+                        }
                     encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
                     if len(encoded) > 65536:
                         raise ValueError("file_too_large")
@@ -5058,6 +5062,7 @@ class TwitchEventSubWebSocketClient:
             # or lifecycle locks are held. The subsequent generation fence
             # decides whether this sample still belongs to the active session.
             activity_timestamp = self._clock() if update_activity else None
+            persist_admission = False
             with self._notification_lock:
                 # Session replacement uses the same notification -> status
                 # lock order, making this ownership check the atomic admission
@@ -5093,44 +5098,45 @@ class TwitchEventSubWebSocketClient:
                     self._notification_delivery_ids.move_to_end(delivery_key)
                     while len(self._notification_delivery_ids) > self._notification_deduplication_limit:
                         self._notification_delivery_ids.popitem(last=False)
-                    self._persist_connection_history()
-                    return
-                # Preserve the normalized delivery before invoking external
-                # code: a rejecting callback may mutate its argument before
-                # returning False, but the retry must retain the original payload.
-                pending_event = _serialize_pending_event(event) if delivery_key is not None else event
-                try:
-                    admitted = self.on_event(event)
-                except Exception:
-                    # A local consumer failure is not a transport failure. Twitch
-                    # does not replay notifications after reconnect, so reconnecting
-                    # cannot recover this delivery and would amplify local overload.
-                    self._notification_callback_errors += 1
-                    self._notification_rejected += 1
-                    self._notification_retry_last_outcome = "callback_error"
-                    # The callback may have performed side effects before raising.
-                    # Treat the outcome as terminal to prevent provider duplicates
-                    # from repeating those ambiguous effects.
-                    self._remember_notification_delivery(delivery_key, delivery_fingerprint)
-                    self._persist_connection_history()
-                    return
-                if admitted is False:
-                    # False is the callback's explicit no-admission signal. Keep
-                    # the event for a later queue-capacity window; unlike an
-                    # exception, this result guarantees no downstream side effect.
-                    self._notification_rejected += 1
-                    # Preserve FIFO ownership: a full retry queue must not
-                    # discard an older delivery that is already waiting.
-                    self._store_pending_notification_admission(
-                        delivery_key, pending_event, delivery_fingerprint,
-                        subscription_type=subscription_type,
-                    )
-                    self._persist_connection_history()
-                    return
-                self._notification_admitted += 1
-                self._remember_notification_delivery(delivery_key, delivery_fingerprint)
+                    persist_admission = True
+                else:
+                    # Preserve the normalized delivery before invoking external
+                    # code: a rejecting callback may mutate its argument before
+                    # returning False, but the retry must retain the original payload.
+                    pending_event = _serialize_pending_event(event) if delivery_key is not None else event
+                    try:
+                        admitted = self.on_event(event)
+                    except Exception:
+                        # A local consumer failure is not a transport failure. Twitch
+                        # does not replay notifications after reconnect, so reconnecting
+                        # cannot recover this delivery and would amplify local overload.
+                        self._notification_callback_errors += 1
+                        self._notification_rejected += 1
+                        self._notification_retry_last_outcome = "callback_error"
+                        # The callback may have performed side effects before raising.
+                        # Treat the outcome as terminal to prevent provider duplicates
+                        # from repeating those ambiguous effects.
+                        self._remember_notification_delivery(delivery_key, delivery_fingerprint)
+                        persist_admission = True
+                    else:
+                        if admitted is False:
+                            # False is the callback's explicit no-admission signal. Keep
+                            # the event for a later queue-capacity window; unlike an
+                            # exception, this result guarantees no downstream side effect.
+                            self._notification_rejected += 1
+                            # Preserve FIFO ownership: a full retry queue must not
+                            # discard an older delivery that is already waiting.
+                            self._store_pending_notification_admission(
+                                delivery_key, pending_event, delivery_fingerprint,
+                                subscription_type=subscription_type,
+                            )
+                        else:
+                            self._notification_admitted += 1
+                            self._remember_notification_delivery(delivery_key, delivery_fingerprint)
+                        persist_admission = True
+            if persist_admission:
                 self._persist_connection_history()
-                return
+            return
         if kind == "revocation":
             subscription = _object(
                 _object(frame.get("payload"), "payload").get("subscription"),
