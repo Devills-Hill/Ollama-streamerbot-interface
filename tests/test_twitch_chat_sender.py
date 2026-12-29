@@ -106,6 +106,18 @@ class TwitchChatSenderTests(unittest.TestCase):
                 session=FakeSession(), metrics_path=path,
             ).delivery_health()["attempts"], 3)
 
+    def test_metrics_storage_failure_never_changes_chat_delivery_result(self):
+        with tempfile.TemporaryDirectory() as root:
+            directory_as_file = Path(root) / "metrics-directory"
+            directory_as_file.mkdir()
+            sender = TwitchChatSender(
+                "client-1", FakeTokens(), "channel-1",
+                session=FakeSession(), metrics_path=directory_as_file,
+            )
+            result = sender.send_chat(OutboundMessage("twitch", "still delivered"))
+            self.assertEqual(result.status, "sent")
+            self.assertEqual(sender.delivery_health()["sent"], 1)
+
     def test_invalid_or_inconsistent_persisted_metrics_fail_closed(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "twitch-chat-delivery-metrics.json"
