@@ -853,12 +853,7 @@ class NativeActionTriggerRouter:
                     or not isinstance(message_text, str) or len(message_text) > 5000
                     or "\\x00" in message_text):
                 return False
-            if "held_at" in event.data and (
-                    not isinstance(event.data["held_at"], str)
-                    or len(event.data["held_at"]) > 64
-                    or not re.fullmatch(
-                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
-                        event.data["held_at"], flags=re.ASCII)):
+            if "held_at" in event.data and not _is_rfc3339_timestamp(event.data["held_at"]):
                 return False
             configured = config.get("event_types")
             event_type_aliases = {
@@ -2210,11 +2205,7 @@ class NativeActionTriggerRouter:
             if "host_broadcaster_user_id" in event.data and not _is_twitch_user_id(
                     event.data["host_broadcaster_user_id"]):
                 return False
-            if "started_at" in event.data and (
-                    not isinstance(event.data["started_at"], str) or len(event.data["started_at"]) > 64
-                    or not re.fullmatch(
-                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
-                        event.data["started_at"], flags=re.ASCII)):
+            if "started_at" in event.data and not _is_rfc3339_timestamp(event.data["started_at"]):
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
@@ -2338,12 +2329,7 @@ class NativeActionTriggerRouter:
                             or len(display_name) > 100
                             or any(ord(char) < 32 or ord(char) == 127 for char in display_name)):
                         return False
-            if "started_at" in event.data and (
-                    not isinstance(event.data["started_at"], str)
-                    or len(event.data["started_at"]) > 64
-                    or not re.fullmatch(
-                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
-                        event.data["started_at"], flags=re.ASCII)):
+            if "started_at" in event.data and not _is_rfc3339_timestamp(event.data["started_at"]):
                 return False
             for key in ("minimum_viewers", "maximum_viewers"):
                 value = config.get(key)
@@ -3343,12 +3329,7 @@ class NativeActionTriggerRouter:
                     if (not isinstance(name, str) or not name.strip() or len(name) > 100
                             or any(ord(char) < 32 or ord(char) == 127 for char in name)):
                         return False
-            if "redeemed_at" in event.data and (
-                    not isinstance(event.data["redeemed_at"], str)
-                    or len(event.data["redeemed_at"]) > 64
-                    or not re.fullmatch(
-                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
-                        event.data["redeemed_at"], flags=re.ASCII)):
+            if "redeemed_at" in event.data and not _is_rfc3339_timestamp(event.data["redeemed_at"]):
                 return False
             reward = event.data.get("reward")
             if not isinstance(reward, Mapping):
