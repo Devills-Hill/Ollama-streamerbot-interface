@@ -4400,6 +4400,41 @@ class NativeActionFlowControlTests(unittest.TestCase):
 
 
 class SwitchBranchValidationTests(unittest.TestCase):
+    def test_switch_rejects_duplicate_case_values_before_execution(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        result = ActionExecutionEngine(registry).execute(action([{
+            "id": "switch", "type": "logic.switch", "enabled": True,
+            "config": {"source": "variable", "name": "choice"},
+            "children": [
+                {"id": "case-one", "type": "logic.case", "enabled": True,
+                 "config": {"value": "same"}, "children": [step("first", "test")]},
+                {"id": "case-two", "type": "logic.case", "enabled": True,
+                 "config": {"value": "same"}, "children": [step("second", "test")]},
+            ],
+        }]), context=ExecutionContext(variables={"choice": "same"}))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.error, "Switch branch definition is invalid.")
+        self.assertEqual(calls, [])
+
+    def test_switch_rejects_default_before_case_even_when_default_disabled(self):
+        registry = SubActionExecutorRegistry()
+        result = ActionExecutionEngine(registry).execute(action([{
+            "id": "switch", "type": "logic.switch", "enabled": True,
+            "config": {"source": "variable", "name": "choice"},
+            "children": [
+                {"id": "default", "type": "logic.default", "enabled": False,
+                 "config": {}, "children": []},
+                {"id": "case", "type": "logic.case", "enabled": True,
+                 "config": {"value": "match"}, "children": []},
+            ],
+        }]), context=ExecutionContext(variables={"choice": "match"}))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.error, "Switch branch definition is invalid.")
+
+
+
     def test_switch_rejects_multiple_enabled_default_branches(self):
         registry = SubActionExecutorRegistry()
         calls = []
