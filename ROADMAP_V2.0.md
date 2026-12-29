@@ -1,3 +1,7 @@
+### P1 Native Action safety-check exception propagation
+- Runtime authorization callbacks now catch ordinary exceptions only, preserving KeyboardInterrupt/SystemExit propagation instead of silently converting process-control signals into authorization denial. Applied at sequence and While iteration boundaries.
+- Added a KeyboardInterrupt regression for the sequence boundary. Tests have not yet been executed.
+
 ### P1 Native Action random chooser exception handling
 - Random-group chooser failures now catch ordinary exceptions only. Process-control exceptions such as KeyboardInterrupt and SystemExit are no longer swallowed and converted into action failures.
 - Added a KeyboardInterrupt propagation regression. Tests have not yet been executed.
