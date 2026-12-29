@@ -3634,6 +3634,7 @@ class TwitchEventSubOptionalGenerationTests(unittest.TestCase):
             subscription_client=object(), on_event=lambda _event: True,
         )
         client._session_generation = 3
+        client._session_id = "session-1"
         result = {}
         client._subscribe_optional(
             "follows", None, result,
