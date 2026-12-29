@@ -560,7 +560,7 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
     broadcaster_name = event.get("broadcaster_user_name")
     if not all(
         isinstance(value, str) and value.strip() and len(value) <= 256
-        and not any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+        and not any(unicodedata.category(char) == "Cc" or 0xD800 <= ord(char) <= 0xDFFF for char in value)
         for value in (broadcaster_login, broadcaster_name)
     ):
         raise TwitchEventSubError("EventSub subscription broadcaster identity is incomplete.")
