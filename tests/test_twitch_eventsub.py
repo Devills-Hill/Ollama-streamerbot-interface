@@ -11109,6 +11109,18 @@ class TwitchChatNoticeEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["notice_type"], "sub")
         self.assertEqual(event.data["notice_data"]["sub"]["sub_tier"], "1000")
 
+    def test_community_pay_it_forward_notice_is_preserved(self):
+        frame = self._frame()
+        frame["payload"]["event"]["notice_type"] = "community_pay_it_forward"
+        frame["payload"]["event"]["community_pay_it_forward"] = {
+            "gifter_user_id": "300", "gifter_user_login": "gifter",
+            "gifter_user_name": "Gifter",
+        }
+        event = normalize_shared_chat_raid_notification(frame, broadcaster_user_id="100")
+        self.assertEqual(event.data["notice_type"], "community_pay_it_forward")
+        self.assertEqual(
+            event.data["notice_data"]["community_pay_it_forward"]["gifter_user_id"], "300")
+
     def test_raid_notice_payload_is_preserved_for_action_projection(self):
         frame = self._frame()
         frame["payload"]["event"]["notice_type"] = "raid"
