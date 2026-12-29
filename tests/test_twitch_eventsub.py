@@ -5241,6 +5241,23 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         self.assertEqual(reliability["longest_outage_seconds"], 20.0)
         self.assertEqual(reliability["history_window"], 6)
 
+    def test_reliability_averages_exclude_open_session_and_outage_intervals(self):
+        client = self.make_client()
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        client._set_state("reconnecting")
+        client._connection_history = [
+            {"at": (now - timedelta(seconds=30)).isoformat(),
+             "from": "connecting", "to": "connected", "category": "recovered"},
+            {"at": (now - timedelta(seconds=20)).isoformat(),
+             "from": "connected", "to": "reconnecting", "category": "connection"},
+        ]
+        reliability = client.diagnostics()["connection_reliability"]
+        self.assertEqual(reliability["sample_sessions"], 1)
+        self.assertEqual(reliability["sample_outages"], 0)
+        self.assertEqual(reliability["average_session_uptime_seconds"], 10.0)
+        self.assertIsNone(reliability["average_outage_seconds"])
+        self.assertIsNone(reliability["longest_outage_seconds"])
+
     def test_connected_session_with_healthy_worker_needs_no_action(self):
         client = self.make_client()
         client._set_state("connected")
