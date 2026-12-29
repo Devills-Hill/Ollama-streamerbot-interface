@@ -5093,3 +5093,9 @@ class NativeActionService:
 
 - Updated Native Action service tests that poll for job completion to request `snapshot(include_completed=True)`. The default snapshot intentionally omits terminal jobs; polling it could miss a fast completion and falsely report that no job was admitted or that a job never reached a terminal state.
 - This is a test-observation correction. Production queue retention and the default active-job diagnostics contract remain unchanged.
+
+### P1 Native Action ban interpolation regression coverage — December 29, 2026
+
+- Added a focused service-level regression proving permanent ban reasons interpolate both event arguments and action variables before the native Twitch moderation callback.
+- The test also asserts the immutable actor ID and fully rendered reason delivered to the provider.
+- Commit: `fb624ae` (test). Focused test execution remains pending.
