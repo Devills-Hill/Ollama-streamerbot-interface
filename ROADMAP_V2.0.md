@@ -8587,3 +8587,12 @@
 - Applied the durable dedupe schema correction to the companion dispatch-history store. History documents and individual records now require exact versioned field sets; unknown top-level metadata or per-record fields are rejected instead of being silently retained through later atomic rewrites. Existing required-field/type and retention validation remains in place.
 - Added regression coverage for unknown fields at both document and record levels.
 - Commits: `4738ce2` (history store), `2b4fddf` (tests). Tests not executed.
+
+### P1 Membership-group and queue regression repairs — December 29, 2026
+
+- Fixed Native Action membership-group result handling to match the actual `MembershipGroupStore` contract: snapshots contain a mapping keyed by group ID, while create/rename return `member_count`. Listing now iterates the snapshot mapping and derives member counts from its member maps. This fixes broken list/create/rename result publication.
+- Corrected the Twitch delivery dedupe regression fixture to bind the delivery to its broadcaster account/channel identity; the production fail-closed account binding remains intact.
+- Corrected queue tests that expected a job to be cancelled after an invalid shutdown timeout (the scheduler must remain running, so the subsequent job completes), and that expected an old timeout diagnostic to survive a later successful shutdown (the diagnostic resets on the retry).
+- Corrected journal synchronization in the clear-pending test so only cancellation writes block; initial durable admission writes are allowed through.
+- Initialized the first job ID holder in the finalizing-concurrency regression test and included terminal jobs when checking pending cancellation after shutdown.
+- Commits: `aa96408`, `d84d7ff`, `cf04acc`, `495eff2`, `5bc0a86`. Host pytest rerun pending.
