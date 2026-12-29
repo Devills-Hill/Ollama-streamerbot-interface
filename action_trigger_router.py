@@ -770,7 +770,7 @@ class NativeActionTriggerRouter:
             notice_type = event.data.get("notice_type")
             if (event.provider != "twitch" or event.event_type != "channel.chat.notification"
                     or not isinstance(notice_type, str)
-                    or notice_type not in {"pay_it_forward", "shared_chat_pay_it_forward"}):
+                    or notice_type not in {"pay_it_forward", "community_pay_it_forward", "shared_chat_pay_it_forward"}):
                 return False
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
@@ -913,7 +913,7 @@ class NativeActionTriggerRouter:
                     or event.data.get("notice_type") != config["notice_type"]):
                 return False
             if "notice_types" in config and (
-                    not _valid_unique_string_options(config["notice_types"], {"sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward", "unraid", "announcement", "bits_badge_tier", "charity_donation", "watch_streak", "modiversary", "gifted_drops_summary", "raid", "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift", "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade", "shared_chat_pay_it_forward", "shared_chat_announcement", "shared_chat_modiversary", "shared_chat_gifted_drops_summary"})
+                    not _valid_unique_string_options(config["notice_types"], {"sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward", "community_pay_it_forward", "unraid", "announcement", "bits_badge_tier", "charity_donation", "watch_streak", "modiversary", "gifted_drops_summary", "raid", "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift", "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade", "shared_chat_pay_it_forward", "shared_chat_announcement", "shared_chat_modiversary", "shared_chat_gifted_drops_summary"})
                     or event.data.get("notice_type") not in config["notice_types"]):
                 return False
             if "anonymous" in config and not isinstance(config["anonymous"], bool):
