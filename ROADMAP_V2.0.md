@@ -8550,3 +8550,10 @@
 - Fixed moderation-timeout reason interpolation to pass the typed argument and variable scopes expected by `interpolate_template()`; previously a non-empty reason raised a caught `TypeError` and produced an unsuccessful step.
 - Strengthened the timeout executor regression to assert the target, duration, and rendered reason delivered to the moderation callback.
 - Verification: fixes and regression assertions committed on `develop`; host pytest execution pending.
+
+
+### P1 Retry-after huge-integer overflow correction — December 29, 2026
+
+- Follow-up review of the retry-after regression test exposed a second conversion boundary: the earlier validator called `math.isfinite()` on arbitrary Python integers before range checking. Extremely large integers can raise `OverflowError` there. Reordered validation so integer bounds are checked without float conversion and `math.isfinite()` is used only for actual floats; the later diagnostic conversion already catches overflow.
+- This closes the huge-integer case included in the existing retry-after regression coverage.
+- Commit: `75bbd4a` (service). Tests not executed.
