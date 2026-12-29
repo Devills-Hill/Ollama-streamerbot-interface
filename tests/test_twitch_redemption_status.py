@@ -51,6 +51,21 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             "2026-12-26T12:00:01.100Z", "2026-12-26T12:00:01.000Z",
         ), 1)
 
+    def test_timestamp_ordering_preserves_fractional_precision_beyond_microseconds(self):
+        compare = TwitchRedemptionStatusStore._compare_timestamps
+        self.assertEqual(compare(
+            "2026-12-26T12:00:00.123456789Z",
+            "2026-12-26T12:00:00.123456788Z",
+        ), 1)
+        self.assertEqual(compare(
+            "2026-12-26T13:00:00.123456789+01:00",
+            "2026-12-26T12:00:00.123456788Z",
+        ), 1)
+        self.assertEqual(compare(
+            "2026-12-26T12:00:00.123456000Z",
+            "2026-12-26T12:00:00.123456Z",
+        ), 0)
+
     def test_corrupt_persisted_timestamp_using_iso_extension_is_rejected(self):
         import json
         with tempfile.TemporaryDirectory() as directory:
