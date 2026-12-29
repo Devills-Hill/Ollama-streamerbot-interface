@@ -8570,3 +8570,12 @@
 - Tightened the durable dedupe recovery boundary: schema version 1 now requires exactly `schema_version`, `revision`, and `fingerprints`. Previously unknown top-level fields were silently accepted and carried through every atomic rewrite, despite not belonging to the persisted contract. Unknown metadata now makes the store invalid and admission fails closed rather than perpetuating unrecognized state.
 - Added regression coverage proving unexpected fields are rejected and not rewritten.
 - Commits: `6c31032` (store), `7ea0ff4` (test). Tests not executed.
+
+### P1 Queue scheduler regression-test contract alignment — December 29, 2026
+
+- Updated queue test journal doubles to accept the optional durable idempotency-key argument now passed during admission; this was a test-double interface mismatch, not a production journal defect.
+- Corrected queue tests to read aggregate pending count from the lifecycle snapshot, use the configured action worker share when testing concurrent execution, and include completed jobs when asserting a completed/terminal job remains observable.
+- Corrected the late-cancel expectation to match the scheduler's explicit contract: a cancellation accepted while a runner is still active wins the eventual in-memory terminal status, even if the runner has already committed an external side effect. This status does not undo that side effect.
+- Corrected the retention-boundary assertion: pruning runs before a new admission and therefore frees one slot when the retained history is already at its maximum.
+- Hardened the huge-timeout test's own subtest label so Python's integer-string conversion limit does not obscure the validation being tested.
+- Commits: `da1581f`, `12f017c`. Host pytest rerun pending.
