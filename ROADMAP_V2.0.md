@@ -8338,3 +8338,10 @@
 - The production adapter normalizes account identity explicitly; the regression fixture now supplies `account_id="channel-1"` as well. No production validation was weakened.
 - Test fixture correction committed to `develop` as `f4fb5d693264334c9c6060eb6d6a9c1cfe783c47`.
 - Pytest must be rerun after pull. The earlier failure was a fixture rejection, not proof of a production EventSub failure.
+
+### Twitch delivery rejection diagnostics — December 29, 2026
+- Confirmed the Helix Send Chat Message request body matches Twitch's current contract: `broadcaster_id`, `sender_id`, `message`, and optional `reply_parent_message_id`. The internal `reply_channel_id` is used only to validate channel binding and is not sent as an unsupported API field.
+- Found that the sender preserved Twitch's sanitized `drop_reason` explanation, but the reply worker discarded it and reported only the generic status. The worker now includes a whitespace-normalized, 180-character-bounded detail in chat activity and runtime logs.
+- Added regression coverage for an Automod-held/drop-reason delivery result.
+- Commit: `7a66057` (runtime diagnostics), `e86f3be` (test).
+- Tests have not been executed.
