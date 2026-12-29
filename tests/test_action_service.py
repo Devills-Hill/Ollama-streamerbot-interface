@@ -2668,11 +2668,12 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             original_submit = service._submit_definition
             fail_once = [True]
 
-            def fail_second(action, *, safety_check, context=None):
+            def fail_second(action, *, safety_check, context=None, idempotency_key=None, source_event_type=None):
                 if action["id"] == "second-action" and fail_once[0]:
                     fail_once[0] = False
                     raise SystemExit("fatal scheduler extension failure")
-                return original_submit(action, safety_check=safety_check, context=context)
+                return original_submit(action, safety_check=safety_check, context=context,
+                                       idempotency_key=idempotency_key, source_event_type=source_event_type)
 
             service._submit_definition = fail_second
             try:
