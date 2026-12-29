@@ -8563,3 +8563,10 @@
 - Corrected the session-generation regression test: advancing the runtime to a new generation does not itself make the new connected/live session unsafe. The old generation is rejected; the current generation remains eligible until the live-stream interlock is removed.
 - No production authorization behavior changed.
 - Verification: focused host pytest rerun pending.
+
+
+### P1 Durable dispatch dedupe schema strictness — December 29, 2026
+
+- Tightened the durable dedupe recovery boundary: schema version 1 now requires exactly `schema_version`, `revision`, and `fingerprints`. Previously unknown top-level fields were silently accepted and carried through every atomic rewrite, despite not belonging to the persisted contract. Unknown metadata now makes the store invalid and admission fails closed rather than perpetuating unrecognized state.
+- Added regression coverage proving unexpected fields are rejected and not rewritten.
+- Commits: `6c31032` (store), `7ea0ff4` (test). Tests not executed.
