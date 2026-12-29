@@ -861,6 +861,32 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertTrue(service.stop_workers(timeout=2))
         self.assertCountEqual(completed, ["same-profile-first", "same-profile-second"])
 
+    def test_managed_workers_keep_different_profiles_concurrent(self):
+        service = NativeDispatchService()
+        first_started = threading.Event()
+        second_started = threading.Event()
+        release_first = threading.Event()
+
+        def handler(envelope):
+            if envelope.provider_event_id == "profile-one":
+                first_started.set()
+                self.assertTrue(release_first.wait(2))
+            else:
+                second_started.set()
+
+        self.assertEqual(service.start_workers(handler, workers=2), 2)
+        self.assertEqual(service.submit(
+            "profile-one", valid_profile(id="command:one"), {"kind": "command"}),
+            (True, "queued"))
+        self.assertTrue(first_started.wait(2))
+        self.assertEqual(service.submit(
+            "profile-two", valid_profile(id="command:two"), {"kind": "command"}),
+            (True, "queued"))
+        # A lock held by one profile must not serialize an unrelated profile.
+        self.assertTrue(second_started.wait(1))
+        release_first.set()
+        self.assertTrue(service.stop_workers(timeout=2))
+
     def test_managed_workers_dispatch_admitted_events_and_stop_cleanly(self):
         service = NativeDispatchService()
         received = []
