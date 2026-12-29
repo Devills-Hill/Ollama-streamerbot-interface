@@ -2311,7 +2311,7 @@ class NativeTwitchProviderAdapter:
                     ),
                     "recovery_action": (
                         item.get("recovery_action")
-                        if item.get("recovery_action") in {
+                        if isinstance(item.get("recovery_action"), str)\n                        and item.get("recovery_action") in {
                             "reauthorize_account", "restore_subscription_access",
                             "restore_moderator_access", "update_subscription_version",
                             "automatic_retry", "manual_review",
@@ -2424,7 +2424,7 @@ class NativeTwitchProviderAdapter:
         if not isinstance(storage, dict):
             storage = {}
         storage_status = storage.get("status")
-        if storage_status not in {"ready", "healthy", "degraded"}:
+        if not isinstance(storage_status, str) or storage_status not in {"ready", "healthy", "degraded"}:
             storage_status = "unknown"
         storage_dirty = storage.get("dirty") is True
         storage_retry_pending = storage.get("retry_pending") is True
@@ -2442,11 +2442,11 @@ class NativeTwitchProviderAdapter:
             "blocked": 0, "exhausted": 0, "stopped": 0,
         }
         for detail in list(retry_details.values())[:256]:
-            if isinstance(detail, dict) and detail.get("status") in retry_status_counts:
+            if (isinstance(detail, dict) and isinstance(detail.get("status"), str)\n                    and detail["status"] in retry_status_counts):
                 retry_status_counts[detail["status"]] += 1
         outcome_counts = {"recovered": 0, "failed": 0, "blocked": 0}
         for record in optional_history[-32:]:
-            if isinstance(record, dict) and record.get("result") in outcome_counts:
+            if (isinstance(record, dict) and isinstance(record.get("result"), str)\n                    and record["result"] in outcome_counts):
                 outcome_counts[record["result"]] += 1
         def latest_recovery(records: list[object]) -> dict[str, object]:
             for record in reversed(records[-32:]):
@@ -2492,7 +2492,7 @@ class NativeTwitchProviderAdapter:
             status = detail.get("status")
             if (not isinstance(family, str) or not family or len(family) > 80
                     or not isinstance(event_type, str) or not event_type or len(event_type) > 160
-                    or status not in {"scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped"}):
+                    or not isinstance(status, str)\n                    or status not in {"scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped"}):
                 continue
             key = f"{family}:{event_type}"
             event_recovery[key] = {
@@ -2507,7 +2507,7 @@ class NativeTwitchProviderAdapter:
             result = record.get("result")
             if (not isinstance(family, str) or not family or len(family) > 80
                     or not isinstance(event_type, str) or not event_type or len(event_type) > 160
-                    or result not in {"recovered", "failed", "blocked"}):
+                    or not isinstance(result, str)\n                    or result not in {"recovered", "failed", "blocked"}):
                 continue
             key = f"{family}:{event_type}"
             item = event_recovery.setdefault(key, {
@@ -2565,7 +2565,7 @@ class NativeTwitchProviderAdapter:
             "subscription_recovery": {
                 "required_chat_status": (
                     required_status.get("status")
-                    if required_status.get("status") in {"enabled", "unavailable"}
+                    if isinstance(required_status.get("status"), str)\n                    and required_status.get("status") in {"enabled", "unavailable"}
                     else "unknown"
                 ),
                 "optional_unavailable": bounded_count(inventory.get("unavailable")),
@@ -2659,7 +2659,7 @@ class NativeTwitchProviderAdapter:
                 "retry_admitted": count("retry_admitted"),
                 "retry_last_outcome": (
                     notifications.get("retry_last_outcome")
-                    if notifications.get("retry_last_outcome") in {
+                    if isinstance(notifications.get("retry_last_outcome"), str)\n                    and notifications.get("retry_last_outcome") in {
                         "idle", "admitted", "backpressured", "callback_error",
                     } else "unknown"
                 ),
@@ -2678,7 +2678,7 @@ class NativeTwitchProviderAdapter:
                 "pending_admission_batch_size": count("pending_admission_batch_size", 64),
                 "storage_status": (
                     notifications.get("storage_status")
-                    if notifications.get("storage_status") in {"ready", "disabled", "degraded"}
+                    if isinstance(notifications.get("storage_status"), str)\n                    and notifications.get("storage_status") in {"ready", "disabled", "degraded"}
                     else "unknown"
                 ),
                 "storage_pending": notifications.get("storage_pending") is True,
