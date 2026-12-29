@@ -736,6 +736,9 @@ class ActiveActionLookupTests(unittest.TestCase):
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1,
                                          invocation_journal=journal)
         try:
+            # Keep the invocation pending so pause(clear_pending=True) owns its
+            # cancellation/finalization path deterministically.
+            scheduler.pause("default")
             job_id = scheduler.submit("pause-clear-action", lambda _cancel: None)
             pause_thread = threading.Thread(
                 target=lambda: scheduler.pause("default", clear_pending=True)
@@ -1894,6 +1897,12 @@ class QueueFinalizingConcurrencyTests(unittest.TestCase):
         journal = BlockingTerminalJournal()
         scheduler = ActionQueueScheduler(
             default_capacity=4, default_workers=2, invocation_journal=journal,
+        )
+        # The test targets worker-slot accounting, not the default reserved
+        # per-action capacity share.
+        scheduler.configure(
+            "default", capacity=4, workers=2,
+            action_capacity_percent=100, action_worker_percent=50,
         )
         first_ran = threading.Event()
         second_ran = threading.Event()
