@@ -5337,3 +5337,8 @@ class NativeActionService:
 - A failing settings provider was still called a second time by the duplicate-event check after the initial native-chat routing fallback, allowing the exception to escape before command admission could report it.
 - Native Twitch chat now skips the settings-dependent duplicate check only when the initial routing-settings lookup has already failed. The native command/redeem admission boundary remains responsible for recording the retryable authorization diagnostic and rejecting the command; events whose routing settings cannot be classified still fail closed.
 - Regression verification: pending host run. This is code-side handling only; no live Twitch delivery is claimed.
+
+### Test fixture correction: provider lifecycle contract
+
+- The concurrent-snapshot regression fixture registered a structural adapter without the required `send_chat(OutboundMessage) -> DeliveryResult` method. `ProviderRegistry` correctly rejected it under the runtime-checkable `ProviderAdapter` contract.
+- Added the missing inert send method to the test adapter; production contract enforcement is unchanged. Host verification pending.
