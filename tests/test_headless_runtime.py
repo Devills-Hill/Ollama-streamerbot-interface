@@ -1597,6 +1597,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(queued["data"]["meta"]["channel_id"], "channel-1")
         self.assertEqual(queued["delivery_id"], "delivery-1")
         self.assertEqual(generation, runtime.session_generation)
+        # Admission recursively enters the same condition through _queue_event;
+        # the runtime snapshot must still acquire it immediately after callback.
+        snapshot = runtime.snapshot()
+        self.assertEqual(snapshot["event_queue_depth"], 1)
         runtime.event_queue.task_done()
         runtime.native_action_service.shutdown()
 
