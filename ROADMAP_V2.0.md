@@ -1,3 +1,10 @@
+### P1 Native Action import recursion-error handling — December 29, 2026
+
+- Group-import and full-store-backup validation now normalize `RecursionError` raised while serializing oversized-depth package structures into their documented `ValueError` validation errors. The same handling covers canonical integrity serialization.
+- Added regression coverage for both import formats using deeply nested action-list entries. This closes a separate boundary from persisted-store JSON parsing: API-supplied Python objects can reach package serialization before individual action schema validation.
+- Status: IMPLEMENTED — NOT VERIFIED. Tests have not been executed in this environment.
+- Commits: `b6c93a4` (validators), `aef6689` (tests).
+
 ### P1 Native Action store malformed JSON depth handling — December 29, 2026
 
 - The persisted action-store reader now converts `RecursionError` from deeply nested JSON into the same bounded `ValueError` contract used for other unreadable store files. Previously, a syntactically valid but excessively nested document could escape the JSON parsing boundary as an uncaught runtime exception.
