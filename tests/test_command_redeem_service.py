@@ -244,6 +244,9 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["event_type"], "channel.reward_redemption")
         self.assertEqual(received[0].context["reward_resource_id"], "42000")
         self.assertEqual(received[0].context["provider_redemption_id"], "redemption-1")
+        self.assertEqual(received[0].context["broadcaster_user_id"], "12345")
+        self.assertEqual(received[0].context["actor_id"], "23456")
+        self.assertEqual(received[0].context["user_id"], "23456")
         self.assertEqual(service.queue.size, 0)
 
     def test_normalized_twitch_reward_rejects_malformed_redeemer_login(self):
