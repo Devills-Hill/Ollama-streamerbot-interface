@@ -92,7 +92,7 @@ def main() -> int:
             if len(problems) > 25:
                 self.stream.writeln(f"... {len(problems) - 25} more failures/errors omitted.")
 
-    result = unittest.TextTestRunner(verbosity=0, resultclass=CompactResult).run(suite)
+    result = unittest.TextTestRunner(verbosity=2, resultclass=CompactResult, buffer=False).run(suite)
     print(
         "\nNative Twitch connection checks: "
         f"{result.testsRun} run, {len(result.failures)} failures, "
