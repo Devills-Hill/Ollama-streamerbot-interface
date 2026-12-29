@@ -10907,8 +10907,10 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
             })},
         )()
 
-        client._retry_required_chat_subscription()
+        with patch.object(client, "_persist_connection_history") as persist:
+            client._retry_required_chat_subscription()
 
+        persist.assert_called_once()
         self.assertEqual(client.required_subscription_status["status"], "unavailable")
         self.assertEqual(client._required_chat_retry_state["status"], "scheduled")
         self.assertEqual(client._required_chat_recovery_history[-1]["result"], "failed")
