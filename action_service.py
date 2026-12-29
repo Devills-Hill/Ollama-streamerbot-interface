@@ -2229,7 +2229,11 @@ class NativeActionService:
                         platform = quote.get("platform") or arguments.get("platform") or "localcast"
                         shown_event = NormalizedEvent(
                             provider="localcast",
-                            platform=platform,
+                            # This is a local action event, even when the quote
+                            # itself records Twitch as its original platform.
+                            # Keep provider/platform identity coherent; the
+                            # quote's source platform remains in event.data.
+                            platform="localcast",
                             event_type="quote.shown",
                             channel_id=arguments.get("channel_id"),
                             account_id=arguments.get("account_id") or None,
