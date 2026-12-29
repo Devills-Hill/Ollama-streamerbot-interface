@@ -3932,7 +3932,7 @@ class TwitchEventSubWebSocketClient:
         return "state_change"
 
     def _set_state(self, state, detail="", *, expected_session_id=None,
-                   expected_session_generation=None):
+                   expected_session_generation=None, allow_unready_session=False):
         # Publish state and durable history atomically, but never call host
         # observers while holding the status lock: observers may synchronously
         # stop/reconfigure providers and otherwise invert notification/lifecycle
@@ -3942,7 +3942,7 @@ class TwitchEventSubWebSocketClient:
             if (expected_session_id is not None
                     and (expected_session_id != self._session_id
                          or expected_session_generation != self._session_generation
-                         or not self._session_ready)):
+                         or (not self._session_ready and not allow_unready_session))):
                 return False
             with self._state_lock:
                 if self._stop.is_set() and state not in {
@@ -3970,7 +3970,8 @@ class TwitchEventSubWebSocketClient:
             with self._status_lock:
                 if (expected_session_id != self._session_id
                         or expected_session_generation != self._session_generation
-                        or not self._session_ready or self._stop.is_set()):
+                        or (not self._session_ready and not allow_unready_session)
+                        or self._stop.is_set()):
                     return False
         try:
             callback = getattr(self._worker_context, "on_status", self.on_status)
@@ -5709,7 +5710,13 @@ class TwitchEventSubWebSocketClient:
         # Chat is the required transport subscription. Optional event families
         # are isolated so one missing scope/unsupported type cannot prevent
         # unrelated subscriptions from being attempted on this session.
-        self._set_state("subscribing", "Confirming the required Twitch channel.chat.message subscription.")
+        self._set_state(
+            "subscribing",
+            "Confirming the required Twitch channel.chat.message subscription.",
+            expected_session_id=session_id,
+            expected_session_generation=session_generation,
+            allow_unready_session=True,
+        )
         reconcile = getattr(self.subscription_client, "reconcile_subscriptions", None)
         if callable(reconcile):
             desired_chat = build_chat_message_subscription(
