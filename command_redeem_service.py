@@ -46,6 +46,23 @@ def _valid_delivery_identity(value: Any) -> bool:
 
 
 
+def _valid_rfc3339_timestamp(value: Any) -> bool:
+    """Accept only the RFC3339 timestamp shape emitted by Twitch EventSub."""
+    if type(value) is not str or len(value) > 64 or not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+        r"(?:\\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+        value,
+    ):
+        return False
+    try:
+        parsed = datetime.fromisoformat(
+            value[:-1] + "+00:00" if value.endswith("Z") else value
+        )
+    except ValueError:
+        return False
+    return parsed.tzinfo is not None and parsed.utcoffset() is not None
+
+
 def _normalize_untrusted_input(value: str) -> str:
     """Bound and redact links/contact details before text reaches prompts/history."""
     value = " ".join(value.strip().split())
@@ -890,17 +907,8 @@ class NativeDispatchService:
                 return False, error
         if redeemer_login and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", redeemer_login):
             return False, "invalid_redeemer_identity"
-        if redeemed_at:
-            try:
-                parsed_redeemed_at = datetime.fromisoformat(
-                    redeemed_at[:-1] + "+00:00"
-                    if redeemed_at.endswith(("Z", "z")) else redeemed_at
-                )
-            except ValueError:
-                return False, "invalid_redemption_timestamp"
-            if (parsed_redeemed_at.tzinfo is None
-                    or parsed_redeemed_at.utcoffset() is None):
-                return False, "invalid_redemption_timestamp"
+        if redeemed_at and not _valid_rfc3339_timestamp(redeemed_at):
+            return False, "invalid_redemption_timestamp"
 
         # Construct a fresh allowlisted context instead of copying provider
         # metadata. Tokens, raw payloads and adapter diagnostics must never
@@ -960,17 +968,8 @@ class NativeDispatchService:
                 or any(ord(char) < 32 or ord(char) == 127
                        or 0xD800 <= ord(char) <= 0xDFFF for char in updated_at)):
             return False, "invalid_redemption_update"
-        if updated_at:
-            try:
-                parsed_updated_at = datetime.fromisoformat(
-                    updated_at[:-1] + "+00:00"
-                    if updated_at.endswith(("Z", "z")) else updated_at
-                )
-            except ValueError:
-                return False, "invalid_redemption_update"
-            if (parsed_updated_at.tzinfo is None
-                    or parsed_updated_at.utcoffset() is None):
-                return False, "invalid_redemption_update"
+        if updated_at and not _valid_rfc3339_timestamp(updated_at):
+            return False, "invalid_redemption_update"
         if type(status) is not str or status not in {"fulfilled", "canceled"}:
             return False, "invalid_redemption_update"
         if type(broadcaster_id) is not str or not re.fullmatch(r"[0-9]{1,64}", broadcaster_id):
