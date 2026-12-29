@@ -4405,6 +4405,16 @@ class NativeActionTriggerRouter:
                     if isinstance(notice, Mapping):
                         notice_fields = {}
                         notice_flag_names = {
+                            "sub_gift": "isGift",
+                            "community_sub_gift": "isCommunityGift",
+                            "shared_chat_sub_gift": "isGift",
+                            "shared_chat_community_sub_gift": "isCommunityGift",
+                            "gift_paid_upgrade": "isGiftUpgrade",
+                            "shared_chat_gift_paid_upgrade": "isGiftUpgrade",
+                            "prime_paid_upgrade": "isPrimeUpgrade",
+                            "shared_chat_prime_paid_upgrade": "isPrimeUpgrade",
+                            "resub": "isResubscription",
+                            "shared_chat_resub": "isResubscription",
                             "raid": "isRaid",
                             "unraid": "isUnraid",
                             "announcement": "isAnnouncement",
