@@ -7039,3 +7039,8 @@
 ### EventSub handoff diagnostics after fresh-session recovery
 - Fixed stale handoff diagnostics: after a failed reconnect handoff, the worker falls back to Twitch's fresh EventSub endpoint and completes full subscription reconciliation. Once that fresh session is confirmed connected, `last_handoff_error` is now cleared. The cumulative `handoff_failure_count` remains intact as historical reliability telemetry.
 - Added regression assertions to the existing failed-handoff/fresh-session recovery test. Test added, not executed.
+
+### EventSub clean-close reconnect backoff recovery
+- Fixed reconnect backoff reset for sessions that remain healthy for at least 30 seconds and then close cleanly. Previously the stability reset happened only in exception handlers, so a normal peer close could carry an unnecessarily elevated retry delay into the next connection attempt.
+- Applied to both fresh EventSub sessions and successful reconnect handoffs. Short-lived/flapping sessions still retain exponential backoff; only a stable session earns the reset.
+- Added a focused worker-loop regression test for a stable session that returns normally before the next connection attempt. Test added, not executed.
