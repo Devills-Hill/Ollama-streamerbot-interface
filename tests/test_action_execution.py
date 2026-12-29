@@ -4282,6 +4282,19 @@ class NativeActionFlowControlTests(unittest.TestCase):
         missing = engine.execute(action([switch]), context=ExecutionContext())
         self.assertEqual(missing.status, ActionExecutionStatus.FAILED)
 
+    def test_switch_rejects_whitespace_and_overlong_names(self):
+        for name in (" ", "x" * 65):
+            with self.subTest(name=name):
+                result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+                    action([{
+                        "id": "switch", "type": "logic.switch", "enabled": True,
+                        "config": {"source": "variable", "name": name},
+                        "children": [],
+                    }]), context=ExecutionContext(variables={"flag": True}),
+                )
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+                self.assertEqual(result.error, "Switch configuration is invalid.")
+
     def test_while_rejects_invalid_iteration_limits_without_raising(self):
         for maximum in (None, [], {}, True, 0, 1001, 1.5):
             for flag in (False, True):
