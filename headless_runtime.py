@@ -1163,8 +1163,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             result = retry(family=family, event_type=event_type, required_chat=required_chat)
         except Exception:
             return {"scheduled": 0, "reason": "recovery_failed"}
-        return result if isinstance(result, dict) else {
-            "scheduled": 0, "reason": "recovery_unavailable",
+        if not isinstance(result, dict):
+            return {"scheduled": 0, "reason": "recovery_unavailable"}
+        scheduled = result.get("scheduled")
+        reason = result.get("reason")
+        event_types = result.get("event_types", [])
+        if (type(scheduled) is not int or not 0 <= scheduled <= 64
+                or type(reason) is not str or len(reason) > 80
+                or type(event_types) is not list or len(event_types) > 64
+                or any(type(item) is not str or not item or len(item) > 160 for item in event_types)):
+            return {"scheduled": 0, "reason": "invalid_retry_state"}
+        return {
+            "scheduled": scheduled,
+            "event_types": event_types,
+            "reason": reason,
         }
 
     def retry_native_twitch_pending_eventsub_deliveries(self) -> dict[str, Any]:
@@ -1185,9 +1197,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             result = retry()
         except Exception:
             return {"retried": 0, "pending": 0, "reason": "recovery_failed"}
-        return result if isinstance(result, dict) else {
-            "retried": 0, "pending": 0, "reason": "recovery_unavailable",
-        }
+        if not isinstance(result, dict):
+            return {"retried": 0, "pending": 0, "reason": "recovery_unavailable"}
+        retried = result.get("retried")
+        pending = result.get("pending")
+        reason = result.get("reason")
+        if (type(retried) is not int or not 0 <= retried <= 64
+                or type(pending) is not int or not 0 <= pending <= 64
+                or type(reason) is not str or len(reason) > 80):
+            return {"retried": 0, "pending": 0, "reason": "invalid_retry_state"}
+        return {"retried": retried, "pending": pending, "reason": reason}
 
     def native_twitch_eventsub_diagnostics(self) -> dict[str, Any]:
         """Return bounded native EventSub diagnostics for the operator dashboard."""
