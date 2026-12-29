@@ -8508,3 +8508,10 @@
 - Shutdown now detaches and cancels any pending retry timer and resets the retry-attempt counter before the provider session is invalidated, preventing a stale retry from crossing Stop/Start.
 - Added a focused regression test for timer cancellation and state reset.
 - Verification: code and regression test committed on `develop`; host pytest execution remains pending.
+
+
+### P1 Dispatch worker health recovery accuracy — December 29, 2026
+
+- Fixed a health-state bug in `NativeDispatchService.run_one`: any classified queue outcome, including a handler-blocked delivery, previously cleared `worker_health_degraded`. A later blocked/suppressed item is not evidence that an unexpected processor/worker failure recovered. Health now clears only after a confirmed `dispatched_to_handler` result; the last-success timestamp remains tied to that same confirmation.
+- Extended the recovery regression test to prove `output_blocked` does not clear degraded health and a later confirmed dispatch does.
+- Commits: `f0e557e` (service), `cb9d875` (test). Tests not executed.
