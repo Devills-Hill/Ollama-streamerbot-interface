@@ -1,3 +1,8 @@
+### P1 AutoMod level validation parity
+- Raised the Native Action AutoMod level ceiling from 4 to 100, matching EventSub's documented normalized range.
+- Hold events now reject missing/malformed category or level values and levels outside 0–100; moderation context projection uses the same range.
+- Added upper-bound and invalid-value regression coverage and completed an older hold timestamp fixture. Tests have not yet been executed.
+
 ### P1 Native Twitch Follow action projection fix
 - Fixed a runtime `NameError` in follow action argument projection: the validated actor flag was computed as `actor_valid` but the projection referenced an undefined `actor_identity_valid` name.
 - Added regression coverage asserting broadcaster and follower variables are projected for a valid normalized follow event.
