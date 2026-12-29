@@ -1638,9 +1638,41 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     if first_message is not None and type(first_message) is not bool:
         raise ValueError("Normalized Twitch first-message flag is invalid.")
     fragments = data.get("message_fragments", [])
-    if (not isinstance(fragments, list) or len(fragments) > 100
-            or any(not isinstance(fragment, dict) for fragment in fragments)):
+    if not isinstance(fragments, list) or len(fragments) > 100:
         raise ValueError("Normalized Twitch chat fragments are invalid.")
+    for fragment in fragments:
+        if type(fragment) is not dict:
+            raise ValueError("Normalized Twitch chat fragment is invalid.")
+        fragment_type, fragment_text = fragment.get("type"), fragment.get("text")
+        if (fragment_type not in {"text", "cheermote", "emote", "mention"}
+                or not isinstance(fragment_text, str) or len(fragment_text) > 4096
+                or any(ord(char) < 32 and char not in "\\t\\n\\r" or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in fragment_text)):
+            raise ValueError("Normalized Twitch chat fragment type or text is invalid.")
+        metadata_key = {
+            "cheermote": "cheermote", "emote": "emote", "mention": "mention",
+        }.get(fragment_type)
+        if metadata_key is not None:
+            metadata = fragment.get(metadata_key)
+            if type(metadata) is not dict:
+                raise ValueError("Normalized Twitch chat fragment metadata is invalid.")
+            if metadata_key == "cheermote":
+                if (not isinstance(metadata.get("prefix"), str) or not metadata["prefix"]
+                        or type(metadata.get("bits")) is not int or metadata["bits"] < 1
+                        or type(metadata.get("tier")) is not int or metadata["tier"] < 1):
+                    raise ValueError("Normalized Twitch cheermote metadata is invalid.")
+            elif metadata_key == "emote":
+                if not isinstance(metadata.get("id"), str) or not metadata["id"]:
+                    raise ValueError("Normalized Twitch emote metadata is invalid.")
+                for key in ("emote_set_id", "owner_id"):
+                    if key in metadata and not isinstance(metadata[key], str):
+                        raise ValueError("Normalized Twitch emote metadata is invalid.")
+                if ("format" in metadata and
+                        (not isinstance(metadata["format"], list)
+                         or any(not isinstance(item, str) for item in metadata["format"]))):
+                    raise ValueError("Normalized Twitch emote formats are invalid.")
+            elif not isinstance(metadata.get("user_id"), str) or not metadata["user_id"]:
+                raise ValueError("Normalized Twitch mention metadata is invalid.")
     try:
         if len(json.dumps(fragments, ensure_ascii=False, allow_nan=False).encode("utf-8")) > 16_384:
             raise ValueError("Normalized Twitch chat fragments exceed the supported size.")
