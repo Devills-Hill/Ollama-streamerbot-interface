@@ -3431,6 +3431,8 @@ class NativeTwitchProviderAdapter:
                 or not isinstance(payload.get("pagination"), dict)):
             raise RuntimeError("Twitch recent-subscriber lookup returned an invalid response.")
         cursor = payload["pagination"].get("cursor")
+        if payload["total"] > len(payload["data"]) and cursor is None:
+            raise RuntimeError("Twitch recent-subscriber pagination is incomplete.")
         if cursor is not None and (
             not isinstance(cursor, str) or not 1 <= len(cursor) <= 512
             or any(ord(char) < 33 or ord(char) > 126 for char in cursor)
@@ -3627,6 +3629,8 @@ class NativeTwitchProviderAdapter:
                 or not isinstance(payload.get("pagination"), dict)):
             raise RuntimeError("Twitch recent-follower lookup returned an invalid response.")
         cursor = payload["pagination"].get("cursor")
+        if payload["total"] > len(payload["data"]) and cursor is None:
+            raise RuntimeError("Twitch recent-follower pagination is incomplete.")
         if cursor is not None and (
             not isinstance(cursor, str) or not 1 <= len(cursor) <= 512
             or any(ord(char) < 33 or ord(char) > 126 for char in cursor)
