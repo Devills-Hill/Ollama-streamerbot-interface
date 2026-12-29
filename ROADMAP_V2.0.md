@@ -478,3 +478,7 @@
 ### Native chat action context credential scrubbing
 - Fixed a credential-leak boundary in normalized Twitch chat events sent to Native Actions. Provider context is now detached and recursively scrubbed of access/refresh/ID tokens, authorization values, client secrets, passwords and secret fields before the event is dispatched; ordinary chat, reply metadata, badges, roles and message fragments remain available.
 - Expanded the regression to place credentials inside both reply and user context and assert they are absent after normalization. Host execution is pending; this is not live Twitch verification.
+
+### Native chat credential-scrubbing bypass closure
+- Closed a bypass in the initial credential scrub: explicit normalized fields (`user`, `reply`, `reply_data`, and `message_data`) were being rebuilt from original provider dictionaries after the sanitized provider-field copy. Those explicit branches now pass through the same recursive scrubber, so credentials cannot re-enter the Native Actions payload through overrides.
+- Regression coverage now includes credential-like fields in reply, user, and nested message-fragment data. Host test execution remains pending; no live Twitch claim is made.
