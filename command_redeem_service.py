@@ -240,10 +240,15 @@ class NativeDispatchService:
             else:
                 item["suppressed"] += 1
             item["last_outcome"] = outcome
-            item["last_provider_retry_after_seconds"] = (
-                float(retry_after_seconds) if outcome == "output_blocked"
-                and retry_after_seconds is not None else None
-            )
+            retry_after = None
+            if outcome == "output_blocked" and type(retry_after_seconds) in (int, float):
+                try:
+                    candidate = float(retry_after_seconds)
+                    if math.isfinite(candidate) and candidate >= 0:
+                        retry_after = min(candidate, 3600.0)
+                except (OverflowError, ValueError):
+                    retry_after = None
+            item["last_provider_retry_after_seconds"] = retry_after
             guidance = {
                 "output_blocked": "The response was not confirmed delivered. Check the configured output destination, provider connection and transport status before retrying.",
                 "handler_failed": "Delivery may have produced an external side effect. Check provider chat/history before manually retrying to avoid duplicates.",
