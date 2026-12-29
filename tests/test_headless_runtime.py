@@ -3781,6 +3781,47 @@ class HeadlessRuntimeTests(unittest.TestCase):
         }, 0)
         runtime._queue_reply.assert_called_once()
 
+    def test_native_chat_uses_authenticated_bot_login_when_setting_is_blank(self):
+        from types import SimpleNamespace
+
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "bot_login": "", "offline_mode": False, "viewer_memory_enabled": False,
+        }
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        runtime._dispatch_native_action_event = Mock()
+        bot_status = {
+            "connected": True, "user_id": "52669597", "login": "devills_hill",
+        }
+        runtime.native_twitch_adapter = SimpleNamespace(
+            bot_user_id="52669597",
+            oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: bot_status)),
+        )
+
+        runtime._handle_event({
+            "source": "Twitch",
+            "type": "ChatMessage",
+            "data": {
+                "user": {
+                    "userId": "12345678", "userLogin": "viewer",
+                    "userName": "Viewer",
+                },
+                "message": {
+                    "text": "hello @devills_hill",
+                    "message_id": "incoming-message-123",
+                },
+                "meta": {
+                    "provider": "twitch", "channel_id": "52669597",
+                    "account_id": "52669597", "delivery_id": "delivery-123",
+                },
+            },
+        }, 0)
+
+        runtime._queue_reply.assert_called_once()
+        self.assertEqual(runtime._queue_reply.call_args.args[1], "hello @devills_hill")
+
     def test_ppcheck_result_announcement_never_triggers_chat_reply(self):
         runtime = self.make_runtime()
         runtime.connected.set()
