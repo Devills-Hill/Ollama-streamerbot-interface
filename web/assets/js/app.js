@@ -10543,6 +10543,10 @@ Each component replacement is individually atomic with its own evidence preserva
      const title=document.createElement("strong");title.textContent=job.action_id||"Unknown action";row.append(title);
      appendText(row," · "+job.status+" · queue "+job.queue_id+(job.source_event_type?" · via "+job.source_event_type:""),"muted");
      if(job.error)appendText(row,job.error,"muted");
+     if(job.progress){
+      appendText(row,"Last sub-action: "+(job.progress.step_name||job.progress.step_type||"Unknown")+" · "+job.progress.state,"muted");
+      if(job.progress.error)appendText(row,"Sub-action detail: "+job.progress.error,"muted");
+     }
      const id=document.createElement("div");id.className="muted";id.textContent="Job "+job.id;row.append(id);
      pendingRoot.append(row);
     }
