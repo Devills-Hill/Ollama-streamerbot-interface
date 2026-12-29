@@ -5877,7 +5877,7 @@ class TwitchEventSubWebSocketClient:
                 desired_specs=moderation_specs,
                 expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "cheers", getattr(self.broadcaster_subscription_client, "subscribe_cheers", None),
@@ -5887,7 +5887,7 @@ class TwitchEventSubWebSocketClient:
                     "transport": {"method": "websocket", "session_id": session_id}}],
                 expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "hype_train", getattr(self.broadcaster_subscription_client, "subscribe_hype_train", None),
@@ -5895,7 +5895,7 @@ class TwitchEventSubWebSocketClient:
                 desired_specs=[{"type": kind, "version": HYPE_TRAIN_EVENT_VERSION, "condition": {"broadcaster_user_id": self.broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(HYPE_TRAIN_EVENT_TYPES)],
                 expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "polls", getattr(self.broadcaster_subscription_client, "subscribe_polls", None),
@@ -5903,7 +5903,7 @@ class TwitchEventSubWebSocketClient:
                 desired_specs=[{"type": kind, "version": POLL_EVENT_VERSION, "condition": {"broadcaster_user_id": self.broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(POLL_EVENT_TYPES)],
                 expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "predictions", getattr(self.broadcaster_subscription_client, "subscribe_predictions", None),
@@ -5911,7 +5911,7 @@ class TwitchEventSubWebSocketClient:
                 desired_specs=[{"type": kind, "version": PREDICTION_EVENT_VERSION, "condition": {"broadcaster_user_id": self.broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(PREDICTION_EVENT_TYPES)],
                 expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "goals", getattr(self.broadcaster_subscription_client, "subscribe_goals", None),
@@ -5919,7 +5919,7 @@ class TwitchEventSubWebSocketClient:
                 desired_specs=[{"type": kind, "version": GOAL_EVENT_VERSION, "condition": {"broadcaster_user_id": self.broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(GOAL_EVENT_TYPES)],
                 expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "charity", getattr(self.broadcaster_subscription_client, "subscribe_charity", None),
@@ -5927,7 +5927,7 @@ class TwitchEventSubWebSocketClient:
                 desired_specs=[{"type": kind, "version": CHARITY_EVENT_VERSION, "condition": {"broadcaster_user_id": self.broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(CHARITY_EVENT_TYPES)],
                 expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "stream_markers", getattr(self.broadcaster_subscription_client, "subscribe_stream_marker", None),
@@ -5937,7 +5937,7 @@ class TwitchEventSubWebSocketClient:
                     "transport": {"method": "websocket", "session_id": session_id}}],
                 expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "channel_updates", getattr(self.broadcaster_subscription_client, "subscribe_channel_update", None),
@@ -5947,7 +5947,7 @@ class TwitchEventSubWebSocketClient:
                     "transport": {"method": "websocket", "session_id": session_id}}],
                 expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "vips", getattr(self.broadcaster_subscription_client, "subscribe_vips", None),
@@ -5958,7 +5958,7 @@ class TwitchEventSubWebSocketClient:
                     for kind in sorted(VIP_EVENT_TYPES)],
                 expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "shield_mode", getattr(self.broadcaster_subscription_client, "subscribe_shield_mode", None),
@@ -5970,7 +5970,7 @@ class TwitchEventSubWebSocketClient:
                     for kind in sorted(SHIELD_MODE_EVENT_TYPES)],
                 expected_session_generation=session_generation, moderator_user_id=self.bot_user_id, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "chat_message_delete", getattr(self.broadcaster_subscription_client, "subscribe_chat_message_delete", None),
@@ -5980,7 +5980,7 @@ class TwitchEventSubWebSocketClient:
                     "transport": {"method": "websocket", "session_id": session_id}}],
                 expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "chat_message_moderation", getattr(self.broadcaster_subscription_client, "subscribe_chat_message_moderation", None),
@@ -5990,7 +5990,7 @@ class TwitchEventSubWebSocketClient:
                     for kind in sorted(CHAT_MESSAGE_MODERATION_EVENT_TYPES)],
                 expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "chat_clears", getattr(self.broadcaster_subscription_client, "subscribe_chat_clear", None),
@@ -6001,7 +6001,7 @@ class TwitchEventSubWebSocketClient:
                     for kind in sorted(CHAT_CLEAR_EVENT_TYPES)],
                 expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "automod_messages", getattr(self.broadcaster_subscription_client, "subscribe_automod_messages", None),
@@ -6013,7 +6013,7 @@ class TwitchEventSubWebSocketClient:
                 expected_session_generation=session_generation,
                 moderator_user_id=self.bot_user_id, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "warnings", getattr(self.broadcaster_subscription_client, "subscribe_warnings", None),
@@ -6023,7 +6023,7 @@ class TwitchEventSubWebSocketClient:
                     "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(WARNING_EVENT_TYPES)],
                 expected_session_generation=session_generation, moderator_user_id=self.bot_user_id, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "unban_requests", getattr(self.broadcaster_subscription_client, "subscribe_unban_requests", None),
@@ -6034,7 +6034,7 @@ class TwitchEventSubWebSocketClient:
                     for kind in sorted(UNBAN_REQUEST_EVENT_TYPES)],
                 expected_session_generation=session_generation, moderator_user_id=self.bot_user_id, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "suspicious_users", getattr(self.broadcaster_subscription_client, "subscribe_suspicious_users", None),
@@ -6045,7 +6045,7 @@ class TwitchEventSubWebSocketClient:
                     for kind in sorted(SUSPICIOUS_USER_EVENT_TYPES)],
                 expected_session_generation=session_generation, moderator_user_id=self.bot_user_id, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "moderator_roles", getattr(self.broadcaster_subscription_client, "subscribe_moderator_roles", None),
@@ -6056,7 +6056,7 @@ class TwitchEventSubWebSocketClient:
                     for kind in sorted(MODERATOR_ROLE_EVENT_TYPES)],
                 expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "chat_settings", getattr(self.broadcaster_subscription_client, "subscribe_chat_settings_update", None),
@@ -6066,7 +6066,7 @@ class TwitchEventSubWebSocketClient:
                     "transport": {"method": "websocket", "session_id": session_id}}],
                 expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "shared_chat", getattr(self.broadcaster_subscription_client, "subscribe_shared_chat", None),
@@ -6077,7 +6077,7 @@ class TwitchEventSubWebSocketClient:
                     for kind in sorted(SHARED_CHAT_EVENT_TYPES)],
                 expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "shoutouts", getattr(self.broadcaster_subscription_client, "subscribe_shoutouts", None),
@@ -6090,7 +6090,7 @@ class TwitchEventSubWebSocketClient:
                 expected_session_generation=session_generation,
                 moderator_user_id=self.broadcaster_user_id, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "guest_star", getattr(self.broadcaster_subscription_client, "subscribe_guest_star", None),
@@ -6103,7 +6103,7 @@ class TwitchEventSubWebSocketClient:
                 expected_session_generation=session_generation,
                 moderator_user_id=self.broadcaster_user_id, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "ad_breaks",
@@ -6115,7 +6115,7 @@ class TwitchEventSubWebSocketClient:
                     "transport": {"method": "websocket", "session_id": session_id},
                 }], expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             aggregate = self._publish_broadcaster_subscription_health(
                 session_id, session_generation,
