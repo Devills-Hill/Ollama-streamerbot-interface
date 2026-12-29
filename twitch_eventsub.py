@@ -5225,17 +5225,8 @@ class TwitchEventSubWebSocketClient:
                 "subscription",
             )
             revoked_type = subscription.get("type")
-            if not isinstance(revoked_type, str) or revoked_type not in {
-                CHAT_MESSAGE_TYPE, CHAT_NOTIFICATION_TYPE, *CHAT_MESSAGE_MODERATION_EVENT_TYPES, FOLLOW_EVENT_TYPE,
-                RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE, *BAN_EVENT_TYPES,
-                AD_BREAK_BEGIN_TYPE, *AUTOMOD_MESSAGE_EVENT_TYPES, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES,
-                *SHARED_CHAT_EVENT_TYPES, *GUEST_STAR_EVENT_TYPES, *SHOUTOUT_EVENT_TYPES,
-                *MODERATOR_ROLE_EVENT_TYPES, *VIP_EVENT_TYPES, *SHIELD_MODE_EVENT_TYPES,
-                *SUSPICIOUS_USER_EVENT_TYPES, *UNBAN_REQUEST_EVENT_TYPES, *WARNING_EVENT_TYPES,
-                *CHAT_CLEAR_EVENT_TYPES, CHAT_MESSAGE_DELETE_TYPE, CHAT_SETTINGS_UPDATE_TYPE,
-                STREAM_MARKER_TYPE, CHANNEL_UPDATE_TYPE, *CHARITY_EVENT_TYPES, *GOAL_EVENT_TYPES,
-                *PREDICTION_EVENT_TYPES, *POLL_EVENT_TYPES, CHEER_EVENT_TYPE, *HYPE_TRAIN_EVENT_TYPES,
-            }:
+            if (not isinstance(revoked_type, str)
+                    or revoked_type not in {CHAT_MESSAGE_TYPE, *EVENTSUB_REVOCATION_FAMILY_BY_TYPE}):
                 return
             raw_status = subscription.get("status", "revoked")
             known_statuses = {
