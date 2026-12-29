@@ -3111,10 +3111,17 @@ class ActionExecutionEngine:
                             if (not isinstance(branch, Mapping)
                                     or set(branch) - {"id", "type", "enabled", "name", "config", "weight", "children"}
                                     or "else_children" in branch
+                                    or not isinstance(branch.get("id"), str)
+                                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9:_-]{0,127}", branch["id"])
                                     or not isinstance(branch.get("type"), str)
                                     or branch.get("type") not in {"logic.case", "logic.default"}
                                     or not isinstance(branch.get("children"), list)
-                                    or not isinstance(branch.get("enabled", True), bool)):
+                                    or not isinstance(branch.get("enabled", True), bool)
+                                    or not isinstance(branch.get("name", branch.get("type")), str)
+                                    or len(branch.get("name", branch.get("type"))) > 160
+                                    or not branch.get("name", branch.get("type")).strip()
+                                    or type(branch.get("weight", 1)) is not int
+                                    or not 1 <= branch.get("weight", 1) <= 1_000_000):
                                 valid_branches = False
                                 break
                             branch_config = branch.get("config", {})
