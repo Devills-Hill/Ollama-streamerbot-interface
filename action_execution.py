@@ -85,7 +85,10 @@ class ExecutionContext:
         # nested loop-break must never target a caller's active While frame.
         child_metadata = {
             key: value for key, value in self.metadata.items()
-            if key not in {"_native_action_stop_requested", "_native_action_loop_frames"}
+            if key not in {
+                "_native_action_stop_requested", "_native_action_loop_frames",
+                "_native_action_regex_capture_names",
+            }
         }
         child_metadata["_native_action_loop_frames"] = []
         return ExecutionContext(
@@ -3436,12 +3439,27 @@ class ActionExecutionEngine:
                                     raise ValueError("Regex Match supports at most 32 capture groups.")
                                 found_match = compiled.search(actual)
                                 matched = found_match is not None
+                                previous_capture_names = context.metadata.get("_native_action_regex_capture_names", [])
+                                if not isinstance(previous_capture_names, list):
+                                    previous_capture_names = []
+                                current_capture_names = ["match.count", "match[0]"]
+                                current_capture_names.extend(
+                                    f"match[{capture_index}]"
+                                    for capture_index in range(1, compiled.groups + 1)
+                                )
+                                current_capture_names.extend(compiled.groupindex)
+                                # Clear captures left by an earlier, wider pattern so
+                                # later conditions cannot accidentally consume stale data.
+                                for stale_name in set(previous_capture_names) - set(current_capture_names):
+                                    if isinstance(stale_name, str):
+                                        context.variables.set(stale_name, "")
                                 context.variables.set("match.count", compiled.groups + 1 if found_match else 0)
                                 context.variables.set("match[0]", found_match.group(0) if found_match else "")
                                 for capture_index in range(1, compiled.groups + 1):
                                     context.variables.set(f"match[{capture_index}]", (found_match.group(capture_index) or "") if found_match else "")
                                 for capture_name in compiled.groupindex:
                                     context.variables.set(capture_name, (found_match.group(capture_name) or "") if found_match else "")
+                                context.metadata["_native_action_regex_capture_names"] = current_capture_names
                             elif operator in {"equals_ignore_case", "not_equals_ignore_case"}:
                                 if not isinstance(actual, str) or not isinstance(expected, str):
                                     raise TypeError("Case-insensitive equality requires text values.")
