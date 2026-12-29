@@ -687,6 +687,39 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertTrue(lock_path.is_file())
         self.assertEqual(lock_path.stat().st_mode & 0o777, 0o600)
 
+    def test_authorization_exchange_waits_for_shared_worker_token_lock(self):
+        second = TwitchUserOAuthClient(self.root, session=Mock(), clock=lambda: 1000)
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "new-access", "refresh_token": "new-refresh",
+            "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        self.session.get.return_value = FakeResponse(payload=self.validated)
+        started = threading.Event()
+        finished = threading.Event()
+        errors = []
+        def exchange():
+            started.set()
+            try:
+                self.client.exchange_code(
+                    code="authorization-code",
+                    redirect_uri="http://localhost/callback",
+                    verifier="v" * 64,
+                )
+            except Exception as exc:
+                errors.append(exc)
+            finally:
+                finished.set()
+        with second._refresh_guard((0.2, 0.2), None):
+            worker = threading.Thread(target=exchange)
+            worker.start()
+            self.assertTrue(started.wait(timeout=1))
+            self.assertFalse(finished.wait(timeout=0.1))
+            self.assertFalse(self.session.post.called)
+        worker.join(timeout=2)
+        self.assertTrue(finished.is_set())
+        self.assertEqual(errors, [])
+        self.assertEqual(self.client.store.read()["access_token"], "new-access")
+
     def test_authorization_exchange_waits_for_revocation_lock(self):
         import threading
 
