@@ -4118,11 +4118,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
     def test_addressed_chat_inference_exception_is_visible_and_typed(self):
         runtime = self.make_runtime()
         runtime.connected.set()
-        with patch.object(runtime, "_llama_inference", side_effect=RuntimeError("private model detail")):
+        with patch.object(runtime, "_model_id", return_value="localcast-model"), \
+             patch.object(runtime, "_llama_inference", side_effect=RuntimeError("private model detail")) as infer:
             reply = runtime._generate_and_send_inner(
                 "Viewer", "@localcastbot hello", {}, runtime.session_generation,
                 send_to_chat=True,
             )
+        infer.assert_called_once()
         self.assertEqual(reply, "")
         diagnostic = runtime.snapshot()["output_diagnostics"][-1]
         self.assertEqual(
@@ -4139,12 +4141,15 @@ class HeadlessRuntimeTests(unittest.TestCase):
     def test_addressed_chat_empty_model_response_is_distinct_from_inference_failure(self):
         runtime = self.make_runtime()
         runtime.connected.set()
-        with patch.object(runtime, "_llama_inference", return_value={"response": "empty"}), \
-             patch("headless_runtime.llama_response_text", return_value=""):
+        with patch.object(runtime, "_model_id", return_value="localcast-model"), \
+             patch.object(runtime, "_llama_inference", return_value={"response": "empty"}) as infer, \
+             patch("headless_runtime.llama_response_text", return_value="") as extract_text:
             reply = runtime._generate_and_send_inner(
                 "Viewer", "@localcastbot hello", {}, runtime.session_generation,
                 send_to_chat=True,
             )
+        infer.assert_called_once()
+        extract_text.assert_called_once_with({"response": "empty"})
         self.assertEqual(reply, "")
         diagnostic = runtime.snapshot()["output_diagnostics"][-1]
         self.assertEqual(
