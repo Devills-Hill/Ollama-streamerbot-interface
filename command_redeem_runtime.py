@@ -354,6 +354,12 @@ class DispatchGate:
         except Exception:
             self.release(token)
             return False, "handler_failed", None
+        except BaseException:
+            # A process-level handler failure still aborts dispatch, but it
+            # must not strand the reservation and permanently block this
+            # command/redeem profile as "in_flight".
+            self.release(token)
+            raise
         if not self.commit(token):
             # This should only happen if external code invalidated the token;
             # do not report a successful dispatch whose accounting was lost.
