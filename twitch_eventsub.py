@@ -244,7 +244,7 @@ def normalize_automod_message_notification(frame: dict[str, Any], *,
         if _eventsub_timestamp_datetime(delivery_timestamp) < _eventsub_timestamp_datetime(held_at):
             raise TwitchEventSubError("An AutoMod hold delivery cannot precede its held timestamp.")
         level, category = event.get("level"), event.get("category")
-        if type(level) is not int or not 0 <= level <= 100:
+        if type(level) is not int or not 0 <= level <= 4:
             raise TwitchEventSubError("EventSub AutoMod level is invalid.")
         if type(category) is not str or not _safe_eventsub_text(category, maximum=128):
             raise TwitchEventSubError("EventSub AutoMod category is invalid.")
