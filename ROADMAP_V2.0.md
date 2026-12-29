@@ -1,3 +1,9 @@
+### P1 Commands & Redeems retry-safe rolls use canonical profile identity — December 30, 2026
+
+- Traced retry-safe random-value cache keys against profile-store identity semantics. Profile lookup/save/delete treats profile IDs case-insensitively, but `EventRollStore` previously keyed persisted rolls with the original profile-ID casing. Editing only the casing of a profile identity between a delivery and its retry therefore produced a cache miss and a new random value for the same provider event, breaking retry stability.
+- Cache keys now casefold profile IDs consistently with the profile store. Existing pre-change case-sensitive keys are migrated to the canonical key on first retry, preserving already-generated values across upgrade. Added regressions for casing changes and legacy cache-key migration.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_command_redeem_profiles.CommandRedeemProfileTests.test_retry_reuses_roll_when_profile_identity_casing_changes tests.test_command_redeem_profiles.CommandRedeemProfileTests.test_retry_migrates_legacy_case_sensitive_roll_key`, followed by `python -m unittest tests.test_command_redeem_profiles`.
+
 ### P1 Commands & Redeems random-roll cache rejects malformed provider event IDs — December 30, 2026
 
 - Traced retry-safe random-roll persistence from `values_for_event()` through JSON cache serialization and reload. Event IDs were checked only for non-empty trimmed content and length. Control characters could therefore be accepted into a cache key, persisted successfully as escaped JSON, and then cause the next `_read()` to reject the entire cache because persisted keys explicitly forbid control characters. Lone surrogates could instead fail UTF-8 encoding during cache writes. A malformed provider delivery ID could consequently poison all subsequent random-roll lookups.
