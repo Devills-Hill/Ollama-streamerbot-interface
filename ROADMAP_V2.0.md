@@ -1,3 +1,7 @@
+### P1 Native Action loop-control frame safety
+- Loop Break/Continue now require the active frame to be a mutable dictionary before updating its signal. Malformed caller-supplied frame entries fail closed instead of raising an uncaught TypeError.
+- Added malformed-frame loop-control regression coverage. Tests have not yet been executed.
+
 ### P1 Native Action random-group traversal budget
 - Random groups now send all unselected branches through one skipped-branch traversal, sharing a single visit/record budget. This closes a work-amplification path where many comment-only unselected siblings each received a fresh budget.
 - Added a 5,000-branch regression that counts sibling visits and verifies the configured execution bound. Tests have not yet been executed.
