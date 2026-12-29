@@ -3924,6 +3924,7 @@ class NativeActionTriggerRouter:
                                     else:
                                         positional_arguments.append(token)
                                 matched_command_aliases = []
+                                matched_command_alias_indexes = []
                                 matched_command_trigger_ids = []
                                 for matched_trigger in matched_trigger_definitions:
                                     if matched_trigger.get("type") != "chat.command":
@@ -3935,12 +3936,13 @@ class NativeActionTriggerRouter:
                                         else matched_config.get("commands", [])
                                     )
                                     case_sensitive = matched_config.get("case_sensitive") is True
-                                    for configured_alias in configured:
+                                    for alias_index, configured_alias in enumerate(configured):
                                         if (isinstance(configured_alias, str) and (
                                             configured_alias == command_token if case_sensitive
                                             else configured_alias.casefold() == command_token.casefold()
                                         )):
                                             matched_command_aliases.append(configured_alias)
+                                            matched_command_alias_indexes.append(alias_index)
                                             matched_command_trigger_ids.append(matched_trigger.get("id"))
                                             break
                                 action_arguments.update({
@@ -3950,9 +3952,12 @@ class NativeActionTriggerRouter:
                                     "commandMatchedAlias": (
                                         matched_command_aliases[0] if matched_command_aliases else command_token
                                     ),
+                                    # Index is relative to the configured alias list
+                                    # of the first matching trigger, not the list of
+                                    # triggers that happened to match this delivery.
                                     "commandAliasIndex": (
-                                        next((index for index, alias in enumerate(matched_command_aliases)
-                                              if alias.casefold() == command_token.casefold()), 0)
+                                        matched_command_alias_indexes[0]
+                                        if matched_command_alias_indexes else 0
                                     ),
                                     "commandMatchedAliases": matched_command_aliases,
                                     "commandTriggerIds": [
