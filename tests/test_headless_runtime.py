@@ -121,6 +121,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "text": "hello everyone",
                     "message_id": "message-ordinary-1",
                     "fragments": [{"type": "text", "text": "hello everyone"}],
+                    "bits": 100,
                     "bits": 0, "message_type": "text",
                 },
                 "user": {
@@ -141,6 +142,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.event_type, "channel.chat.message")
         self.assertEqual(normalized.delivery_id, "ordinary-chat-1")
         self.assertEqual(normalized.data["text"], "hello everyone")
+        self.assertEqual(normalized.data["message_data"]["bits"], 100)
         runtime.native_action_service.shutdown()
 
     def test_command_admission_settings_failure_never_falls_through_to_chat_reply(self):
