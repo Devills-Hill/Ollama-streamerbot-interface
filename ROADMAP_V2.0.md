@@ -35,6 +35,7 @@
 - Verification status: documentation/source inspection only in this pass. No tests, Docker build or live Twitch checks were executed.
 
 ### P0 Native Twitch EventSub failure diagnostics
+- Optional subscription failures now preserve the already-sanitized HTTP/status diagnostic category through runtime and dashboard health, rather than collapsing every rejection to `TwitchEventSubError`. Added a focused regression for HTTP 403 visibility; tests have not yet been executed.
 - EventSub inventory and subscription creation now attach bounded, non-sensitive failure categories for HTTP rejection, authentication, malformed inventory stages, and response-contract mismatches. Provider response bodies, headers, tokens, and raw URLs remain excluded.
 - Added focused regression coverage for HTTP 401 and malformed inventory payloads. Tests have not yet been executed; use the new dashboard diagnostic after refreshing runtime status to identify and correct the underlying Twitch API rejection.
 
