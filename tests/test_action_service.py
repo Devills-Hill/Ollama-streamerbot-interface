@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
-from action_service import NativeActionService, _twitch_delivery_confirmed, _valid_pinned_chat_read_result, _valid_twitch_record_list, _valid_twitch_schedule, _valid_twitch_channel_info, _valid_twitch_follower_record
+from action_service import NativeActionService, _twitch_delivery_confirmed, _valid_pinned_chat_read_result, _valid_twitch_record_list, _valid_twitch_schedule, _valid_twitch_channel_info, _valid_twitch_follower_record, _valid_twitch_subscriber_record
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 
 
@@ -28,6 +28,20 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_twitch_subscriber_record_requires_safe_identity_and_exact_types(self):
+        valid = {"user_id": "123", "login": "viewer_1", "name": "Viewer One",
+                 "tier": "1000", "is_gift": False}
+        self.assertEqual(_valid_twitch_subscriber_record(valid), {
+            "userId": "123", "login": "viewer_1", "name": "Viewer One",
+            "tier": "1000", "isGift": False,
+        })
+        for field, value in (("user_id", "12x"), ("login", "bad login"),
+                             ("name", "bad\\nname"), ("name", "bad\\ud800name"),
+                             ("tier", "4000"), ("is_gift", 0)):
+            invalid = dict(valid)
+            invalid[field] = value
+            self.assertIsNone(_valid_twitch_subscriber_record(invalid))
+
     def test_pinned_chat_read_requires_exact_boolean_presence_flag(self):
         self.assertTrue(_valid_pinned_chat_read_result({"found": True}))
         self.assertTrue(_valid_pinned_chat_read_result({"found": False, "message": None}))
