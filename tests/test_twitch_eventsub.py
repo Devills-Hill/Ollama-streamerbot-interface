@@ -11566,6 +11566,23 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         client._thread = threading.current_thread()
         return client
 
+    def test_backoff_stability_check_contains_clock_failures(self):
+        started = 100.0
+        for clock in (
+            lambda: (_ for _ in ()).throw(RuntimeError("clock failed")),
+            lambda: float("nan"),
+            lambda: float("inf"),
+            lambda: True,
+            lambda: 99.0,
+        ):
+            with self.subTest(clock=clock):
+                client = self._client(clock)
+                self.assertFalse(client._session_stable_for_backoff(started))
+
+        client = self._client(lambda: 130.0)
+        self.assertTrue(client._session_stable_for_backoff(started))
+        self.assertFalse(client._session_stable_for_backoff(None))
+
     def test_required_chat_manual_retry_fails_closed_when_clock_raises(self):
         client = self._client(lambda: (_ for _ in ()).throw(RuntimeError("clock failed")))
         client.required_subscription_status = {"status": "unavailable"}
