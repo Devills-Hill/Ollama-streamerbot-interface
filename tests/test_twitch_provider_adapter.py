@@ -6501,6 +6501,56 @@ class NativeTwitchSuspiciousUserIdentityValidationTests(unittest.TestCase):
 
 
 class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
+    def test_pay_it_forward_notices_expose_validated_gifter_identity(self):
+        cases = (
+            ("pay_it_forward", {
+                "gifter_is_anonymous": False, "gifter_user_id": "gifter-1",
+                "gifter_user_login": "gifter", "gifter_user_name": "Gifter",
+            }, None),
+            ("community_pay_it_forward", {
+                "community_pay_it_forward": {
+                    "gifter_is_anonymous": False, "gifter_user_id": "gifter-2",
+                    "gifter_user_login": "gifter2", "gifter_user_name": "Gifter Two",
+                },
+            }, "gifter-2"),
+            ("shared_chat_pay_it_forward", {
+                "shared_chat_pay_it_forward": {
+                    "gifter_is_anonymous": False, "gifter_user_id": "gifter-3",
+                    "gifter_user_login": "gifter3", "gifter_user_name": "Gifter Three",
+                },
+            }, "gifter-3"),
+        )
+        for notice_type, notice_data, expected_id in cases:
+            with self.subTest(notice_type=notice_type):
+                mapped = normalized_twitch_event_to_runtime(
+                    self.make_event(False, notice_data, notice_type=notice_type)
+                )
+                runtime_notice = mapped["data"]["notice_data"]
+                self.assertEqual(runtime_notice["gifter"]["userId"], expected_id)
+                self.assertEqual(runtime_notice["gifter"]["userLogin"],
+                                 runtime_notice.get("gifter_user_login"))
+                self.assertIn(notice_type, runtime_notice) if notice_type != "pay_it_forward" else None
+
+    def test_pay_it_forward_rejects_missing_or_exposed_anonymous_gifter(self):
+        cases = (
+            ("community_pay_it_forward", {"community_pay_it_forward": {}}),
+            ("community_pay_it_forward", {"community_pay_it_forward": {
+                "gifter_is_anonymous": "false",
+            }}),
+            ("community_pay_it_forward", {"community_pay_it_forward": {
+                "gifter_is_anonymous": True, "gifter_user_id": "private",
+            }}),
+            ("shared_chat_pay_it_forward", {"shared_chat_pay_it_forward": {
+                "gifter_is_anonymous": False, "gifter_user_id": "gifter-1",
+            }}),
+        )
+        for notice_type, notice_data in cases:
+            with self.subTest(notice_type=notice_type, notice_data=notice_data):
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(
+                        self.make_event(False, notice_data, notice_type=notice_type)
+                    )
+
     def make_event(self, anonymous, notice_data=None, notice_type="announcement"):
         return NormalizedEvent(
             provider="twitch", platform="twitch",
