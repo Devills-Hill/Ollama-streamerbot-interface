@@ -5080,3 +5080,10 @@ class NativeActionService:
 - Fixed `NativeActionTimerScheduler.stop()` joining its worker with an undefined `numeric_timeout` name. The method validates the supplied timeout and clamps it to five seconds, but the join path referenced a variable that did not exist, raising `NameError` during normal shutdown and lifecycle races.
 - The existing concurrent start/shutdown regression and invalid/oversized shutdown timeout tests exercise this path; rerun the Native Action service suite after pulling this change.
 - The December 29 full `tests/test_action_service.py` run remains red (88 failures, 158 passes, 106 passing subtests). The failures are not treated as one defect: further triage must separate production regressions from stale fixtures/assertions, and safety/identity checks must not be weakened to make tests pass.
+
+
+### P1 Native Action service test-fixture corrections — December 29, 2026
+
+- Corrected the service regression suite's missing module-level `ExecutionContext` import and updated two assertions to inspect the structured outcome's `error` field rather than a nonexistent `message` field.
+- Corrected Twitch identity validation fixtures so the newline, tab and surrogate cases contain the actual invalid characters they are intended to test, rather than literal backslash escape text.
+- These are test-harness corrections only; production identity validation and safety interlocks were not relaxed.
