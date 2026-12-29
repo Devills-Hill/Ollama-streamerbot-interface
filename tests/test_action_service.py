@@ -376,7 +376,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 self.assertEqual(removed.result, {
                     "groupId": group_id, "operation": "remove", "changed": "removed",
                 })
-                self.assertEqual(service.membership_group_store.snapshot()["groups"][0]["members"], [])
+                self.assertEqual(next(iter(service.membership_group_store.snapshot()["groups"].values()))["members"], [])
             finally:
                 service.shutdown()
 
@@ -429,7 +429,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 )
                 self.assertFalse(outcome.has_result)
                 self.assertIn("verified", outcome.error or "")
-                self.assertEqual(service.membership_group_store.snapshot()["groups"][0]["members"], [])
+                self.assertEqual(next(iter(service.membership_group_store.snapshot()["groups"].values()))["members"], [])
             finally:
                 service.shutdown()
 
@@ -937,7 +937,7 @@ class NativeActionServiceTests(unittest.TestCase):
             store.save(item, 0)
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
-                account_id="account", channel_id="channel", actor_id="viewer",
+                account_id="channel", channel_id="channel", actor_id="viewer",
                 occurred_at=None, delivery_id="claim-finalize-failure", data={},
             )
             try:
@@ -989,7 +989,7 @@ class NativeActionServiceTests(unittest.TestCase):
         def event(delivery_id):
             return NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
-                account_id="account", channel_id="channel", actor_id="viewer",
+                account_id="channel", channel_id="channel", actor_id="viewer",
                 occurred_at=None, delivery_id=delivery_id, data={},
             )
         definition = [{
