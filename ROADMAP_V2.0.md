@@ -1,3 +1,7 @@
+### P1 Stream Marker URL validation parity
+- Native Action routing now validates optional Stream Marker URLs using the same HTTPS-only, bounded-length, credential-free, fragment-free, standard-port contract as EventSub normalization.
+- Added valid URL and unsafe URL regression cases. Tests have not yet been executed.
+
 ### P1 Stream Marker payload and filter validation parity
 - Action routing and configured position filters now accept the full Twitch EventSub `position_seconds` range (0 through 2^31−1).
 - Stream Marker descriptions now enforce Twitch's 140-character limit and reject control characters.
