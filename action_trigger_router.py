@@ -3933,6 +3933,49 @@ class NativeActionTriggerRouter:
                         and isinstance(event.channel_id, str)
                         and event.channel_id == broadcaster_id
                     )
+                    if (not broadcaster_valid or event.account_id != broadcaster_id
+                            or not all(isinstance(event.data.get(key), str)
+                                       and event.data[key].strip()
+                                       and len(event.data[key]) <= 256
+                                       and not any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
+                                                   for ch in event.data[key])
+                                       for key in ("broadcaster_user_login", "broadcaster_user_name"))):
+                        return False
+                    if subscription_subtype in {
+                        "channel.subscribe", "channel.subscription.end",
+                        "channel.subscription.message", "channel.subscription.gift_upgrade",
+                        "channel.subscription.prime_upgrade",
+                    }:
+                        if (not _is_twitch_user_id(actor_id) or event.actor_id != actor_id
+                                or not all(isinstance(event.data.get(key), str)
+                                           and event.data[key].strip() and len(event.data[key]) <= 256
+                                           and not any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
+                                                       for ch in event.data[key])
+                                           for key in ("user_login", "user_name"))):
+                            return False
+                    elif subscription_subtype in {
+                        "channel.subscription.gift", "channel.subscription.community_gift",
+                    }:
+                        anonymous = event.data.get("is_anonymous")
+                        if not isinstance(anonymous, bool):
+                            return False
+                        if anonymous:
+                            if actor_id is not None or event.actor_id is not None:
+                                return False
+                        elif (not _is_twitch_user_id(actor_id) or event.actor_id != actor_id
+                              or not all(isinstance(event.data.get(key), str)
+                                         and event.data[key].strip() and len(event.data[key]) <= 256
+                                         and not any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
+                                                     for ch in event.data[key])
+                                         for key in ("user_login", "user_name"))):
+                            return False
+                        gifts = event.data.get("total")
+                        if type(gifts) is not int or not 1 <= gifts <= 10_000_000:
+                            return False
+                        cumulative = event.data.get("cumulative_total")
+                        if (cumulative is not None and
+                                (type(cumulative) is not int or cumulative < gifts or cumulative > 10_000_000)):
+                            return False
                     actor_valid = _is_twitch_user_id(actor_id)
                     anonymous_community_gift = (
                         subscription_subtype == "channel.subscription.community_gift"
