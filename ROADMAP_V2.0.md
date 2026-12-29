@@ -6985,3 +6985,8 @@
 - The Twitch `/validate` call now distinguishes transient HTTP 408, 425, 429 and 5xx responses from permanent authorization rejection. This applies to both initial authorization-code exchange and post-refresh token validation.
 - When validation fails after Twitch has rotated a refresh token, the client deliberately clears the unvalidated replacement and refuses to reuse the stale previous refresh grant. This is safer than silently persisting an unverified identity or retrying an invalidated grant.
 - Added regression coverage for transient validation responses during initial connection and refresh rotation, including response cleanup and stale-token invalidation. Tests added, not executed.
+
+### Native Twitch moderation timeout classification
+- Moderation mutations now classify HTTP 408 and 425 like server-side ambiguous outcomes: bans, unbans, shoutouts, chat moderation/deletion/clear, pinned-message changes, AutoMod decisions/settings and related changes report `unknown` rather than inviting unsafe automatic retries.
+- Read-only pinned-message lookup classifies 408/425 as retryable alongside 429/5xx because repeating a read cannot duplicate a moderation action.
+- Added regression coverage for ban/unban, shoutout, pinned-message read and pin/update/unpin paths, including response cleanup. Tests added but not executed.
