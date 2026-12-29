@@ -4344,6 +4344,16 @@ class NativeActionFlowControlTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(result.error, "Switch configuration is invalid.")
 
+    def test_switch_rejects_padded_branch_names(self):
+        branch = step("case", "logic.case", {"value": "yes"}, children=[])
+        branch["name"] = " named "
+        switch = step("switch", "logic.switch", {"source": "variable", "name": "choice"}, children=[branch])
+        result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+            action([switch]), context=ExecutionContext(variables={"choice": "yes"}),
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.error, "Switch branch definition is invalid.")
+
     def test_switch_does_not_execute_disabled_default_branch(self):
         registry = SubActionExecutorRegistry()
         calls = []
