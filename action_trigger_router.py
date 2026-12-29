@@ -4067,7 +4067,7 @@ class NativeActionTriggerRouter:
                     )
                     tier = event.data.get("tier")
                     if not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}:
-                        return False
+                        continue
                     if (not broadcaster_valid or event.account_id != broadcaster_id
                             or not all(isinstance(event.data.get(key), str)
                                        and event.data[key].strip()
@@ -4075,7 +4075,7 @@ class NativeActionTriggerRouter:
                                        and not any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
                                                    for ch in event.data[key])
                                        for key in ("broadcaster_user_login", "broadcaster_user_name"))):
-                        return False
+                        continue
                     if subscription_subtype in {
                         "channel.subscribe", "channel.subscription.end",
                         "channel.subscription.message", "channel.subscription.gift_upgrade",
@@ -4087,33 +4087,33 @@ class NativeActionTriggerRouter:
                                            and not any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
                                                        for ch in event.data[key])
                                            for key in ("user_login", "user_name"))):
-                            return False
+                            continue
                     elif subscription_subtype in {
                         "channel.subscription.gift", "channel.subscription.community_gift",
                     }:
                         anonymous = event.data.get("is_anonymous")
                         if not isinstance(anonymous, bool):
-                            return False
+                            continue
                         if anonymous:
                             if actor_id is not None or event.actor_id is not None:
-                                return False
+                                continue
                         elif (not _is_twitch_user_id(actor_id) or event.actor_id != actor_id
                               or not all(isinstance(event.data.get(key), str)
                                          and event.data[key].strip() and len(event.data[key]) <= 256
                                          and not any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
                                                      for ch in event.data[key])
                                          for key in ("user_login", "user_name"))):
-                            return False
+                            continue
                         gifts = event.data.get("total")
                         if type(gifts) is not int or not 1 <= gifts <= 10_000_000:
-                            return False
+                            continue
                         cumulative = event.data.get("cumulative_total")
                         if (cumulative is not None and
                                 (type(cumulative) is not int or cumulative < gifts or cumulative > 10_000_000)):
-                            return False
+                            continue
                     for optional_flag in ("is_free_trial", "is_prime", "gifter_is_sub_tenure"):
                         if optional_flag in event.data and event.data[optional_flag] is not None and not isinstance(event.data[optional_flag], bool):
-                            return False
+                            continue
                     gifter_identity_fields = ("gifter_user_id", "gifter_user_login", "gifter_user_name")
                     gifter_identity_values = tuple(event.data.get(key) for key in gifter_identity_fields)
                     if any(value is not None for value in gifter_identity_values):
@@ -4122,13 +4122,13 @@ class NativeActionTriggerRouter:
                                            and not any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
                                                        for ch in value)
                                            for value in gifter_identity_values[1:])):
-                            return False
+                            continue
                     if event.data.get("gifter_is_sub_tenure") is True and not all(
                             value is not None for value in gifter_identity_values):
-                        return False
+                        continue
                     if subscription_subtype in {"channel.subscribe", "channel.subscription.end"}:
                         if not isinstance(event.data.get("is_gift"), bool):
-                            return False
+                            continue
                     elif subscription_subtype == "channel.subscription.message":
                         cumulative = event.data.get("cumulative_months")
                         duration = event.data.get("duration_months")
@@ -4141,7 +4141,7 @@ class NativeActionTriggerRouter:
                                 or not isinstance(message, Mapping)
                                 or not isinstance(message.get("text"), str)
                                 or len(message["text"]) > 5000):
-                            return False
+                            continue
                     actor_valid = _is_twitch_user_id(actor_id)
                     anonymous_community_gift = (
                         subscription_subtype == "channel.subscription.community_gift"
@@ -4353,7 +4353,7 @@ class NativeActionTriggerRouter:
                     if (not broadcaster_valid
                             or (requester_id is None and event.actor_id is not None)
                             or (requester_id is not None and not requester_valid)):
-                        return False
+                        continue
                     ad_break_identity = {
                         "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
                         "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
