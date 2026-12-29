@@ -2506,6 +2506,29 @@ class NativeDispatchServiceTests(unittest.TestCase):
             self.assertEqual(service.safe_retry_candidates(), [])
             self.assertEqual(service.diagnostics_snapshot()["safe_retry_expired_total"], 1)
 
+    def test_dispatch_retry_cleanup_does_not_evict_an_expired_inflight_grant(self):
+        service = NativeDispatchService()
+        profile = valid_profile(random_values=[{"name": "roll", "minimum": 1, "maximum": 10}])
+        now = time.monotonic()
+        service._safe_retry_grants["expired-but-inflight"] = (
+            profile["kind"], profile["id"], now + 1,
+            profile, {"kind": "command"}, "rng_failed",
+        )
+        service._safe_retry_inflight.add("expired-but-inflight")
+        self.assertEqual(service.submit(
+            "new-rng-failure", profile, {"kind": "command"}), (True, "queued"))
+
+        with patch("command_redeem_service.time.monotonic", return_value=now + 2):
+            self.assertEqual(service.run_one(lambda _: self.fail("RNG failure precedes handler")),
+                             (False, "rng_unavailable"))
+            self.assertIn("expired-but-inflight", service._safe_retry_grants)
+            self.assertEqual(service.diagnostics_snapshot()["safe_retry_expired_total"], 0)
+
+        service._safe_retry_inflight.remove("expired-but-inflight")
+        with patch("command_redeem_service.time.monotonic", return_value=now + 2):
+            self.assertEqual(service.safe_retry_candidates(), [])
+            self.assertEqual(service.diagnostics_snapshot()["safe_retry_expired_total"], 1)
+
     def test_safe_retry_delivery_rejects_concurrent_replay_of_same_grant(self):
         service = NativeDispatchService()
         profile = valid_profile()
