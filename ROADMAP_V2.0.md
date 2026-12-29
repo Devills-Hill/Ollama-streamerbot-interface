@@ -1,3 +1,8 @@
+### Remove Streamer.bot configuration from Docker deployment
+- Removed the Streamer.bot host, port and password environment variables from the standalone backend service. Fresh Docker deployments no longer inject legacy automation-host connection settings.
+- Added a deployment contract regression test that rejects those variables in the Compose manifest. This is the first P0 deployment cleanup slice; executable integration and stale UI/docs remain to be removed.
+- Tests added but not executed in this remote GitHub editing session.
+
 ### Align Commands/Redeems eligibility inspection with admission capacity
 - Dispatch eligibility inspection now mirrors the reservation gate's bounded profile and per-user state capacity checks. It reports `capacity` when every existing entry is protected by an in-flight reservation, rather than showing a false eligible state immediately before admission is rejected.
 - The inspection path remains read-only and still permits admission when a committed/unreserved entry can be evicted. Added focused regression coverage for profile and user capacity. Tests added but not executed in this remote GitHub editing session.
