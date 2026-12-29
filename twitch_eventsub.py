@@ -3963,6 +3963,15 @@ class TwitchEventSubWebSocketClient:
                     persist_transition = True
         if persist_transition:
             self._persist_connection_history()
+        # Durable history writes can block while a replacement session takes
+        # ownership. Do not let the retired transition notify observers after
+        # that handoff; UI/runtime callbacks must reflect the active generation.
+        if expected_session_id is not None:
+            with self._status_lock:
+                if (expected_session_id != self._session_id
+                        or expected_session_generation != self._session_generation
+                        or not self._session_ready or self._stop.is_set()):
+                    return False
         try:
             callback = getattr(self._worker_context, "on_status", self.on_status)
             callback(state, detail[:160] if isinstance(detail, str) else "")
