@@ -2142,6 +2142,11 @@ class NativeDispatchServiceTests(unittest.TestCase):
             self.assertEqual(service.run_one(lambda _: None),
                              (True, "dispatched_to_handler"))
 
+    def test_safe_retry_candidate_rejects_event_ids_over_utf8_byte_limit(self):
+        service = NativeDispatchService()
+        with self.assertRaisesRegex(ValueError, "provider event id"):
+            service.safe_retry_candidate("é" * 129)
+
     def test_safe_retry_candidate_finds_grant_beyond_list_limit(self):
         service = NativeDispatchService()
         now = time.monotonic()
