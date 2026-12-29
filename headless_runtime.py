@@ -4828,8 +4828,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     if accepted:
                         self._log("Native Twitch command admitted to the command/redeem queue.")
                         return
-                    elif reason not in {"not_a_command", "unmatched_or_ambiguous"}:
+                    if reason != "not_a_command":
+                        # A syntactically valid command prefix is never ordinary
+                        # conversational input, even when no enabled profile matches.
+                        # Falling through here could send command text to Ollama
+                        # (notably when the viewer also replied to the bot).
                         self._log(f"Native Twitch command was not admitted ({reason}).")
+                        return
                 except Exception as exc:
                     self._log(f"Native Twitch command admission unavailable ({type(exc).__name__}).")
         if source.casefold() == "twitch" and event_type.casefold() == "rewardredemption":
