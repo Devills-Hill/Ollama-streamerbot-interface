@@ -10953,17 +10953,27 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
 
 
 class TwitchStreamMarkerUnicodeParityRegressionTests(unittest.TestCase):
+    def _event(self, **data):
+        payload = {"broadcaster_user_id": "123", "position_seconds": 1}
+        payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+            channel_id="123", data=payload)
+
     def test_stream_marker_description_matches_eventsub_control_policy(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        accepted = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
-            data={"description": "Moment\u007f", "position_seconds": 1})
-        rejected = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
-            data={"description": "Moment\ud800", "position_seconds": 1})
-        self.assertTrue(matches_trigger(trigger, accepted))
-        self.assertFalse(matches_trigger(trigger, rejected))
+        self.assertTrue(matches_trigger(trigger, self._event(description="Moment\u007f")))
+        self.assertFalse(matches_trigger(trigger, self._event(description="Moment\ud800")))
 
     def test_stream_marker_url_rejects_unpaired_surrogate(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
-            data={"url": "https://example.com/\ud800", "position_seconds": 1})
-        self.assertFalse(matches_trigger(trigger, event))
+        self.assertFalse(matches_trigger(trigger, self._event(url="https://example.com/\ud800")))
+
+    def test_stream_marker_id_matches_eventsub_unicode_policy(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        self.assertTrue(matches_trigger(trigger, self._event(id="marker\u007f")))
+        self.assertFalse(matches_trigger(trigger, self._event(id="marker\ud800")))
+
+    def test_stream_marker_user_name_matches_eventsub_unicode_policy(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        self.assertTrue(matches_trigger(trigger, self._event(user_name="Creator\u007f")))
+        self.assertFalse(matches_trigger(trigger, self._event(user_name="Creator\ud800")))
