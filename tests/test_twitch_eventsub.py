@@ -3992,6 +3992,9 @@ class TwitchEventSubReconnectHandoffFailureTests(unittest.TestCase):
         self.assertEqual(client.serve_count, 2)
         self.assertIn("reconnecting", states)
         self.assertEqual(client.state, "stopped")
+        diagnostics = client.diagnostics()
+        self.assertEqual(diagnostics["last_handoff_error"], "")
+        self.assertEqual(diagnostics["handoff_failure_count"], 1)
 
 class TwitchEventSubShutdownTimeoutTests(unittest.TestCase):
     def test_stop_reports_stopping_until_worker_really_exits(self):
