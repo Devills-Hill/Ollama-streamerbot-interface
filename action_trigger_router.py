@@ -1637,8 +1637,8 @@ class NativeActionTriggerRouter:
             source_id = event.data.get("source_channel_id")
             target_id = event.data.get("target_channel_id")
             if (not _is_twitch_user_id(source_id) or not _is_twitch_user_id(target_id)
-                    or source_id == target_id or not isinstance(event.channel_id, str)
-                    or event.channel_id not in {source_id, target_id}):
+                    or source_id == target_id or event.channel_id != target_id
+                    or event.account_id != target_id or event.actor_id != source_id):
                 return False
             for key in ("source_channel_name", "target_channel_name"):
                 value = event.data.get(key)
