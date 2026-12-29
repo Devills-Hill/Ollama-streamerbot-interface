@@ -581,13 +581,27 @@ class NativeActionTriggerRouter:
                     if (not isinstance(name, str) or not name.strip() or len(name) > 100
                             or any(ord(char) < 32 or ord(char) == 127 for char in name)):
                         return False
-            if "started_at" in event.data and (
-                    not isinstance(event.data["started_at"], str)
-                    or len(event.data["started_at"]) > 64
-                    or not re.fullmatch(
-                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
-                        event.data["started_at"], flags=re.ASCII)):
+            started_at = event.data.get("started_at")
+            if not _is_rfc3339_timestamp(started_at):
                 return False
+            try:
+                started_at_dt = datetime.fromisoformat(
+                    started_at.replace("Z", "+00:00"))
+            except ValueError:
+                return False
+            for key in ("cooldown_ends_at", "target_cooldown_ends_at"):
+                if key in event.data:
+                    cooldown = event.data[key]
+                    if cooldown is not None:
+                        if not _is_rfc3339_timestamp(cooldown):
+                            return False
+                        try:
+                            cooldown_dt = datetime.fromisoformat(
+                                cooldown.replace("Z", "+00:00"))
+                        except ValueError:
+                            return False
+                        if cooldown_dt < started_at_dt:
+                            return False
             if ("minimum_duration_seconds" in config or "maximum_duration_seconds" in config):
                 if isinstance(duration, bool) or not isinstance(duration, int) or not 0 <= duration <= 86400:
                     return False
