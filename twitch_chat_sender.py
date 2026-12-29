@@ -103,6 +103,8 @@ class TwitchChatSender:
             descriptor = os.open(path, flags)
         except FileNotFoundError:
             return self._empty_delivery_metrics()
+        except OSError:
+            return self._empty_delivery_metrics()
         try:
             metadata = os.fstat(descriptor)
             if (not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 4096
