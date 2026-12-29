@@ -7217,3 +7217,7 @@
 - Added a concurrency regression test using two independent store instances and 20 simultaneous creates; the shared cap must admit exactly 16 unique transactions and reject the other four. Test added, not executed.
 
 - Extended the concurrency coverage to callback consumption: two independent transaction-store instances race to consume the same state and session binding. The shared store lock plus atomic claim must allow exactly one verifier to be returned and reject the other callback. Test added, not executed.
+
+### Token-store writes persist the exact payload that was validated
+- The token store validated a caller-owned dictionary and then serialized that same mutable object. The scope list and token fields could be changed by another thread after validation but before JSON serialization, allowing persisted credentials to differ from the validated record.
+- `TwitchUserTokenStore.save()` now snapshots every field and copies the scopes list before validation. Only that private snapshot is passed to the atomic writer, so caller mutation cannot change the committed token pair or metadata. Added a regression test that mutates the original access token and scopes from the writer hook after validation and verifies the stored record remains the validated snapshot. Test added, not executed.
