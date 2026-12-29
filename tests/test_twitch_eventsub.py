@@ -2200,6 +2200,22 @@ class TwitchEventSubTests(unittest.TestCase):
         plan = plan_subscription_reconciliation([], inventory, session_id="current-session")
         self.assertEqual(len(plan["unrelated"]), 2000)
 
+    def test_inventory_condition_validator_rejects_invalid_scalars_inside_lists(self):
+        from twitch_eventsub import _validate_eventsub_condition_account_ids
+
+        for invalid in (
+            {"metadata": [float("nan")]},
+            {"metadata": [[float("inf)]]},
+            {"metadata": ["x" * 4097]},
+            {"metadata": [object()]},
+        ):
+            with self.subTest(condition=invalid):
+                self.assertFalse(_validate_eventsub_condition_account_ids(invalid))
+
+        self.assertTrue(_validate_eventsub_condition_account_ids({
+            "metadata": ["event", 2, 1.5, True, None, ["nested"]],
+        }))
+
     def test_inventory_condition_validator_rejects_non_finite_numbers(self):
         from twitch_eventsub import _validate_eventsub_condition_account_ids
         for invalid in (float("nan"), float("inf"), float("-inf")):
