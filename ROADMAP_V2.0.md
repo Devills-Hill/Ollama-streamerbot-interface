@@ -11,6 +11,25 @@
 
 **This priority order supersedes the historical completion log below.** The V2.0 MVP is now explicitly a standalone application with native Twitch integration. Streamer.bot is not a dependency, runtime, control plane, or supported integration.
 
+### NON-NEGOTIABLE SCOPE — REMOVE THE EXTERNAL PRODUCT, PRESERVE OUR NATIVE REMAKE
+
+**This is a removal of the external Streamer.bot application and its integrations only. It is NOT a removal of the Streamer.bot-style functionality implemented natively in this project.**
+
+**MUST PRESERVE, maintain, and finish as first-party features:**
+- Our native Actions system, action editor, action execution engine, queues, and execution history.
+- Our native Triggers system and trigger-to-action dispatch.
+- Our native Sub-Actions catalogue, validation, execution, and nested/control-flow behavior.
+- Our native Commands and Channel Points Redeems systems.
+- Our own variables, conditions, data/state handling, event routing, and automation/runtime services.
+- The dashboard and creator workflows that manage these native features.
+- All native Twitch providers, OAuth, EventSub, chat, event normalization, and Twitch-backed triggers/actions.
+
+**MUST REMOVE:** connections, clients, protocols, APIs, credentials, settings, endpoints, services, containers, deployment requirements, UI workflows, and runtime bridges that communicate with or require a separately installed/running Streamer.bot application.
+
+**DO NOT:** delete, rename away, disable, replace with stubs, or regress any native remake feature merely because it resembles Streamer.bot or historically used Streamer.bot terminology. A reference to an Action, Trigger, Sub-Action, Command, Redeem, queue, variable, condition, or execution engine is not evidence of an external integration. Inspect actual imports, network calls, configuration, runtime wiring, and deployment behavior before classifying code for removal.
+
+**Acceptance rule:** after P0, this application must still provide its own working native automation systems; it must simply operate with zero external Streamer.bot installation or communication. Tests must prove both sides: external integration is absent, and the native remake remains present and operational.
+
 ### P0 — Remove all Streamer.bot integration (highest priority; do this first)
 - [ ] Inventory every remaining Streamer.bot reference, API/client, connection/configuration path, event/action bridge, UI screen, documentation item, installer/deployment setting, and test fixture.
 - [ ] Remove Streamer.bot runtime/client dependencies and all connection, authentication, polling, websocket, and compatibility code. Do not retain a fallback or optional integration.
