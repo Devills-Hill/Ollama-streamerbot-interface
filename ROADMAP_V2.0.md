@@ -1,3 +1,7 @@
+### P1 Native pay-it-forward trigger enforces Twitch provider identity
+- Extended the Twitch-only provider boundary to `channel.subscription.pay_it_forward`, a dedicated trigger routed from native Twitch chat-notification events. It previously could match an identically named event from another provider.
+- Added a foreign-provider regression case. Test added; execution is pending.
+
 ### P1 Native stream lifecycle triggers enforce Twitch provider identity
 - Added `stream.online` and `stream.offline` to the Native Action router's Twitch-only trigger boundary. These EventSub-backed trigger types previously bypassed the provider check, allowing an event from another provider to activate Twitch stream lifecycle Actions if it reused the same event name.
 - Added regression coverage for both foreign-provider event types. Test added; execution is pending.
