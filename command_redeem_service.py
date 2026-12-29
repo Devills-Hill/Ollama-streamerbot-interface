@@ -817,6 +817,8 @@ class NativeDispatchService:
         normalized_roles = list(dict.fromkeys(roles))
         event_context = {
             "channel": channel_id,
+            "broadcaster_user_id": channel_id,
+            "actor_id": actor_id,
             "user_id": actor_id,
             "user": _normalize_untrusted_input(display_name),
             "user_name": _normalize_untrusted_input(display_name),
