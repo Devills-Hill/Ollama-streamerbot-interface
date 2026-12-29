@@ -144,6 +144,26 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_unexpected_execution_failure_logs_only_exception_category(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                def explode(*args, **kwargs):
+                    raise RuntimeError("sensitive provider response")
+                service.engine._run_sequence = explode
+                with self.assertLogs("native_actions.execution", level="WARNING") as captured:
+                    result = service.engine.execute(definition())
+                self.assertEqual(result.status.value, "failed")
+                self.assertEqual(result.error, "Action execution failed unexpectedly.")
+                self.assertEqual(len(captured.output), 1)
+                self.assertIn("RuntimeError", captured.output[0])
+                self.assertNotIn("sensitive provider response", captured.output[0])
+            finally:
+                service.shutdown()
+
     def test_default_service_registers_core_scope_executors(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
