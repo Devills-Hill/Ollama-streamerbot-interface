@@ -1,3 +1,7 @@
+### P1 Native EventSub-to-Action route parity guard
+- Added a regression contract that derives every declared EventSub event type from the native EventSub catalogue and requires an explicit entry in the Native Action trigger routing table. New subscription families can no longer be normalized and dispatched by EventSub while silently lacking an Action route.
+- Commit: `3ee250b`. Test added; execution is pending.
+
 
 ### P0 user-facing documentation cleanup
 - Removed the retired external integration name and obsolete WebSocket setup wording from the installation and migration guide. Extended the no-external-integration regression contract to include the README so this user-facing terminology cannot silently return. Tests have not been executed in this remote editing session.
