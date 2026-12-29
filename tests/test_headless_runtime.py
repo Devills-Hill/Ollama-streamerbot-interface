@@ -8826,7 +8826,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
 
         with self.assertRaises(PermissionError):
             runtime.list_twitch_custom_reward_redemptions(
-                "other-channel", "reward-1", status="UNFULFILLED", first=25,
+                "987654321", "reward-1", status="UNFULFILLED", first=25,
             )
         self.assertEqual(lookup.call_count, 1)
 
