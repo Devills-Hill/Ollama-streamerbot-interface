@@ -1,3 +1,7 @@
+### P1 Native Action skipped-branch telemetry bounds
+- Condition branches now record skipped descendants iteratively with a strict remaining-step budget, matching the runtime's top-level skipped-branch handling. Deep abandoned branches cannot trigger Python recursion errors or unbounded telemetry allocation.
+- Added a 1,200-level nesting regression with a bounded history assertion. Tests have not yet been executed.
+
 ### P1 Native Action condition token type guard
 - Condition token interpolation now processes only scalar strings and explicit candidate lists. Malformed non-string/non-list values pass to normal condition validation instead of causing an iteration error before the guarded comparison path.
 - Added a malformed numeric comparison regression. Tests have not yet been executed.
