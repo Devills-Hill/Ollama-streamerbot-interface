@@ -628,7 +628,7 @@ class NativeActionTriggerRouter:
             if "message_contains" in config and (not isinstance(config["message_contains"], str) or not config["message_contains"] or len(config["message_contains"]) > 500):
                 return False
             bits, message = event.data.get("bits"), event.data.get("message")
-            if (isinstance(bits, bool) or not isinstance(bits, int) or not 0 <= bits <= 10_000_000
+            if (isinstance(bits, bool) or not isinstance(bits, int) or not 1 <= bits <= 10_000_000
                     or not isinstance(message, str) or len(message) > 5000
                     or any(ord(char) == 0 for char in message)
                     or ("minimum_bits" in config and bits < config["minimum_bits"])
@@ -642,7 +642,19 @@ class NativeActionTriggerRouter:
                 return False
             if "user_id" in event.data and event.data["user_id"] is not None and not _is_twitch_user_id(event.data["user_id"]):
                 return False
-            if "is_anonymous" in event.data and type(event.data["is_anonymous"]) is not bool:
+            anonymous = event.data.get("is_anonymous")
+            if type(anonymous) is not bool:
+                return False
+            identity_keys = ("user_id", "user_login", "user_name")
+            if anonymous:
+                if any(event.data.get(key) is not None for key in identity_keys):
+                    return False
+            elif (not _is_twitch_user_id(event.data.get("user_id"))
+                    or not isinstance(event.data.get("user_login"), str)
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data["user_login"], flags=re.ASCII)
+                    or not isinstance(event.data.get("user_name"), str)
+                    or not event.data["user_name"].strip() or len(event.data["user_name"]) > 100
+                    or any(ord(char) < 32 or ord(char) == 127 for char in event.data["user_name"])):
                 return False
             for login_key in ("broadcaster_user_login", "user_login"):
                 if login_key in event.data and event.data[login_key] is not None and (
