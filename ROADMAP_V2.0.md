@@ -6950,3 +6950,5 @@
 - Removed the dead capability-refresh call from command/redeem profile mutation handling; it now reports live native-session availability and defers disconnected-session changes to the next native Twitch connection.
 - Removed the Streamer.bot command-name fallback from new command profile creation: Twitch broadcaster identity is required before a provider-scoped command can be created.
 - Focused tests were not executed; edits were made through the remote GitHub connector.
+
+- Follow-up cleanup removed the stale remote-action allowlist UI and dead capability-refresh helpers from the dashboard, reclassified permission payloads as `native_actions`, and updated web regressions to require the retired external action endpoint to return 404. Native Actions workbench and `/api/v1/actions/native/execute` remain supported. Tests were updated but not executed.
