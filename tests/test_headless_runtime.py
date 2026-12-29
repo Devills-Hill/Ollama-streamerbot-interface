@@ -3543,7 +3543,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             llama_url="http://llama:8080/v1",
             data_dir=Path(tempfile.mkdtemp(prefix="native-provider-config-test-")),
         )
-        with self.assertRaisesRegex(ValueError, "broadcaster user ID"):
+        with self.assertRaisesRegex(ValueError, "broadcaster account or configure its numeric Twitch user ID"):
             runtime.start()
         runtime.native_action_service.shutdown()
 
