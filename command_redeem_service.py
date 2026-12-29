@@ -351,10 +351,7 @@ class NativeDispatchService:
 
     def safe_retry_candidate(self, event_id: str) -> dict[str, Any] | None:
         """Look up one retry grant by exact event ID, independent of list limits."""
-        if (type(event_id) is not str or not 1 <= len(event_id) <= 256
-                or event_id != event_id.strip()
-                or any(ord(char) < 32 or ord(char) == 127
-                       or 0xD800 <= ord(char) <= 0xDFFF for char in event_id)):
+        if not _valid_delivery_identity(event_id):
             raise ValueError("A valid provider event id is required.")
         now = time.monotonic()
         with self._diagnostic_lock:
