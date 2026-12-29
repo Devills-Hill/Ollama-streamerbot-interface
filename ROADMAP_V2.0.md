@@ -7877,6 +7877,10 @@
 - Added focused regression coverage for NaN, positive Infinity and negative Infinity at document and nested levels. Tests have not yet been executed in this remote editing session.
 
 
+### P1 Command/redeem event-roll cache JSON integrity
+- Persistent random-roll cache reads now reject duplicate keys at every JSON object depth and Python's non-standard NaN/Infinity constants. This prevents ambiguous cached event results from being silently accepted during retry recovery.
+- Added regression coverage for duplicate event identities, duplicate roll names and all three non-standard numeric constants. Tests have not yet been executed in this remote editing session.
+
 ### P1 Native Action state input validation
 - All Native Action state mutation and sub-action state validation now checks that state is a string before set membership. Malformed list/dict values return the documented ValueError instead of leaking TypeError.
 - Expanded regression coverage across all six public action, group, sub-action, trigger, timer and file-tail state mutation methods, including non-string and unhashable inputs. Tests have not yet been executed in this remote editing session.
