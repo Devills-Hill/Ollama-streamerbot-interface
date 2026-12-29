@@ -5267,6 +5267,34 @@ class TwitchEventSubShutdownTimeoutTests(unittest.TestCase):
         self.assertIs(client._optional_recovery_thread, worker)
         self.assertEqual(client.state, "stopped")
 
+    def test_start_refuses_while_optional_recovery_worker_is_alive(self):
+        entered = threading.Event()
+        release = threading.Event()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+        )
+
+        def recovery_worker():
+            entered.set()
+            release.wait(timeout=2)
+
+        worker = threading.Thread(target=recovery_worker, daemon=True)
+        with client._status_lock:
+            client._optional_recovery_thread = worker
+        worker.start()
+        self.assertTrue(entered.wait(timeout=1))
+        try:
+            with self.assertRaisesRegex(RuntimeError, "recovery worker is still running"):
+                client.start()
+            self.assertFalse(client._stop.is_set() is False and client._thread is not None)
+        finally:
+            release.set()
+            worker.join(timeout=1)
+        self.assertFalse(worker.is_alive())
+
     def test_stop_waits_for_optional_recovery_worker(self):
         entered = threading.Event()
         release = threading.Event()
