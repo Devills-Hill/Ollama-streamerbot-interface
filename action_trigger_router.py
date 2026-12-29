@@ -4059,6 +4059,13 @@ class NativeActionTriggerRouter:
                         # about the viewer's historical subscription state.
                         if subscription_subtype == "channel.subscribe":
                             subscription_fields["subscriptionStarted"] = True
+                            for flag_name, variable_name in (
+                                ("is_prime", "isPrime"),
+                                ("is_free_trial", "isFreeTrial"),
+                            ):
+                                flag_value = event.data.get(flag_name)
+                                if type(flag_value) is bool:
+                                    subscription_fields[variable_name] = flag_value
                         elif subscription_subtype == "channel.subscription.message":
                             subscription_fields["isResubscription"] = True
                     if subscription_subtype in {
