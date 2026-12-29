@@ -4909,13 +4909,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 settings_provider=lambda: {
                     "bot_login": "localcastbot",
                     "stream_url": "ws://host.docker.internal:8080/",
+                    "offline_mode": True,
                 },
                 llama_url="http://llama:8080/v1",
                 data_dir=Path(directory),
             )
             runtime.connected.set()
             runtime.stream_live.set()
-            runtime.connection = Mock()
             settings = {"context_messages": 6}
             with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "First answer"}}]}) as completion, \
                  patch("headless_runtime.llama_response_text", side_effect=["First answer", "Second answer"]), \
