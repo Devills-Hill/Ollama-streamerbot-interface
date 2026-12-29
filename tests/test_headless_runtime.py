@@ -4349,6 +4349,31 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(sum(results), 1)
         self.assertEqual(runtime.reply_queue.qsize(), 1)
 
+    def test_reply_queue_settings_refresh_failure_is_diagnosed_and_rejected(self):
+        providers = (
+            lambda: (_ for _ in ()).throw(RuntimeError("private settings detail")),
+            lambda: ["invalid", "settings"],
+        )
+        for provider in providers:
+            with self.subTest(provider=provider):
+                runtime = self.make_runtime()
+                runtime.settings_provider = provider
+
+                accepted = runtime._queue_reply(
+                    "Viewer", "hello", {}, runtime.session_generation, "viewer-1",
+                )
+
+                self.assertFalse(accepted)
+                self.assertEqual(runtime.reply_queue.qsize(), 0)
+                self.assertEqual(runtime.snapshot()["output_diagnostics"][-1]["reason"],
+                                 "authorization_blocked")
+                self.assertTrue(any(
+                    "settings could not be verified" in item["message"]
+                    or "settings are invalid" in item["message"]
+                    for item in runtime.snapshot()["recent_activity"]
+                ))
+                runtime.native_action_service.shutdown()
+
     def test_reply_queue_rejects_stale_generation_atomically(self):
         runtime = self.make_runtime()
         runtime.session_generation = 2
