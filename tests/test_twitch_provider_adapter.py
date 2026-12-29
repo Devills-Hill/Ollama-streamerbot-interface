@@ -6528,8 +6528,9 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
                 runtime_notice = mapped["data"]["notice_data"]
                 self.assertEqual(runtime_notice["gifter"]["userId"], expected_id)
                 self.assertEqual(runtime_notice["gifter"]["userLogin"],
-                                 runtime_notice.get("gifter_user_login"))
-                self.assertIn(notice_type, runtime_notice) if notice_type != "pay_it_forward" else None
+                                 runtime_notice["gifter_user_login"])
+                if notice_type != "pay_it_forward":
+                    self.assertIn(notice_type, runtime_notice)
 
     def test_pay_it_forward_rejects_missing_or_exposed_anonymous_gifter(self):
         cases = (
@@ -6561,6 +6562,8 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             delivery_id="notice-delivery-1",
             data={
                 "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
                 "notice_type": notice_type,
                 "system_message": "Announcement",
                 "notice_data": notice_data or {},
