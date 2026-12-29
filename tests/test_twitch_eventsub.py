@@ -9969,6 +9969,14 @@ class TwitchAutoModMessageEventSubTests(unittest.TestCase):
             self._frame("automod.message.update", decision), broadcaster_user_id="100")
         self.assertEqual(normalized.data["status"], "approved")
 
+    def test_rejects_hold_levels_outside_runtime_contract_at_ingress(self):
+        from twitch_eventsub import TwitchEventSubError
+        for level in (-1, 5, 100, True, 3.5):
+            held = {**self._event(), "held_at": "2026-12-27T01:59:00Z",
+                    "level": level, "category": "aggressive"}
+            with self.subTest(level=level), self.assertRaises(TwitchEventSubError):
+                normalize_automod_message_notification(
+                    self._frame("automod.message.hold", held), broadcaster_user_id="100")
 
     def test_rejects_custom_mapping_and_string_subclasses(self):
         class HostileDict(dict):
