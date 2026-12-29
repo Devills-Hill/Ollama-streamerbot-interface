@@ -7233,14 +7233,14 @@ class TwitchEventSubWebSocketClient:
             return retried, batch_outcome, batch_pending
         return retried
 
-    def _serve(self, sock):
-        # A socket is owned by the session generation that completed its
-        # reconciliation. Once a replacement session takes ownership, this
-        # reader must stop processing frames and must not run its recovery
-        # scheduler against the replacement's registries.
-        with self._status_lock:
-            session_id = self._session_id
-            session_generation = self._session_generation
+    def _serve(self, sock, *, expected_session_id, expected_session_generation):
+        # Never infer socket ownership from mutable "current session" state.
+        # A replacement may be published between reconciliation and this call;
+        # the caller must carry the exact generation that welcomed this socket.
+        session_id = expected_session_id
+        session_generation = expected_session_generation
+        if not self._session_matches(session_id, session_generation):
+            return
         self._last_activity = self._clock()
         next_retry_check = self._clock() + 1.0
         next_notification_retry = self._clock() + 1.0
@@ -7326,9 +7326,15 @@ class TwitchEventSubWebSocketClient:
             elif optional_due or manual_retry:
                 selected_queue = "optional"
                 self._retry_unavailable_optional_subscriptions(max_families=1)
+            if not self._session_matches(session_id, session_generation):
+                return
             if selected_queue:
                 key = selected_queue + "_runs"
                 with self._status_lock:
+                    if (self._session_id != session_id
+                            or self._session_generation != session_generation
+                            or self._stop.is_set()):
+                        return
                     self._retry_scheduler_metrics[key] += 1
                     self._retry_scheduler_metrics["last_queue"] = selected_queue
             # Reuse the loop's validated monotonic sample. Recovery callbacks
@@ -7376,10 +7382,23 @@ class TwitchEventSubWebSocketClient:
                 # any prior handoff error so diagnostics reflect current
                 # recovery state; retain the cumulative failure counter.
                 with self._status_lock:
+                    if (self._session_id != session_id
+                            or self._session_generation != expected_generation
+                            or self._stop.is_set()):
+                        raise TwitchEventSubTransientError(
+                            "EventSub session ownership changed after reconciliation."
+                        )
                     self._last_handoff_error = ""
                 session_started_at = self._clock()
+                if not self._session_matches(session_id, expected_generation):
+                    raise TwitchEventSubTransientError(
+                        "EventSub session ownership changed before serving."
+                    )
                 next_url = EVENTSUB_URL
-                self._serve(candidate)
+                self._serve(
+                    candidate, expected_session_id=session_id,
+                    expected_session_generation=expected_generation,
+                )
                 # A peer-initiated clean close can return normally rather than
                 # raising a transport exception. Treat a genuinely stable
                 # session the same as a stable session that later errors.
