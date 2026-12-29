@@ -960,7 +960,8 @@ function renderProviderRegistryHealth(runtime){
    const notificationDetail=notifications?"\\n  Notification delivery: "+(Number.isInteger(notifications.admitted)?notifications.admitted:0)+" admitted / "+(Number.isInteger(notifications.rejected)?notifications.rejected:0)+" rejected / "+(Number.isInteger(notifications.callback_errors)?notifications.callback_errors:0)+" consumer errors / "+(Number.isInteger(notifications.duplicates_suppressed)?notifications.duplicates_suppressed:0)+" duplicates suppressed"+(typeof notifications.storage_status==="string"?" · history storage "+notifications.storage_status:""):"";
    transportDetail+=healthDetail+notificationDetail;
   }
-  const cooldown=item.chat_delivery_cooldown&&typeof item.chat_delivery_cooldown==="object"?item.chat_delivery_cooldown:null;
+  const adapterDiagnostics=item.adapter_diagnostics&&typeof item.adapter_diagnostics==="object"?item.adapter_diagnostics:null;
+  const cooldown=adapterDiagnostics&&adapterDiagnostics.chat_delivery_cooldown&&typeof adapterDiagnostics.chat_delivery_cooldown==="object"?adapterDiagnostics.chat_delivery_cooldown:null;
   let chatCooldown="";
   if(cooldown&&typeof cooldown.active==="boolean"&&typeof cooldown.remaining_seconds==="number"&&Number.isFinite(cooldown.remaining_seconds)&&cooldown.remaining_seconds>=0&&cooldown.remaining_seconds<=86400){
    chatCooldown="\\n  Twitch chat delivery: "+(cooldown.active&&cooldown.remaining_seconds>0?"rate limited · retry in "+cooldown.remaining_seconds.toFixed(1)+"s":"ready");
