@@ -12302,13 +12302,13 @@ class TwitchEventSubFrameMetadataSafetyTests(unittest.TestCase):
         for field in ("message_type", "message_id", "subscription_type", "subscription_version"):
             with self.subTest(field=field):
                 with self.assertRaises(TwitchEventSubError):
-                    parse_eventsub_frame(self._frame(**{field: "invalid\\nmetadata"}))
+                    parse_eventsub_frame(self._frame(**{field: "invalid\nmetadata"}))
 
     def test_notification_metadata_rejects_unpaired_surrogates(self):
         for field in ("message_type", "message_id", "subscription_type", "subscription_version"):
             with self.subTest(field=field):
                 with self.assertRaises(TwitchEventSubError):
-                    parse_eventsub_frame(self._frame(**{field: "invalid\\ud800metadata"}))
+                    parse_eventsub_frame(self._frame(**{field: "invalid\ud800metadata"}))
 
     def test_valid_notification_metadata_remains_accepted(self):
         frame = parse_eventsub_frame(self._frame())
