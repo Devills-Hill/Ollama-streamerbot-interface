@@ -1,3 +1,7 @@
+### P1 Native Action membership token interpolation
+- Membership condition candidates now expand the same variable/argument and persisted-global tokens supported by scalar comparisons, before type conversion and matching.
+- Added one_of/not_one_of variable-token regressions. Tests have not yet been executed.
+
 ### P1 Native Action regex capture freshness
 - Each Regex Match now clears capture variables left by the preceding pattern when those captures are absent from the current pattern, preventing stale named/numeric capture data from leaking into later steps.
 - Capture tracking is invocation-local for nested actions. Added sequential-pattern and child-scope regressions. Tests have not yet been executed.
