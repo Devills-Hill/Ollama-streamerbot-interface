@@ -7796,3 +7796,8 @@
 ### Native Actions While configuration validation parity
 - Runtime now requires the While comparison value, rejects unsupported configuration fields, and enforces the schema's trimmed non-empty 64-character variable/argument name constraint. This closes a runtime-only path where a missing value was silently treated as null and malformed definitions could execute.
 - Added regression coverage for missing values, extra fields, whitespace-only names and overlong names. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions While schema input hardening
+- While schema validation now type-checks source and operator before set membership, ensuring malformed JSON arrays/objects consistently raise validation errors instead of leaking TypeError. Added valid-config and unhashable-input regression coverage.
+- Tests have not been executed in this remote GitHub editing session.
