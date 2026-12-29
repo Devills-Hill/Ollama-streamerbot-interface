@@ -1,3 +1,7 @@
+### P1 Native Action case-insensitive membership conditions
+- Added `one_of_ignore_case` and `not_one_of_ignore_case` for text values and lists of text values, using Unicode case-fold equality.
+- Invalid non-text operands fail closed; existing type-sensitive membership operators are unchanged. Added focused regression coverage; tests have not yet been executed.
+
 ### P1 Native Action case-insensitive condition operators
 - Added Unicode-aware `contains_ignore_case`, `starts_with_ignore_case` and `ends_with_ignore_case` condition operators.
 - Reuses original-character case-fold boundary matching so a single `s` cannot match half of `ß`'s `ss` fold; list membership behavior for existing `contains` remains unchanged. Added focused condition regressions; tests have not yet been executed.
