@@ -1061,9 +1061,20 @@ function renderNativeTwitchEventSub(runtime){
  const recoverOverflow=$("twitch-eventsub-recover-overflow");
  if(updated)updated.textContent="Last runtime snapshot received "+new Date().toLocaleTimeString()+" · updates arrive over the live runtime event stream.";
  if(!state||!root||!diagnostics)return;
- const data=runtime&&runtime.native_twitch_eventsub;
+ let data=runtime&&runtime.native_twitch_eventsub;
+ let showingCachedInventory=false;
+ const inventoryCacheKey="localcast-ai.native-twitch-eventsub-inventory.v1";
  if(!data||typeof data!=="object"){
-  state.textContent="Not available";state.className="status";root.textContent="Native Twitch EventSub diagnostics are not available. Start the native Twitch runtime.";retryAll.disabled=true;diagnostics.textContent="No EventSub diagnostics available.";return;
+  try{
+   const cached=JSON.parse(window.localStorage.getItem(inventoryCacheKey)||"null");
+   if(cached&&typeof cached==="object"&&cached.optional_subscription_status&&typeof cached.optional_subscription_status==="object"){
+    data={...cached,state:"disconnected",worker_alive:false};
+    showingCachedInventory=true;
+   }
+  }catch(_error){}
+  if(!data||typeof data!=="object"){
+   state.textContent="Not available";state.className="status";root.textContent="No live EventSub snapshot yet. Individual event types will appear here as soon as the runtime publishes its subscription inventory.";retryAll.disabled=true;diagnostics.textContent="No live EventSub diagnostics available.";return;
+  }
  }
  const health=data.connection_health&&typeof data.connection_health==="object"?data.connection_health:{};
  const healthStatus=["healthy","degraded","recovering","attention","offline"].includes(health.status)?health.status:"unknown";
@@ -1091,6 +1102,21 @@ function renderNativeTwitchEventSub(runtime){
  }
  state.className="status "+(data.state==="connected"?"ok":(["authorization_error","authorization_revoked","stopped"].includes(data.state)?"bad":"loading"));
  const families=data.optional_subscription_status&&typeof data.optional_subscription_status==="object"?data.optional_subscription_status:{};
+ if(!showingCachedInventory&&Object.keys(families).length){
+  try{
+   window.localStorage.setItem(inventoryCacheKey,JSON.stringify({
+    optional_subscription_status:families,
+    required_subscription_status:data.required_subscription_status||{},
+    subscription_inventory:data.subscription_inventory||{},
+    optional_subscription_retry_details:data.optional_subscription_retry_details||{},
+    saved_at:Date.now()
+   }));
+  }catch(_error){}
+ }
+ if(showingCachedInventory){
+  state.textContent+=" · showing last known event inventory (stale)";
+  state.title="Live EventSub diagnostics are temporarily unavailable. Event statuses below are the last successfully received snapshot.";
+ }
  const inventory=data.subscription_inventory&&typeof data.subscription_inventory==="object"?data.subscription_inventory:{};
  const inventoryRoot=$("twitch-eventsub-inventory");
  if(inventoryRoot){
