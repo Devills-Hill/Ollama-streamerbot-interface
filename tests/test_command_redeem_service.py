@@ -2106,6 +2106,42 @@ class NativeDispatchServiceTests(unittest.TestCase):
             "operator-retry-2", profile, {"kind": "command"}),
             (False, "safe_retry_not_authorized"))
 
+    def test_queue_rejection_retries_transient_durable_claim_release(self):
+        class FlakyDedupeStore:
+            def __init__(self):
+                self.claims = set()
+                self.release_calls = 0
+
+            def claim(self, event_id):
+                if event_id in self.claims:
+                    return False
+                self.claims.add(event_id)
+                return True
+
+            def release(self, event_id):
+                self.release_calls += 1
+                if self.release_calls == 1:
+                    raise OSError("transient storage failure")
+                self.claims.discard(event_id)
+                return True
+
+            def snapshot(self):
+                return {"revision": 1, "retained": len(self.claims), "retention_limit": 10}
+
+        store = FlakyDedupeStore()
+        service = NativeDispatchService(queue_size=1, dedupe_store=store)
+        profile = valid_profile()
+        self.assertEqual(service.submit("queue-occupant", profile,
+                                        {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.submit("queue-rejected", profile,
+                                        {"kind": "command"}), (False, "queue_full"))
+        self.assertEqual(store.release_calls, 2)
+        self.assertNotIn("queue-rejected", store.claims)
+        self.assertEqual(service.run_one(lambda _: None),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(service.submit("queue-rejected", profile,
+                                        {"kind": "command"}), (True, "queued"))
+
     def test_transient_durable_release_failure_is_retried_before_blocking_safe_retry(self):
         class FlakyDedupeStore:
             def __init__(self):
