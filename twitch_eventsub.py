@@ -7623,7 +7623,10 @@ class TwitchEventSubWebSocketClient:
                 stored_event = copy.deepcopy(event)
                 event_size = len(json.dumps(
                     stored_event, separators=(",", ":"), allow_nan=False).encode("utf-8"))
-            except Exception:
+            except BaseException:
+                # A failed snapshot is an explicit admission rejection. Do not
+                # let process-control exceptions bypass overflow accounting and
+                # the caller's durable notification checkpoint.
                 stored_event = None
                 event_size = 16385
             if stored_event is not None and event_size <= 4096:
