@@ -2106,6 +2106,34 @@ class NativeDispatchServiceTests(unittest.TestCase):
             "operator-retry-2", profile, {"kind": "command"}),
             (False, "safe_retry_not_authorized"))
 
+    def test_transient_durable_release_failure_is_retried_before_blocking_safe_retry(self):
+        class FlakyDedupeStore:
+            def __init__(self):
+                self.release_calls = 0
+
+            def claim(self, _event_id):
+                return True
+
+            def release(self, _event_id):
+                self.release_calls += 1
+                if self.release_calls == 1:
+                    raise OSError("transient directory sync failure")
+                return True
+
+        store = FlakyDedupeStore()
+        service = NativeDispatchService(dedupe_store=store)
+        profile = valid_profile(random_values=[
+            {"name": "roll", "minimum": 1, "maximum": 10},
+        ])
+        self.assertEqual(service.submit("retry-after-release-fault", profile,
+                                        {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.run_one(lambda _: self.fail("RNG unavailable pre-handler")),
+                         (False, "rng_unavailable"))
+        self.assertEqual(store.release_calls, 2)
+        self.assertEqual(service.safe_retry_candidates()[0]["provider_event_id"],
+                         "retry-after-release-fault")
+        self.assertFalse(service.diagnostics_snapshot()["dedupe_status"] == "degraded")
+
     def test_rng_unavailable_allows_same_delivery_retry(self):
         service = NativeDispatchService()
         with_rng = valid_profile(random_values=[
