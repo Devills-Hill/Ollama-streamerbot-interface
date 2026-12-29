@@ -942,6 +942,13 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             self.assertEqual(router.route(event, [
                 action("invalid", "chat.message", config={key: value}),
             ]), [])
+        for key in ("message_contains", "message_starts_with", "message_ends_with",
+                    "message_equals", "message_not_contains"):
+            for value in (None, 42, ""):
+                with self.subTest(key=key, value=value):
+                    self.assertEqual(router.route(event, [
+                        action("invalid-type", "chat.message", config={key: value}),
+                    ]), [])
 
     def test_chat_message_prefix_and_suffix_filters(self):
         router = NativeActionTriggerRouter()
