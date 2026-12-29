@@ -6634,8 +6634,8 @@ void initialiseDashboardAccess();
  const loadNativeActionCapabilities=()=>{
   if(nativeActionCapabilities||nativeActionCapabilitiesRequest)return;
   nativeActionCapabilitiesRequest=api("/api/v1/actions/capabilities",{feedback:false}).then(result=>{
-   if(!result||!Array.isArray(result.registered_types)||!Array.isArray(result.unsupported_types))throw new Error("Invalid native action capability response.");
-   nativeActionCapabilities=new Set(result.registered_types);
+   if(!result||!Array.isArray(result.executable_types)||!Array.isArray(result.unsupported_types))throw new Error("Invalid native action capability response.");
+   nativeActionCapabilities=new Set(result.executable_types);
    nativeActionCapabilitiesRequest=null;
    renderDetail();
   }).catch(()=>{nativeActionCapabilitiesRequest=null});
