@@ -42,7 +42,7 @@ from viewer_conversation_memory import (VIEWER_CONVERSATION_MEMORY_LOCK, ViewerD
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
 from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
 from native_event_subscriptions import parse_subscriptions, subscription_events
-from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile, streamerbot_command_profile_id
+from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile
 from command_redeem_migration import build_migration_preview, apply_migration, rollback_migration
 from membership_groups import MembershipGroupStore, MembershipConflict
 from sub_counter import SubCounterStore
@@ -119,28 +119,13 @@ def _append_activity_audit_best_effort(event: str, details: dict[str, Any] | Non
 
 
 def _commands_redeems_migration_targets() -> tuple[set[tuple[str, str]], list[dict[str, str]]]:
-    """Return only currently discovered, provider-owned identities safe to migrate into."""
+    """Return native Twitch reward identities safe to migrate into."""
     with RUNTIME_LOCK:
         runtime = RUNTIME
     targets: set[tuple[str, str]] = set()
     rows: list[dict[str, str]] = []
     if runtime is None:
         return targets, rows
-    try:
-        snapshot = runtime.capability_snapshot()
-        capability = snapshot.get("capabilities", {}).get("GetCommands", {})
-        if isinstance(capability, dict) and capability.get("status") == "ok":
-            for item in capability.get("commands", []):
-                if not isinstance(item, dict):
-                    continue
-                name = item.get("name")
-                if not isinstance(name, str) or not name.strip():
-                    continue
-                identity = streamerbot_command_profile_id(item.get("id"), name)
-                targets.add(("command", identity))
-                rows.append({"kind": "command", "id": identity, "name": name[:160], "provider": "streamerbot"})
-    except Exception:
-        LOG.warning("Could not enumerate Streamer.bot command identities for migration preview.")
     adapter = getattr(runtime, "native_twitch_adapter", None)
     loader = getattr(adapter, "list_custom_rewards", None)
     if callable(loader):
@@ -1220,8 +1205,8 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
         if key == "stream_events_json":
             if len(value) > 4000:
                 raise ValueError("stream_events_json is too large")
-            subscriptions = StreamerBotProtocol.parse_subscriptions(value)
-            twitch_events = {name.casefold() for name in StreamerBotProtocol.subscription_events(subscriptions, "Twitch")}
+            subscriptions = parse_subscriptions(value)
+            twitch_events = {name.casefold() for name in subscription_events(subscriptions, "Twitch")}
             if not {"chatmessage", "streamonline", "streamoffline"}.issubset(twitch_events):
                 raise ValueError("Twitch subscriptions must include ChatMessage, StreamOnline and StreamOffline.")
             # Persist canonical provider category casing.
@@ -3756,23 +3741,10 @@ class Handler(BaseHTTPRequestHandler):
                 stored = COMMAND_REDEEM_PROFILE_STORE.snapshot()
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
-                capability_snapshot = runtime.capability_snapshot() if runtime else {
-                    "status": "disconnected", "capabilities": {},
-                }
-                command_capability = capability_snapshot.get("capabilities", {}).get("GetCommands", {})
+                capability_snapshot = {"status": "native", "capabilities": {}}
+                # Twitch chat commands are defined and dispatched by native profiles;
+                # Twitch Helix does not expose a broadcaster command catalogue.
                 discovered_commands = []
-                if isinstance(command_capability, dict) and command_capability.get("status") == "ok":
-                    for item in command_capability.get("commands", []):
-                        if not isinstance(item, dict):
-                            continue
-                        name = item.get("name")
-                        provider_id = item.get("id")
-                        if isinstance(name, str) and name.strip():
-                            discovered_commands.append({
-                                "name": name[:160],
-                                "id": provider_id[:256] if isinstance(provider_id, str) else "",
-                                "identity": streamerbot_command_profile_id(provider_id, name),
-                            })
                 discovered_redeems = []
                 redeem_discovery = "unavailable"
                 redeem_note = "Connect the native Twitch broadcaster account with channel:read:redemptions or channel:manage:redemptions to discover rewards."
@@ -3819,8 +3791,8 @@ class Handler(BaseHTTPRequestHandler):
                 runtime_snapshot = runtime.snapshot() if runtime else {}
                 readiness_by_profile = []
                 discovered_ids = {
-                    "command": {item["identity"].casefold() for item in discovered_commands
-                                if isinstance(item.get("identity"), str)},
+                    "command": {profile["id"].casefold() for profile in stored["profiles"]
+                                if profile.get("kind") == "command"},
                     "redeem": {item["profile_id"].casefold() for item in discovered_redeems
                                if isinstance(item, dict) and isinstance(item.get("profile_id"), str)},
                 }
@@ -3838,8 +3810,6 @@ class Handler(BaseHTTPRequestHandler):
                         blockers.append("legacy_identity_requires_migration")
                     elif provider == "twitch" and account_id != native_broadcaster_id:
                         blockers.append("twitch_broadcaster_not_connected")
-                    elif provider == "streamerbot" and capability_snapshot.get("status") != "connected":
-                        warnings.append("streamerbot_discovery_unavailable")
                     if profile["id"].casefold() not in discovered_ids.get(profile["kind"], set()):
                         warnings.append("resource_not_currently_discovered")
                     if not profile.get("enabled"):
