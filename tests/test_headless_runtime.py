@@ -106,6 +106,44 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(call.kwargs["runtime_generation"], 3)
         runtime.native_action_service.shutdown()
 
+    def test_native_addressed_chat_binds_fragments_and_message_id_for_reply_queue(self):
+        runtime = self.make_runtime()
+        runtime.session_generation = 3
+        runtime._dispatch_native_action_event = Mock()
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
+            return_value=(False, "not_a_command")
+        )
+        runtime._queue_reply = Mock(return_value=True)
+        event = {
+            "source": "Twitch", "type": "ChatMessage",
+            "timestamp": "2026-12-29T12:00:00Z", "delivery_id": "addressed-chat-1",
+            "data": {
+                "message": {
+                    "text": "@localcastbot hello",
+                    "message_id": "incoming-message-123",
+                    "fragments": [{"type": "text", "text": "@localcastbot hello"}],
+                },
+                "user": {
+                    "userId": "1234", "userLogin": "viewer",
+                    "userName": "Viewer", "roles": [], "badges": [],
+                },
+                "reply": {},
+                "meta": {
+                    "provider": "twitch", "platform": "twitch",
+                    "account_id": "456", "channel_id": "456",
+                },
+            },
+        }
+        try:
+            runtime._handle_event(event, 3)
+            runtime._queue_reply.assert_called_once()
+            args = runtime._queue_reply.call_args.args
+            self.assertEqual(args[1], "@localcastbot hello")
+            self.assertEqual(args[4], "1234")
+            self.assertEqual(args[5], "incoming-message-123")
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_noncommand_chat_dispatches_native_actions_exactly_once(self):
         runtime = self.make_runtime()
         runtime.session_generation = 3
