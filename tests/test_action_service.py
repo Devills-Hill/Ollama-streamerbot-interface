@@ -820,7 +820,7 @@ class NativeActionServiceTests(unittest.TestCase):
             store.save(item, 0)
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
-                account_id="account", channel_id="channel", actor_id="viewer",
+                account_id="channel", channel_id="channel", actor_id="viewer",
                 occurred_at=None, delivery_id="restart-safe-delivery", data={},
             )
             first = NativeActionService(
