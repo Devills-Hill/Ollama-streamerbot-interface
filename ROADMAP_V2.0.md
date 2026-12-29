@@ -5113,3 +5113,9 @@ class NativeActionService:
 - Tightened the shared Twitch numeric-ID validator to reject zero-valued identities (`0`, `000000`) as well as malformed/non-ASCII values. This prevents a placeholder zero identity from reaching moderation authorization or transport paths.
 - Added constructor regression coverage for zero-valued broadcaster IDs.
 - Commits: `b4bdbdd` (runtime), `805242e` (test). Tests not executed in this environment.
+
+### P1 Native Action redemption lookup identity validation — December 29, 2026
+
+- Redemption lookup now validates the resolved redemption ID after template interpolation, rather than validating only the saved template expression.
+- This prevents a trigger-supplied identity containing control characters from reaching the Twitch lookup callback.
+- Added a regression test proving malformed interpolated identities are rejected before provider I/O; execution on the user's host is pending.
