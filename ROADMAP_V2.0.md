@@ -1,3 +1,8 @@
+### P0 Native Twitch chat authorization decoupling — December 29, 2026
+- Split the bot's mandatory chat scopes (user:read:chat, user:write:chat) from the additionally requested follow-event scope (moderator:read:followers). The follow scope remains requested for feature coverage but no longer blocks core chat startup if it is absent.
+- Added focused OAuth authorization-scope and provider-startup regression cases. Tests have not been executed in this environment.
+- Existing grants that include the follow scope continue to support both chat and follow events.
+
 ### P1 Retired-provider settings and integration-guard accuracy — December 29, 2026
 - Removed two unused external-provider global-action settings from the persisted Settings schema. Old JSON keys are ignored and are not written back.
 - Corrected the retired-integration regression guard: it now rejects actual connection/protocol imports, external provider classes, environment variables, host/port/password/url settings and command-client entrypoints, while allowing native compatibility semantics and disabled legacy profile identifiers that do not communicate with an external process.
