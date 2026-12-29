@@ -7292,3 +7292,6 @@
 ### Bound persisted Twitch OAuth expiry timestamps
 - Token-store reads and writes now reject non-positive expiry values and timestamps beyond the representable Unix-time range (year 9999). This keeps malformed or corrupted persisted metadata from being accepted as a valid token record and aligns the write/read contracts.
 - Added regression coverage for zero, negative and out-of-range expiry values on both save and read paths. Tests have not been executed in this remote GitHub editing session.
+
+### P1 EventSub transport setup cleanup
+- `_connect()` now closes a newly created WebSocket if configuring its read timeout fails, preventing an unregistered transport from leaking before lifecycle ownership is published. Added a focused regression test; it has not been executed in this remote editing session.
