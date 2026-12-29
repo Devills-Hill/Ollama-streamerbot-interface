@@ -3095,7 +3095,8 @@ class ActionExecutionEngine:
                 source, name = (config.get("source"), config.get("name")) if isinstance(config, Mapping) else (None, None)
                 if (not isinstance(config, Mapping) or set(config) != {"source", "name"}
                         or not isinstance(source, str) or source not in {"variable", "argument"}
-                        or not isinstance(name, str) or not name.strip() or len(name) > 64 or not isinstance(branches, list)):
+                        or not isinstance(name, str) or not name.strip() or name != name.strip()
+                        or len(name) > 64 or not isinstance(branches, list) or not branches):
                     outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Switch configuration is invalid."
                 else:
                     lookup = context.variables.lookup(name) if source == "variable" else context.arguments.lookup(name)
