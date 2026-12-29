@@ -3747,13 +3747,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
                  "humour_level": 70, "temperature": 0.9, "top_p": 0.9,
                  "top_k": 40, "repeat_penalty": 1.1, "num_predict": 180,
                  "inference_timeout": 30},
-                "Twitch", "AdBreakStarting", {"duration": 300},
+                "Twitch", "AdBreakStarting", {"lengthSeconds": 300},
             )
         self.assertEqual(generated, answer)
         prompt = inference.call_args.args[2][1]["content"]
         self.assertIn("Event type: AdBreakStarting", prompt)
         self.assertIn("Event family: stream", prompt)
-        self.assertIn("duration=300", prompt)
+        self.assertIn("ad_length_seconds=300", prompt)
         self.assertIn("do not praise the ads", prompt.casefold())
 
     def test_offline_mode_accepts_test_events_without_changing_real_stream_state(self):
