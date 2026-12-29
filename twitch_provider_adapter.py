@@ -2391,8 +2391,11 @@ class NativeTwitchProviderAdapter:
         scheduler_metrics = retry_scheduler.get("metrics")
         if not isinstance(scheduler_metrics, dict):
             scheduler_metrics = {}
-        optional_worker_errors = bounded_count(
-            scheduler_metrics.get("optional_worker_errors"), 2**31 - 1
+        raw_optional_worker_errors = scheduler_metrics.get("optional_worker_errors")
+        optional_worker_errors = (
+            raw_optional_worker_errors
+            if type(raw_optional_worker_errors) is int
+            and 0 <= raw_optional_worker_errors <= 2**31 - 1 else 0
         )
         optional_worker_last_error = scheduler_metrics.get("last_optional_worker_error")
         if (not isinstance(optional_worker_last_error, str)
