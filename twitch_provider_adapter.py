@@ -2388,6 +2388,18 @@ class NativeTwitchProviderAdapter:
         retry_scheduler = snapshot.get("retry_scheduler")
         if not isinstance(retry_scheduler, dict):
             retry_scheduler = {}
+        scheduler_metrics = retry_scheduler.get("metrics")
+        if not isinstance(scheduler_metrics, dict):
+            scheduler_metrics = {}
+        optional_worker_errors = bounded_count(
+            scheduler_metrics.get("optional_worker_errors"), 2**31 - 1
+        )
+        optional_worker_last_error = scheduler_metrics.get("last_optional_worker_error")
+        if (not isinstance(optional_worker_last_error, str)
+                or len(optional_worker_last_error) > 80
+                or not optional_worker_last_error.isascii()
+                or not optional_worker_last_error.replace("_", "").isalnum()):
+            optional_worker_last_error = ""
         retry_details = snapshot.get("optional_subscription_retry_details")
         if not isinstance(retry_details, dict):
             retry_details = {}
@@ -2570,6 +2582,10 @@ class NativeTwitchProviderAdapter:
                 and isinstance(item.get("status"), str)
                 and isinstance(item.get("family"), str)
             ] if isinstance(transport_diagnostics.get("subscription_revocations"), list) else [],
+            "subscription_recovery_worker": {
+                "errors": optional_worker_errors,
+                "last_error": optional_worker_last_error,
+            },
             "subscription_recovery_detail": {
                 "retry_status_counts": retry_status_counts,
                 "recent_outcomes": outcome_counts,
