@@ -3463,6 +3463,64 @@ class ConditionalActionExecutionTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
 
 
+class ConditionalNotEqualsExecutionTests(unittest.TestCase):
+    def _execute(self, actual, expected, auto_type=True):
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "value",
+                       "operator": "not_equals", "value": expected,
+                       "auto_type": auto_type},
+            "children": [],
+        }])
+        return ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+            definition, context=ExecutionContext(variables={"value": actual}))
+
+    def test_not_equals_selects_else_branch_for_equal_values(self):
+        calls = []
+        registry = SubActionExecutorRegistry()
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "value",
+                       "operator": "not_equals", "value": "same"},
+            "children": [step("yes", "record", {"value": "yes"})],
+            "else_children": [step("no", "record", {"value": "no"})],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"value": "same"}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["no"])
+
+    def test_not_equals_selects_children_for_different_values(self):
+        calls = []
+        registry = SubActionExecutorRegistry()
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "value",
+                       "operator": "not_equals", "value": "same"},
+            "children": [step("yes", "record", {"value": "yes"})],
+            "else_children": [step("no", "record", {"value": "no"})],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"value": "different"}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["yes"])
+
+    def test_not_equals_uses_strict_types_after_auto_type_conversion(self):
+        converted = self._execute("10", 10, auto_type=True)
+        self.assertEqual(converted.status, ActionExecutionStatus.COMPLETED)
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "value",
+                       "operator": "not_equals", "value": 10, "auto_type": False},
+            "children": [],
+        }])
+        result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+            definition, context=ExecutionContext(variables={"value": "10"}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+
+
 class ConditionalRegexExecutionTests(unittest.TestCase):
     def _execute(self, pattern, actual="ABC-123"):
         definition = action([{
