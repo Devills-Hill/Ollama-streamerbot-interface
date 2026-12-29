@@ -235,10 +235,21 @@ class TwitchOAuthTransactionStore:
         digest = hashlib.sha256(state.encode("utf-8")).hexdigest()
         return self.data_dir / f"{self.prefix}{digest}.json"
 
-    def _prune_expired_locked(self) -> list[Path]:
+    def _validated_now(self) -> int:
+        try:
+            value = self.clock()
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not math.isfinite(value) or not 0 <= value <= 253402300799):
+                raise ValueError("invalid clock value")
+            return int(value)
+        except Exception:
+            raise TwitchUserOAuthTransientError(
+                "Twitch authorization state expiry could not be checked; retry shortly."
+            ) from None
+
+    def _prune_expired_locked(self, now: int) -> list[Path]:
         self.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         active = []
-        now = int(self.clock())
         pattern = re.compile(re.escape(self.prefix) + r"[0-9a-f]{64}\.json")
         wall_now = time.time()
         for claimed in self.data_dir.glob(self.prefix + "*.json.claimed-*"):
@@ -265,14 +276,15 @@ class TwitchOAuthTransactionStore:
         verifier = secrets.token_urlsafe(64)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         with self._lock, _exclusive_oauth_store_lock(self._store_lock_path):
-            active = self._prune_expired_locked()
+            now = self._validated_now()
+            active = self._prune_expired_locked(now)
             if len(active) >= _MAX_PENDING_TRANSACTIONS:
                 raise TwitchUserOAuthError("Too many pending Twitch authorization attempts. Try again shortly.")
             _atomic_private_json(self._path_for_state(state), {
                 "state": state,
                 "verifier": verifier,
                 "session_binding_hash": hashlib.sha256(session_binding.encode()).hexdigest(),
-                "expires_at": int(self.clock()) + self.ttl_seconds,
+                "expires_at": now + self.ttl_seconds,
             }, _MAX_TRANSACTION_BYTES)
         return {"state": state, "code_challenge": challenge, "code_challenge_method": "S256"}
 
@@ -282,6 +294,7 @@ class TwitchOAuthTransactionStore:
             raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
         path = self._path_for_state(state)
         with self._lock, _exclusive_oauth_store_lock(self._store_lock_path):
+            now = self._validated_now()
             record = _read_private_json(path, _MAX_TRANSACTION_BYTES)
             if not isinstance(record, dict):
                 raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
@@ -301,7 +314,7 @@ class TwitchOAuthTransactionStore:
             )
             if (set(record) != {"state", "verifier", "session_binding_hash", "expires_at"}
                     or not isinstance(expires_at, int) or isinstance(expires_at, bool)
-                    or expires_at <= int(self.clock()) or not valid_verifier):
+                    or expires_at <= now or not valid_verifier):
                 path.unlink(missing_ok=True)
                 raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
             # A process-local lock is insufficient when the web app runs with
