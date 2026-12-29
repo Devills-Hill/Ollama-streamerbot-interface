@@ -911,19 +911,35 @@ class NativeActionServiceTests(unittest.TestCase):
             first = NormalizedEvent(
                 provider="twitch", platform="twitch",
                 event_type="channel.subscription.gift",
-                account_id="channel-1", channel_id="channel-1",
-                actor_id="gifter-1", occurred_at="2026-12-28T12:00:00Z",
+                account_id="52669597", channel_id="52669597",
+                actor_id="1171297606", occurred_at="2026-12-28T12:00:00Z",
                 delivery_id="subscription-delivery-shared", data={
-                    "notice_type": "sub_gift",
+                    "broadcaster_user_id": "52669597",
+                    "broadcaster_user_login": "devills_hill",
+                    "broadcaster_user_name": "Devills_Hill",
+                    "user_id": "1171297606",
+                    "user_login": "saint_prototype_nr5",
+                    "user_name": "Saint_Prototype_NR5",
+                    "total": 1,
+                    "tier": "1000",
                 },
             )
             replay_alias = NormalizedEvent(
                 provider="twitch", platform="twitch",
                 event_type="channel.subscription.message",
-                account_id="channel-1", channel_id="channel-1",
-                actor_id="gifter-1", occurred_at="2026-12-28T12:00:01Z",
+                account_id="52669597", channel_id="52669597",
+                actor_id="1171297606", occurred_at="2026-12-28T12:00:01Z",
                 delivery_id="subscription-delivery-shared", data={
-                    "notice_type": "resub",
+                    "broadcaster_user_id": "52669597",
+                    "broadcaster_user_login": "devills_hill",
+                    "broadcaster_user_name": "Devills_Hill",
+                    "user_id": "1171297606",
+                    "user_login": "saint_prototype_nr5",
+                    "user_name": "Saint_Prototype_NR5",
+                    "tier": "1000",
+                    "cumulative_months": 2,
+                    "streak_months": 2,
+                    "duration_months": 2,
                 },
             )
             try:
