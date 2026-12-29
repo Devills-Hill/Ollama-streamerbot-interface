@@ -4165,6 +4165,49 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
         self.assertEqual(mapped["data"]["meta"]["account_id"], "channel-1")
 
+    def test_normalized_chat_event_validates_typed_fragment_metadata(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+
+        valid_fragments = [
+            {"type": "text", "text": "hello"},
+            {"type": "cheermote", "text": "Cheer100", "cheermote": {
+                "prefix": "Cheer", "bits": 100, "tier": 1,
+            }},
+            {"type": "emote", "text": "Kappa", "emote": {"id": "25"}},
+            {"type": "mention", "text": "@viewer", "mention": {"user_id": "viewer-1"}},
+        ]
+        for fragment in valid_fragments:
+            with self.subTest(fragment=fragment):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.chat.message",
+                    channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+                    data={"message": "hello", "user_id": "viewer-1",
+                          "message_fragments": [fragment]},
+                )
+                mapped = normalized_twitch_event_to_runtime(event)
+                self.assertEqual(mapped["data"]["message"]["fragments"], [fragment])
+
+        invalid_fragments = [
+            {"type": "unknown", "text": "hello"},
+            {"type": "text", "text": 1},
+            {"type": "emote", "text": "Kappa", "emote": {"id": 25}},
+            {"type": "cheermote", "text": "Cheer100",
+             "cheermote": {"prefix": "Cheer", "bits": True, "tier": 1}},
+            {"type": "mention", "text": "@viewer", "mention": {"user_id": ""}},
+            {"type": "emote", "text": "Kappa"},
+        ]
+        for fragment in invalid_fragments:
+            with self.subTest(fragment=fragment):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.chat.message",
+                    channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+                    data={"message": "hello", "user_id": "viewer-1",
+                          "message_fragments": [fragment]},
+                )
+                with self.assertRaisesRegex(ValueError, "fragment"):
+                    normalized_twitch_event_to_runtime(event)
+
     def test_normalized_chat_event_rejects_incomplete_or_invalid_reply_context(self):
         from provider_contracts import NormalizedEvent
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
