@@ -6891,3 +6891,9 @@
 
 ### Test fixture syntax correction
 - Corrected the Native Actions definition test matrix so `array-flatten` is represented as its own action fixture rather than a stray dictionary value on `array-reverse`. This restores Python compilation for the test module without changing runtime behavior.
+
+
+### Remove Streamer.bot as a setup prerequisite
+- Setup no longer blocks completion or go-live readiness on an external Streamer.bot WebSocket. The setup checklist now presents Native Twitch runtime connectivity as optional until the creator configures live Twitch use.
+- Removed the remaining five Streamer.bot TCP probes from webapp setup/preflight call sites; legacy status payloads are explicitly inactive. Native Actions, triggers, commands and redeems remain in scope and untouched.
+- Tests not executed in this remote GitHub editing session.
