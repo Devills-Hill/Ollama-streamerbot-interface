@@ -515,6 +515,12 @@ class NativeDispatchService:
                 self._worker_permission_resolver = None
                 raise
             starting_workers = list(self._workers)
+            # A newly requested pool is the explicit recovery action. Reset
+            # before launching threads so an immediate fatal exit cannot be
+            # overwritten by the startup caller after Thread.start() returns.
+            with self._diagnostic_lock:
+                self._worker_fatal_exit_latched = False
+                self._worker_health_degraded = False
             try:
                 for worker in starting_workers:
                     worker.start()
@@ -528,9 +534,6 @@ class NativeDispatchService:
                 started_workers = [item for item in starting_workers if item.is_alive()]
                 startup_failure = exc
             else:
-                with self._diagnostic_lock:
-                    self._worker_fatal_exit_latched = False
-                    self._worker_health_degraded = False
                 return len(starting_workers)
 
         deadline = time.monotonic() + 1.0
