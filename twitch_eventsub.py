@@ -7174,7 +7174,7 @@ class TwitchEventSubWebSocketClient:
                             )
                             retry["next_retry_at"] = (
                                 0.0 if retry["status"] in {"stopped", "exhausted"}
-                                else recovery_started_at + 30.0
+                                else recovery_started_at + min(30.0 * (2 ** attempts), 900.0)
                             )
                             retry.pop("_claim_token", None)
                 raise
