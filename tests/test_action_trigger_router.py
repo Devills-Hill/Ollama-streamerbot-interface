@@ -736,6 +736,22 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(args["commandMatchedAliases"], ["!track"])
         self.assertEqual(args["commandTriggerIds"], ["track-action"])
 
+    def test_chat_command_alias_index_respects_case_sensitive_alias_order(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="viewer-1", occurred_at=None,
+            delivery_id="command-alias-case-sensitive-index",
+            data={"text": "!TRACK Daft Punk"},
+        )
+        args = NativeActionTriggerRouter().route(event, [
+            action("track-case", "chat.command", config={
+                "commands": ["!song", "!TRACK", "!music"],
+                "case_sensitive": True,
+            }),
+        ])[0][1].arguments.snapshot()
+        self.assertEqual(args["commandMatchedAlias"], "!TRACK")
+        self.assertEqual(args["commandAliasIndex"], 1)
+
     def test_chat_command_applies_positional_defaults_by_index(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
