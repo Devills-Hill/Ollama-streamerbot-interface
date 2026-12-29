@@ -2714,6 +2714,10 @@ class NativeActionTriggerRouter:
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id):
                 return False
+            for timestamp_field in ("started_at", "ended_at"):
+                timestamp_value = event.data.get(timestamp_field)
+                if timestamp_value is not None and not _is_rfc3339_timestamp(timestamp_value):
+                    return False
             if not _matches_twitch_identity_filter(
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
                     "broadcaster_user_name"):
@@ -2788,6 +2792,10 @@ class NativeActionTriggerRouter:
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id):
                 return False
+            for timestamp_field in ("started_at", "locks_at", "locked_at", "ended_at"):
+                timestamp_value = event.data.get(timestamp_field)
+                if timestamp_value is not None and not _is_rfc3339_timestamp(timestamp_value):
+                    return False
             if not _matches_twitch_identity_filter(
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
                     "broadcaster_user_name"):
@@ -2922,6 +2930,10 @@ class NativeActionTriggerRouter:
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id):
                 return False
+            for timestamp_field in ("started_at", "ends_at", "ended_at"):
+                timestamp_value = event.data.get(timestamp_field)
+                if timestamp_value is not None and not _is_rfc3339_timestamp(timestamp_value):
+                    return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
             if kinds is not None and (
