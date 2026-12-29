@@ -11368,6 +11368,21 @@ class NativeTwitchCheerPayloadTests(unittest.TestCase):
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0][1].arguments.snapshot()["bits"], 100)
 
+    def test_runtime_chat_message_data_bits_are_used_for_cheer_filters(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="200",
+            occurred_at="2026-12-29T12:00:00Z", delivery_id="cheer-runtime-envelope",
+            data={"message": "cheer100", "message_data": {
+                "text": "cheer100", "bits": 100,
+            }, "user_id": "200"},
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("runtime-cheer", "chat.message", config={"minimum_bits": 100}),
+        ])
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0][1].arguments.snapshot()["bits"], 100)
+
     def test_flat_legacy_bits_field_remains_supported(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
