@@ -2681,6 +2681,27 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
             self.assertIs(context.lookup("found").value, expected)
 
+    def test_core_text_case_insensitive_matches_respect_unicode_casefold_boundaries(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "ßx xß"})
+        cases = (
+            ("core.text.contains", "search", "s", False),
+            ("core.text.starts-with", "prefix", "s", False),
+            ("core.text.ends-with", "suffix", "s", False),
+            ("core.text.contains", "search", "ss", True),
+            ("core.text.starts-with", "prefix", "ss", True),
+            ("core.text.ends-with", "suffix", "ss", True),
+        )
+        for executor, key, value, expected in cases:
+            with self.subTest(executor=executor, value=value):
+                config = {"source_name": "source", "target_name": "matched",
+                          key: value, "case_sensitive": False}
+                result = ActionExecutionEngine(registry).execute(action([
+                    step("match", executor, config),
+                ]), context=context)
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertIs(context.lookup("matched").value, expected)
     def test_core_text_contains_rejects_empty_search_and_preserves_destination(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
