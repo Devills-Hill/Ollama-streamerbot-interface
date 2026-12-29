@@ -3720,6 +3720,40 @@ class ConditionalAutoTypeListParityTests(unittest.TestCase):
         self.assertEqual(self._run_condition("-2.25e2", "equals", -225.0), ["matched"])
 
 
+class ConditionalGlobalResolverProcessControlTests(unittest.TestCase):
+    def test_global_name_lookup_does_not_swallow_keyboard_interrupt(self):
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "~flag~",
+                       "operator": "equals", "value": True},
+            "children": [],
+        }])
+        context = ExecutionContext(metadata={
+            "_native_action_persisted_global_resolver":
+                lambda *_: (_ for _ in ()).throw(KeyboardInterrupt())
+        })
+        with self.assertRaises(KeyboardInterrupt):
+            ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+                definition, context=context)
+
+    def test_global_value_token_lookup_does_not_swallow_system_exit(self):
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "actual",
+                       "operator": "equals", "value": "~expected~"},
+            "children": [],
+        }])
+        context = ExecutionContext(
+            variables={"actual": "value"},
+            metadata={"_native_action_persisted_global_resolver":
+                lambda *_: (_ for _ in ()).throw(SystemExit(17))},
+        )
+        with self.assertRaises(SystemExit) as raised:
+            ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+                definition, context=context)
+        self.assertEqual(raised.exception.code, 17)
+
+
 class ConditionalMembershipAutoTypeTests(unittest.TestCase):
     def test_one_of_and_not_one_of_stringify_list_values_when_auto_type_is_disabled(self):
         registry = SubActionExecutorRegistry()
