@@ -185,6 +185,27 @@ class TwitchChatSenderTests(unittest.TestCase):
                 "retryable_failure": 0, "permanent_failure": 0, "unknown": 0,
             })
 
+    def test_delivery_metrics_reject_duplicate_keys_and_nonstandard_numbers(self):
+        invalid_documents = (
+            '{"attempts":1,"attempts":1,"sent":1,"rejected":0,"retryable_failure":0,"permanent_failure":0,"unknown":0}',
+            '{"attempts":1,"sent":1,"rejected":0,"retryable_failure":0,"permanent_failure":0,"unknown":0,"nested":{"x":1,"x":2}}',
+            '{"attempts":NaN,"sent":0,"rejected":0,"retryable_failure":0,"permanent_failure":0,"unknown":0}',
+            '{"attempts":1,"sent":Infinity,"rejected":0,"retryable_failure":0,"permanent_failure":0,"unknown":0}',
+        )
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "twitch-chat-delivery-metrics.json"
+            for document in invalid_documents:
+                with self.subTest(document=document):
+                    path.write_text(document, encoding="utf-8")
+                    path.chmod(0o600)
+                    sender = TwitchChatSender(
+                        "client-1", FakeTokens(), "channel-1",
+                        session=FakeSession(), metrics_path=path,
+                    )
+                    self.assertEqual(sender.delivery_health(), {
+                        "attempts": 0, "sent": 0, "rejected": 0,
+                        "retryable_failure": 0, "permanent_failure": 0, "unknown": 0,
+                    })
     def test_delivery_metrics_count_confirmed_rejected_retryable_unknown_and_permanent(self):
         sender, session, tokens = self.make_sender()
         self.assertEqual(sender.send_chat(OutboundMessage("twitch", "sent")).status, "sent")
