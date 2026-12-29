@@ -5407,6 +5407,29 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["connection_history_storage"]["error"], "invalid_document")
             self.assertEqual(diagnostic["notifications"]["pending_admissions"], 0)
 
+    def test_connection_history_rejects_duplicate_keys_and_nonstandard_json_constants(self):
+        import tempfile
+        from pathlib import Path
+        invalid_documents = (
+            '{"schema_version":9,"schema_version":8,"transition_count":0,"records":[]}',
+            '{"schema_version":9,"transition_count":0,"records":[],"notification_metrics":{"admitted":0,"admitted":1}}',
+            '{"schema_version":9,"transition_count":0,"records":[],"extension":NaN}',
+            '{"schema_version":9,"transition_count":0,"records":[],"extension":Infinity}',
+        )
+        for raw in invalid_documents:
+            with self.subTest(raw=raw), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "eventsub-history.json"
+                path.write_text(raw, encoding="utf-8")
+                client = self.make_client(history_path=path)
+                diagnostic = client.diagnostics()
+                self.assertEqual(
+                    diagnostic["connection_history_storage"]["status"], "degraded"
+                )
+                self.assertEqual(
+                    diagnostic["connection_history_storage"]["error"], "invalid_document"
+                )
+                self.assertEqual(diagnostic["notifications"]["pending_admissions"], 0)
+
     def test_connection_history_corrupt_file_degrades_without_crashing(self):
         import tempfile
         from pathlib import Path
