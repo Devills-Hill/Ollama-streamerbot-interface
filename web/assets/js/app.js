@@ -958,7 +958,10 @@ function renderProviderRegistryHealth(runtime){
    const transitionCount=Number.isSafeInteger(transport.connection_transition_count)&&transport.connection_transition_count>=0?transport.connection_transition_count:0;
    const latestConnection=connectionHistory.length?connectionHistory[connectionHistory.length-1]:null;
    const connectionHistoryDetail="\n  Connection reliability: "+transitionCount+" transitions · "+connectionHistory.filter(item=>item&&item.category==="recovered").length+" recent recoveries · history "+(transport.connection_history_storage&&typeof transport.connection_history_storage.status==="string"?transport.connection_history_storage.status:"unknown")+(latestConnection&&typeof latestConnection.from==="string"&&typeof latestConnection.to==="string"?" · latest "+latestConnection.from+" → "+latestConnection.to:"");
-   transportDetail+=connectionHistoryDetail;
+   const duration=transport.connection_duration&&typeof transport.connection_duration==="object"?transport.connection_duration:null;
+   const formatConnectionDuration=value=>{if(typeof value!=="number"||!Number.isFinite(value)||value<0)return "";const seconds=Math.floor(value);if(seconds<60)return seconds+"s";const minutes=Math.floor(seconds/60);if(minutes<60)return minutes+"m "+(seconds%60)+"s";const hours=Math.floor(minutes/60);if(hours<24)return hours+"h "+(minutes%60)+"m";return Math.floor(hours/24)+"d "+(hours%24)+"h";};
+   const sessionDurationDetail=duration&&duration.state==="connected"&&typeof duration.session_uptime_seconds==="number"?"\\n  Session uptime: "+formatConnectionDuration(duration.session_uptime_seconds):duration&&duration.state!=="connected"&&typeof duration.outage_duration_seconds==="number"?"\\n  Current outage: "+formatConnectionDuration(duration.outage_duration_seconds):"";
+   transportDetail+=connectionHistoryDetail+sessionDurationDetail;
    const health=transport.connection_health&&typeof transport.connection_health==="object"?transport.connection_health:null;
    const healthDetail=health&&typeof health.status==="string"?"\\n  EventSub health: "+health.status+" · "+(typeof health.issue==="string"?health.issue:"unknown")+(typeof health.action==="string"&&health.action?" · "+health.action:""):"";
    const notifications=transport.notifications&&typeof transport.notifications==="object"?transport.notifications:null;
