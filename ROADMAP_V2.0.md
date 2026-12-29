@@ -8384,3 +8384,10 @@
 - Extended the existing native chat action-context runtime test with a real mention fragment carrying `user_id` and `user_login`; it now asserts the sanitizer preserves the exact identity fields while retaining the existing bounded message-context checks.
 - This closes the missing regression coverage at the precise boundary where the previous fix was needed: provider-mapped event into `headless_runtime.py`'s sanitized message envelope.
 - Commit: d7c4420. Tests not executed.
+
+
+### P1 End-to-end identity-based Twitch mention routing regression — December 29, 2026
+
+- Strengthened the authenticated-bot-login runtime test so the message body is deliberately `hello there` (no `@login` text) while the Twitch mention fragment carries `user_id` and `user_login`.
+- The test now proves the runtime sanitizer preserves fragment identity and the addressed-chat trigger actually queues the reply based on the typed mention, not the text fallback. This exercises the previously untested integration boundary.
+- Commit: 2a55ba4. Tests not executed.
