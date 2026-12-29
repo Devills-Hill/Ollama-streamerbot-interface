@@ -5247,3 +5247,10 @@ class NativeActionService:
 
 
 - Redemption lookup session-fencing regression: the test expects `ConnectionError` when the active Twitch session is replaced during an in-flight Helix read. Pre-dispatch inactive-session checks remain `PermissionError`; post-dispatch results are discarded and reported as a connection/session-change failure. No live Twitch request was made.
+
+
+### P1 Native Action file variable interpolation regression — December 29, 2026
+
+- Added focused service regressions for `%variable%` expansion in both single-line and multi-line file reads, including the ordering of interpolation before automatic type normalization.
+- These tests cover the corrected replacement-string escaping in the native file reader. Host execution is pending; no passing status is inferred from the commit.
+- Commit: b75e1e1 (tests).
