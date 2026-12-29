@@ -620,6 +620,18 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                     status="fulfilled", delivery_id="d", updated_at="bad" + chr(0xD800),
                 )
 
+    def test_write_closes_temp_descriptor_when_fchmod_fails(self):
+        if not hasattr(os, "fchmod"):
+            self.skipTest("fchmod is unavailable")
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            with patch("twitch_redemption_status.os.fchmod", side_effect=OSError("chmod failed")):
+                with self.assertRaisesRegex(OSError, "chmod failed"):
+                    store._write({})
+            leftovers = list(Path(directory).glob(".twitch-redemptions-*.tmp"))
+            self.assertEqual(leftovers, [])
+
     def test_write_refuses_to_replace_unsafe_existing_state_target(self):
         if not hasattr(os, "symlink"):
             self.skipTest("symlinks are unavailable")
