@@ -485,13 +485,27 @@ class ProfileStore:
                 os.close(fd)
         if len(raw) > MAX_PROFILE_DOCUMENT_BYTES:
             raise ValueError("Stored command/redeem profile document exceeds the size limit.")
+        def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+            result: dict[str, Any] = {}
+            for key, item in pairs:
+                if key in result:
+                    raise ValueError("Duplicate JSON object key.")
+                result[key] = item
+            return result
+
+        def reject_nonstandard_constant(value: str) -> None:
+            raise ValueError("Non-standard JSON numeric constant.")
+
         try:
-            value = json.loads(raw.decode("utf-8"))
-        except ValueError:
-            raise
-        except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
-            raise ValueError("Stored command/redeem profiles are unreadable.") from exc
-        if (not isinstance(value, dict) or value.get("schema_version") != 1
+            value = json.loads(
+                raw.decode("utf-8"),
+                object_pairs_hook=reject_duplicate_keys,
+                parse_constant=reject_nonstandard_constant,
+            )
+        except (OSError, UnicodeError, json.JSONDecodeError, RecursionError, ValueError):
+            raise ValueError("Stored command/redeem profiles are unreadable.") from None
+        if (not isinstance(value, dict) or type(value.get("schema_version")) is not int
+                or value["schema_version"] != 1
                 or isinstance(value.get("revision"), bool) or not isinstance(value.get("revision"), int)
                 or value["revision"] < 0 or not isinstance(value.get("profiles"), list)
                 or len(value["profiles"]) > MAX_PROFILES):
