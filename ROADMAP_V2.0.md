@@ -1,3 +1,6 @@
+### P1 Native Action regex schema/runtime parity
+- Regex condition patterns are now checked at definition-validation time against the runtime's safe subset, syntax, and 32-capture limit, preventing invalid or unsupported patterns from being saved. Added focused schema regressions. Tests have not yet been executed.
+
 ### P1 Native Action case-insensitive equality schema parity
 - Action-definition validation now requires text comparison values for Equals Ignore Case and Not Equals Ignore Case, matching the runtime's strict operand contract. Added schema regressions for numeric, boolean and null comparisons. Tests have not yet been executed.
 
