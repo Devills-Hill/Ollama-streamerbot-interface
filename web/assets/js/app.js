@@ -164,18 +164,33 @@ function settingApplyLabel(key){
 let mutationFeedbackSequence=0;
 // Keep dashboard startup bursts from monopolizing the backend when several panels refresh together.
 const API_MAX_CONCURRENT_REQUESTS=4;let apiActiveRequests=0;const apiRequestWaiters=[];
-async function acquireApiRequestSlot(){
+async function acquireApiRequestSlot(signal){
+ if(signal?.aborted)throw new DOMException("The request was aborted before submission.","AbortError");
  if(apiActiveRequests<API_MAX_CONCURRENT_REQUESTS){apiActiveRequests++;return}
- await new Promise(resolve=>apiRequestWaiters.push(resolve));
+ await new Promise((resolve,reject)=>{
+  const waiter={resolve:null};
+  const onAbort=()=>{
+   const index=apiRequestWaiters.indexOf(waiter);
+   if(index<0)return;
+   apiRequestWaiters.splice(index,1);
+   signal.removeEventListener("abort",onAbort);
+   reject(new DOMException("The request was aborted before submission.","AbortError"));
+  };
+  waiter.resolve=()=>{signal.removeEventListener("abort",onAbort);resolve()};
+  apiRequestWaiters.push(waiter);
+  signal.addEventListener("abort",onAbort,{once:true});
+  if(signal.aborted)onAbort();
+ });
 }
 function releaseApiRequestSlot(){
  const next=apiRequestWaiters.shift();
- if(next)next();else apiActiveRequests=Math.max(0,apiActiveRequests-1);
+ if(next)next.resolve();else apiActiveRequests=Math.max(0,apiActiveRequests-1);
 }
 async function api(path,options={}){
  const {timeoutMs=15000,feedback=true,...requestOptions}=options;const mutationMethod=String(requestOptions.method||"GET").toUpperCase();const isMutation=["POST","PUT","PATCH","DELETE"].includes(mutationMethod);const trackMutationFeedback=isMutation&&feedback!==false;const feedbackSequence=trackMutationFeedback?++mutationFeedbackSequence:0;const feedbackNode=trackMutationFeedback?$("setting-apply-feedback"):null;if(feedbackNode){feedbackNode.textContent="Submitting change… Waiting for the backend to confirm the result.";feedbackNode.hidden=false}const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);let requestSubmitted=false;let apiSlotAcquired=false;
  try{
-  await acquireApiRequestSlot();apiSlotAcquired=true;
+  await acquireApiRequestSlot(controller.signal);apiSlotAcquired=true;
+  if(controller.signal.aborted)throw new DOMException("The request was aborted before submission.","AbortError");
   const pendingRequest=fetch(path,{...requestOptions,signal:controller.signal,headers:{...(accessToken?{"Authorization":"Bearer "+accessToken}:{}),"Content-Type":"application/json",...(options.headers||{})}});
   requestSubmitted=true;
   const response=await pendingRequest;
@@ -231,7 +246,7 @@ async function api(path,options={}){
   return data;
  }catch(error){
   let reportedError=error;
-  if(error.name==="AbortError")reportedError=new Error("The backend did not respond within "+Math.round(timeoutMs/1000)+" seconds. Check: sudo docker compose logs --tail=100 backend");
+  if(error.name==="AbortError")reportedError=new Error(requestSubmitted?"The backend did not respond within "+Math.round(timeoutMs/1000)+" seconds. Check: sudo docker compose logs --tail=100 backend":"The dashboard request queue did not free a slot within "+Math.round(timeoutMs/1000)+" seconds. This request was not submitted; retry after pending dashboard requests finish.");
   else if(error instanceof TypeError)reportedError=new Error("Cannot reach the dashboard backend. Check that the backend container is healthy and port 8000 is reachable.");
   if(trackMutationFeedback&&feedbackNode&&feedbackSequence===mutationFeedbackSequence){
    const feedback=feedbackNode;
