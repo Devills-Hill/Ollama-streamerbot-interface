@@ -1004,7 +1004,7 @@ async function applyMigration(){
   })});
   migrationCheckpoint=result.checkpoint;migrationPreview=null;migrationPreviewToken++;
   const summary="Imported "+result.imported+" disabled draft(s).\nApplication backup: "+result.application_backup+"\nProfile rollback checkpoint: "+result.checkpoint+"\nPost-migration comparison:\n"+JSON.stringify(result.comparison,null,2)+"\n\n"+JSON.stringify(result.warnings,null,2);
-  await load();await loadMigrationInventory();
+  await load();
   $("commands-redeems-migration-result").textContent=summary;
  }catch(error){$("commands-redeems-migration-result").textContent="Migration was not confirmed: "+error.message+" Refresh the inventory before retrying.";}
  finally{busy=false;[refresh,preview,apply,rollback].forEach(button=>{if(button)button.disabled=false;});if(!migrationPreview)apply.disabled=true;}
