@@ -8361,3 +8361,11 @@
 - Added a regression test that simulates account replacement during token acquisition and asserts no Helix request is made.
 - Commits: 05f0f3c (runtime guard), 9fe628b (regression test).
 - Tests have not been executed in this remote editing session.
+
+
+### P1 Native Twitch queue-depth regression assertion ordering — December 29, 2026
+
+- The focused host test confirmed native Twitch event conversion and admission now succeed after the missing `json` import fix. It then failed because the test called `event_queue.get_nowait()` before taking its queue-depth snapshot; the dequeue correctly reduced the reported depth from one to zero.
+- Moved the snapshot assertion immediately after successful admission and before dequeue. The test still verifies the mapped event fields and generation after retrieving it, and now checks snapshot lock acquisition while the event is actually queued.
+- Test-only correction committed to `develop`; no production queue or snapshot behavior was changed.
+- Awaiting the focused rerun and full `tests/test_headless_runtime.py` run. This remains code-side verification, not live Twitch verification.
