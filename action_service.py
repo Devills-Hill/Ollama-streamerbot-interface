@@ -797,7 +797,7 @@ class NativeActionService:
                 return StepExecutionOutcome("Announcement text or runtime authorization is unavailable.")
             final_safety_check = execution_safety_check(context, cancellation, safety_check)
             try:
-                message = interpolate_template(raw_message, context)
+                message = interpolate_template(raw_message, context.arguments, context.variables)
                 if not message.strip() or len(message) > 500 or not final_safety_check():
                     return StepExecutionOutcome("Runtime safety or announcement validation rejected the operation.")
                 result = self.twitch_chat_announcement_send(
