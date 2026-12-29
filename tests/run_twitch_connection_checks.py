@@ -78,7 +78,7 @@ def main() -> int:
             if method_name:
                 suite.addTest(test_class(method_name))
             else:
-                suite.addTests(loader.loadTestsFromTestCase(test_class))
+                suite.addTests(test_class(name) for name in loader.getTestCaseNames(test_class))
     except Exception as exc:
         print(f"Test loading failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
