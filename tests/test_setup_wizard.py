@@ -70,7 +70,7 @@ class SetupWizardTests(unittest.TestCase):
             overview = build_setup_overview(
                 Path(directory),
                 {"bot_login": "localcastbot", "personality_preset": "Unrecognised preset"},
-                {"connected": True}, {"connected": True},
+                {"connected": True},
                 {"connected": True}, {"status": "ready", "capabilities": {}},
             )
             character = next(item for item in overview["steps"] if item["id"] == "character")
@@ -83,7 +83,7 @@ class SetupWizardTests(unittest.TestCase):
                 overview = build_setup_overview(
                     Path(directory),
                     {"bot_login": login, "personality_preset": "Balanced companion"},
-                    {"connected": True}, {"connected": True},
+                    {"connected": True},
                     {"connected": True}, {"status": "ready", "capabilities": {}},
                 )
                 twitch = next(item for item in overview["steps"] if item["id"] == "twitch")
@@ -95,7 +95,7 @@ class SetupWizardTests(unittest.TestCase):
             overview = build_setup_overview(
                 Path(directory),
                 {"bot_login": "localcastbot", "personality_preset": "Balanced companion"},
-                {"connected": True}, {"connected": True},
+                {"connected": True},
                 {"connected": True}, {"status": "ready", "capabilities": {}},
                 obs={"configured": False, "connected": False, "configuration_valid": False},
             )
