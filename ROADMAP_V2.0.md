@@ -1,3 +1,11 @@
+### P0 Native Twitch redemption recovery pending-count deduplication — December 30, 2026
+
+- Reviewing the in-memory recovery addition against its partial-write case found that the same delivery ID can exist simultaneously in the in-memory pending map and the durable journal (stage succeeded, commit failed). Health and reconciliation previously added collection sizes, overstating pending work and potentially reporting a phantom extra delivery.
+- Added one shared count helper that unions durable and in-memory delivery IDs; health snapshots and reconciliation accounting now use unique IDs. The durable-store and event locks are acquired sequentially, not nested.
+- Added regression coverage for one ID present in both stores, including recovery to zero.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires python -m unittest tests.test_twitch_provider_adapter on the development host.
+- Production, regression and roadmap changes committed on develop.
+
 ### P0 Native Twitch redemption recovery health includes retained admissions — December 30, 2026
 
 - Follow-up review found the recovery health accessor overwrote the reconciliation snapshot's pending count with only the durable journal size. A runtime-admitted redemption retained in memory after a failed first journal write was therefore invisible to the dashboard/health API (reported as zero pending), even though the reconciliation worker could retry it.
