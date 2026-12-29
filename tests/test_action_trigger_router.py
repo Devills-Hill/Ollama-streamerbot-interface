@@ -2980,6 +2980,22 @@ class TwitchPollOptionalCounterValidationTests(unittest.TestCase):
                     "channel.poll")]), [])
 
 
+class TwitchPredictionTopPredictorIdentityValidationTests(unittest.TestCase):
+    def test_end_event_rejects_malformed_predictor_login(self):
+        trigger = {"type": "channel.prediction", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.end",
+            data={"broadcaster_user_id": "100", "id": "prediction-1", "title": "Winner?",
+                "started_at": "2026-12-27T12:00:00Z", "locks_at": "2026-12-27T12:05:00Z",
+                "locked_at": "2026-12-27T12:05:00Z", "ended_at": "2026-12-27T12:06:00Z",
+                "outcomes": [{"id": "yes", "title": "Yes", "color": "BLUE",
+                    "channel_points": 10, "users": 1},
+                    {"id": "no", "title": "No", "color": "PINK",
+                    "channel_points": 10, "users": 1}],
+                "winning_outcome_id": "yes", "top_predictors": [
+                    {"user_id": "200", "user_login": "bad login", "user_name": "Bad Login",
+                     "channel_points_used": 5, "channel_points_won": 10}]})
+        self.assertFalse(matches_trigger(trigger, event))
+
 class TwitchPredictionOptionalPayloadValidationTests(unittest.TestCase):
     def test_present_outcome_counters_are_validated_without_thresholds(self):
         router = NativeActionTriggerRouter()
