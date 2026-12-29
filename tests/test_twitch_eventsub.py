@@ -12317,6 +12317,12 @@ class TwitchEventSubFrameMetadataSafetyTests(unittest.TestCase):
                     with self.assertRaises(TwitchEventSubError):
                         parse_eventsub_frame(self._frame(**{field: f"invalid{control}metadata"}))
 
+    def test_notification_protocol_metadata_must_be_ascii(self):
+        for field in ("message_type", "message_id", "subscription_type", "subscription_version"):
+            with self.subTest(field=field):
+                with self.assertRaises(TwitchEventSubError):
+                    parse_eventsub_frame(self._frame(**{field: "metadata- café"}))
+
     def test_valid_notification_metadata_remains_accepted(self):
         frame = parse_eventsub_frame(self._frame())
         self.assertEqual(frame["metadata"]["subscription_type"], "channel.chat.message")
