@@ -136,7 +136,7 @@ def reopen_setup(data_dir: Path) -> None:
 
 
 def build_setup_overview(
-    data_dir: Path, settings: dict, llama: dict, streamerbot: dict,
+    data_dir: Path, settings: dict, llama: dict,
     runtime: dict, capabilities: dict, hardware: dict | None = None,
     obs: dict | None = None, emergency_stop: bool = False,
 ) -> dict:
@@ -183,7 +183,6 @@ def build_setup_overview(
     else:
         model_detail = "The local inference service is not ready. Check its status and selected GGUF model in Model Management, then refresh preflight."
     # The standalone V2.0 runtime has no external Streamer.bot dependency.
-    # Keep the legacy parameter for callers during migration, but never gate setup on it.
     obs = obs if isinstance(obs, dict) else {}
     obs_configured = obs.get("configured") is True
     obs_configuration_valid = obs.get("configuration_valid") is not False
