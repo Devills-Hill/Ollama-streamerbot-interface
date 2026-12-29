@@ -3052,6 +3052,13 @@ class CommandRedeemEditorContractTests(unittest.TestCase):
 
 
 class NativeTwitchEventSubRetryApiContractTests(unittest.TestCase):
+    def test_overflow_recovery_route_maps_invalid_adapter_summary_to_service_unavailable(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        route = source[source.index('if self.path == "/api/v1/twitch/eventsub/recover-overflowed-redemptions":'):
+                        source.index('if self.path == "/api/v1/twitch/eventsub/retry-deliveries":')]
+        self.assertIn('"invalid_retry_state"', route)
+        self.assertIn('self.send_json(503,', route)
+
     def test_eventsub_retry_routes_map_adapter_failure_to_service_unavailable(self):
         source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
         delivery_route = source[source.index('if self.path == "/api/v1/twitch/eventsub/retry-deliveries":'):
