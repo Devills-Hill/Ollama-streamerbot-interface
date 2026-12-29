@@ -6778,6 +6778,7 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             with self.subTest(anonymous=anonymous):
                 mapped = normalized_twitch_event_to_runtime(self.make_event(anonymous))
                 self.assertIs(mapped["data"]["chatter"]["isAnonymous"], anonymous)
+                self.assertEqual(mapped["data"]["actor_id"], None if anonymous else "user-1")
                 if anonymous is False:
                     self.assertEqual(
                         mapped["data"]["chatter"]["identity"]["actor_id"], "user-1"
