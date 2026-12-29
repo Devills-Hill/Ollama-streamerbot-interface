@@ -1,3 +1,9 @@
+### P1 Membership group store malformed JSON nesting — December 30, 2026
+
+- The durable membership store normalized malformed JSON, Unicode and filesystem errors into a controlled `ValueError`, but deeply nested JSON can raise `RecursionError` directly from `json.loads`. That exception bypassed the store's documented invalid-state boundary and could escape startup or action membership lookups as an unclassified failure.
+- Added `RecursionError` to the state-load normalization boundary and a regression using 1,500 nested JSON arrays.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_membership_groups` on the development host.
+
 ### P1 Native Commands & Redeems compatibility gate commit outcome — December 30, 2026
 
 - Found a mismatch in `DispatchGate.evaluate()`: it ignored the boolean result of `commit()` and returned `(True, "accepted")` even when the reservation token had been lost. This compatibility API could therefore report admission without consuming the intended cooldown/rate-limit budget.
