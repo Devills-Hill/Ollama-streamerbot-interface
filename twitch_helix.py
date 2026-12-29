@@ -15,7 +15,7 @@ from typing import Any, Iterable
 import requests
 
 from provider_contracts import ViewerIdentity
-from twitch_app_token import TwitchAppTokenProvider, TwitchTokenError
+from twitch_app_token import TwitchAppTokenProvider, TwitchTokenError, TwitchTokenTransientError
 from twitch_http import read_bounded_json
 
 USERS_URL = "https://api.twitch.tv/helix/users"
@@ -237,6 +237,8 @@ class TwitchHelixClient:
                 timeout=_TIMEOUT,
                 stream=True,
             )
+        except TwitchTokenTransientError:
+            raise TwitchHelixTransientError("Twitch application token service is temporarily unavailable.") from None
         except TwitchTokenError:
             raise
         except requests.RequestException:
@@ -889,6 +891,8 @@ class TwitchHelixClient:
                 timeout=_TIMEOUT,
                 stream=True,
             )
+        except TwitchTokenTransientError:
+            raise TwitchHelixTransientError("Twitch application token service is temporarily unavailable.") from None
         except TwitchTokenError:
             raise
         except requests.RequestException:
@@ -982,6 +986,8 @@ class TwitchHelixClient:
                 timeout=_TIMEOUT,
                 stream=True,
             )
+        except TwitchTokenTransientError:
+            raise TwitchHelixTransientError("Twitch application token service is temporarily unavailable.") from None
         except TwitchTokenError:
             raise
         except requests.RequestException:
@@ -1550,6 +1556,8 @@ class TwitchHelixClient:
                 stream=True,
                 allow_redirects=False,
             )
+        except TwitchTokenTransientError:
+            raise TwitchHelixTransientError("Twitch application token service is temporarily unavailable.") from None
         except TwitchTokenError:
             raise
         except requests.RequestException:
@@ -1684,6 +1692,8 @@ class TwitchHelixClient:
                 headers={"Authorization": f"Bearer {token}", "Client-Id": self._client_id},
                 timeout=_TIMEOUT, stream=True,
             )
+        except TwitchTokenTransientError:
+            raise TwitchHelixTransientError("Twitch application token service is temporarily unavailable.") from None
         except TwitchTokenError:
             raise
         except requests.RequestException:
