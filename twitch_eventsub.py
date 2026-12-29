@@ -2158,8 +2158,14 @@ def _validate_eventsub_condition_account_ids(condition: Any) -> bool:
         elif type(current) is list:
             if len(current) > 4096:
                 return False
-            pending.extend((value, depth + 1) for value in current
-                           if type(value) in (dict, list))
+            for value in current:
+                if type(value) in (dict, list):
+                    pending.append((value, depth + 1))
+                elif (isinstance(value, str) and len(value) > 4096
+                      or value is not None
+                      and (type(value) not in (str, int, float, bool)
+                           or (type(value) is float and not math.isfinite(value)))):
+                    return False
         elif current is not None:
             return False
     return True
