@@ -687,7 +687,7 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn("this is not a complete clean inventory", script)
 
     def test_dashboard_endpoint_is_authenticated_and_returns_operational_snapshot(self):
-        payload = {"captured_at": "2026-12-16T12:00:00+00:00", "llama": {}, "streamerbot": {}, "runtime": {}, "gpu_telemetry": {"gpus": []}, "audit": []}
+        payload = {"captured_at": "2026-12-16T12:00:00+00:00", "llama": {}, "runtime": {}, "gpu_telemetry": {"gpus": []}, "audit": []}
         with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "dashboard_activity_snapshot", return_value=payload):
             captured, body = WaitressWSGIAdapterTests._request("/api/v1/dashboard")
         self.assertTrue(captured["status"].startswith("200 "))
@@ -1275,7 +1275,7 @@ class WebSettingsTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 webapp.validate_settings(payload)
 
-    def test_streamerbot_subscription_and_output_settings_are_validated(self):
+    def test_native_twitch_subscription_and_output_settings_are_validated(self):
         merged = webapp.validate_settings({
             "stream_events_json": '{"twitch":["ChatMessage","StreamOnline","StreamOffline"]}',
             "event_response_events_json": '{"Twitch":["Follow","Raid"]}',
@@ -2184,7 +2184,7 @@ class WebRuntimeControlTests(unittest.TestCase):
         runtime = Mock()
         runtime.snapshot.return_value = {"running": True}
         runtime.resolve_twitch_user_id.side_effect = LookupError(
-            "Viewer is not in Streamer.bot active-viewer list."
+            "Viewer is not in Twitch active-viewer list."
         )
         runtime.generate_command_reply.return_value = "A silly reply"
         request = urllib.request.Request(
@@ -2249,7 +2249,7 @@ class WebRuntimeControlTests(unittest.TestCase):
                     [18],
                 )
         runtime.generate_command_reply.assert_called_once_with(
-            "Viewer asks for a joke", display="Streamer.bot command",
+            "Viewer asks for a joke", display="Twitch command",
             viewer_id="123456", command_context={"type": "pp_rng_joke", "measurement": 18},
         )
 
@@ -3031,7 +3031,7 @@ class CommandRedeemEditorContractTests(unittest.TestCase):
         script = (root / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
         self.assertIn('id="commands-redeems-delete"', html)
         self.assertIn('/api/v1/commands-redeems/profile/delete', script)
-        self.assertIn('The Streamer.bot command or reward will not be changed.', script)
+        self.assertIn('Twitch commands and rewards are managed separately.', script)
         self.assertIn('Delete only this local response profile?', script)
         self.assertIn('expected_revision:revision', script)
         self.assertIn('selected=null', script)
