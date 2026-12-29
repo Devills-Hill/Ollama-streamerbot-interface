@@ -5099,3 +5099,10 @@ class NativeActionService:
 - Added a focused service-level regression proving permanent ban reasons interpolate both event arguments and action variables before the native Twitch moderation callback.
 - The test also asserts the immutable actor ID and fully rendered reason delivered to the provider.
 - Commit: `fb624ae` (test). Focused test execution remains pending.
+
+### P1 Native Action timer shutdown timeout regression coverage — December 29, 2026
+
+- Added focused tests proving invalid timeout values are rejected without changing scheduler state.
+- Added a regression proving arbitrarily large Python integer timeouts are clamped before the worker join, avoiding float-conversion overflow.
+- Production shutdown behavior is unchanged; tests have been added but not executed.
+- Commit: `ca5521d`.
