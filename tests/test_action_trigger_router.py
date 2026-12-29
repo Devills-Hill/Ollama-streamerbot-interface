@@ -11223,6 +11223,68 @@ class NativeTwitchChatFilterContextTests(unittest.TestCase):
         self.assertEqual(arguments["arguments"], "play Daft Punk")
         self.assertEqual(arguments["argumentTokens"], ["play", "Daft", "Punk"])
 
+class NativeTwitchEventSubToNativeActionPipelineTests(unittest.TestCase):
+    def test_eventsub_chat_fragments_reach_native_action_trigger_context(self):
+        from twitch_eventsub import normalize_chat_notification
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+
+        fragments = [
+            {"type": "text", "text": "hello "},
+            {"type": "emote", "text": "Kappa", "emote": {"id": "25"}},
+            {"type": "mention", "text": "@viewer", "mention": {"user_id": "300"}},
+        ]
+        frame = {
+            "metadata": {
+                "message_id": "eventsub-delivery-1", "message_type": "notification",
+                "subscription_type": "channel.chat.message",
+                "subscription_version": "1",
+                "message_timestamp": "2026-12-28T12:00:00Z",
+            },
+            "payload": {"event": {
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "chatter_user_id": "200",
+                "chatter_user_login": "viewer", "chatter_user_name": "Viewer",
+                "message_id": "chat-message-1",
+                "message": {"text": "hello Kappa @viewer", "fragments": fragments},
+                "first_message": True, "badges": [],
+                "cheer": {"bits": 100},
+            }},
+        }
+        normalized = normalize_chat_notification(
+            frame, broadcaster_user_id="100", bot_user_id="999",
+        )
+        runtime_event = normalized_twitch_event_to_runtime(normalized)
+        runtime_data = runtime_event["data"]
+        user = runtime_data["user"]
+        message = runtime_data["message"]
+        action_event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.message", channel_id="100",
+            account_id="100", actor_id=user["userId"],
+            occurred_at=runtime_event["timestamp"],
+            delivery_id=runtime_event["delivery_id"],
+            data={
+                "message": message["text"], "message_data": message,
+                "user_id": user["userId"], "user_login": user["userLogin"],
+                "user_name": user["userName"], "roles": user["roles"],
+                "badges": user["badges"],
+                "first_message": runtime_data["first_message"],
+                "message_type": message["message_type"],
+            },
+        )
+        matches = NativeActionTriggerRouter().route(action_event, [
+            action("eventsub-fragments", "chat.message",
+                   config={"first_message": True}),
+        ])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertEqual(json.loads(arguments["messageFragments"]), fragments)
+        self.assertEqual(arguments["messageFragmentCount"], 3)
+        self.assertEqual(arguments["bits"], 100)
+        self.assertIs(arguments["firstMessage"], True)
+        self.assertEqual(arguments["messageType"], "chat")
+
+
 class NativeTwitchChatFragmentActionContextTests(unittest.TestCase):
     def test_chat_fragments_are_exposed_as_bounded_json_action_arguments(self):
         fragments = [
