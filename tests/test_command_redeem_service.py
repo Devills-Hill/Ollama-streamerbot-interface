@@ -2150,6 +2150,21 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.diagnostics_snapshot()["dedupe_status"], "degraded")
         self.assertEqual(service.diagnostics_snapshot()["dedupe_status"], "healthy")
 
+    def test_malformed_dedupe_snapshot_is_degraded_and_does_not_clear_health_latch(self):
+        class MalformedSnapshotStore:
+            def claim(self, _event_id):
+                return True
+
+            def snapshot(self):
+                return {"revision": 1, "retained": 3, "retention_limit": 2}
+
+        service = NativeDispatchService(dedupe_store=MalformedSnapshotStore())
+        service._dedupe_error = True
+        snapshot = service.diagnostics_snapshot()
+        self.assertEqual(snapshot["dedupe_status"], "degraded")
+        self.assertNotIn("dedupe_retained", snapshot)
+        self.assertTrue(service._dedupe_error)
+
     def test_queue_rejection_retries_transient_durable_claim_release(self):
         class FlakyDedupeStore:
             def __init__(self):
