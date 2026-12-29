@@ -5464,7 +5464,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         from provider_contracts import Capability, DeliveryResult, ProviderIdentity
 
         class FakeNativeAdapter:
-            def __init__(self, *, data_dir, broadcaster_user_id, on_event, on_status):
+            def __init__(self, *, data_dir, broadcaster_user_id, on_event, on_status, **provider_clients):
+                # OAuth clients are injected by the production adapter; this fixture
+                # focuses on legacy URL compatibility rather than OAuth behavior.
                 self.identity = ProviderIdentity("twitch", "twitch", broadcaster_user_id)
                 self.on_status = on_status
             @property
