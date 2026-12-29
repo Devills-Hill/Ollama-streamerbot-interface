@@ -379,9 +379,10 @@ class TwitchUserOAuthClient:
 
     def exchange_code(self, *, code: str, redirect_uri: str, verifier: str) -> dict[str, Any]:
         # Authorization callbacks also replace the shared rotating token pair.
-        # Serialize them with refresh/revocation so an in-flight exchange cannot
-        # resurrect credentials after a user has explicitly disconnected.
-        with self._refresh_lock:
+        # Use the same process- and worker-wide guard as refresh/revocation so
+        # a callback cannot resurrect credentials after a disconnect in
+        # another worker.
+        with self._refresh_guard(_TIMEOUT, None):
             return self._exchange_code_locked(
                 code=code, redirect_uri=redirect_uri, verifier=verifier,
             )
