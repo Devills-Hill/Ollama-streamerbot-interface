@@ -3494,15 +3494,15 @@ class TwitchCheerUnfilteredPayloadValidationTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.cheer")]), [])
 
-    def test_zero_bits_remains_valid_without_threshold_filter(self):
+    def test_zero_bits_is_rejected_without_threshold_filter(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.cheer", channel_id="100",
-            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
-            delivery_id="cheer-zero-bits",
-            data={"bits": 0, "message": ""})
-        self.assertEqual(len(router.route(event, [action("match",
-            "channel.cheer")])), 1)
+            event_type="channel.cheer", channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="cheer-zero-bits",
+            data={"broadcaster_user_id":"100","broadcaster_user_login":"broadcaster",
+                "broadcaster_user_name":"Broadcaster","user_id":"200","user_login":"cheerer",
+                "user_name":"Cheerer","is_anonymous":False,"bits":0,"message":""})
+        self.assertEqual(router.route(event, [action("reject","channel.cheer")]), [])
 
 
 class TwitchSubscriptionOptionalCounterPayloadValidationTests(unittest.TestCase):
@@ -9968,6 +9968,34 @@ class TwitchShoutoutDisplayNameFilterTests(unittest.TestCase):
         missing.data.pop("to_broadcaster_user_name")
         self.assertEqual(router.route(missing,[action("reject","channel.shoutout",
             config={"to_broadcaster_user_name":"Target Channel"})]),[])
+
+
+class TwitchCheerIdentityParityTests(unittest.TestCase):
+    def make_event(self, *, anonymous=False, **overrides):
+        data={"broadcaster_user_id":"100","broadcaster_user_login":"broadcaster",
+            "broadcaster_user_name":"Broadcaster","bits":250,"message":"cheers",
+            "is_anonymous":anonymous,"user_id":None if anonymous else "200",
+            "user_login":None if anonymous else "cheerer",
+            "user_name":None if anonymous else "Cheerer"}
+        data.update(overrides)
+        return NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.cheer",
+            channel_id="100",account_id="100",actor_id=None if anonymous else "200",
+            occurred_at="2026-12-27T12:00:00Z",delivery_id="cheer-identity",data=data)
+
+    def test_accepts_anonymous_and_identified_cheers_with_exact_identity_shape(self):
+        router=NativeActionTriggerRouter()
+        for event in (self.make_event(anonymous=True),self.make_event()):
+            self.assertEqual(len(router.route(event,[action("match","channel.cheer")])),1)
+
+    def test_rejects_missing_anonymity_flag_and_inconsistent_identity(self):
+        router=NativeActionTriggerRouter()
+        for event in (self.make_event(is_anonymous=None),
+                self.make_event(anonymous=True,user_id="200"),
+                self.make_event(anonymous=False,user_login=None),
+                self.make_event(anonymous=False,user_name=None)):
+            if event.data.get("is_anonymous") is None:
+                event.data.pop("is_anonymous")
+            self.assertEqual(router.route(event,[action("reject","channel.cheer")]),[])
 
 
 class TwitchCheerDisplayNameFilterTests(unittest.TestCase):
