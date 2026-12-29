@@ -241,6 +241,20 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertTrue(call["stream"])
         self.assertTrue(session.response.closed)
 
+    def test_sender_identity_change_during_token_refresh_blocks_http_send(self):
+        class ReconnectedTokens(FakeTokens):
+            def get_valid_access_token(self):
+                token = super().get_valid_access_token()
+                self.store.value["user_id"] = "different-account"
+                return token
+
+        tokens = ReconnectedTokens()
+        sender, session, _ = self.make_sender(tokens=tokens)
+        result = sender.send_chat(OutboundMessage("twitch", "must not cross accounts"))
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertIn("changed during authorization", result.detail)
+        self.assertEqual(session.calls, [])
+
     def test_close_failure_does_not_mask_confirmed_delivery(self):
         class CloseFailureResponse(FakeResponse):
             def close(self):
