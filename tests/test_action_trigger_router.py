@@ -849,6 +849,37 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             }),
         ]), [])
 
+    def test_chat_command_named_argument_filters_reject_malformed_configuration(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="viewer-1", occurred_at=None,
+            delivery_id="command-named-filter-invalid",
+            data={"text": "!song artist=Daft"},
+        )
+        invalid_configs = (
+            {"named_argument_equals": None},
+            {"named_argument_equals": []},
+            {"named_argument_equals": {"artist": None}},
+            {"named_argument_equals": {"bad key": "value"}},
+            {"named_argument_equals": {"Artist": "one", "artist": "two"}},
+            {"named_argument_equals": {"x" * 65: "value"}},
+            {"named_argument_equals": {"artist": "x" * 257}},
+            {"named_argument_exists": None},
+            {"named_argument_exists": "artist"},
+            {"named_argument_exists": []},
+            {"named_argument_exists": ["bad key"]},
+            {"named_argument_exists": ["Artist", "artist"]},
+            {"named_argument_exists": ["x" * 65]},
+        )
+        for index, config in enumerate(invalid_configs):
+            with self.subTest(config=config):
+                router = NativeActionTriggerRouter()
+                self.assertEqual(router.route(event, [
+                    action("invalid-named-filter", "chat.command",
+                           config={"command": "!song", **config}),
+                ]), [])
+                self.assertEqual(len(router._seen), 0)
+
     def test_chat_command_rejects_unterminated_quoted_arguments(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
