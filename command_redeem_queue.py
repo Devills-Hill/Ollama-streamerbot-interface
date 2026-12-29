@@ -116,7 +116,9 @@ class BoundedDispatchQueue:
             return False
         with self._lock:
             if provider_event_id not in self._seen:
-                return False
+                # The bounded historical cache may already have evicted a
+                # completed delivery. Absence is the desired released state.
+                return True
             if provider_event_id in self._pending:
                 return False
             del self._seen[provider_event_id]
