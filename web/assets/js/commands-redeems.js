@@ -1023,7 +1023,7 @@ async function rollbackMigration(){
    checkpoint,expected_revision:expectedRevision,confirmation:"ROLL BACK COMMANDS REDEEMS MIGRATION"
   })});
   migrationPreview=null;migrationPreviewToken++;
-  await load();await loadMigrationInventory();
+  await load();
   $("commands-redeems-migration-result").textContent="Profile migration rolled back. Restored "+result.profile_count+" profiles. Revision "+result.revision+". The rollback checkpoint remains available for audit.";
  }catch(error){$("commands-redeems-migration-result").textContent="Rollback was not applied: "+error.message+" Refresh inventory and review profile changes.";}
  finally{busy=false;[refresh,preview,apply,rollback].forEach(button=>{if(button)button.disabled=false;});if(!migrationPreview)apply.disabled=true;}
