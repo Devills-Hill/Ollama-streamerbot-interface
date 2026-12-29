@@ -2727,7 +2727,7 @@ class TwitchEventSubSubscriptionClient:
                 raise TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
             if response.status_code == 409:
                 raise TwitchEventSubConflictError("Twitch reports an existing EventSub subscription.")
-            if response.status_code == 429 or response.status_code >= 500:
+            if response.status_code in (408, 425, 429) or response.status_code >= 500:
                 raise TwitchEventSubTransientError("Twitch EventSub subscription service is temporarily unavailable.")
             if response.status_code != 202:
                 raise TwitchEventSubError("Twitch rejected an EventSub subscription.")
@@ -2813,7 +2813,7 @@ class TwitchEventSubSubscriptionClient:
             try:
                 if response.status_code == 401:
                     raise TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
-                if response.status_code == 429 or response.status_code >= 500:
+                if response.status_code in (408, 425, 429) or response.status_code >= 500:
                     raise TwitchEventSubTransientError("Twitch EventSub inventory is temporarily unavailable.")
                 if response.status_code != 200:
                     raise TwitchEventSubError("Twitch rejected the EventSub inventory request.")
