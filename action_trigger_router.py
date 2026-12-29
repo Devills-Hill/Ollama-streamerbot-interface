@@ -3979,6 +3979,21 @@ class NativeActionTriggerRouter:
                         if (cumulative is not None and
                                 (type(cumulative) is not int or cumulative < gifts or cumulative > 10_000_000)):
                             return False
+                    for optional_flag in ("is_free_trial", "is_prime", "gifter_is_sub_tenure"):
+                        if optional_flag in event.data and event.data[optional_flag] is not None and not isinstance(event.data[optional_flag], bool):
+                            return False
+                    gifter_identity_fields = ("gifter_user_id", "gifter_user_login", "gifter_user_name")
+                    gifter_identity_values = tuple(event.data.get(key) for key in gifter_identity_fields)
+                    if any(value is not None for value in gifter_identity_values):
+                        if (not _is_twitch_user_id(gifter_identity_values[0])
+                                or not all(isinstance(value, str) and value.strip() and len(value) <= 256
+                                           and not any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
+                                                       for ch in value)
+                                           for value in gifter_identity_values[1:])):
+                            return False
+                    if event.data.get("gifter_is_sub_tenure") is True and not all(
+                            value is not None for value in gifter_identity_values):
+                        return False
                     if subscription_subtype in {"channel.subscribe", "channel.subscription.end"}:
                         if not isinstance(event.data.get("is_gift"), bool):
                             return False
@@ -3990,7 +4005,7 @@ class NativeActionTriggerRouter:
                         if (type(cumulative) is not int or not 1 <= cumulative <= 10_000_000
                                 or type(duration) is not int or not 1 <= duration <= 10_000_000
                                 or (streak is not None and
-                                    (type(streak) is not int or not 0 <= streak <= cumulative))
+                                    (type(streak) is not int or not 1 <= streak <= cumulative))
                                 or not isinstance(message, Mapping)
                                 or not isinstance(message.get("text"), str)
                                 or len(message["text"]) > 5000):
