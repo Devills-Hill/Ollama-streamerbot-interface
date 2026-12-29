@@ -1106,6 +1106,22 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                    config={"command": "!hello", "required_roles": ["moderator"]}),
         ]), [])
 
+    def test_ordinary_twitch_viewer_gets_viewer_role_not_subscriber(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="ordinary-viewer-role",
+            data={
+                "message": "hello", "user_id": "200",
+                "broadcaster_user_id": "100", "roles": [],
+            },
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("ordinary-viewer", "chat.message"),
+        ])
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0][1].arguments.snapshot()["role"], 0)
+
     def test_chat_message_required_roles_match_authoritative_twitch_roles(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
