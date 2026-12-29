@@ -413,6 +413,26 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertTrue(self.session.response.closed)
 
 
+    def test_all_remaining_helix_mutation_timeouts_are_ambiguous_without_retry(self):
+        operations = (
+            ("clip", lambda: self.client.create_clip("123", "broadcaster-token")),
+            ("marker", lambda: self.client.create_stream_marker("123", "broadcaster-token")),
+            ("category", lambda: self.client.update_channel_category(
+                "123", "509658", "broadcaster-token")),
+            ("branded_content", lambda: self.client.update_channel_branded_content(
+                "123", True, "broadcaster-token")),
+        )
+        for name, operation in operations:
+            for status in (408, 425):
+                with self.subTest(operation=name, status=status):
+                    response = FakeResponse(status=status)
+                    self.session.response = response
+                    before = len(self.session.calls)
+                    with self.assertRaises(TwitchHelixMutationUnknownError):
+                        operation()
+                    self.assertEqual(len(self.session.calls) - before, 1)
+                    self.assertTrue(response.closed)
+
     def test_create_stream_marker_validates_acknowledgement_and_never_retries(self):
         self.session.response=FakeResponse(status=200,payload={"data":[{"id":"marker123","created_at":"2026-12-27T00:00:00Z","position_seconds":42,"description":"Milestone"}]})
         result=self.client.create_stream_marker("123","broadcaster-token","Milestone")
