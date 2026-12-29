@@ -7004,3 +7004,7 @@
 - Corrected the moderation transport's pre-dispatch token acquisition path: `TwitchUserOAuthTransientError` is no longer swallowed and reported as a permanent authorization failure. All 17 moderation operation paths now classify a transient moderator OAuth refresh outage as `retryable_failure` before making a Helix request.
 - The distinction is important for side-effect safety: because the token failure happens before the moderation HTTP request begins, the action can be retried without risking duplicate bans, announcements, shoutouts, pins, or other moderation changes.
 - Added a focused regression test proving timeout dispatch is not attempted and the result remains retryable when OAuth refresh is temporarily unavailable. Test added, not executed.
+
+### Complete remaining Helix mutation timeout classification
+- Closed four remaining HTTP classification gaps in clip creation, stream-marker creation, channel category updates and branded-content updates. HTTP 408 and 425 now report ambiguous mutation outcomes, matching existing 429/5xx safety handling. These operations are never automatically repeated after dispatch because Twitch may have applied the change.
+- Added a focused matrix regression test covering both statuses across all four mutations, asserting one request and response cleanup. Test added, not executed.
