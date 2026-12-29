@@ -2158,6 +2158,45 @@ class TwitchEventSubTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 plan_subscription_reconciliation(desired, [], session_id="s")
 
+    def test_reconciliation_planner_rejects_unsafe_desired_and_inventory_metadata(self):
+        from twitch_eventsub import plan_subscription_reconciliation
+
+        desired = {
+            "type": "channel.raid", "version": "1",
+            "condition": {"to_broadcaster_user_id": "c"},
+            "transport": {"method": "websocket", "session_id": "s"},
+        }
+        for field, invalid in (
+            ("type", "channel.raid\\n"),
+            ("type", "x" * 129),
+            ("version", "v" * 33),
+        ):
+            with self.subTest(desired_field=field, invalid=invalid):
+                with self.assertRaises(ValueError):
+                    plan_subscription_reconciliation(
+                        [dict(desired, **{field: invalid})], [], session_id="s",
+                    )
+
+        base_record = {
+            "id": "sub-1", "type": "channel.raid", "version": "1",
+            "status": "enabled",
+            "condition": {"to_broadcaster_user_id": "c"},
+            "transport": {"method": "websocket", "session_id": "s"},
+        }
+        for field, invalid in (
+            ("id", "sub-1\\n"),
+            ("id", "x" * 257),
+            ("type", "x" * 129),
+            ("version", "v" * 33),
+            ("status", "enabled\\x00"),
+        ):
+            with self.subTest(inventory_field=field, invalid=invalid):
+                with self.assertRaises(ValueError):
+                    plan_subscription_reconciliation(
+                        [desired], [dict(base_record, **{field: invalid})],
+                        session_id="s",
+                    )
+
     def test_reconciliation_planner_is_deterministic_and_rejects_bad_inputs(self):
         from twitch_eventsub import plan_subscription_reconciliation
         desired = [
