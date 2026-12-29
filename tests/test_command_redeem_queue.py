@@ -6,6 +6,50 @@ from command_redeem_queue import BoundedDispatchQueue
 
 
 class BoundedDispatchQueueTests(unittest.TestCase):
+    def test_profile_scheduler_key_is_casefolded_by_service_identity(self):
+        dispatch = BoundedDispatchQueue()
+        self.assertEqual(dispatch.submit(
+            "case-a", {"kind": "command", "id": "Command:Hello"}, {}),
+            (True, "queued"))
+        self.assertEqual(dispatch.submit(
+            "case-b", {"kind": "COMMAND", "id": "command:hello"}, {}),
+            (True, "queued"))
+
+        started = threading.Event()
+        release = threading.Event()
+        first = threading.Thread(target=lambda: dispatch.process_one_available(
+            lambda _item: (started.set(), release.wait(2)),
+            profile_key=lambda item: (
+                str(item.profile["kind"]).casefold(),
+                str(item.profile["id"]).casefold(),
+            ),
+            timeout=1,
+        ))
+        first.start()
+        self.assertTrue(started.wait(1))
+        consumed, _ = dispatch.process_one_available(
+            lambda _item: self.fail("case-folded profile must remain serialized"),
+            profile_key=lambda item: (
+                str(item.profile["kind"]).casefold(),
+                str(item.profile["id"]).casefold(),
+            ),
+            timeout=0,
+        )
+        self.assertFalse(consumed)
+        self.assertEqual(dispatch.size, 1)
+        release.set()
+        first.join(timeout=2)
+        self.assertFalse(first.is_alive())
+        self.assertTrue(dispatch.process_one_available(
+            lambda _item: None,
+            profile_key=lambda item: (
+                str(item.profile["kind"]).casefold(),
+                str(item.profile["id"]).casefold(),
+            ),
+            timeout=0,
+        )[0])
+        dispatch._queue.join()
+
     def test_profile_scheduler_skips_busy_profile_and_preserves_its_fifo(self):
         dispatch = BoundedDispatchQueue()
         self.assertEqual(dispatch.submit(
