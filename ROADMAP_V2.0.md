@@ -1,3 +1,9 @@
+### P1 Commands & Redeems safe-retry UTF-8 identity length consistency — December 30, 2026
+
+- Traced provider event identity validation from initial dispatch to exact safe-retry lookup. The canonical `_valid_delivery_identity()` limit is 256 UTF-8 bytes, while the new direct lookup and HTTP boundary only limited Python character count. A 129-character multibyte ID (for example `é` repeated 129 times) passed the HTTP route and direct lookup even though it could never be a valid retained delivery identity, yielding a misleading not-authorized result instead of validation failure.
+- Reused `_valid_delivery_identity()` in the service lookup and enforced the same UTF-8 byte ceiling in the API before dispatch lookup. Added service and API contract regressions for multibyte IDs exceeding 256 bytes.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_command_redeem_service.NativeDispatchServiceTests.test_safe_retry_candidate_rejects_event_ids_over_utf8_byte_limit`, `python -m unittest tests.test_command_redeem_service`, `python -m unittest tests.test_webapp.CommandRedeemSafeRetryProfileRefreshApiTests.test_safe_retry_rejects_multibyte_event_id_over_utf8_limit`, and `python -m unittest tests.test_webapp.CommandRedeemSafeRetryProfileRefreshApiTests`.
+
 ### P1 Commands & Redeems safe-retry API rejects unencodable event IDs — December 30, 2026
 
 - Followed the safe-retry request path from JSON payload validation to `safe_retry_candidate()`. The service rejects lone Unicode surrogate code points because they cannot be UTF-8 encoded for the event fingerprint, but the HTTP route's earlier validation checked only ASCII controls and DEL. A JSON-escaped lone surrogate therefore passed the API boundary and raised `ValueError` during direct lookup, escaping the route and becoming an internal-server-error response instead of a client validation error.
