@@ -4411,7 +4411,9 @@ class NativeTwitchProviderAdapter:
         )[:max_rewards]
         for reward in selected_rewards:
             reward_id = reward.get("id") if isinstance(reward, dict) else None
-            if not isinstance(reward_id, str) or not reward_id:
+            if not _valid_twitch_reward_id(reward_id):
+                # Reject malformed catalog identities before using them as
+                # recovery cursors or passing them to Helix history queries.
                 partial_reasons.append("invalid_reward_record")
                 continue
             rewards_scanned += 1
