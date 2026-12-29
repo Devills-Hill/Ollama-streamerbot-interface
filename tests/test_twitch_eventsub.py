@@ -3219,6 +3219,33 @@ class TwitchEventSubOptionalGenerationTests(unittest.TestCase):
 
 
 class TwitchEventSubRevocationFamilyIndexTests(unittest.TestCase):
+    def test_revocation_allowlist_is_derived_from_the_family_index(self):
+        import inspect
+        import twitch_eventsub as eventsub
+
+        source = inspect.getsource(eventsub.TwitchEventSubWebSocketClient._handle_frame)
+        self.assertIn(
+            "revoked_type not in {CHAT_MESSAGE_TYPE, *EVENTSUB_REVOCATION_FAMILY_BY_TYPE}",
+            source,
+        )
+
+    def test_unknown_revocation_type_does_not_change_subscription_health(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client.broadcaster_subscriptions_status = "enabled"
+        before = dict(client.optional_subscription_status)
+        client._handle_frame({
+            "metadata": {"message_id": "revoke-unknown", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": "channel.future_event", "status": "authorization_revoked",
+            }},
+        })
+        self.assertEqual(client.optional_subscription_status, before)
+        self.assertEqual(client.broadcaster_subscriptions_status, "enabled")
+        self.assertEqual(client.diagnostics()["subscription_revocations"], [])
+
     def test_every_optional_revocation_type_has_exactly_one_health_family(self):
         import twitch_eventsub as eventsub
 
