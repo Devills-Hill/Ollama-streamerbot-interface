@@ -12481,3 +12481,14 @@ class TwitchEventSubFrameMetadataSafetyTests(unittest.TestCase):
     def test_valid_notification_metadata_remains_accepted(self):
         frame = parse_eventsub_frame(self._frame())
         self.assertEqual(frame["metadata"]["subscription_type"], "channel.chat.message")
+
+
+class TwitchEventSubRevocationIndexImportTests(unittest.TestCase):
+    def test_revocation_index_includes_subscription_event_family(self):
+        import twitch_eventsub
+
+        for event_type in twitch_eventsub.SUBSCRIPTION_EVENT_TYPES:
+            self.assertEqual(
+                twitch_eventsub.EVENTSUB_REVOCATION_FAMILY_BY_TYPE[event_type],
+                "channel_subscriptions",
+            )
