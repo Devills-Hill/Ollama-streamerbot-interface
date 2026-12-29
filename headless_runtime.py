@@ -153,7 +153,7 @@ from chat_trigger_policy import evaluate_chat_trigger
 
 
 class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
-    """Connect Streamer.bot, answer addressed Twitch chat, and isolate stream sessions."""
+    """Connect native Twitch, answer addressed chat, and isolate stream sessions."""
 
     def __init__(
         self,
@@ -279,8 +279,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.stop_event = threading.Event()
         self.connected = threading.Event()
         self.stream_live = threading.Event()
-        # Streamer.bot sends lifecycle events but exposes no current-live query.
-        # Unknown is distinct from confirmed offline until an event arrives.
+        # Unknown is distinct from confirmed offline until Twitch/OBS confirms stream state.
         self.stream_state = "unknown"
         self.stream_state_source = "none"
         self.stream_state_checked_at = ""
@@ -326,8 +325,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._event_consumer_error_types: dict[str, int] = {}
         self._last_response_at = ""
         self._last_response_latency_ms: int | None = None
-        self._streamerbot_connected_at = ""
-        self._streamerbot_disconnected_at = ""
+        self._native_twitch_connected_at = ""
+        self._native_twitch_disconnected_at = ""
         self._handled_events = 0
         self._reward_redemption_revision = 0
         self._reward_redemption_last_event: dict[str, str] = {}
@@ -615,8 +614,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "runtime_start_settings": dict(self._runtime_start_settings) if self._runtime_start_settings is not None else None,
                     "runtime_connection_url_source": self._runtime_connection_url_source,
                     "connected": self.connected.is_set(),
-                    "streamerbot_last_connected_at": self._streamerbot_connected_at,
-                    "streamerbot_last_disconnected_at": self._streamerbot_disconnected_at,
+                    "native_twitch_last_connected_at": self._streamerbot_connected_at,
+                    "native_twitch_last_disconnected_at": self._streamerbot_disconnected_at,
                     "stream_live": self.stream_live.is_set(),
                     "stream_state": self.stream_state,
                     "stream_state_source": self.stream_state_source,
@@ -1521,7 +1520,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # A previously confirmed OBS state belongs to the old endpoint.
                 # Do not keep presenting it as current after OBS reconciliation
                 # has been disabled or its configuration became unavailable.
-                # Streamer.bot-derived lifecycle state remains authoritative.
+                # Native Twitch lifecycle state remains authoritative.
                 if self.stream_state_source == "obs_websocket":
                     self.stream_live.clear()
                     self.stream_state = "unknown"
@@ -2585,7 +2584,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     detail="Current action-execution or chat-output permissions block public delivery.",
                 )
             # The active runtime currently has a Twitch transport only (native
-            # Twitch or the Twitch-oriented Streamer.bot compatibility adapter).
+            # Native Twitch provider adapter).
             # Never pass a YouTube/Kick-labelled request to that transport: the
             # adapter may ignore the label and publish to the wrong platform.
             if outbound.platform.casefold() != "twitch":
@@ -3169,7 +3168,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log(f"Event reaction skipped for {source}.{event_type}: master event-reactions permission is disabled.")
             return
         if not self.connected.is_set():
-            self._log(f"Event reaction skipped for {source}.{event_type}: Streamer.bot is disconnected.")
+            self._log(f"Event reaction skipped for {source}.{event_type}: native Twitch is disconnected.")
             return
         if not self.stream_live.is_set() and not is_stream_offline and not offline_mode:
             self._log(
@@ -3177,7 +3176,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 f"(stream state: {self.stream_state}, confirmed by {self.stream_state_source})."
             )
             return
-        # Enforce both saved controls at dispatch time. Streamer.bot may continue
+        # Enforce both saved controls at dispatch time. Twitch may continue
         # delivering an event from an already-open subscription until reconnect;
         # the saved On list must therefore also act as a local deny gate.
         try:
@@ -3540,7 +3539,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with OUTBOUND_EFFECT_LOCK:
                 # Settings writers use the same interlock as this final delivery
                 # check. A saved permission change therefore cannot slip between
-                # the check and the public Streamer.bot request.
+                # the check and the public Twitch request.
                 current_settings = read_delivery_settings()
                 if current_settings is None:
                     self._record_output_diagnostic(
@@ -5022,9 +5021,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native action trigger dispatch was blocked: {type(exc).__name__}.")
-        if self._is_pp_rng_result_echo(text):
-            self._log("Streamer.bot PP-check result announcement ignored as command output; it will not trigger an LLM chat reply.")
-            return
         settings = self.settings_provider()
         with self._lock:
             if generation != self.session_generation:
@@ -5061,18 +5057,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             except (OSError, ValueError, TypeError) as exc:
                 self._log(f"Automatic viewer profile update was skipped: {type(exc).__name__}.")
         self._record_chat_message("user", display, login, text, generation, persist=not offline_mode)
-        # Streamer.bot command invocations are handled by their own command actions/API path.
-        # Never let a command message (especially !ppcheck) also trigger an LLM chat reply,
-        # including when Twitch attaches reply metadata pointing at the bot.
+        # Native command invocations are handled by Commands/Redeems, not chat inference.
+        # Never let a command message also trigger an LLM chat reply, including when
+        # Twitch attaches reply metadata pointing at the bot.
         is_command_invocation = bool(re.match(r"^\s*![a-z0-9_-]+(?:\s|$)", text, re.IGNORECASE))
-        is_pp_check_command_text = bool(re.search(
-            r"\b(?:their|your)\s+pp\b.*\b(?:measures?\s+out\s+at|is)\s+\d{1,2}\s*cm\b",
-            text,
-            re.IGNORECASE,
-        ))
         trigger = (
             {"should_trigger": False}
-            if is_command_invocation or is_pp_check_command_text
+            if is_command_invocation
             else evaluate_chat_trigger(text, bot_login, reply)
         )
         if trigger["should_trigger"]:
@@ -5085,15 +5076,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         else:
             self._record_activity(f"Chat message received from {display}; no reply requested.", "chat")
 
-    @staticmethod
-    def _is_pp_rng_result_echo(message: str) -> bool:
-        """Recognize the public result line emitted by the Streamer.bot !ppcheck action."""
-        text = str(message or "").strip()
-        return bool(re.fullmatch(
-            r".{1,64}\s+has a\s+(?:[1-9]|[12][0-9]|30)\s+cm long pp!",
-            text,
-            re.IGNORECASE,
-        ))
 
     def _model_id(self, settings: dict[str, Any]) -> str:
         response = requests.get(self.llama_url + "/models", timeout=5)
@@ -5998,11 +5980,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return jokes[measurement % len(jokes)]
 
     def generate_command_reply(
-        self, viewer_text: str, display: str = "Streamer.bot command",
+        self, viewer_text: str, display: str = "Twitch command",
         viewer_id: str | None = None,
         command_context: dict[str, Any] | None = None,
     ) -> str:
-        """Generate and send a command response through the live Streamer.bot chat pipeline."""
+        """Generate and send a command response through native Twitch chat."""
         message = str(viewer_text or "").strip()
         if not message or len(message) > 500:
             raise ValueError("Command message must be non-empty text of at most 500 characters.")
@@ -6015,7 +5997,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     or not 1 <= command_context["measurement"] <= 30):
                 raise ValueError("Unsupported or invalid structured command context.")
         if not self.connected.is_set():
-            raise ConnectionError("LocalCast AI runtime is not connected to Streamer.bot.")
+            raise ConnectionError("LocalCast AI runtime is not connected to Twitch.")
         settings = self._model_inference_settings(self.settings_provider())
         with self._inference_lock:
             with self._lock:
@@ -6386,5 +6368,5 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         elif send_to_chat:
             self._log("Offline test reply generated; nothing was sent to chat.")
         else:
-            self._log("LocalCast AI generated a command reply for Streamer.bot.")
+            self._log("LocalCast AI generated a native Twitch command reply.")
         return answer
