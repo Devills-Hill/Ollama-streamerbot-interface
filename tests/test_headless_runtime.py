@@ -2705,6 +2705,25 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_recovery_worker_health_reaches_runtime_snapshot(self):
+        class DiagnosticAdapter:
+            def runtime_health(self):
+                return {
+                    "transport": {"transport": "eventsub", "state": "connected"},
+                    "subscription_recovery_worker": {
+                        "errors": 3, "last_error": "RuntimeError",
+                    },
+                }
+
+        runtime = self.make_runtime()
+        runtime.native_twitch_adapter = DiagnosticAdapter()
+        snapshot = runtime.snapshot()
+        self.assertEqual(
+            snapshot["native_twitch"]["subscription_recovery_worker"],
+            {"errors": 3, "last_error": "RuntimeError"},
+        )
+        runtime.native_action_service.shutdown()
+
     def test_native_eventsub_diagnostics_failure_is_sanitized_in_runtime_snapshot(self):
         class BrokenDiagnosticAdapter:
             def runtime_health(self):
