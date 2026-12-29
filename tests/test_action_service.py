@@ -1929,7 +1929,7 @@ class NativeActionServiceTests(unittest.TestCase):
                             outcome.error,
                             "Variable assignment configuration is invalid.",
                         )
-                        self.assertIsNone(context.variables.lookup("score"))
+                        self.assertFalse(context.variables.lookup("score").found)
             finally:
                 service.scheduler.shutdown()
 
@@ -2025,7 +2025,7 @@ class NativeActionServiceTests(unittest.TestCase):
                     invalid_assign.error,
                     "Argument assignment configuration is invalid.",
                 )
-                self.assertIsNone(context.arguments.lookup("target"))
+                self.assertFalse(context.arguments.lookup("target").found)
 
                 invalid_increment = increment(
                     {"name": "count", "amount": 1, "initial": 100},
@@ -2035,7 +2035,7 @@ class NativeActionServiceTests(unittest.TestCase):
                     invalid_increment.error,
                     "Variable increment configuration is invalid.",
                 )
-                self.assertIsNone(context.variables.lookup("count"))
+                self.assertFalse(context.variables.lookup("count").found)
 
                 invalid_mapping = increment(
                     None, context, threading.Event(),
@@ -2113,7 +2113,7 @@ class NativeActionServiceTests(unittest.TestCase):
                     float_result.error,
                     "Random number source returned an invalid float.",
                 )
-                self.assertIsNone(float_context.lookup("must_not_be_set"))
+                self.assertFalse(float_context.lookup("must_not_be_set").found)
 
                 integer_context = ExecutionContext(
                     metadata={"_native_action_random": InvalidIntegerRandom()},
@@ -2126,7 +2126,7 @@ class NativeActionServiceTests(unittest.TestCase):
                     integer_result.error,
                     "Random number source returned an invalid integer.",
                 )
-                self.assertIsNone(integer_context.lookup("randomNumber"))
+                self.assertFalse(integer_context.lookup("randomNumber").found)
             finally:
                 service.scheduler.shutdown()
 
