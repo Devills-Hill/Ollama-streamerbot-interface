@@ -1826,7 +1826,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     response = Mock()
                     response.status_code = 200
                     response.iter_content.return_value = [json.dumps({"data": [{
-                        "id": "concurrent-redemption", "status": "UNFULFILLED",
+                        "id": "concurrent-redemption", "broadcaster_id": "123", "status": "UNFULFILLED",
                         "reward": {"id": "456"},
                     }]}).encode()]
                     return response
@@ -1877,7 +1877,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             response = Mock()
             response.status_code = 200
             response.iter_content.return_value = [json.dumps({"data": [{
-                "id": "redemption-1", "status": "FULFILLED",
+                "id": "redemption-1", "broadcaster_id": "123", "status": "FULFILLED",
                 "reward": {"id": "456"},
             }]}).encode()]
             with patch("twitch_provider_adapter.requests.get", return_value=response) as request:
@@ -1941,7 +1941,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             response = Mock()
             response.status_code = 200
             response.iter_content.return_value = [json.dumps({"data": [{
-                "id": "orphaned-ledger-entry", "status": "FULFILLED",
+                "id": "orphaned-ledger-entry", "broadcaster_id": "123", "status": "FULFILLED",
                 "reward": {"id": "456"},
             }]}).encode()]
             with patch("twitch_provider_adapter.requests.get", return_value=response):
@@ -1973,7 +1973,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             response = Mock()
             response.status_code = 200
             response.iter_content.return_value = [json.dumps({"data": [{
-                "id": "redemption-1", "status": "FULFILLED",
+                "id": "redemption-1", "broadcaster_id": "123", "status": "FULFILLED",
                 "reward": {"id": "456"},
             }]}).encode()]
             with patch("twitch_provider_adapter.requests.get", return_value=response):
