@@ -20,7 +20,7 @@ def message_mentions_bot(text: str, bot_login: str) -> bool:
     if not login:
         return False
     return bool(re.search(
-        r"(?<![A-Za-z0-9_])@" + re.escape(login) + r"(?![A-Za-z0-9_])",
+        r"(?<![A-Za-z0-9_@])@" + re.escape(login) + r"(?![A-Za-z0-9_])",
         str(text or ""), re.IGNORECASE,
     ))
 
