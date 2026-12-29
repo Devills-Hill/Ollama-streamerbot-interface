@@ -2806,30 +2806,34 @@ class NativeActionTriggerRouter:
                     not _valid_unique_string_options(kinds, {"begin", "progress", "lock", "end"})
                     or kind not in kinds):
                 return False
-            if "outcomes" in event.data:
-                outcomes_payload = event.data["outcomes"]
-                if not isinstance(outcomes_payload, list) or len(outcomes_payload) > 100:
+            outcomes_payload = event.data.get("outcomes")
+            if (not isinstance(outcomes_payload, list)
+                    or not 2 <= len(outcomes_payload) <= 100):
+                return False
+            outcome_ids = set()
+            for outcome_payload in outcomes_payload:
+                if not isinstance(outcome_payload, Mapping):
                     return False
-                for outcome_payload in outcomes_payload:
-                    if not isinstance(outcome_payload, Mapping):
+                outcome_id = outcome_payload.get("id")
+                outcome_title = outcome_payload.get("title")
+                if (not isinstance(outcome_id, str) or not outcome_id
+                        or len(outcome_id) > 256
+                        or any(ord(char) < 32 or ord(char) == 127 for char in outcome_id)
+                        or outcome_id in outcome_ids):
+                    return False
+                outcome_ids.add(outcome_id)
+                if (not isinstance(outcome_title, str) or not outcome_title
+                        or len(outcome_title) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in outcome_title)):
+                    return False
+                for counter_field in ("channel_points", "users"):
+                    counter_value = outcome_payload.get(counter_field)
+                    if (isinstance(counter_value, bool)
+                            or not isinstance(counter_value, int)
+                            or not 0 <= counter_value <= 10_000_000_000):
                         return False
-                    if "id" in outcome_payload and (
-                            not isinstance(outcome_payload["id"], str)
-                            or not outcome_payload["id"] or len(outcome_payload["id"]) > 256
-                            or any(ord(char) < 32 or ord(char) == 127 for char in outcome_payload["id"])):
-                        return False
-                    if "title" in outcome_payload and (
-                            not isinstance(outcome_payload["title"], str)
-                            or not outcome_payload["title"] or len(outcome_payload["title"]) > 100
-                            or any(ord(char) < 32 or ord(char) == 127 for char in outcome_payload["title"])):
-                        return False
-                    for counter_field in ("channel_points", "users"):
-                        if counter_field in outcome_payload:
-                            counter_value = outcome_payload[counter_field]
-                            if (isinstance(counter_value, bool)
-                                    or not isinstance(counter_value, int)
-                                    or not 0 <= counter_value <= 10_000_000_000):
-                                return False
+                if set(outcome_payload) != {"id", "title", "channel_points", "users"}:
+                    return False
             if "winning_outcome_id" in event.data:
                 winning_payload_id = event.data["winning_outcome_id"]
                 if (kind != "end" or not isinstance(winning_payload_id, str)
