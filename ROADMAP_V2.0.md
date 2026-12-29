@@ -8126,3 +8126,10 @@
 - Added a focused regression test covering an expired grant that remains in-flight while another event is processed; expiry is applied after the in-flight submission releases it.
 - Tests have not been executed in this remote GitHub editing session.
 - Commits: `6077e03463d70ad3529c4b3d0785695a543db2f2` (runtime), `77ecde78efaa7d2fd90620d5a6707d9dc6d0ccbd` (test).
+
+
+### Native Twitch reward UUID compatibility (2026-12-29)
+- Corrected reward identity validation to accept canonical UUID identifiers used by Twitch custom channel-point rewards, while retaining numeric legacy IDs for existing local profiles.
+- Added a regression test that resolves, queues and dispatches a reward using a Twitch-shaped UUID.
+- Tests have not been executed in this remote GitHub editing session.
+- Commits: `64c639a6d61bc9e0830039c0f145d4570cd5a655` (service), `d51fc84509e77d83f2e6dbe0e02e091a895a30d8` (test).
