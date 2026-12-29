@@ -545,6 +545,22 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             "scopes": sorted(REQUIRED_CHAT_SCOPES), "expires_in": 3600,
         }
 
+    def test_scope_configuration_rejects_malformed_and_oversized_sets(self):
+        for invalid in (
+            frozenset({"user:read:chat", "INVALID"}),
+            frozenset({"user:read:chat", "scope with spaces"}),
+            frozenset({"x" * 129}),
+            frozenset(f"scope:{index}" for index in range(65)),
+        ):
+            with self.subTest(scopes=len(invalid)):
+                with self.assertRaises(ValueError):
+                    TwitchUserOAuthClient(
+                        self.root, required_scopes=frozenset({"user:read:chat"}),
+                        authorization_scopes=invalid,
+                    )
+                with self.assertRaises(ValueError):
+                    TwitchUserTokenStore(self.root, required_scopes=invalid)
+
     def test_broadcaster_grant_uses_separate_scope_and_private_store(self):
         required = frozenset({"channel:read:subscriptions"})
         broadcaster = TwitchUserOAuthClient(
