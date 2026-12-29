@@ -7099,3 +7099,8 @@
 ### Required EventSub recovery audit persistence outside lifecycle lock
 - Followed the revocation lock audit through fresh-session reconciliation and found a second path that resolved durable `channel.chat.message` revocation records while holding `_status_lock`, then synchronously wrote the connection-history file. Moved timestamp sampling before the lock and persist only when a previously unresolved required revocation actually transitions to resolved, after the lock is released.
 - Added a fresh-session regression test that verifies the persistence callback runs once outside the lifecycle lock and the audit record receives its resolution timestamp. Test added, not executed.
+
+### EventSub connection-history writes no longer block status publication
+- Removed synchronous history-file writes from `_set_state()`'s `_status_lock` critical section. State and bounded transition history are still published atomically; the persistence method takes its own consistent snapshot after lifecycle locks are released.
+- `_retry_pending_connection_history()` now claims one retry under `_status_lock`, performs disk I/O without holding that lock, and clears the in-progress claim in `finally`. This preserves single-writer retry behavior while allowing status, keepalive, and session lifecycle work to proceed during slow storage.
+- Added regression tests verifying state-transition and retry persistence callbacks observe the status lock as unowned. Existing concurrent retry test remains relevant. Tests added, not executed.
