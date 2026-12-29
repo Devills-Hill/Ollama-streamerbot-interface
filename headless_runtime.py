@@ -5062,10 +5062,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             user_id = chatter.get("userId") or chatter.get("user_id")
             delivery_id = meta.get("delivery_id")
             try:
-                # Preserve Twitch's structured chat payload for native action
-                # conditions (bits, message type, fragments and shared-chat
-                # provenance), while deliberately excluding transport metadata
-                # and untrusted arbitrary top-level fields.
+                # Preserve the documented chat context consumed by Native
+                # Actions, but never forward transport metadata or arbitrary
+                # top-level provider fields.
                 raw_message = data.get("message")
                 message_data: dict[str, Any] = {}
                 if isinstance(raw_message, dict):
@@ -5087,17 +5086,34 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             message_data[key] = value
                 normalized_data: dict[str, Any] = {
                     "text": text,
+                    "message": text,
                     "user": dict(chatter),
                     "message_data": message_data,
                 }
-                shared_chat = data.get("shared_chat")
-                if isinstance(shared_chat, dict):
-                    normalized_data["shared_chat"] = {
-                        key: value[:128]
-                        for key, value in shared_chat.items()
-                        if key in {"source_broadcaster_user_id", "source_message_id"}
-                        and isinstance(value, str)
-                    }
+                # These are the established, documented action-context fields.
+                # Preserve their original shape (including shared_chat's boolean
+                # form) so existing conditions/templates remain compatible.
+                for key in (
+                    "shared_chat", "reply", "reply_data", "badges", "roles",
+                    "color", "first_message",
+                ):
+                    value = data.get(key)
+                    if key == "shared_chat":
+                        if isinstance(value, (bool, dict)):
+                            normalized_data[key] = (
+                                {name: item[:128] for name, item in value.items()
+                                 if name in {"source_broadcaster_user_id", "source_message_id"}
+                                 and isinstance(item, str)}
+                                if isinstance(value, dict) else value
+                            )
+                    elif key in {"reply", "reply_data"} and isinstance(value, dict):
+                        normalized_data[key] = dict(value)
+                    elif key in {"badges", "roles"} and isinstance(value, list):
+                        normalized_data[key] = value[:100]
+                    elif key == "color" and isinstance(value, str) and len(value) <= 32:
+                        normalized_data[key] = value
+                    elif key == "first_message" and isinstance(value, bool):
+                        normalized_data[key] = value
                 message_type = message_data.get("message_type")
                 if isinstance(message_type, str):
                     normalized_data["message_type"] = message_type
