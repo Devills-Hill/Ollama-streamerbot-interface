@@ -3492,6 +3492,40 @@ class ConditionalExistenceOperatorTests(unittest.TestCase):
                 self.assertEqual(calls, expected)
 
 
+class ConditionalRegexCaptureFreshnessTests(unittest.TestCase):
+    def test_later_regex_clears_captures_not_defined_by_its_pattern(self):
+        registry = SubActionExecutorRegistry()
+        definition = action([
+            step("first", "condition", {
+                "source": "variable", "name": "first_text",
+                "operator": "regex_match", "value": r"(?<word>[A-Za-z]+)(?<digits>[0-9]+)",
+            }, children=[]),
+            step("second", "condition", {
+                "source": "variable", "name": "second_text",
+                "operator": "regex_match", "value": r"(?<word>[A-Za-z]+)",
+            }, children=[]),
+        ])
+        context = ExecutionContext(variables={
+            "first_text": "hello42", "second_text": "world",
+        })
+        result = ActionExecutionEngine(registry).execute(definition, context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("word").value, "world")
+        self.assertEqual(context.variables.lookup("digits").value, "")
+        self.assertEqual(context.variables.lookup("match[2]").value, "")
+        self.assertEqual(context.variables.lookup("match.count").value, 2)
+
+    def test_regex_capture_tracking_is_local_to_nested_invocations(self):
+        from action_execution import ExecutionBudget
+
+        parent = ExecutionContext(metadata={
+            "_native_action_regex_capture_names": ["match.count", "match[0]", "secret"],
+            "_native_action_execution_budget": ExecutionBudget(time.monotonic() + 10, 10, 4),
+        })
+        child = parent.child()
+        self.assertNotIn("_native_action_regex_capture_names", child.metadata)
+
+
 class ConditionalContainsAutoTypeDisabledTests(unittest.TestCase):
     def test_list_contains_preserves_collection_when_auto_type_is_disabled(self):
         registry = SubActionExecutorRegistry()
