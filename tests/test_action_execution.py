@@ -3603,6 +3603,19 @@ class ConditionalStringOperatorExecutionTests(unittest.TestCase):
                     definition, context=ExecutionContext(variables={"message": actual}))
                 self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
                 self.assertEqual(calls, [True] if should_match else [])
+    def test_case_insensitive_string_operators_reject_empty_search_values(self):
+        for operator in ("contains_ignore_case", "starts_with_ignore_case", "ends_with_ignore_case"):
+            with self.subTest(operator=operator):
+                definition = action([{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "config": {"source": "variable", "name": "value",
+                               "operator": operator, "value": "", "auto_type": False},
+                    "children": [],
+                }])
+                result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+                    definition, context=ExecutionContext(variables={"value": "anything"}))
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
     def test_string_operators_fail_closed_for_non_text_values(self):
         registry = SubActionExecutorRegistry()
         definition = action([{
