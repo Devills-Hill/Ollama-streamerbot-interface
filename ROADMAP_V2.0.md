@@ -7257,3 +7257,7 @@
 ### Native Action queue preserves completed outcomes when cancellation races completion
 - The queue previously let a cancellation flag override the runner's returned outcome, even when a running action had already committed an external side effect and then returned normally. A late cancel request could therefore report the job as `cancelled` despite the action having completed, misleading operators and recovery tooling about whether effects occurred.
 - Cancellation before runner entry remains immediately terminal. After runner entry, cancellation is cooperative: a runner that observes it reports `cancelled`; a normal completed return remains `completed` even if `cancel()` raced with the final return. Added a regression test with a committed side effect and a synchronized late cancellation request. Test added, not executed.
+
+### Remove the last retired Streamer.bot workspace tab identity
+- The visible workspace was already labelled `Stream`, but its DOM id and the Commands/Redeems panel's accessibility reference still used `tab-streamerbot`. Renamed the tab identity to `tab-stream` without changing the native Twitch workspace route or persisted workspace migration aliases.
+- Added a dashboard contract test requiring the native tab id/ARIA reference and rejecting the retired tab identity. Test added, not executed.
