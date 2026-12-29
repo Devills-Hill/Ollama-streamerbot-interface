@@ -5359,11 +5359,20 @@ class TwitchEventSubWebSocketClient:
             # Own a stable copy: callers may rebuild their session contract
             # registry while this worker is between registration and requests.
             desired_specs = copy.deepcopy(desired_specs)
-        with self._status_lock:
-            if (self._stop.is_set()
-                    or (expected_session_generation is not None
-                        and expected_session_generation != self._session_generation)):
-                return
+        expected_session_id = kwargs.get("session_id")
+
+        def session_owned():
+            with self._status_lock:
+                return (
+                    not self._stop.is_set()
+                    and (expected_session_generation is None
+                         or expected_session_generation == self._session_generation)
+                    and (expected_session_id is None
+                         or expected_session_id == self._session_id)
+                )
+
+        if not session_owned():
+            return
         if desired_specs is not None and callable(
                 getattr(reconciliation_client, "reconcile_subscriptions", None)):
             with self._status_lock:
@@ -5417,6 +5426,8 @@ class TwitchEventSubWebSocketClient:
                     # outcomes are never submitted again.
                     state = None
                     for attempt in range(2):
+                        if not session_owned():
+                            return
                         if self._stop.is_set():
                             raise TwitchEventSubShutdownError(
                                 "EventSub optional subscription setup stopped."
@@ -5428,6 +5439,11 @@ class TwitchEventSubWebSocketClient:
                             )
                         else:
                             state = reconcile([desired], session_id=kwargs["session_id"])
+                        # Provider calls can outlive the socket that initiated
+                        # them. Never validate/retry/publish their response after
+                        # a reconnect has replaced that session.
+                        if not session_owned():
+                            return
                         if type(state) is not dict:
                             raise TwitchEventSubError(
                                 "Optional EventSub reconciliation returned an invalid result."
@@ -5567,6 +5583,8 @@ class TwitchEventSubWebSocketClient:
                 return
             try:
                 value = callback(**kwargs)
+                if not session_owned():
+                    return
                 result[name] = value
             except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError):
                 raise
@@ -5602,7 +5620,9 @@ class TwitchEventSubWebSocketClient:
         with self._status_lock:
             if (self._stop.is_set()
                     or (expected_session_generation is not None
-                        and expected_session_generation != self._session_generation)):
+                        and expected_session_generation != self._session_generation)
+                    or (expected_session_id is not None
+                        and expected_session_id != self._session_id)):
                 return
             if (type(value) is dict and value
                     and all(type(item) is dict
