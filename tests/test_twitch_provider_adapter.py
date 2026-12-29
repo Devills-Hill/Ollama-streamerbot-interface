@@ -2836,6 +2836,11 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     "storage_status": ["malformed"],
                 },
                 "connection_history_storage": {"status": ["malformed"]},
+                "connection_history": [{
+                    "at": "2026-12-29T10:00:00Z",
+                    "from": ["malformed"], "to": {}, "category": ["malformed"],
+                }],
+                "broadcaster_subscriptions_status": ["malformed"],
                 "optional_subscription_retry_details": {
                     "broken": {"status": ["malformed"]},
                 },
@@ -2853,6 +2858,13 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             }
             health = adapter.runtime_health()
             self.assertEqual(health["recovery_history_storage"]["status"], "unknown")
+            self.assertEqual(health["transport_diagnostics"]["connection_history"], [])
+            self.assertEqual(
+                health["transport_diagnostics"]["connection_history_storage"]["status"], "unknown"
+            )
+            self.assertEqual(
+                health["transport_diagnostics"]["broadcaster_subscriptions_status"], "unknown"
+            )
             self.assertEqual(health["subscription_recovery"]["required_chat_status"], "unknown")
             self.assertEqual(health["subscription_recovery"]["required_retry_status"], "unknown")
             self.assertEqual(health["notification_admission"]["retry_last_outcome"], "unknown")
