@@ -650,7 +650,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 raise ValueError("Normalized Twitch stream marker URL is invalid.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "StreamMarker",
                 "delivery_id": event.delivery_id,
-                "data": {**data, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                "data": {**data, "actor_id": event.actor_id, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                     "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type == CHANNEL_UPDATE_TYPE:
         data = dict(event.data)
@@ -708,7 +708,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         return {"timestamp": event.occurred_at, "source": "Twitch",
             "type": "ChatMessagesCleared" if is_user_clear else "ChatCleared",
             "delivery_id": event.delivery_id,
-            "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
+            "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data, "actor_id": event.actor_id,
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                     "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in WARNING_EVENT_TYPES:
@@ -815,7 +815,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         return {"timestamp": event.occurred_at, "source": "Twitch",
                 "type": "SuspiciousUserMessage" if is_message else "SuspiciousUserUpdate",
                 "delivery_id": event.delivery_id,
-                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
+                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data, "actor_id": event.actor_id,
                     **participants,
                     "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                         "channel_id": event.channel_id, "account_id": event.account_id}}}
@@ -866,7 +866,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         return {"timestamp": event.occurred_at, "source": "Twitch",
                 "type": "ModeratorAdded" if added else "ModeratorRemoved",
                 "delivery_id": event.delivery_id,
-                "data": {"user": {"userId": data["user_id"], "userLogin": data["user_login"],
+                "data": {"actor_id": event.actor_id, "user": {"userId": data["user_id"], "userLogin": data["user_login"],
                     "userName": data["user_name"]}, "broadcaster": {
                     "userId": data["broadcaster_user_id"], "userLogin": data["broadcaster_user_login"],
                     "userName": data["broadcaster_user_name"]},
@@ -951,7 +951,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             if cooldown_at.tzinfo is None or cooldown_at.utcoffset() is None or cooldown_at < shoutout_at:
                 raise ValueError("Normalized Twitch shoutout cooldown cannot precede its start timestamp.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "Shoutout", "delivery_id": event.delivery_id,
-                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
+                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data, "actor_id": event.actor_id,
                          "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in CHARITY_EVENT_TYPES:
         data = event.data
