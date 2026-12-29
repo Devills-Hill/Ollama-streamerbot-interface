@@ -3492,6 +3492,30 @@ class ConditionalExistenceOperatorTests(unittest.TestCase):
                 self.assertEqual(calls, expected)
 
 
+class ConditionalContainsAutoTypeDisabledTests(unittest.TestCase):
+    def test_list_contains_preserves_collection_when_auto_type_is_disabled(self):
+        registry = SubActionExecutorRegistry()
+        observed = []
+        registry.register("record", lambda config, context, cancel: observed.append(config["value"]))
+        for actual, expected, outcome in (
+            ([7, "other"], 7, "matched"),
+            ([7, "other"], "7", "matched"),
+            ([8, "other"], 7, "not-matched"),
+        ):
+            observed.clear()
+            definition = action([{
+                "id": "condition", "type": "condition", "enabled": True,
+                "config": {"source": "variable", "name": "target",
+                           "operator": "contains", "auto_type": False, "value": expected},
+                "children": [step("yes", "record", {"value": "matched"})],
+                "else_children": [step("no", "record", {"value": "not-matched"})],
+            }])
+            result = ActionExecutionEngine(registry).execute(
+                definition, context=ExecutionContext(variables={"target": actual}))
+            self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+            self.assertEqual(observed, [outcome])
+
+
 class ConditionalAutoTypeListParityTests(unittest.TestCase):
     def _run_condition(self, actual, operator, expected, *, auto_type=True):
         registry = SubActionExecutorRegistry()
