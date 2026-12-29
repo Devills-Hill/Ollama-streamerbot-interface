@@ -3876,6 +3876,12 @@ class NativeActionTriggerRouter:
                     message_type = message_data.get("message_type")
                     if isinstance(message_type, str) and message_type in {"chat", "whisper"}:
                         chat_identity["messageType"] = message_type
+                    twitch_message_type = message_data.get("twitch_message_type")
+                    if isinstance(twitch_message_type, str) and twitch_message_type in {
+                        "text", "channel_points_highlighted", "channel_points_sub_only",
+                        "power_ups_message_effect", "power_ups_gigantified_emote",
+                    }:
+                        chat_identity["twitchMessageType"] = twitch_message_type
                     action_arguments.update({
                         key: value for key, value in chat_identity.items()
                         if (isinstance(value, str) and value)
