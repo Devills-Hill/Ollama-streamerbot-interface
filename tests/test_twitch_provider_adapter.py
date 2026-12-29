@@ -4130,7 +4130,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                   "user_id": "viewer-1",
                   "user_login": "viewer", "user_name": "Viewer",
                   "broadcaster_user_id": "channel-1", "bot_user_id": "bot-1",
-                  "message_type": "chat", "chatter_is_first_time": True,
+                  "message_type": "chat", "twitch_message_type": "channel_points_highlighted",
+                  "chatter_is_first_time": True,
                   "message_fragments": [
                       {"type": "text", "text": "hello "},
                       {"type": "emote", "text": "Kappa", "emote": {"id": "25"}},
@@ -4156,10 +4157,25 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         ])
         self.assertEqual(mapped["data"]["message"]["bits"], 100)
         self.assertEqual(mapped["data"]["message"]["message_type"], "chat")
+        self.assertEqual(
+            mapped["data"]["message"]["twitch_message_type"], "channel_points_highlighted",
+        )
         self.assertEqual(mapped["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
         self.assertEqual(mapped["data"]["meta"]["account_id"], "channel-1")
+
+    def test_normalized_chat_event_rejects_unsupported_twitch_message_type(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", account_id="channel-1",
+            data={"message": "hello", "user_id": "viewer-1",
+                  "twitch_message_type": "whisper", "roles": []},
+        )
+        with self.assertRaisesRegex(ValueError, "message type"):
+            normalized_twitch_event_to_runtime(event)
 
     def test_normalized_chat_event_rejects_non_boolean_first_message_flag(self):
         from provider_contracts import NormalizedEvent
