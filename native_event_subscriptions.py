@@ -15,7 +15,13 @@ def canonical_event_category(category: str) -> str:
 
 def parse_subscriptions(raw: str) -> dict[str, list[str]]:
     """Parse bounded subscription JSON and merge duplicate categories/events."""
-    if not isinstance(raw, str) or len(raw.encode("utf-8", errors="replace")) > 256 * 1024:
+    if not isinstance(raw, str):
+        raise ValueError("Event subscriptions must be text no larger than 256 KiB.")
+    # Reject by code-point count first: UTF-8 uses at least one byte per
+    # character, so this avoids allocating an encoded copy of huge input.
+    if len(raw) > 256 * 1024:
+        raise ValueError("Event subscriptions must be text no larger than 256 KiB.")
+    if len(raw.encode("utf-8", errors="replace")) > 256 * 1024:
         raise ValueError("Event subscriptions must be text no larger than 256 KiB.")
     try:
         value = json.loads(raw)
