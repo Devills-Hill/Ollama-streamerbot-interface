@@ -8721,6 +8721,59 @@ class TwitchPredictionOutcomeContractTests(unittest.TestCase):
 
 
 
+class TwitchPollEventSubPayloadParityTests(unittest.TestCase):
+    def _event(self, event_type="channel.poll.begin", **overrides):
+        data = {
+            "broadcaster_user_id": "100", "id": "poll-1", "title": "Choose",
+            "status": "ACTIVE", "started_at": "2026-12-27T12:00:00Z",
+            "ends_at": "2026-12-27T12:05:00Z", "total_votes": 3,
+            "bits_voting": {"is_enabled": False, "amount_per_vote": 0},
+            "channel_points_voting": {"is_enabled": True, "amount_per_vote": 1},
+            "choices": [
+                {"id": "a", "title": "A", "votes": 2, "channel_points_votes": 2, "bits_votes": 0},
+                {"id": "b", "title": "B", "votes": 1, "channel_points_votes": 0, "bits_votes": 0},
+            ],
+        }
+        data.update(overrides)
+        if event_type == "channel.poll.end" and "status" not in overrides:
+            data["status"] = "COMPLETED"
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at=data.get("ended_at", data["started_at"]),
+            delivery_id="poll-eventsub-parity", data=data,
+        )
+
+    def test_poll_accepts_canonical_eventsub_payload(self):
+        trigger = {"type": "channel.poll", "config": {}}
+        self.assertTrue(matches_trigger(trigger, self._event()))
+
+    def test_poll_rejects_missing_or_inconsistent_normalized_fields(self):
+        trigger = {"type": "channel.poll", "config": {}}
+        invalid = (
+            {"id": None}, {"title": ""}, {"status": "COMPLETED"},
+            {"started_at": "bad"}, {"ends_at": "2026-12-27T11:59:00Z"},
+            {"bits_voting": None}, {"total_votes": 2},
+            {"choices": []},
+            {"choices": [
+                {"id": "a", "title": "A", "votes": 2, "channel_points_votes": 2, "bits_votes": 0},
+                {"id": "a", "title": "B", "votes": 1, "channel_points_votes": 0, "bits_votes": 0},
+            ]},
+        )
+        for changes in invalid:
+            with self.subTest(changes=changes):
+                self.assertFalse(matches_trigger(trigger, self._event(**changes)))
+
+    def test_poll_end_requires_valid_end_details(self):
+        trigger = {"type": "channel.poll", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(
+            "channel.poll.end", ended_at="2026-12-27T12:06:00Z")))
+        self.assertTrue(matches_trigger(trigger, self._event(
+            "channel.poll.end", ended_at="2026-12-27T12:06:00Z", winning_vote_id=None)))
+        self.assertFalse(matches_trigger(trigger, self._event(
+            "channel.poll.end", ended_at="2026-12-27T12:06:00Z", winning_vote_id="unknown")))
+
+
 class TwitchPollVotingPayloadValidationTests(unittest.TestCase):
     def _event(self, data):
         return NormalizedEvent(
