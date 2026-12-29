@@ -104,7 +104,7 @@ from twitch_user_oauth import REQUESTED_BROADCASTER_SCOPES, REQUESTED_MODERATOR_
 from twitch_app_token import TwitchAppTokenProvider
 from twitch_helix import TwitchHelixClient
 from command_redeem_profiles import EventRollStore, ProfileStore, render_template
-from command_redeem_service import NativeDispatchService
+from command_redeem_service import NativeDispatchService, normalize_twitch_command_prefix
 from command_redeem_history import CommandRedeemHistoryStore
 from command_redeem_dedupe import DurableDispatchDedupeStore
 from action_definitions import ActionDefinitionStore
@@ -4831,13 +4831,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     admission_settings = self.settings_provider()
                     if not isinstance(admission_settings, dict):
                         raise ValueError("invalid runtime settings")
-                    command_prefix = admission_settings.get("twitch_command_prefix", "!")
-                    if (not isinstance(command_prefix, str) or not 1 <= len(command_prefix) <= 8
-                            or any(not 33 <= ord(char) <= 126 or char.isalnum()
-                                   for char in command_prefix)):
-                        # Match the dispatch service's prefix contract here so a
-                        # stale/invalid setting cannot disable every chat command.
-                        command_prefix = "!"
+                    command_prefix = normalize_twitch_command_prefix(
+                        admission_settings.get("twitch_command_prefix", "!")
+                    )
                     profiles = self.command_redeem_profile_store.snapshot()["profiles"]
                     # Serialize the final dispatch admission with lifecycle generation
                     # changes. Profile loading above may take time; without this fence an
@@ -5535,11 +5531,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Native command invocations are handled by Commands/Redeems, not chat inference.
         # Never let a command message also trigger an LLM chat reply, including when
         # Twitch attaches reply metadata pointing at the bot.
-        command_prefix = settings.get("twitch_command_prefix", "!")
-        if (not isinstance(command_prefix, str) or not command_prefix
-                or len(command_prefix) > 8 or not command_prefix.isascii()
-                or any(char.isspace() or ord(char) < 33 for char in command_prefix)):
-            command_prefix = "!"
+        command_prefix = normalize_twitch_command_prefix(
+            settings.get("twitch_command_prefix", "!")
+        )
         is_command_invocation = bool(re.match(
             r"^\s*" + re.escape(command_prefix) + r"[a-z0-9_-]+(?:\s|$)",
             text, re.IGNORECASE,
