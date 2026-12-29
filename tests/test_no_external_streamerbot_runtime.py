@@ -18,21 +18,30 @@ class NoExternalStreamerbotRuntimeTests(unittest.TestCase):
 
     def test_runtime_and_deployment_surfaces_do_not_reference_external_product(self):
         root = Path(__file__).resolve().parents[1]
-        # Audit every active top-level Python/runtime and deployment script,
-        # not just the initial integration entrypoints. Exclude the retired
-        # compatibility stub and historical reference archive intentionally:
-        # neither is imported or deployed by the supported application.
+        # Audit executable source, shipped browser assets, deployment manifests,
+        # and configuration inputs. The retired compatibility stub and the
+        # historical reference archive are intentionally outside the runtime.
         protected_paths = sorted(
-            path for pattern in ("*.py", "*.sh", "*.yml", "*.yaml")
+            path for pattern in ("*.py", "*.sh", "*.yml", "*.yaml", "*.toml", "*.ini", "*.conf", "*.service")
             for path in root.glob(pattern)
             if path.name != "streamerbot_ai.py"
         )
-        # Include shipped browser assets and nested deployment scripts too;
-        # external-provider UI or startup wiring must not reappear below root.
+        # Environment templates and dependency manifests are deployment inputs
+        # too: stale endpoint variables or optional client packages must fail
+        # this contract before a release is built.
+        protected_paths.extend(root.glob(".env*"))
+        protected_paths.extend(root.glob("requirements*.txt"))
+        protected_paths.extend(root.glob("docker-compose*.yml"))
+        protected_paths.extend(root.glob("docker-compose*.yaml"))
+        protected_paths.extend((
+            root / "README.md",
+            root / "Dockerfile",
+        ))
+        # Include every shipped browser asset and nested deployment script.
         for directory, suffixes in (
             (root / "web", {".js", ".html", ".css"}),
-            (root / "scripts", {".sh", ".py", ".yml", ".yaml"}),
-            (root / "deploy", {".sh", ".py", ".yml", ".yaml", ".service", ".conf"}),
+            (root / "scripts", {".sh", ".py", ".yml", ".yaml", ".toml", ".ini", ".conf"}),
+            (root / "deploy", {".sh", ".py", ".yml", ".yaml", ".toml", ".ini", ".conf", ".service"}),
             (root / "systemd", {".service", ".conf"}),
         ):
             if directory.is_dir():
@@ -40,11 +49,6 @@ class NoExternalStreamerbotRuntimeTests(unittest.TestCase):
                     path for path in directory.rglob("*")
                     if path.is_file() and path.suffix.casefold() in suffixes
                 )
-        protected_paths.extend((
-            root / "README.md",
-            root / "docker-compose.yml",
-            root / "Dockerfile",
-        ))
         for path in sorted(set(protected_paths)):
             with self.subTest(path=path.relative_to(root).as_posix()):
                 source = path.read_text(encoding="utf-8")
