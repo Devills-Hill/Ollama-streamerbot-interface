@@ -397,8 +397,6 @@ WEB_AUTH_MODE = os.environ.get("WEB_AUTH_MODE", "lan").strip().lower()
 if WEB_AUTH_MODE not in {"lan", "token"}:
     raise RuntimeError("WEB_AUTH_MODE must be either lan or token.")
 LLAMA_URL = validate_local_llama_url(os.environ.get("LLAMA_BASE_URL", "http://llama:8080/v1"), allowed_hosts={"llama"}).rstrip("/")
-STREAMERBOT_HOST = os.environ.get("STREAMERBOT_HOST", "host.docker.internal")
-STREAMERBOT_PORT = int(os.environ.get("STREAMERBOT_PORT", "8080"))
 MAX_BODY = 64 * 1024
 
 SAFE_SETTINGS = {
@@ -2233,7 +2231,7 @@ def dashboard_activity_snapshot() -> dict:
     return {
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "llama": llama_check(),
-        "streamerbot": tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT),
+        "streamerbot": {"connected": False, "status": "inactive", "integration": "streamerbot"},
         "runtime": runtime.snapshot() if runtime else {
             "running": False, "connected": False, "stream_live": False,
             "stream_state": "unknown", "recent_logs": [],
