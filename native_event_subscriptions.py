@@ -19,17 +19,20 @@ def parse_subscriptions(raw: str) -> dict[str, list[str]]:
         raise ValueError("Event subscriptions must be text no larger than 256 KiB.")
     try:
         value = json.loads(raw)
-    except (json.JSONDecodeError, TypeError) as exc:
-        raise ValueError(f"Event subscriptions must be valid JSON: {exc}") from exc
+    except (json.JSONDecodeError, TypeError, RecursionError) as exc:
+        raise ValueError(f"Event subscriptions must be valid bounded JSON: {exc}") from exc
     if not isinstance(value, dict) or not 1 <= len(value) <= 100:
         raise ValueError("Event subscriptions must be a JSON object with at most 100 categories.")
     cleaned: dict[str, list[str]] = {}
     total_names = 0
     for category, names in value.items():
-        if not isinstance(category, str) or not category.strip() or len(category) > 100:
-            raise ValueError("Every event category must have a non-empty name.")
+        if (not isinstance(category, str) or not category.strip() or len(category) > 100
+                or any(0xD800 <= ord(char) <= 0xDFFF for char in category)):
+            raise ValueError("Every event category must have a valid non-empty name.")
         if (not isinstance(names, list) or len(names) > 1000
-                or any(not isinstance(name, str) or not name.strip() or len(name) > 160 for name in names)):
+                or any(not isinstance(name, str) or not name.strip() or len(name) > 160
+                       or any(0xD800 <= ord(char) <= 0xDFFF for char in name)
+                       for name in names)):
             raise ValueError(f"Events for category {category!r} must be a bounded list of non-empty event names.")
         total_names += len(names)
         if total_names > 5000:
