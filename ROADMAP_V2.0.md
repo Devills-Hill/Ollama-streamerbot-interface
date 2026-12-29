@@ -495,3 +495,5 @@
 - The normalized Native Actions chat context already recursively removed credential-like keys from reply metadata, but an opaque `reply_data.raw_payload` wrapper remained as an empty object after its nested secret fields were stripped. This contradicted the regression contract that raw provider payloads are not propagated into the action context.
 - The normalized `reply_data` now omits the `raw_payload` field entirely while retaining the typed parent-message metadata. The existing `test_native_chat_action_event_preserves_reply_badges_and_roles` assertion covers this behavior alongside credential stripping and preservation of badges/roles.
 - Status: IMPLEMENTED — NOT VERIFIED. Requires the focused headless-runtime regression and then the full `tests/test_headless_runtime.py` batch.
+
+- Native chat action context now explicitly carries the provider `first_message` boolean alongside badges, roles, and color; a regression test covers preservation.
