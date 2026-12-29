@@ -7851,3 +7851,7 @@
 ### Native Actions case-insensitive sub-action identity
 - Sub-action ID uniqueness now uses case-folded identifiers, matching trigger-ID uniqueness and preventing case-only collisions.
 - Added regression coverage for differently-cased duplicate IDs. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions ID validation consolidation
+- Removed the post-validation recursive ID walk: case-insensitive uniqueness is enforced during the existing bounded tree-validation pass, avoiding a second traversal and redundant recursion.
