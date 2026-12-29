@@ -6954,3 +6954,5 @@
 - Follow-up cleanup removed the stale remote-action allowlist UI and dead capability-refresh helpers from the dashboard, reclassified permission payloads as `native_actions`, and updated web regressions to require the retired external action endpoint to return 404. Native Actions workbench and `/api/v1/actions/native/execute` remain supported. Tests were updated but not executed.
 
 - Removed the disabled external Streamer.bot guarded-action and capability-discovery panels from the dashboard, renamed the event-settings workspace to Native Twitch, and updated Commands & Redeems migration copy/provider inference so legacy Streamer.bot identities are treated only as unscoped legacy data. The Native Actions workbench is retained.
+
+- Removed the retired external-provider setup navigation: the setup checklist now validates the native Twitch connection step, directs Twitch/OBS/events to the Stream workspace, and no longer expects a Streamer.bot setup step. Dashboard setup validation and setup API step identities were aligned.
