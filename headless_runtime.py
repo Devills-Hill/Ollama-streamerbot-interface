@@ -667,7 +667,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # shutdown interlocks or unrelated runtime state updates.
         with self._lock:
             transcript_bytes, transcript_backup_bytes = self._transcript_diagnostics()
-            offline_mode = self.settings_provider().get("offline_mode") is True
+            # Reject malformed event envelopes before Twitch-specific routing calls .get().
+        if not isinstance(data, dict):
+            self._dropped_events += 1
+            self._log("Runtime rejected an event whose data payload was not an object.")
+            return
+        offline_mode = self.settings_provider().get("offline_mode") is True
             snapshot = {
                     "running": bool(self.worker and self.worker.is_alive()),
                     "uptime_seconds": (
