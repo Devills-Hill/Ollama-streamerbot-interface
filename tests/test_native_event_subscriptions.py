@@ -29,6 +29,16 @@ class NativeEventSubscriptionTests(unittest.TestCase):
         self.assertEqual(subscription_events([], "Twitch"), [])
         self.assertEqual(subscription_events({"Twitch": "not-a-list"}, "Twitch"), [])
 
+    def test_parser_rejects_deeply_nested_json_without_leaking_recursion_error(self):
+        raw = '{"Twitch":' + ('[' * 1500) + '"ChatMessage"' + (']' * 1500) + '}'
+        with self.assertRaises(ValueError):
+            parse_subscriptions(raw)
+
+    def test_parser_rejects_unpaired_surrogates_in_categories_and_event_names(self):
+        for raw in ('{"\\ud800":["ChatMessage"]}', '{"Twitch":["\\ud800"]}'):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                parse_subscriptions(raw)
+
 
 if __name__ == "__main__":
     unittest.main()
