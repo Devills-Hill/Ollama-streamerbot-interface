@@ -5085,6 +5085,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         text, reply, chatter = parse_headless_chat_payload(data)
         if not isinstance(chatter, dict) or not text:
             return
+        # Keep a safe empty message envelope for compatibility-provider events;
+        # native Twitch events replace it with validated provider message fields.
+        message_data: dict[str, Any] = {}
         # Only explicitly native-provider events may activate native triggers.
         # Compatibility events are not re-labelled as provider-authenticated events.
         if isinstance(meta, dict) and meta.get("provider") == "twitch":
@@ -5096,7 +5099,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # Actions, but never forward transport metadata or arbitrary
                 # top-level provider fields.
                 raw_message = data.get("message")
-                message_data: dict[str, Any] = {}
                 if isinstance(raw_message, dict):
                     for key in ("bits", "fragments", "message_id", "message_type"):
                         value = raw_message.get(key)
