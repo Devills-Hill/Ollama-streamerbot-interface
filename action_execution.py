@@ -3172,9 +3172,11 @@ class ActionExecutionEngine:
                     maximum = config.get("max_iterations", 100)
                     ignore_case = config.get("ignore_case", False)
                     if (not isinstance(source, str) or source not in {"variable", "argument"}
-                            or not isinstance(name, str) or not name
+                            or not isinstance(name, str) or not name.strip() or len(name) > 64
                             or not isinstance(operator, str)
                             or operator not in {"equals", "not_equals", "less_than", "greater_than"}
+                            or "value" not in config
+                            or set(config) - {"source", "name", "operator", "value", "max_iterations", "ignore_case"}
                             or type(ignore_case) is not bool):
                         outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While condition configuration is invalid."
                     elif type(maximum) is not int or not 1 <= maximum <= 1000:
