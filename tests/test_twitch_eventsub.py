@@ -9436,6 +9436,25 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         self.assertEqual(client._session_generation, 5)
         self.assertEqual(client.optional_subscription_status, {})
 
+    def test_optional_worker_boundary_failure_is_visible_in_health_metrics(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+
+        def fail_recovery(**_kwargs):
+            raise RuntimeError("unexpected recovery boundary failure")
+
+        client._retry_unavailable_optional_subscriptions = fail_recovery
+        client._run_optional_recovery_worker("session-1", 3)
+
+        health = client.snapshot()
+        self.assertEqual(health["retry_scheduler_metrics"]["optional_worker_errors"], 1)
+        self.assertEqual(
+            health["retry_scheduler_metrics"]["last_optional_worker_error"],
+            "RuntimeError",
+        )
+
     def test_thread_construction_failure_leaves_optional_worker_unpublished(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
