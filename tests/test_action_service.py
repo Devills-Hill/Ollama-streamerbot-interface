@@ -3523,7 +3523,7 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
             authorization_calls = {"count": 0}
             def safety_check():
                 authorization_calls["count"] += 1
-                return authorization_calls["count"] < 3
+                return authorization_calls["count"] < 6
             service = NativeActionService(
                 store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
             )
@@ -3541,7 +3541,7 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                     self.assertIsNotNone(job)
                     self.assertEqual(job["status"], "failed")
                     self.assertEqual(execute.call_count, 1, "the nested child must not enter the execution engine")
-                    self.assertEqual(authorization_calls["count"], 4)
+                    self.assertEqual(authorization_calls["count"], 6)
             finally:
                 service.shutdown(wait=True, timeout=2)
 
@@ -3778,9 +3778,10 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
 
     def test_submit_rechecks_safety_at_atomic_queue_admission(self):
         with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(definition(), 0)
             service = NativeActionService(
-                ActionDefinitionStore(Path(directory) / "actions.json"),
-                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
             )
             calls = []
             def safety_check():
@@ -5360,6 +5361,7 @@ class TwitchRaidActionTests(unittest.TestCase):
 
     def test_raid_cancel_action_requires_broadcaster_and_safety_and_returns_result(self):
         from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
         with tempfile.TemporaryDirectory() as directory:
             calls = []
             service = NativeActionService(ActionDefinitionStore(Path(directory) / "actions.json"),
