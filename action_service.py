@@ -1779,7 +1779,8 @@ class NativeActionService:
                 )
             if (not isinstance(delivery, DeliveryResult)
                     or delivery.platform.casefold() != platform.casefold()
-                    or delivery.provider.casefold() != platform.casefold()):
+                    or (delivery.status == "sent"
+                        and delivery.provider.casefold() != platform.casefold())):
                 return StepExecutionOutcome("Chat provider returned a mismatched or invalid delivery result.")
             if delivery.status != "sent":
                 detail = delivery.detail[:240].strip()
