@@ -4858,7 +4858,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
             user = data.get("user") if isinstance(data.get("user"), dict) else {}
             message = data.get("message") if isinstance(data.get("message"), dict) else {}
-            if meta.get("provider") == "twitch":
+            if meta.get("provider") == "twitch" and routing_settings_available:
+                # A native chat event may reach this branch after the initial
+                # settings read failed so command admission can record its
+                # retryable diagnostic. Do not enqueue Native Actions from that
+                # unclassified event: settings must be available before any
+                # event-triggered workflow is admitted.
                 # Suppress the bot account own chat echoes before Actions and command dispatch.
                 # Use the bot grant identity, not the broadcaster channel identity.
                 with self._lock:
