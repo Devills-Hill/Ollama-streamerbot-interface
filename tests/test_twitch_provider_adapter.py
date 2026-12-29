@@ -3452,8 +3452,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             closed = False
             def iter_content(self, chunk_size=4096):
                 yield json.dumps({"data": [{
-                    "id": "redemption-1", "reward": {"id": "456"},
-                    "status": "FULFILLED",
+                    "id": "redemption-1", "broadcaster_id": "123",
+                    "reward": {"id": "456"}, "status": "FULFILLED",
                 }]}).encode()
             def close(self):
                 self.closed = True
@@ -3481,8 +3481,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             status_code = 200
             def iter_content(self, chunk_size=4096):
                 yield json.dumps({"data": [{
-                    "id": "redemption-1", "reward": {"id": "456"},
-                    "status": "FULFILLED",
+                    "id": "redemption-1", "broadcaster_id": "123",
+                    "reward": {"id": "456"}, "status": "FULFILLED",
                 }]}).encode()
             def close(self):
                 self.closed = True
@@ -3584,6 +3584,33 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.broadcaster_oauth = oauth
             with self.assertRaises(PermissionError):
                 adapter.update_custom_reward_redemption("reward-1", "redemption-1", "FULFILLED")
+
+    def test_redemption_update_rejects_acknowledgement_for_different_broadcaster(self):
+        import json
+        from unittest.mock import patch
+        class Response:
+            status_code = 200
+            closed = False
+            def iter_content(self, chunk_size=4096):
+                yield json.dumps({"data": [{
+                    "id": "redemption-1", "broadcaster_id": "999",
+                    "reward": {"id": "456"}, "status": "FULFILLED",
+                }]}).encode()
+            def close(self):
+                self.closed = True
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("123")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter.broadcaster_oauth = oauth
+            response = Response()
+            with patch("twitch_provider_adapter.requests.patch", return_value=response):
+                with self.assertRaisesRegex(ConnectionError, "could not be confirmed"):
+                    adapter.update_custom_reward_redemption(
+                        "456", "redemption-1", "FULFILLED",
+                    )
+            self.assertTrue(response.closed)
+            self.assertIsNone(adapter._redemption_status_store.get("123", "redemption-1"))
 
     def test_redemption_update_rejects_acknowledgement_for_different_reward(self):
         import json
