@@ -10831,3 +10831,26 @@ class TwitchModeratorVipEnvelopeIdentityTests(unittest.TestCase):
                 self.assertTrue(matches_trigger(trigger, self._event(event_type)))
                 self.assertFalse(matches_trigger(
                     trigger, self._event(event_type, actor_id="200")))
+
+
+
+class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
+    def test_automod_hold_accepts_timezone_offset(self):
+        trigger = {"type": "channel.chat.user_message_hold", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.chat.user_message_hold",
+            data={"held_at": "2026-12-27T13:00:00+01:00"})
+        self.assertTrue(matches_trigger(trigger, event))
+
+    def test_shoutout_accepts_timezone_offset(self):
+        trigger = {"type": "channel.shoutout.create", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.shoutout.create",
+            data={"started_at": "2026-12-27T13:00:00+01:00", "viewer_count": 1,
+                "moderator_user_id": "123", "to_broadcaster_user_id": "456"})
+        self.assertTrue(matches_trigger(trigger, event))
+
+    def test_reward_redemption_accepts_timezone_offset(self):
+        trigger = {"type": "channel.reward_redemption", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+            data={"redeemed_at": "2026-12-27T13:00:00+01:00",
+                "reward": {"id": "reward-1", "cost": 100}})
+        self.assertTrue(matches_trigger(trigger, event))
