@@ -171,6 +171,20 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertEqual(len(session.calls), 1)
 
 
+    def test_fatal_metrics_fsync_failure_cannot_override_confirmed_chat_send(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "twitch-chat-delivery-metrics.json"
+            sender = TwitchChatSender(
+                "client-1", FakeTokens(), "channel-1",
+                session=FakeSession(), metrics_path=path,
+            )
+            with patch("twitch_chat_sender.os.fsync", side_effect=SystemExit("metrics fsync failed")):
+                result = sender.send_chat(OutboundMessage("twitch", "confirmed despite metrics failure"))
+            self.assertEqual(result.status, "sent")
+            self.assertEqual(len(sender.session.calls), 1)
+
     def test_invalid_or_inconsistent_persisted_metrics_fail_closed(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "twitch-chat-delivery-metrics.json"
