@@ -7674,6 +7674,12 @@ class TwitchCharityPayloadBoundsRegressionTests(unittest.TestCase):
 
 
 class TwitchSharedChatPayloadLimitRegressionTests(unittest.TestCase):
+    def test_shared_chat_rejects_empty_participant_list(self):
+        trigger = {"type": "channel.shared_chat", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+            data={"participants": []})
+        self.assertFalse(matches_trigger(trigger, event))
+
     def test_shared_chat_accepts_eventsub_maximum_of_100_participants(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
