@@ -1,3 +1,9 @@
+### P1 Commands & Redeems history safe-retry identity matching — December 30, 2026
+
+- Traced the history-page safe-retry action from the saved profile selector to the candidate list. The profile store and retry cache treat profile IDs case-insensitively (`casefold()`), but the dashboard matched the history row's retry candidate using strict JavaScript string equality. If an operator changed only the profile ID's casing, the backend still recognized the same profile and retained delivery, but the history page could hide its per-record safe-retry action.
+- Added a bounded string identity comparator using lowercase profile IDs and applied it to the history candidate match. Added a dashboard contract regression asserting the case-insensitive comparator is used at the action's candidate lookup.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_command_redeem_dashboard.CommandRedeemDashboardTests.test_history_safe_retry_matches_case_insensitive_profile_identity`, followed by `python -m unittest tests.test_command_redeem_dashboard` and browser verification of a case-only profile-ID change with an eligible retained delivery.
+
 ### P1 Commands & Redeems retry-safe rolls use canonical profile identity — December 30, 2026
 
 - Traced retry-safe random-value cache keys against profile-store identity semantics. Profile lookup/save/delete treats profile IDs case-insensitively, but `EventRollStore` previously keyed persisted rolls with the original profile-ID casing. Editing only the casing of a profile identity between a delivery and its retry therefore produced a cache miss and a new random value for the same provider event, breaking retry stability.
