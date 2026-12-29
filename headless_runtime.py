@@ -1159,7 +1159,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         retry = getattr(adapter, "retry_optional_subscriptions", None)
         if not callable(retry):
             return {"scheduled": 0, "reason": "recovery_unavailable"}
-        result = retry(family=family, event_type=event_type, required_chat=required_chat)
+        try:
+            result = retry(family=family, event_type=event_type, required_chat=required_chat)
+        except Exception:
+            return {"scheduled": 0, "reason": "recovery_failed"}
         return result if isinstance(result, dict) else {
             "scheduled": 0, "reason": "recovery_unavailable",
         }
@@ -1178,7 +1181,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         retry = getattr(adapter, "retry_pending_eventsub_deliveries", None)
         if not callable(retry):
             return {"retried": 0, "pending": 0, "reason": "recovery_unavailable"}
-        result = retry()
+        try:
+            result = retry()
+        except Exception:
+            return {"retried": 0, "pending": 0, "reason": "recovery_failed"}
         return result if isinstance(result, dict) else {
             "retried": 0, "pending": 0, "reason": "recovery_unavailable",
         }
