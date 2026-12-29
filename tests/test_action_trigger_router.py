@@ -6295,6 +6295,7 @@ class TwitchSubscriptionActionVariableTests(unittest.TestCase):
                 "broadcaster_user_login": "channel", "user_id": "200",
                 "user_name": "Recipient", "user_login": "recipient",
                 "tier": "1000", "is_gift": True,
+                "is_prime": True, "is_free_trial": False,
                 "gifter_user_id": "300", "gifter_user_name": "Gifter",
                 "gifter_user_login": "gifter",
             },
@@ -6312,6 +6313,8 @@ class TwitchSubscriptionActionVariableTests(unittest.TestCase):
         self.assertEqual(args["subscriptionTier"], 1000)
         self.assertEqual(args["subscriptionEventType"], "channel.subscribe")
         self.assertTrue(args["subscriptionStarted"])
+        self.assertIs(args["isPrime"], True)
+        self.assertIs(args["isFreeTrial"], False)
         self.assertNotIn("isResubscription", args)
 
     def test_gift_batch_exposes_gift_counts_without_inventing_recipient(self):
