@@ -170,7 +170,7 @@ class TwitchChatSender:
             with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
                 os.fchmod(handle.fileno(), 0o600)
                 json.dump(merged, handle, separators=(",", ":"), sort_keys=True)
-                handle.write("\\n")
+                handle.write("\n")
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, path)
