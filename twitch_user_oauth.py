@@ -698,7 +698,12 @@ class TwitchUserOAuthClient:
             )
         lock_fd = None
         try:
-            self.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            try:
+                self.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            except OSError:
+                raise TwitchUserOAuthTransientError(
+                    "Twitch user token storage is unavailable; retry shortly."
+                ) from None
             lock_path = self.store.path.with_name(self.store.path.name + ".lock")
             flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0)
             if hasattr(os, "O_NOFOLLOW"):
