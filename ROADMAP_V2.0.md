@@ -8315,3 +8315,10 @@
 - Corrected all three malformed continuations to a single Python line-continuation backslash in commit `275b530f0ba2dbed8d4c907f87656f1b3a68104f` on `develop`.
 - Scanned the complete test module for any other lines ending in multiple backslashes; none remain.
 - Validation is still pending: the user's prior pytest invocation stopped during collection, so no test assertion has run yet. Re-run the focused regression test, then the full `tests/test_headless_runtime.py` module in the host test virtualenv.
+
+### Twitch threaded reply delivery contract — December 29, 2026
+- Traced generated addressed-chat replies into `TwitchChatSender`: the sender deliberately rejects any threaded message unless `reply_channel_id` matches its configured broadcaster ID.
+- The runtime previously supplied only `reply_parent_message_id`, so every @mention/direct-reply response was rejected at the final sender boundary despite successful inference.
+- Addressed-chat and command/redeem response paths now bind the parent message to the active native adapter's broadcaster channel. Regression coverage asserts both the incoming parent ID and broadcaster channel ID.
+- Commits: `25fbf37` (addressed chat), `ce5c7e1` (commands/redeems), `b531c68` (focused regression assertion).
+- Tests have not been executed in this remote editing session.
