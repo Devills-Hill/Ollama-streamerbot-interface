@@ -5244,3 +5244,6 @@ class NativeActionService:
 - The focused batch then needs to be rerun on the development host; no live Twitch API request was made by this fixture correction.
 
 - Redemption lookup regression fixture: the cross-broadcaster rejection case now uses a syntactically valid numeric Twitch broadcaster ID, so it reaches the active-session identity fence and asserts the intended `PermissionError` rather than failing earlier input validation. This is a test-fixture correction; production validation remains strict.
+
+
+- Redemption lookup session-fencing regression: the test expects `ConnectionError` when the active Twitch session is replaced during an in-flight Helix read. Pre-dispatch inactive-session checks remain `PermissionError`; post-dispatch results are discarded and reported as a connection/session-change failure. No live Twitch request was made.
