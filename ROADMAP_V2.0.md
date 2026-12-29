@@ -1,3 +1,11 @@
+### P1 Native Action timer fatal-exit handling — December 29, 2026
+
+- Changed the timer worker's iteration boundary to catch ordinary `Exception` failures while allowing process-control exceptions such as `SystemExit` and `KeyboardInterrupt` to terminate the worker. Previously, catching `BaseException` swallowed those signals and could leave a timer worker alive after its owning thread requested termination.
+- Added a regression using a definition store that raises `SystemExit`; it verifies the worker exits and reports a stopped scheduler.
+- Status: IMPLEMENTED — NOT VERIFIED. Tests were not executable in this repository-only environment.
+- Commits: `2fe5fd7` (service), `043e140` (test).
+
+
 ### P0 Twitch provider adapter import blocker — December 29, 2026
 
 - Fixed a malformed string literal in channel-point redemption input validation that prevented `twitch_provider_adapter.py` from importing. Because `headless_runtime.py` imports this adapter, the syntax error blocked collection of the runtime regression suite.
