@@ -1,3 +1,7 @@
+### Native Commands profile identity validation
+- Hardened command-event profile resolution so malformed stored command IDs and labels (oversized values, surrounding whitespace, control characters, or Unicode surrogates) cannot participate in matching. A malformed provider-ID match still fails closed without falling back to a command label.
+- Added focused regression coverage for malformed IDs and labels alongside a valid matching profile. Tests added; not executed in this remote GitHub editing session.
+
 ### Add historical Twitch session reliability summaries
 - EventSub diagnostics now pair complete connected intervals and reconnect/outage intervals from the bounded transition history. They report completed session/outage sample counts, average completed session uptime, average completed outage duration, longest completed outage, and the number of transitions sampled. Open intervals remain represented by the separate live uptime/outage metrics.
 - Adapter and provider-registry layers validate the aggregate fields before exposing them through provider health.
