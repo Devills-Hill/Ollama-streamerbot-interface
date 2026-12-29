@@ -535,6 +535,25 @@ class NativeActionTriggerRouter:
                                for item in aliases)
                         or len({item.casefold() for item in aliases}) != len(aliases)):
                     return False
+        if trigger.get("type") == "chat.command":
+            if "named_argument_equals" in config:
+                named_equals = config["named_argument_equals"]
+                if (not isinstance(named_equals, Mapping) or len(named_equals) > 25
+                        or any(not isinstance(key, str)
+                               or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]{0,63}", key, flags=re.ASCII)
+                               or not isinstance(value, str) or len(value) > 256
+                               for key, value in named_equals.items())
+                        or len({key.casefold() for key in named_equals}) != len(named_equals)):
+                    return False
+            if "named_argument_exists" in config:
+                named_exists = config["named_argument_exists"]
+                if (not isinstance(named_exists, list) or not named_exists
+                        or len(named_exists) > 25
+                        or any(not isinstance(key, str)
+                               or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]{0,63}", key, flags=re.ASCII)
+                               for key in named_exists)
+                        or len({key.casefold() for key in named_exists}) != len(named_exists)):
+                    return False
         if trigger.get("type") == "custom.event":
             configured_name = config.get("event_name")
             delivered_name = event.data.get("event_name")
