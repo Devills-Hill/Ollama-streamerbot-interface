@@ -3109,6 +3109,8 @@ class ActionExecutionEngine:
                         valid_branches = True
                         for branch_index, branch in enumerate(branches):
                             if (not isinstance(branch, Mapping)
+                                    or set(branch) - {"id", "type", "enabled", "name", "config", "weight", "children"}
+                                    or "else_children" in branch
                                     or not isinstance(branch.get("type"), str)
                                     or branch.get("type") not in {"logic.case", "logic.default"}
                                     or not isinstance(branch.get("children"), list)
