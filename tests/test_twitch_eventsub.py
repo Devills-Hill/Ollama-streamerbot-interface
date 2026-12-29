@@ -3,6 +3,7 @@ import json
 import hashlib
 import unittest
 import threading
+from datetime import datetime, timedelta, timezone
 import websocket
 import requests
 from unittest.mock import patch
@@ -5181,6 +5182,39 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         diagnostic = client.diagnostics()["connection_health"]
         self.assertEqual(diagnostic["status"], "attention")
         self.assertEqual(diagnostic["issue"], "worker_not_running")
+
+    def test_diagnostics_reports_current_session_uptime_from_connected_transition(self):
+        client = self.make_client()
+        client._set_state("connected")
+        client._connection_history[-1]["at"] = (
+            datetime.now(timezone.utc) - timedelta(seconds=12)
+        ).isoformat(timespec="seconds")
+        duration = client.diagnostics()["connection_duration"]
+        self.assertEqual(duration["state"], "connected")
+        self.assertEqual(duration["outage_duration_seconds"], None)
+        self.assertGreaterEqual(duration["session_uptime_seconds"], 11)
+        self.assertLessEqual(duration["session_uptime_seconds"], 14)
+        self.assertGreaterEqual(duration["state_duration_seconds"], 11)
+
+    def test_diagnostics_reports_current_outage_duration_until_recovery(self):
+        client = self.make_client()
+        client._set_state("reconnecting")
+        client._connection_history[-1]["at"] = (
+            datetime.now(timezone.utc) - timedelta(seconds=9)
+        ).isoformat(timespec="seconds")
+        duration = client.diagnostics()["connection_duration"]
+        self.assertEqual(duration["state"], "reconnecting")
+        self.assertIsNone(duration["session_uptime_seconds"])
+        self.assertGreaterEqual(duration["outage_duration_seconds"], 8)
+        self.assertLessEqual(duration["outage_duration_seconds"], 11)
+
+    def test_diagnostics_omits_duration_when_transition_timestamp_is_invalid(self):
+        client = self.make_client()
+        client._set_state("connected")
+        client._connection_history[-1]["at"] = "not-a-timestamp"
+        duration = client.diagnostics()["connection_duration"]
+        self.assertIsNone(duration["session_uptime_seconds"])
+        self.assertIsNone(duration["state_duration_seconds"])
 
     def test_connected_session_with_healthy_worker_needs_no_action(self):
         client = self.make_client()
