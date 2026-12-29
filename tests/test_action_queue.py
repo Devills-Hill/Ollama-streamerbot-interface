@@ -31,6 +31,37 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         finally:
             scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
 
+    def test_running_action_completion_wins_over_late_cooperative_cancel_request(self):
+        started = threading.Event()
+        release = threading.Event()
+        side_effects = []
+
+        def runner(cancellation):
+            side_effects.append("external-effect-committed")
+            started.set()
+            self.assertTrue(release.wait(2))
+            # This runner did not observe cancellation before completing its
+            # already-committed side effect.
+            return None
+
+        job_id = self.scheduler.submit("late-cancel-race", runner)
+        self.assertTrue(started.wait(1))
+        self.assertTrue(self.scheduler.cancel(job_id))
+        release.set()
+        deadline = time.monotonic() + 1
+        status = None
+        while time.monotonic() < deadline:
+            status = next(
+                item["status"] for item in self.scheduler.snapshot(include_completed=True)["jobs"]
+                if item["id"] == job_id
+            )
+            if status not in {"running", "finalizing", "pending"}:
+                break
+            time.sleep(0.01)
+        self.assertEqual(side_effects, ["external-effect-committed"])
+        self.assertEqual(status, "completed")
+
+
     def test_completion_outcome_is_fenced_before_cancel_can_be_accepted(self):
         class BlockingJournal:
             def __init__(self):
