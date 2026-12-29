@@ -8642,3 +8642,10 @@
 - Fixed a monitoring gap in `_worker_loop`: process-control exceptions correctly terminated a consumer, but the thread exited without updating pool diagnostics, allowing the service to appear healthy while its consumer capacity had been lost. The worker now records a bounded exception class/timestamp, increments the worker error count, and marks pool health degraded before re-raising the process-control exception.
 - Updated the worker termination regression to assert the worker exits and the pool reports degraded health.
 - Commits: `118d760` (service), `ccce7c1` (test). Tests not executed.
+
+
+### P1 Dedupe diagnostics exception boundary — December 29, 2026
+
+- Continued the dispatch lifecycle audit and found `diagnostics_snapshot()` caught `BaseException` around durable dedupe reads. This could swallow `SystemExit`/`KeyboardInterrupt` during dashboard/status collection, masking process shutdown or interrupts as ordinary persistence degradation. It now catches `Exception`, while still reporting normal storage errors as degraded.
+- Added a regression test that verifies process-control exceptions from the dedupe snapshot propagate.
+- Commits: `6d566be` (service), `0de59cc` (test). Tests not executed.
