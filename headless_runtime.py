@@ -1689,8 +1689,24 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     reply_parent_message_id = None
                 else:
                     display, text, settings, generation, viewer_id, reply_parent_message_id = item
-                if (self.stop_event.is_set() or not self.connected.is_set()
-                        or generation != self.session_generation):
+                if self.stop_event.is_set():
+                    self._log("Addressed chat reply discarded: runtime is stopping.")
+                    continue
+                if not self.connected.is_set():
+                    self._record_activity(
+                        f"Reply for {str(display)[:40]} was discarded because Twitch is disconnected.",
+                        "chat",
+                    )
+                    self._log("Addressed chat reply discarded: provider is disconnected.")
+                    continue
+                with self._lock:
+                    session_current = generation == self.session_generation
+                if not session_current:
+                    self._record_activity(
+                        f"Reply for {str(display)[:40]} was discarded because the stream session changed.",
+                        "chat",
+                    )
+                    self._log("Addressed chat reply discarded: queued work belongs to a stale session.")
                     continue
                 self._generate_and_send(
                     display, text, settings, generation, viewer_id,
@@ -1702,7 +1718,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # failures; contain them so one bad reply cannot silently kill
                 # all subsequent addressed-chat processing. Exception text and
                 # response bodies are deliberately excluded from diagnostics.
-                self._log(f"Reply worker failed: {type(exc).__name__}.")
+                self._record_activity(
+                    f"An addressed-chat reply failed during processing ({type(exc).__name__}).",
+                    "chat",
+                )
+                self._log(f"Addressed chat reply processing failed: {type(exc).__name__}.")
             finally:
                 self.reply_queue.task_done()
 
@@ -6212,8 +6232,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # lock so stale queued work never consumes model time in the new session.
         with self._lock:
             if generation != self.session_generation:
+                self._log("Addressed chat inference skipped: queued reply belongs to a stale session.")
                 return ""
         if not self.connected.is_set():
+            self._log("Addressed chat inference skipped: provider disconnected before inference.")
             return ""
         traits = {
             "curiosity": int(settings.get("trait_curiosity", 85)),
