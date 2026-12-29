@@ -634,7 +634,7 @@ class TwitchUserOAuthClient:
         try:
             self.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
             lock_path = self.store.path.with_name(self.store.path.name + ".lock")
-            flags = os.O_CREAT | os.O_RDWR
+            flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0)
             if hasattr(os, "O_NOFOLLOW"):
                 flags |= os.O_NOFOLLOW
             try:
