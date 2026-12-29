@@ -1,3 +1,8 @@
+### Tighten Native Actions chat delivery confirmation
+- Native `chat.send` and `chat.reply` now require the delivery result provider and platform to match the requested destination before reporting success; mismatched adapter results fail closed.
+- Failed deliveries surface the provider's bounded diagnostic detail and explicit rate-limit retry delay in the sub-action failure record, while ambiguous outcomes remain failed and are never automatically resent.
+- Added regression coverage for cross-provider delivery identity mismatches and actionable rate-limit diagnostics. Tests added but not executed in this remote editing session.
+
 ### Keep failure diagnostics visible after completion
 - Recent terminal outcome cards now retain the last sub-action name/state and sanitized step-level error, so a quick failure remains diagnosable after it leaves the active-execution list.
 - Added dashboard source-contract assertions for completed-job diagnostics. Tests added but not executed in this remote editing session.
