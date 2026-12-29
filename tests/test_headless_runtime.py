@@ -9195,6 +9195,25 @@ class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
         adapter.diagnostics.assert_called_once_with()
         runtime.native_action_service.shutdown()
 
+    def test_adapter_snapshot_cannot_override_runtime_availability_or_detail(self):
+        runtime = self.make_runtime()
+        adapter = Mock()
+        adapter.diagnostics.return_value = {
+            "available": False,
+            "detail": "private adapter detail",
+            "state": "connected",
+        }
+        runtime.native_twitch_adapter = adapter
+        runtime.native_twitch_state = "connected"
+        runtime.native_twitch_detail = "Runtime reports EventSub connected."
+
+        result = runtime.native_twitch_eventsub_diagnostics()
+
+        self.assertTrue(result["available"])
+        self.assertEqual(result["detail"], "Runtime reports EventSub connected.")
+        self.assertEqual(result["state"], "connected")
+        runtime.native_action_service.shutdown()
+
     def test_overflow_recovery_failure_is_sanitized(self):
         runtime = self.make_runtime()
         adapter = Mock()
