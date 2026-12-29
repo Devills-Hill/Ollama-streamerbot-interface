@@ -1,3 +1,7 @@
+### P1 Enforce RFC3339 in durable redemption status state
+- The durable redemption store now validates non-empty timestamps against the same strict RFC3339 shape as incoming Twitch redemption events and status updates. This also rejects malformed historical state at load time instead of allowing Python ISO parser extensions into ordering/reconciliation decisions. Empty legacy timestamps remain supported for existing records.
+- Added malformed-wire-format, invalid-calendar-date, valid-offset/fractional-second and corrupt-persisted-state regressions. Tests added; execution is pending.
+
 ### P1 Verify broadcaster identity throughout redemption history recovery
 - Helix redemption list parsing now preserves the API's `broadcaster_id` in normalized records. Ambiguous-mutation recovery requires that identity to match the configured broadcaster before committing a confirmed status; general history listing remains compatible with existing normalized record consumers.
 - Added cross-broadcaster recovery regression coverage and updated existing recovery fixtures. Tests added; execution is pending.
