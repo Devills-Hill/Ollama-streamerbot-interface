@@ -346,8 +346,11 @@ class EventRollStore:
 
     def values_for_event(self, profile: dict[str, Any], event_id: str, *, preview: bool = False) -> dict[str, int | float]:
         validated = validate_profile(profile)
-        if not isinstance(event_id, str) or not event_id.strip() or len(event_id) > 256:
-            raise ValueError("A provider event id is required to generate retry-safe random values.")
+        if (not isinstance(event_id, str) or not event_id or len(event_id) > 256
+                or event_id != event_id.strip()
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in event_id)):
+            raise ValueError("A valid provider event id is required to generate retry-safe random values.")
         if preview:
             return generate_random_values(validated["random_values"])
         key = validated["kind"] + ":" + validated["id"] + ":" + event_id
