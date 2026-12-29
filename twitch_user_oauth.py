@@ -397,11 +397,18 @@ class TwitchUserTokenStore:
         with self._lock:
             _atomic_private_json(self.path, snapshot, _MAX_TOKEN_BYTES)
 
-    def clear(self) -> None:
+    def _clear_locked(self) -> None:
+        """Clear credentials when the caller already owns the OAuth store lock."""
         with self._lock:
             if self.path.is_symlink():
                 raise ValueError("OAuth storage must not be a symbolic link.")
             self.path.unlink(missing_ok=True)
+
+    def clear(self) -> None:
+        """Clear credentials while excluding refreshes in every web worker."""
+        lock_path = self.path.with_name(self.path.name + ".lock")
+        with _exclusive_oauth_store_lock(lock_path):
+            self._clear_locked()
 
     def status(self) -> dict[str, Any]:
         record = self.read()
@@ -578,7 +585,7 @@ class TwitchUserOAuthClient:
                 or not self.required_scopes.issubset(token_scopes)):
             raise TwitchUserOAuthError("Twitch account authorization is missing required permissions.")
         if expected_user_id is not None and validated["user_id"] != expected_user_id:
-            self.store.clear()
+            self.store._clear_locked()
             raise TwitchUserOAuthError(
                 "Twitch refreshed a different account; reconnect the bot account."
             )
@@ -705,7 +712,7 @@ class TwitchUserOAuthClient:
                         if (isinstance(error_code, str) and error_code.lower() == "invalid_grant"
                                 or "invalid_grant" in error_message
                                 or "invalid refresh token" in error_message):
-                            self.store.clear()
+                            self.store._clear_locked()
                             raise TwitchUserOAuthError(
                                 "Twitch refresh grant is no longer valid; reconnect the bot account."
                             )
@@ -726,7 +733,7 @@ class TwitchUserOAuthClient:
                         # HTTP 200 means Twitch may already have rotated the
                         # refresh token. If its response cannot be consumed,
                         # the previously stored refresh token is no longer safe.
-                        self.store.clear()
+                        self.store._clear_locked()
                         raise TwitchUserOAuthError(
                             "Twitch rotated the bot token but its response could not be read; reconnect the bot account."
                         ) from None
@@ -750,7 +757,7 @@ class TwitchUserOAuthClient:
                 # refresh token. The old persisted pair is no longer a safe
                 # retry credential if validation or local persistence fails.
                 # This includes filesystem errors from the atomic token write.
-                self.store.clear()
+                self.store._clear_locked()
                 raise
             updated = self.store.read()
             if not updated:
@@ -764,7 +771,7 @@ class TwitchUserOAuthClient:
         with self._refresh_guard(_TIMEOUT, None):
             record = self.store.read()
             if record is None:
-                self.store.clear()
+                self.store._clear_locked()
                 return
             credentials = read_twitch_credentials(self.data_dir)
             if credentials is None:
@@ -788,5 +795,5 @@ class TwitchUserOAuthClient:
                 raise TwitchUserOAuthTransientError(
                     "Twitch token revocation failed temporarily; local credentials were retained."
                 ) from None
-            self.store.clear()
+            self.store._clear_locked()
             return
