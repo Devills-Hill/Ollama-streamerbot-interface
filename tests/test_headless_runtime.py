@@ -5114,6 +5114,43 @@ class HeadlessRuntimeTests(unittest.TestCase):
                          ("unknown", "provider_invalid_delivery_result"))
         runtime.native_action_service.shutdown()
 
+    def test_native_chat_reply_records_provider_delivery_status_and_rejects_invalid_results(self):
+        from provider_contracts import DeliveryResult
+
+        for result, expected in (
+            (DeliveryResult("twitch", "twitch", "retryable_failure"),
+             ("retryable_failure", "provider_retryable_failure")),
+            (DeliveryResult("twitch", "twitch", "unknown"),
+             ("unknown", "provider_unknown_outcome")),
+            (type("Result", (), {"status": "sent", "platform": "twitch"})(),
+             ("unknown", "provider_invalid_delivery_result")),
+            (DeliveryResult("twitch", "youtube", "sent"),
+             ("unknown", "provider_invalid_delivery_result")),
+        ):
+            with self.subTest(expected=expected):
+                runtime = self.make_runtime()
+                runtime.connection = Mock()
+                runtime.connected.set()
+                runtime.stream_live.set()
+                class Adapter:
+                    is_connected = True
+                    def send_chat(self, outbound):
+                        return result
+                runtime.native_twitch_adapter = Adapter()
+                settings = {"send_platform": "twitch", "chat_output_enabled": True,
+                            "context_messages": 0}
+                with patch.object(runtime, "_model_id", return_value="localcast-local"), \\
+                     patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A generated reply."}}]}), \\
+                     patch("headless_runtime.llama_response_text", return_value="A generated reply."):
+                    runtime._generate_and_send_inner(
+                        "Alice", "@localcastbot hello", settings,
+                        runtime.session_generation, send_to_chat=True,
+                    )
+                entry = runtime.snapshot()["output_diagnostics"][-1]
+                self.assertEqual((entry["status"], entry["reason"]), expected)
+                self.assertEqual(runtime.snapshot()["replies_sent"], 0)
+                runtime.native_action_service.shutdown()
+
     def test_native_chat_reply_rejects_non_twitch_destination_before_transport(self):
         with tempfile.TemporaryDirectory() as directory:
             settings = {
