@@ -7869,11 +7869,18 @@ class TwitchStreamLifecyclePayloadRegressionTests(unittest.TestCase):
             channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123", "stream_type": "unknown"})
         self.assertFalse(matches_trigger(trigger, event))
 
-    def test_stream_offline_rejects_online_only_fields(self):
+    def test_stream_offline_accepts_eventsub_stream_id(self):
         trigger = {"type": "stream.offline", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="stream.offline",
             channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123"})
-        self.assertFalse(matches_trigger(trigger, event))
+        self.assertTrue(matches_trigger(trigger, event))
+
+    def test_stream_offline_rejects_online_only_fields(self):
+        trigger = {"type": "stream.offline", "config": {}}
+        for field, value in (("stream_type", "live"), ("started_at", "2026-12-27T12:00:00Z")):
+            event = NormalizedEvent(provider="twitch", event_type="stream.offline",
+                channel_id="100", data={"broadcaster_user_id": "100", field: value})
+            self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_online_accepts_valid_payload(self):
         trigger = {"type": "stream.online", "config": {}}
