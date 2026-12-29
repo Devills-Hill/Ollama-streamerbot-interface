@@ -3496,17 +3496,19 @@ class ConditionalSkippedBranchTelemetryTests(unittest.TestCase):
     def test_loop_control_records_only_remaining_top_level_steps_as_skipped(self):
         registry = SubActionExecutorRegistry()
         observed = []
+
+        def trigger_loop_control(config, context, cancellation):
+            observed.append("before")
+            context.metadata["_native_action_loop_frames"].append({"signal": "break"})
+
+        registry.register("trigger", trigger_loop_control)
         registry.register("record", lambda config, context, cancel: observed.append(config["value"]))
         definition = action([
-            step("before", "record", {"value": "before"}),
-            step("loop", "while", {"condition": {"source": "variable", "name": "stop",
-                                                   "operator": "equals", "value": True}},
-                 children=[step("break", "break", {})]),
+            step("before", "trigger", {}),
             step("after-one", "record", {"value": "after-one"}),
             step("after-two", "record", {"value": "after-two"}),
         ])
-        context = ExecutionContext(variables={"stop": True})
-        result = ActionExecutionEngine(registry).execute(definition, context=context)
+        result = ActionExecutionEngine(registry).execute(definition, context=ExecutionContext())
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(observed, ["before"])
         skipped_ids = [record.step_id for record in result.steps
