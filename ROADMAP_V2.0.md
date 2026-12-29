@@ -7164,3 +7164,8 @@
 - Continued the `_subscribe()` lifecycle audit and found a second `subscribing` transition after required chat confirmation that still called `_set_state()` without the initializing session's ID/generation. It could notify observers after a newer session had already taken ownership.
 - Both `subscribing` transitions now use the same explicit session fence with `allow_unready_session=True`. Also replaced the remaining stop-only early exits inside the subscription sequence with exact `_session_matches()` checks, so a replaced generation exits before starting another optional subscription family.
 - Existing EventSub session-state and stale-generation tests cover the underlying ownership contract; changes are committed but not executed here.
+
+### All optional EventSub initialization checkpoints now reject replaced generations
+- The previous pass fenced the required chat, chat-notification, stream, follow and raid stages, but the broadcaster event families still contained 24 stop-only checks. Those checks detected shutdown but not a reconnect that replaced the session while the provider remained running.
+- Replaced all 24 checks in `_subscribe()` with exact `_session_matches(session_id, session_generation)` checks. This covers the remaining broadcaster subscription families (rewards, channel subscriptions, moderation, cheers, hype train, polls, predictions, goals, charity, markers, channel updates, VIP/shield and chat moderation/clear/AutoMod contracts) and prevents the retired initializer from starting another family.
+- Added a regression test where the generation changes during chat-notification reconciliation and asserts the initializer stops before starting stream-lifecycle subscriptions. Test added, not executed.
