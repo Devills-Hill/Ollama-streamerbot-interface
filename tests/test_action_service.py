@@ -1720,7 +1720,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 checks = {"count": 0}
                 def safety_check():
                     checks["count"] += 1
-                    return checks["count"] <= 3
+                    return checks["count"] <= 6
                 job_id = service.submit("native-test", safety_check=safety_check)
                 deadline = time.monotonic() + 2
                 job = None
