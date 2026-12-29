@@ -1,3 +1,10 @@
+### P1 Native Commands & Redeems compatibility gate commit outcome — December 30, 2026
+
+- Found a mismatch in `DispatchGate.evaluate()`: it ignored the boolean result of `commit()` and returned `(True, "accepted")` even when the reservation token had been lost. This compatibility API could therefore report admission without consuming the intended cooldown/rate-limit budget.
+- It now returns `reservation_lost` when commit fails and attempts to release any remaining reservation, matching the fail-closed behavior of `dispatch()`.
+- Added a regression that forces commit failure, asserts rejection, then verifies a subsequent evaluation is not stranded in-flight.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_command_redeem_runtime` on the development host.
+
 ### P0 Native Twitch redemption recovery failure metrics deduplicate journal-backed admissions — December 30, 2026
 
 - Root-cause review of partial journal commits found that a failed `commit_pending_delivery` was counted once by durable journal recovery and again when the same delivery remained in the in-memory admission map. The operator health API could report two failures for one redemption.
