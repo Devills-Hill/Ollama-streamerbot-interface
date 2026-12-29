@@ -434,6 +434,15 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         finally:
             client._refresh_lock.release()
 
+    def test_explicit_timeout_bounds_wait_for_refresh_lock(self):
+        client = self.client
+        client._refresh_lock.acquire()
+        try:
+            with self.assertRaises(TwitchUserOAuthTransientError):
+                client.get_valid_access_token_with_timeout((0.01, 0.01))
+        finally:
+            client._refresh_lock.release()
+
     def test_timeout_provider_rejects_non_finite_budgets(self):
         for timeout in ((float("nan"), 1), (1, float("inf")), (float("-inf"), 1), (10**1000, 1), (1, float("1e300"))):
             with self.subTest(timeout=timeout):
