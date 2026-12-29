@@ -1,3 +1,7 @@
+### P1 Native Action condition token type guard
+- Condition token interpolation now processes only scalar strings and explicit candidate lists. Malformed non-string/non-list values pass to normal condition validation instead of causing an iteration error before the guarded comparison path.
+- Added a malformed numeric comparison regression. Tests have not yet been executed.
+
 ### P1 Native Action membership token interpolation
 - Membership condition candidates now expand the same variable/argument and persisted-global tokens supported by scalar comparisons, before type conversion and matching.
 - Added one_of/not_one_of variable-token regressions. Tests have not yet been executed.
