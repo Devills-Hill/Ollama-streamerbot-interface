@@ -5475,6 +5475,12 @@ class TwitchChatMessageModerationTriggerTests(unittest.TestCase):
             action("null-event-types", "channel.chat.message_moderation",
                    config={"event_types": None})
         ]), [])
+        for invalid_filter in (None, 42, "", "x" * 501):
+            with self.subTest(invalid_filter=invalid_filter):
+                self.assertEqual(router.route(held, [
+                    action("invalid-message-filter", "channel.chat.message_moderation",
+                           config={"message_contains": invalid_filter})
+                ]), [])
         updated = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.chat.user_message_update", channel_id="100", account_id="100",
             actor_id="200", occurred_at="2026-12-27T12:01:00Z", delivery_id="updated-1",
