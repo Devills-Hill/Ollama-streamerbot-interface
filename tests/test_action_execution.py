@@ -4399,6 +4399,28 @@ class NativeActionFlowControlTests(unittest.TestCase):
         self.assertEqual(invalid.status, ActionExecutionStatus.FAILED)
 
 
+class SwitchBranchValidationTests(unittest.TestCase):
+    def test_switch_rejects_multiple_enabled_default_branches(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config.get("value")))
+        definition = action([{
+            "id": "switch", "type": "logic.switch", "enabled": True,
+            "config": {"source": "variable", "name": "choice"},
+            "children": [
+                {"id": "default-one", "type": "logic.default", "enabled": True,
+                 "config": {}, "children": [step("first", "test", {"value": "first"})]},
+                {"id": "default-two", "type": "logic.default", "enabled": True,
+                 "config": {}, "children": [step("second", "test", {"value": "second"})]},
+            ],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"choice": "unmatched"}))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.error, "Switch branch definition is invalid.")
+        self.assertEqual(calls, [])
+
+
 class SwitchSkippedBranchBudgetTests(unittest.TestCase):
     def test_unselected_switch_branches_share_one_traversal_budget(self):
         class CountingBranches(list):
