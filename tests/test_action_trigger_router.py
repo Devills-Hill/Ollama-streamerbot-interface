@@ -10633,6 +10633,7 @@ class TwitchExtendedChatNoticeActionVariableTests(unittest.TestCase):
     def test_extended_notice_types_expose_semantic_boolean_flags(self):
         cases = (
             ("announcement", "isAnnouncement"),
+            ("shared_chat_announcement", "isAnnouncement"),
             ("charity_donation", "isCharityDonation"),
             ("watch_streak", "isWatchStreak"),
             ("modiversary", "isModiversary"),
