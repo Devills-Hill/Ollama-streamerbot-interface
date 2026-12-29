@@ -407,3 +407,6 @@
 
 ### Ad-break normalized payload regression
 - Corrected the headless runtime regression assertion to verify the normalized `duration_seconds` field (mapped from Streamer.bot's documented `lengthSeconds`) and requester identity. The normalized event intentionally does not leak raw provider envelope fields such as `meta` or `lengthSeconds`.
+
+### Ad-break event-reaction fixture identity
+- Corrected the ad-break action/reaction regression fixture to include the explicit `meta.account_id` binding required by native action dispatch. Production continues to fail closed rather than infer an account identity from the broadcaster/channel ID.
