@@ -1,3 +1,7 @@
+### P1 RFC3339 timestamp case parity
+- Updated the shared Native Action timestamp validator to accept lowercase RFC3339 `t` and `z` markers, matching EventSub's timestamp normalizer.
+- Added Stream Marker regression coverage for lowercase UTC and lowercase `t` with numeric offsets. Tests have not yet been executed.
+
 ### P1 Complete Stream Marker Unicode text parity
 - Extended EventSub's C0-control/unpaired-surrogate text policy to marker IDs and optional creator display names, in addition to descriptions and URLs.
 - Corrected the prior Unicode regression fixtures to use the router's actual normalized EventSub event type and broadcaster envelope, and added DEL/surrogate boundary assertions.
