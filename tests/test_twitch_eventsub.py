@@ -4944,6 +4944,19 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             restored = third.diagnostics()["subscription_revocations"]
             self.assertIs(restored[0]["resolved"], True)
             self.assertEqual(restored[0]["resolved_at"], 1700000100.0)
+            self.assertEqual(restored[0]["message_id"], "revocation-delivery-123")
+            # A replay after process recreation is still recognized from the
+            # durable audit record and cannot append a second revocation.
+            third._handle_frame({
+                "metadata": {
+                    "message_id": "revocation-delivery-123",
+                    "message_type": "revocation",
+                },
+                "payload": {"subscription": {
+                    "type": "channel.follow", "status": "authorization_revoked",
+                }},
+            })
+            self.assertEqual(len(third.diagnostics()["subscription_revocations"]), 1)
             self.assertEqual(json.loads(path.read_text())["schema_version"], 9)
 
     def test_connection_history_survives_client_recreation(self):
