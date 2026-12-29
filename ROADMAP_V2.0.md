@@ -1,3 +1,11 @@
+### P1 Native Twitch chat metrics malformed-depth handling — December 29, 2026
+
+- The durable Twitch chat delivery-metrics reader normalized malformed JSON, encoding and filesystem errors but did not catch `RecursionError`. A bounded (under 4 KiB) metrics file containing deeply nested JSON could therefore escape the reader and prevent sender construction or dashboard health reads.
+- The reader now treats excessive JSON nesting as an unreadable metrics snapshot and returns the existing empty, identity-free counters, matching its fail-closed handling for other corrupt metrics documents.
+- Added a regression using a 1,500-level nested JSON document with valid private file permissions. The test verifies sender construction and health retrieval return the empty metrics schema rather than raising.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused test and Twitch sender suite have not been executed in this environment.
+- Commits: `0ef1f47` (reader), `72a8aaa` (regression).
+
 ### P0 Dashboard API queue timeout cancellation — December 29, 2026
 
 - Fixed the dashboard's four-request concurrency queue so an API request whose timeout expires while waiting for capacity is removed from the FIFO queue and rejected before `fetch()` is called. Previously, timed-out waiters remained queued and could later be dispatched with an already-aborted signal; the UI also described this pre-submission timeout as an unconfirmed backend outcome.
