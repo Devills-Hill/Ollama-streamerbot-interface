@@ -3322,7 +3322,7 @@ class ActionExecutionEngine:
                         global_name = name[1:-1]
                         try:
                             resolved_global = global_resolver(global_name) if callable(global_resolver) else VariableLookup(False)
-                        except BaseException:
+                        except Exception:
                             resolved_global = VariableLookup(False)
                     if source == "membership_group":
                         resolver = context.metadata.get("_native_action_membership_group_resolver")
@@ -3380,7 +3380,7 @@ class ActionExecutionEngine:
                                     resolver = context.metadata.get("_native_action_persisted_global_resolver")
                                     try:
                                         referenced = resolver(global_name) if callable(resolver) else VariableLookup(False)
-                                    except BaseException:
+                                    except Exception:
                                         referenced = VariableLookup(False)
                                 if not referenced.found:
                                     resolution_failed = True
