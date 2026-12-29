@@ -1,3 +1,10 @@
+### P1 Native Action configuration Unicode validation — December 29, 2026
+
+- Moved UTF-8 byte-size encoding inside the JSON-config validation boundary. With `ensure_ascii=False`, a lone surrogate can pass `json.dumps` but fail during UTF-8 encoding; previously that raw `UnicodeEncodeError` escaped the validator's normalized “JSON-compatible values” error.
+- Added a regression using a lone surrogate in a sub-action config.
+- Status: IMPLEMENTED — NOT VERIFIED. Tests have not been executed in this environment.
+- Commits: `1328967` (validator), `0981d3e` (test).
+
 ### P1 Native Action configuration recursion-error handling — December 29, 2026
 
 - Action-definition validation now converts `RecursionError` during JSON-compatible sub-action config normalization into the same bounded `ValueError` used for other invalid config values. Previously, a deeply nested API-supplied config could escape the validation boundary before schema-specific checks.
