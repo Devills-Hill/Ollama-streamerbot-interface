@@ -1801,12 +1801,10 @@ class NativeActionService:
                 return StepExecutionOutcome("Nested action did not complete.")
             if cancellation.is_set() or not _safety_check_allows(safety_check):
                 return StepExecutionOutcome("Nested action results were not returned because execution was cancelled or safety interlocks changed.")
-            # Inline mode returns child-local writes only after successful completion.
-            try:
-                for variable_name, variable_value in child_context.variables.snapshot(include_parent=False).items():
-                    context.variables.set(variable_name, variable_value)
-            except (TypeError, ValueError):
-                return StepExecutionOutcome("Nested action variables could not be returned to the calling action.")
+            # Inline nested actions inherit parent variables for reads but keep
+            # every write in their own child scope. Returning child-local writes
+            # here would overwrite caller values (including counters) and break
+            # the invocation isolation promised by ExecutionContext.child().
             return None
 
         def send_chat(config: Mapping[str, Any], context: ExecutionContext,
