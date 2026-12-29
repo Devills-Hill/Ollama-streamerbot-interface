@@ -410,6 +410,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "threadUserId": "thread-owner",
                     "access_token": "must-not-propagate",
                     "apiKey": "reply-api-secret", "proxy-authorization": "reply-auth-secret",
+                    "proxyAuthorization": "reply-camel-auth-secret",
                 },
                 "reply_data": {"parent_message_id": "parent-1", "raw_payload": {"secret": "excluded"}},
                 "user": {
@@ -437,6 +438,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertNotIn("access_token", normalized.data["reply"])
         self.assertNotIn("apiKey", normalized.data["reply"])
         self.assertNotIn("proxy-authorization", normalized.data["reply"])
+        self.assertNotIn("proxyAuthorization", normalized.data["reply"])
         self.assertEqual(normalized.data["reply_data"], {"parent_message_id": "parent-1"})
         self.assertEqual(normalized.data["badges"], [{"set_id": "vip", "id": "1"}])
         self.assertEqual(normalized.data["message_data"]["fragments"][0]["text"], "hello")
