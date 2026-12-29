@@ -5270,3 +5270,11 @@ class NativeActionService:
 - Queue concurrency, cooldown/idempotency and execution-boundary behavior remain covered at the Native Action service layer. This change does not restore the retired API or weaken runtime safety.
 - Host execution is pending; this is a test-contract correction, not evidence that the full runtime suite passes.
 - Commit: 3029534 (tests).
+
+
+### P1 Addressed-chat inference diagnostic test setup — December 29, 2026
+
+- The fail-fast runtime traceback exposed that the inference-failure and empty-response tests did not stub model discovery. Their minimal settings fixture omits a configured Ollama model, so model discovery failed before the mocked inference and response parsing were reached; both tests therefore tested model-discovery failure instead of their named scenarios.
+- Updated both tests to provide a deterministic model ID and assert the intended inference/response-extraction calls occur. Production error classification and model discovery behavior are unchanged.
+- Host verification is pending; this correction does not claim successful Ollama connectivity or live Twitch delivery.
+- Commit: 27b9359 (tests).
