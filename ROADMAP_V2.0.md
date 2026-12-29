@@ -5138,3 +5138,10 @@ class NativeActionService:
 - Fixed four Twitch action paths (slow mode, chat color, chat mode, and unban) that failed to classify requests.RequestException raised while reading a successful HTTP acknowledgement. These paths now return an ambiguous unknown delivery result instead of leaking a transport exception after the action may already have succeeded.
 - Added a regression for an interrupted unban response stream and verified the response cleanup expectation in the test.
 - Commits: 2b5e004 (runtime), a6b2fcc (test). Tests not executed in this environment.
+
+### P1 Native Action regression contract refresh — December 29, 2026
+
+- Updated regression fixtures to use the documented `${name}` interpolation syntax, canonical membership identity keys, stable sub-action identifiers, and the revision document returned by definition saves.
+- Updated tests to exercise typed execution outcomes and bounded signal-variable names rather than legacy `None` returns or invalid-name assumptions.
+- Corrected queue-admission test doubles to accept the current idempotency/source-event arguments.
+- The full service suite must be rerun after these fixture corrections; no passing status is inferred from edits alone.
