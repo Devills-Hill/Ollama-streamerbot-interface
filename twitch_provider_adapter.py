@@ -2642,7 +2642,7 @@ class NativeTwitchProviderAdapter:
             raise RuntimeError("A valid Twitch bot account grant is required before starting native chat.")
         from twitch_user_oauth import REQUIRED_CHAT_SCOPES
         if not REQUIRED_CHAT_SCOPES.issubset(set(scopes)):
-            raise RuntimeError("The Twitch bot account is missing required chat and follow permissions.")
+            raise RuntimeError("The Twitch bot account is missing required chat permissions.")
         broadcaster_subscription_client = None
         if self.broadcaster_oauth is not None:
             try:
