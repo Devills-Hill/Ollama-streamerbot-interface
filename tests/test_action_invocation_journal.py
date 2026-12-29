@@ -3267,6 +3267,14 @@ class JournalWriteRawDescriptorCleanupTests(unittest.TestCase):
 
 
 class JournalWriteStreamClosePrecedenceTests(unittest.TestCase):
+    def test_write_error_is_not_masked_by_fatal_temporary_cleanup_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "invocations.json")
+            with patch.object(journal_module.os, "fdopen", side_effect=OSError("primary journal write setup failure")), \
+                 patch.object(journal_module.os, "unlink", side_effect=SystemExit("secondary temp cleanup failure")):
+                with self.assertRaisesRegex(OSError, "primary journal write setup failure"):
+                    journal._write(journal._empty())
+
     def test_write_error_is_not_masked_by_stream_close_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "invocations.json"
