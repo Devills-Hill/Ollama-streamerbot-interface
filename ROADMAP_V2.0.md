@@ -1,3 +1,9 @@
+### Report live Twitch session uptime and current outage duration
+- EventSub diagnostics now calculate current state duration from the latest persisted transition. Connected state exposes session uptime; every non-connected state exposes current outage duration. Invalid or unavailable transition timestamps produce null durations rather than fabricated values.
+- Adapter and provider-registry layers validate and forward bounded duration values and the state timestamp.
+- Dashboard provider health displays a readable session uptime or current outage duration alongside recent connection transitions.
+- Added EventSub duration calculation, adapter projection, provider-registry validation, and dashboard rendering regression tests. Tests added but not executed in this remote editing session.
+
 ### Surface persisted EventSub connection reliability in provider health
 - Provider adapter now projects the EventSub connection transition history, lifetime transition count, and history-storage state into its bounded diagnostics response. Provider registry forwards only a validated closed-schema subset, rejecting malformed state/category/timestamp records.
 - Dashboard provider health shows transition totals, recent recoveries, history-storage status, and the latest connection-state change alongside existing recovery and delivery metrics.
