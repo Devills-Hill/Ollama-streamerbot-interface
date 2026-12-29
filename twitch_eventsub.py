@@ -5042,7 +5042,16 @@ class TwitchEventSubWebSocketClient:
             if update_activity:
                 # The injected clock is host code. Sample it before taking
                 # lifecycle/admission locks, then fence the write by generation.
-                activity_timestamp = self._clock()
+                try:
+                    activity_timestamp = self._clock()
+                    if (isinstance(activity_timestamp, bool)
+                            or not isinstance(activity_timestamp, (int, float))
+                            or not math.isfinite(activity_timestamp)):
+                        activity_timestamp = None
+                except Exception:
+                    # Activity telemetry must never turn a valid keepalive
+                    # into a transport failure or force an unnecessary reconnect.
+                    activity_timestamp = None
                 with self._notification_lock:
                     with self._status_lock:
                         if (self._stop.is_set()
@@ -5051,7 +5060,8 @@ class TwitchEventSubWebSocketClient:
                                     or self._session_generation != expected_session_generation
                                 ))):
                             return
-                        self._last_activity = activity_timestamp
+                        if activity_timestamp is not None:
+                            self._last_activity = float(activity_timestamp)
             return
         if kind == "notification":
             subscription_type = frame["metadata"].get("subscription_type")
@@ -5151,7 +5161,18 @@ class TwitchEventSubWebSocketClient:
             # Avoid invoking the injected host clock while either admission
             # or lifecycle locks are held. The subsequent generation fence
             # decides whether this sample still belongs to the active session.
-            activity_timestamp = self._clock() if update_activity else None
+            activity_timestamp = None
+            if update_activity:
+                try:
+                    sampled_activity = self._clock()
+                    if (not isinstance(sampled_activity, bool)
+                            and isinstance(sampled_activity, (int, float))
+                            and math.isfinite(sampled_activity)):
+                        activity_timestamp = float(sampled_activity)
+                except Exception:
+                    # Delivery admission is independent from optional activity
+                    # telemetry; a failing host clock must not drop Twitch events.
+                    activity_timestamp = None
             persist_admission = False
             with self._notification_lock:
                 # Session replacement uses the same notification -> status
@@ -5165,7 +5186,7 @@ class TwitchEventSubWebSocketClient:
                                 or self._session_generation != expected_session_generation
                             ))):
                         return
-                    if update_activity:
+                    if activity_timestamp is not None:
                         self._last_activity = activity_timestamp
                 delivery_key = event.deduplication_key
                 # Events without an authoritative provider delivery identity
