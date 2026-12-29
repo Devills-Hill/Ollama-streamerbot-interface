@@ -1092,7 +1092,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_twitch_founder_badge_satisfies_subscriber_role_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="100", actor_id="viewer-1",
+            channel_id="100", actor_id="200",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="founder-role-filter",
             data={"text": "hello", "roles": ["founder"], "user_id": "200", "broadcaster_user_id": "100"},
         )
@@ -1107,7 +1107,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_valid_unbadged_chatter_matches_viewer_role_filter(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="100", actor_id="viewer-1",
+            channel_id="100", actor_id="200",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="viewer-role-filter",
             data={
                 "text": "hello", "roles": [], "user_id": "200",
@@ -1197,6 +1197,28 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0][1].arguments.snapshot()["role"], 1)
 
+    def test_twitch_chat_payload_user_must_match_normalized_actor_identity(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="999",
+            occurred_at="2026-12-29T12:00:00Z", delivery_id="chat-actor-mismatch",
+            data={
+                "text": "hello", "roles": ["moderator"], "user_id": "200",
+                "broadcaster_user_id": "100",
+            },
+        )
+        router = NativeActionTriggerRouter()
+        self.assertEqual(router.route(event, [
+            action("requires-moderator", "chat.message",
+                   config={"required_roles": ["moderator"]}),
+        ]), [])
+        matches = router.route(event, [action("ordinary-chat", "chat.message")])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertIsNone(arguments["role"])
+        self.assertIsNone(arguments["userId"])
+        self.assertIsNone(arguments["user"])
+
     def test_elevated_twitch_roles_are_rejected_without_valid_channel_identity(self):
         for data in (
             {"text": "hello", "roles": ["moderator"], "user_id": "200"},
@@ -1240,7 +1262,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="100", actor_id="viewer-1",
+            channel_id="100", actor_id="200",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-roles-1",
             data={"text": "hello", "roles": ["moderator", "subscriber"], "user_id": "200", "broadcaster_user_id": "100"},
         )
