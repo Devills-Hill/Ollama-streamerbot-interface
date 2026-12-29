@@ -184,8 +184,15 @@ class TwitchChatSender:
                     pass
 
     def delivery_health(self) -> dict[str, int]:
-        """Return aggregate delivery counters without message or account data."""
+        """Return the latest persisted aggregate without message or account data."""
         with self._delivery_metrics_lock:
+            # Sender instances are long-lived and each backend worker owns its
+            # own instance. Refresh the read-only dashboard view so it sees
+            # increments committed by sibling workers after this instance was
+            # constructed. Atomic replacement makes each read a whole snapshot.
+            latest = self._load_delivery_metrics()
+            if latest["attempts"] >= self._delivery_metrics["attempts"]:
+                self._delivery_metrics = latest
             return dict(self._delivery_metrics)
 
     def send_chat(self, message: OutboundMessage) -> DeliveryResult:
