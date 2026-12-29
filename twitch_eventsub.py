@@ -4357,6 +4357,13 @@ class TwitchEventSubWebSocketClient:
             thread = self._thread
             if thread and thread is not threading.current_thread():
                 thread.join(max(0.0, deadline - time.monotonic()))
+            # Optional subscription repair runs outside the socket reader, but
+            # it still owns provider requests and session-scoped state. Shutdown
+            # must not report stopped while that worker is executing.
+            with self._status_lock:
+                optional_worker = self._optional_recovery_thread
+            if optional_worker is not None and optional_worker is not threading.current_thread():
+                optional_worker.join(max(0.0, deadline - time.monotonic()))
             # Join every close worker already in flight, including workers
             # published by _retire_socket() before stop() began. Each join uses
             # the same absolute deadline; a slow first close cannot multiply
@@ -4378,13 +4385,21 @@ class TwitchEventSubWebSocketClient:
                     item for item in self._pending_socket_closes if item.is_alive())
                 unclosed_sockets = bool(self._sockets)
                 close_failures = bool(self._socket_close_failures)
+            with self._status_lock:
+                optional_worker = self._optional_recovery_thread
+            optional_recovery_pending = (
+                optional_worker is not None and optional_worker.is_alive()
+            )
             stopped = ((thread is None or not thread.is_alive())
+                       and not optional_recovery_pending
                        and not pending_closes and not unclosed_sockets)
             if not stopped:
                 detail = ("EventSub socket close failed; ownership retained for retry."
                           if close_failures else
                           "EventSub socket close is still pending."
                           if pending_closes or unclosed_sockets else
+                          "Optional subscription recovery is still running."
+                          if optional_recovery_pending else
                           "EventSub worker has not exited within the shutdown wait.")
                 self._set_state("stopping", detail)
             elif self.state not in {"authorization_revoked", "authorization_error"}:
