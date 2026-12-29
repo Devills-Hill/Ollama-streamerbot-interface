@@ -1088,3 +1088,25 @@ class TwitchRedemptionRecoveryDiagnosticsTests(unittest.TestCase):
             })
             self.assertTrue(restarted.has_delivery("creation-late"))
             self.assertEqual(restarted.pending_deliveries(), {})
+
+    def test_uuid_reward_ids_are_supported_in_persisted_status_and_reconciliation(self):
+        reward_id = "7f8a1b2c-3d4e-4f50-8a9b-0c1d2e3f4a5b"
+        with tempfile.TemporaryDirectory() as root:
+            store = TwitchRedemptionStatusStore(Path(root) / "redemptions.json")
+            self.assertEqual(store.record_creation(
+                broadcaster_id="123", redemption_id="redemption-uuid",
+                reward_id=reward_id, status="unfulfilled",
+                delivery_id="uuid-create", created_at="2026-12-29T10:00:00Z",
+            ), "recorded")
+            self.assertEqual(store.get("123", "redemption-uuid")["reward_id"], reward_id)
+            store.save_reconciliation_checkpoint(
+                reward_id, ["redemption-uuid"], next_offset=1,
+            )
+            self.assertEqual(store.reconciliation_cursor(reward_id), 1)
+            self.assertEqual(store.apply_update(
+                broadcaster_id="123", redemption_id="redemption-uuid",
+                reward_id=reward_id, status="fulfilled",
+                delivery_id="uuid-update", updated_at="2026-12-29T10:01:00Z",
+            ), "applied")
+            self.assertEqual(store.get("123", "redemption-uuid")["status"], "fulfilled")
+
