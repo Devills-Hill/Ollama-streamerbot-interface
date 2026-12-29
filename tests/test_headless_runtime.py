@@ -3747,8 +3747,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.provider_registry.register(adapter)
         runtime.connection = Mock()
         settings = {"send_platform": "twitch", "chat_output_enabled": True, "context_messages": 0}
-        with patch.object(runtime, "_model_id", return_value="localcast-model"), \\
-             patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello there!"}}]}), \\
+        with patch.object(runtime, "_model_id", return_value="localcast-model"), \
+             patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello there!"}}]}), \
              patch("headless_runtime.llama_response_text", return_value="Hello there!"):
             runtime._generate_and_send_inner(
                 "Alice", "@localcastbot hello", settings, runtime.session_generation,
@@ -3799,7 +3799,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
     def test_addressed_chat_empty_model_response_is_distinct_from_inference_failure(self):
         runtime = self.make_runtime()
         runtime.connected.set()
-        with patch.object(runtime, "_llama_inference", return_value={"response": "empty"}), \\
+        with patch.object(runtime, "_llama_inference", return_value={"response": "empty"}), \
              patch("headless_runtime.llama_response_text", return_value=""):
             reply = runtime._generate_and_send_inner(
                 "Viewer", "@localcastbot hello", {}, runtime.session_generation,
