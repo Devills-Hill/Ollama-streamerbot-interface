@@ -1331,6 +1331,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(arguments["broadcaster_id"], "100")
         self.assertEqual(arguments["broadcaster_login"], "channel_login")
         self.assertEqual(arguments["broadcaster_name"], "Channel Name")
+        self.assertEqual(arguments["event"]["broadcaster_id"], "100")
+        self.assertEqual(arguments["event"]["broadcaster_login"], "channel_login")
+        self.assertEqual(arguments["event"]["broadcaster_name"], "Channel Name")
+        self.assertEqual(arguments["event_meta"]["broadcaster_login"], "channel_login")
+        self.assertEqual(arguments["event_meta"]["broadcaster_name"], "Channel Name")
 
     def test_broadcaster_names_are_not_trusted_when_payload_id_disagrees(self):
         event = NormalizedEvent(
@@ -1348,6 +1353,10 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(arguments["broadcaster_id"], "100")
         self.assertIsNone(arguments["broadcaster_login"])
         self.assertIsNone(arguments["broadcaster_name"])
+        self.assertIsNone(arguments["event"]["broadcaster_login"])
+        self.assertIsNone(arguments["event"]["broadcaster_name"])
+        self.assertIsNone(arguments["event_meta"]["broadcaster_login"])
+        self.assertIsNone(arguments["event_meta"]["broadcaster_name"])
 
     def test_unmatched_delivery_does_not_consume_deduplication_identity(self):
         router = NativeActionTriggerRouter()
