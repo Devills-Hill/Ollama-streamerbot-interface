@@ -7526,3 +7526,7 @@
 ### Reject malformed AutoMod held timestamps without crashing Action routing
 - Native AutoMod context previously called `len()` before checking the `held_at` value type. A null, numeric or structured timestamp could therefore raise during Action context construction and interrupt delivery processing.
 - Timestamp exposure now checks for a string before length and RFC3339 validation. Added regression cases for null, numeric, list and object values; tests have not been executed in this remote editing session.
+
+### Enforce Moderator and VIP EventSub envelope identity
+- Moderator and VIP membership Action routing now requires the EventSub account identity to match the broadcaster and rejects unexpected actor identities, in addition to the existing channel and user checks.
+- Added regression coverage across moderator/VIP add and remove events for mismatched accounts and unexpected actors. Tests have not been executed in this remote editing session.
