@@ -8474,3 +8474,10 @@
 - Corrected the native Twitch chat routing boundary: a message recognized as a command prefix but not admitted to an enabled command/redeem profile is now logged and terminated at command dispatch. It can no longer fall through into addressed chat/Ollama inference (including when the message replies to the bot).
 - Added a regression proving an unmatched native Twitch command never enters the ordinary chat reply queue.
 - Code and regression committed on `develop`; execution of the new test is pending operator-side test environment verification. No live Twitch workflow is claimed.
+
+
+### P1 Command/redeem AI generation outcome diagnostics — December 29, 2026
+
+- The actual command/redeem AI execution path previously logged inference exceptions but did not emit a typed output diagnostic or recent-activity entry; empty model output silently returned `False`. It now records `ollama_inference_failed` as retryable and `empty_model_response` as terminal, with safe activity messages and no raw provider exception details exposed.
+- Added regression tests for timeout/inference failure sanitization and empty model output.
+- Commits: `b4d0917` (runtime), `8d8a86b` (tests). Tests not executed.
