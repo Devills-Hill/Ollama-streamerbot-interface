@@ -7976,3 +7976,10 @@
 - Reduced the separate general health/runtime refresh cadence to 15 seconds. The runtime polling endpoint now returns only runtime and model-download state.
 - Commits: `34b9465d208df5781524286035ae2a13f2e12caa` (dashboard) and `539f020a58a686397dba6806d1ac9fc98f7a747e` (backend).
 - Focused tests and deployed verification have not yet been run. This reduces known request amplification; the precise cause of worker starvation still needs confirmation from the next host-side health check.
+
+
+### Native Twitch reconnect diagnostics (2026-12-29)
+- EventSub inventory failures now retain a safe HTTP status code in the reconnect diagnostic (for example, `http_403`), without exposing response bodies, headers or credentials.
+- Added a focused regression test for sanitized inventory HTTP diagnostics.
+- Commits: `a978f65160a1d3aae125eaafdb7600bccf0a609f` (runtime diagnostic) and `5e8c1199550cb22c152db6d012baf03db509fd48` (test).
+- Tests have not yet been executed. Deploy this diagnostic build to identify the precise Twitch inventory failure before changing OAuth or subscription behavior.
