@@ -412,6 +412,36 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIs(normalized.data["first_message"], True)
         runtime.native_action_service.shutdown()
 
+    def test_native_chat_settings_failure_does_not_dispatch_native_actions(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = Mock(side_effect=RuntimeError("private settings backend detail"))
+        runtime._dispatch_native_action_event = Mock()
+        event = {
+            "source": "Twitch", "type": "ChatMessage",
+            "timestamp": "2026-12-28T12:00:00Z",
+            "delivery_id": "chat-settings-unavailable",
+            "data": {
+                "message": {"text": "hello", "message_id": "message-1"},
+                "user": {
+                    "userId": "viewer-1", "userLogin": "viewer",
+                    "userName": "Viewer", "roles": [], "badges": [],
+                },
+                "meta": {
+                    "provider": "twitch", "channel_id": "channel-1",
+                    "account_id": "channel-1",
+                },
+            },
+        }
+        try:
+            runtime._handle_event(event, runtime.session_generation)
+            runtime._dispatch_native_action_event.assert_not_called()
+            diagnostic = runtime.snapshot()["output_diagnostics"][-1]
+            self.assertEqual(diagnostic["kind"], "command_redeem")
+            self.assertEqual(diagnostic["reason"], "authorization_blocked")
+            self.assertNotIn("private settings backend detail", repr(runtime.snapshot()))
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_twitch_bot_echo_is_ignored_before_actions_and_commands(self):
         runtime = self.make_runtime()
         runtime.session_generation = 3
