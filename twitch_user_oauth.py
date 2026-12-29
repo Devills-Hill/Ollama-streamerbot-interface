@@ -69,7 +69,7 @@ def _close_response(response: Any) -> None:
     into a retryable failure that leaves the old refresh token on disk.
     """
     try:
-        _close_response(response)
+        response.close()
     except Exception:
         pass
 
