@@ -4851,7 +4851,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                  "target_user_id", "targetUserId", "banned_user_id",
                  "requester_user_id", "requestor_user_id", "requestorId", "userId", "userID")
                 if moderator_is_actor else
-                ("user_id", "actor_id", "chatter_user_id", "chatterId",
+                ("user_id", "actor_id", "guest_user_id", "guestUserId", "chatter_user_id", "chatterId",
                  "target_user_id", "targetUserId", "banned_user_id", "moderator_user_id", "requester_user_id",
                  "requestor_user_id", "requestorId", "userId", "userID", "moderatorId")
             )
@@ -4865,7 +4865,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                      "requester", "requester_user", "actor", "target_user", "banned_user", "gifter", "subscriber",
                      "from_broadcaster", "to_broadcaster")
                     if moderator_is_actor else
-                    ("user", "chatter", "moderator", "moderator_user", "requestor", "requestor_user",
+                    ("user", "guest", "chatter", "moderator", "moderator_user", "requestor", "requestor_user",
                      "requester", "requester_user", "actor", "target_user", "banned_user", "gifter", "subscriber",
                      "from_broadcaster", "to_broadcaster")
                 )
