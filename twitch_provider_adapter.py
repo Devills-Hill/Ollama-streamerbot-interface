@@ -1747,6 +1747,7 @@ class NativeTwitchProviderAdapter:
         self._chat_sender = chat_sender or TwitchChatSender(
             self.client_id, self.oauth, self.broadcaster_user_id,
             broadcaster_token_provider=self.broadcaster_oauth,
+            metrics_path=Path(data_dir) / "twitch-chat-delivery-metrics.json",
         )
         self._moderation_oauth = moderation_oauth_client
         self._moderation_client = moderation_client or (
