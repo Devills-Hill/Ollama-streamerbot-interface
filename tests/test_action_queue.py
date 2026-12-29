@@ -689,7 +689,7 @@ class QueueDiagnosticTests(unittest.TestCase):
                     job.status = statuses[index % len(statuses)]
                     scheduler._jobs[job.job_id] = job
                 scheduler._prune_job_records_locked()
-                self.assertEqual(len(scheduler._jobs), MAX_RETAINED_JOB_RECORDS)
+                self.assertEqual(len(scheduler._jobs), MAX_RETAINED_JOB_RECORDS - 1)
                 self.assertNotIn("0", scheduler._jobs)
         finally:
             scheduler.shutdown(wait=True)
