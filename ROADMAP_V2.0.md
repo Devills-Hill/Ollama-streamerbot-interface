@@ -8345,3 +8345,10 @@
 - Added regression coverage for an Automod-held/drop-reason delivery result.
 - Commit: `7a66057` (runtime diagnostics), `e86f3be` (test).
 - Tests have not been executed.
+
+### P1 Native Twitch chat mapping import regression — December 29, 2026
+
+- The normalized native Twitch chat admission regression test progressed beyond broadcaster/account identity validation and exposed a production NameError: chat fragment size validation calls json.dumps() but the adapter did not import json.
+- Added the missing standard-library import in twitch_provider_adapter.py; retained strict event identity and payload validation.
+- Regression coverage is the existing test_normalized_native_twitch_event_enters_bounded_runtime_queue, which exercises conversion and queue admission. Awaiting the focused rerun and then the full runtime test module.
+- This is code-side validation only; it does not establish live Twitch EventSub delivery or bot reply.
