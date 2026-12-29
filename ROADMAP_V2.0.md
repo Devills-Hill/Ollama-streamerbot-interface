@@ -7159,3 +7159,8 @@
 - Lifecycle audit found `_subscribe()` published `subscribing` through an unscoped `_set_state()` call immediately after incrementing the session generation. If an older initialization resumed after a replacement, it could publish stale subscription progress and notify observers even though later reconciliation calls were correctly generation-fenced.
 - `_set_state()` now supports an explicit `allow_unready_session` mode for the one legitimate pre-readiness transition. `_subscribe()` supplies its exact session ID/generation when publishing `subscribing`; ownership is rechecked after persistence before observers are called. All other session-scoped transitions still require a ready session.
 - Added regression coverage for replacement during persistence while the session is still initializing. Tests added, not executed.
+
+### Required-chat confirmation no longer publishes an unscoped EventSub state
+- Continued the `_subscribe()` lifecycle audit and found a second `subscribing` transition after required chat confirmation that still called `_set_state()` without the initializing session's ID/generation. It could notify observers after a newer session had already taken ownership.
+- Both `subscribing` transitions now use the same explicit session fence with `allow_unready_session=True`. Also replaced the remaining stop-only early exits inside the subscription sequence with exact `_session_matches()` checks, so a replaced generation exits before starting another optional subscription family.
+- Existing EventSub session-state and stale-generation tests cover the underlying ownership contract; changes are committed but not executed here.
