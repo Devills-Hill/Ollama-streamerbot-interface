@@ -1,3 +1,8 @@
+### P1 Stream Marker payload and filter validation parity
+- Action routing and configured position filters now accept the full Twitch EventSub `position_seconds` range (0 through 2^31−1).
+- Stream Marker descriptions now enforce Twitch's 140-character limit and reject control characters.
+- Added boundary and malformed-description regression coverage. Tests have not yet been executed.
+
 ### P1 Stream Marker filter range parity
 - Extended Native Action minimum/maximum position filters to the full Twitch EventSub `position_seconds` range (0 through 2^31−1), matching normalized event payloads.
 - Added upper-bound filter regression coverage. Tests have not yet been executed.
