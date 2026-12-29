@@ -1785,6 +1785,45 @@ class ConditionalMembershipOperatorSchemaTests(unittest.TestCase):
                 validate_action_definition(definition)
 
 
+    def test_case_insensitive_membership_operators_accept_text_lists(self):
+        for operator in ("one_of_ignore_case", "not_one_of_ignore_case"):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "condition", "type": "condition", "enabled": True,
+                "name": "Case-insensitive membership",
+                "config": {"source": "variable", "name": "role", "operator": operator,
+                           "value": ["VIP", "Moderator"]},
+                "children": [],
+            }]
+            normalized = validate_action_definition(definition)
+            self.assertEqual(normalized["subactions"][0]["config"]["value"], ["VIP", "Moderator"])
+
+    def test_case_insensitive_membership_operators_reject_non_text_items(self):
+        definition = sample_action()
+        definition["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "name": "Case-insensitive membership",
+            "config": {"source": "variable", "name": "role", "operator": "one_of_ignore_case",
+                       "value": ["VIP", 7]},
+            "children": [],
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(definition)
+
+    def test_case_insensitive_string_operators_are_valid(self):
+        for operator in ("contains_ignore_case", "starts_with_ignore_case", "ends_with_ignore_case"):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "condition", "type": "condition", "enabled": True,
+                "name": "Case-insensitive text",
+                "config": {"source": "variable", "name": "message", "operator": operator,
+                           "value": "hello"},
+                "children": [],
+            }]
+            normalized = validate_action_definition(definition)
+            self.assertEqual(normalized["subactions"][0]["config"]["operator"], operator)
+
+
 class ConditionalElseBranchSchemaTests(unittest.TestCase):
     def test_else_branch_is_validated_and_normalized_recursively(self):
         definition = sample_action()
