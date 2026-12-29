@@ -2,7 +2,7 @@
 
 - Fixed a malformed string literal in channel-point redemption input validation that prevented `twitch_provider_adapter.py` from importing. Because `headless_runtime.py` imports this adapter, the syntax error blocked collection of the runtime regression suite.
 - Control-character validation now explicitly permits tab, carriage return and newline while rejecting other C0 control characters.
-- The addressed-chat runtime regression test has not yet been rerun; syntax repair is committed, but runtime behavior remains unverified.
+- Verified on the project host after pulling `7109f12f7`: adapter/runtime `py_compile` succeeded and `HeadlessRuntimeTests::test_native_addressed_chat_binds_fragments_and_message_id_for_reply_queue` passed (1 passed). This confirms the handler hands the incoming message ID and viewer identity to reply-queue admission; inference and outbound Twitch delivery remain unverified.
 
 ### P0 Native Twitch addressed-chat reply routing — December 29, 2026
 
