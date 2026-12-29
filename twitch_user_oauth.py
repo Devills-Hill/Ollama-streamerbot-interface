@@ -134,6 +134,19 @@ def _atomic_private_json(path: Path, payload: dict[str, Any], max_bytes: int) ->
         raise
 
 
+def _reject_oauth_json_constant(value: str):
+    raise ValueError("OAuth storage contains a non-standard JSON constant.")
+
+
+def _unique_oauth_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("OAuth storage contains duplicate JSON keys.")
+        result[key] = value
+    return result
+
+
 def _read_private_json(path: Path, max_bytes: int) -> dict[str, Any] | None:
     flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
@@ -152,7 +165,7 @@ def _read_private_json(path: Path, max_bytes: int) -> dict[str, Any] | None:
             raw = handle.read(max_bytes + 1)
         if len(raw) > max_bytes:
             raise ValueError("OAuth storage exceeds its size limit.")
-        value = json.loads(raw.decode("utf-8"))
+        value = json.loads(\n            raw.decode("utf-8"),\n            parse_constant=_reject_oauth_json_constant,\n            object_pairs_hook=_unique_oauth_json_object,\n        )
         if not isinstance(value, dict):
             raise ValueError("OAuth storage has an invalid shape.")
         return value
