@@ -2768,6 +2768,8 @@ class TwitchGoalPayloadCompletenessTests(unittest.TestCase):
             with self.subTest(field=field):
                 self.assertFalse(matches_trigger(trigger, event))
         self.assertTrue(matches_trigger(trigger, self._event()))
+        self.assertFalse(matches_trigger(trigger, self._event(started_at="not-a-timestamp")))
+        self.assertFalse(matches_trigger(trigger, self._event(started_at=None)))
         self.assertTrue(matches_trigger(trigger, self._event(description="")))
         self.assertFalse(matches_trigger(trigger, self._event(current_amount=1_000_000_001)))
         self.assertFalse(matches_trigger(trigger, self._event(target_amount=1_000_000_001)))
