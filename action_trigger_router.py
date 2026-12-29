@@ -2022,7 +2022,8 @@ class NativeActionTriggerRouter:
                     or kind not in kinds):
                 return False
             status = config.get("low_trust_status")
-            if status is not None and (not isinstance(status, str)
+            if "low_trust_status" in config and (
+                    not isinstance(status, str)
                     or status not in {"active_monitoring", "restricted", "no_treatment"}
                     or event.data.get("low_trust_status") != status):
                 return False
