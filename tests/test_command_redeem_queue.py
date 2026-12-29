@@ -56,6 +56,7 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         self.assertTrue(consumed)
         self.assertEqual(second_results, ["profile-b-first", "profile-a-second"])
         self.assertEqual(dispatch.size, 0)
+        dispatch._queue.join()
 
     def test_empty_generic_worker_poll_returns_false(self):
         dispatch = BoundedDispatchQueue()
