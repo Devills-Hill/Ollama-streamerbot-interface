@@ -1181,6 +1181,48 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0][1].arguments.snapshot()["role"], 0)
 
+    def test_malformed_or_missing_chat_badges_do_not_grant_viewer_role(self):
+        for roles in (None, "moderator", ["unknown"], ["vip", "vip"],
+                      ["moderator", 1], ["moderator"] * 17):
+            with self.subTest(roles=roles):
+                data = {
+                    "message": "hello", "user_id": "200",
+                    "broadcaster_user_id": "100",
+                }
+                if roles is not None:
+                    data["roles"] = roles
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.chat.message",
+                    channel_id="100", account_id="100", actor_id="200",
+                    occurred_at="2026-12-29T12:00:00Z",
+                    delivery_id=f"malformed-chat-badges-{str(roles)}", data=data,
+                )
+                matches = NativeActionTriggerRouter().route(event, [
+                    action("malformed-badges", "chat.message"),
+                ])
+                self.assertEqual(len(matches), 1)
+                self.assertIsNone(matches[0][1].arguments.snapshot()["role"])
+
+    def test_role_filter_rejects_malformed_or_oversized_badge_lists(self):
+        router = NativeActionTriggerRouter()
+        for roles in ("moderator", ["moderator", "moderator"],
+                      ["moderator"] * 17, ["moderator", 1]):
+            with self.subTest(roles=roles):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.chat.message",
+                    channel_id="100", actor_id="200",
+                    occurred_at="2026-12-29T12:00:00Z",
+                    delivery_id=f"badges-filter-{str(roles)}",
+                    data={
+                        "text": "hello", "roles": roles, "user_id": "200",
+                        "broadcaster_user_id": "100",
+                    },
+                )
+                self.assertEqual(router.route(event, [
+                    action("requires-viewer", "chat.message",
+                           config={"required_roles": ["viewer"]}),
+                ]), [])
+
     def test_twitch_founder_receives_subscriber_numeric_role_level(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
