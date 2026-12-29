@@ -1089,6 +1089,36 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("unknown-roles", "chat.message", config={"excluded_roles": ["moderator"]}),
         ]), [])
 
+    def test_twitch_founder_badge_satisfies_subscriber_role_filters(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="founder-role-filter",
+            data={"text": "hello", "roles": ["founder"]},
+        )
+        router = NativeActionTriggerRouter()
+        matches = router.route(event, [
+            action("subscriber", "chat.message", config={"required_roles": ["subscriber"]}),
+            action("founder", "chat.message", config={"required_roles": ["founder"]}),
+            action("not-viewer", "chat.message", config={"excluded_roles": ["viewer"]}),
+        ])
+        self.assertEqual({match[0].id for match in matches}, {"subscriber", "founder", "not-viewer"})
+
+    def test_valid_unbadged_chatter_matches_viewer_role_filter(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="viewer-role-filter",
+            data={"text": "hello", "roles": []},
+        )
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [
+            action("viewer", "chat.message", config={"required_roles": ["viewer"]}),
+        ])), 1)
+        self.assertEqual(router.route(event, [
+            action("not-viewer", "chat.message", config={"excluded_roles": ["viewer"]}),
+        ]), [])
+
     def test_chat_command_required_roles_use_authoritative_twitch_roles(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
