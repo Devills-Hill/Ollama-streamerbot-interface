@@ -673,7 +673,7 @@ class ProviderRegistry:
                             duration_state = connection_duration.get("state")
                             state_since = connection_duration.get("state_since")
                             duration_detail = {}
-                            if duration_state in connection_states:
+                            if isinstance(duration_state, str) and duration_state in connection_states:
                                 duration_detail["state"] = duration_state
                                 if (isinstance(state_since, str) and 0 < len(state_since) <= 40
                                         and not any(ord(char) < 32 for char in state_since)):
@@ -683,8 +683,8 @@ class ProviderRegistry:
                                     value = connection_duration.get(field)
                                     if value is None:
                                         duration_detail[field] = None
-                                    elif (type(value) in (int, float) and math.isfinite(value)
-                                          and 0 <= value <= 315360000):
+                                    elif (type(value) in (int, float) and 0 <= value <= 315360000
+                                          and math.isfinite(value)):
                                         duration_detail[field] = round(float(value), 1)
                                     else:
                                         valid_duration = False
