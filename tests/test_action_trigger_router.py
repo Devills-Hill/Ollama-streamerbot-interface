@@ -8260,6 +8260,18 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
                 "position_seconds": 10, "description": "Moment"})
         self.assertTrue(matches_trigger(trigger, event))
 
+    def test_stream_marker_accepts_eventsub_maximum_position(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+            data={"position_seconds": 2**31 - 1})
+        self.assertTrue(matches_trigger(trigger, event))
+
+    def test_stream_marker_rejects_position_above_eventsub_maximum(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+            data={"position_seconds": 2**31})
+        self.assertFalse(matches_trigger(trigger, event))
+
     def test_stream_marker_accepts_rfc3339_timezone_offset(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
