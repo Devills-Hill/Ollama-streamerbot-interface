@@ -3593,6 +3593,10 @@ class NativeActionTriggerRouter:
         # objects directly, so attach metadata here as well rather than relying
         # on a separate provider-to-legacy-envelope conversion.
         event_payload = dict(event.data)
+        # Expose canonical actor attribution inside the event object as well as
+        # at the top level of the execution context. Never trust a payload copy
+        # of actor_id: it may be absent, stale, or provider-supplied.
+        event_payload["actor_id"] = event.actor_id
         existing_meta = event_payload.get("meta")
         event_meta = dict(existing_meta) if isinstance(existing_meta, Mapping) else {}
         event_meta.update({
