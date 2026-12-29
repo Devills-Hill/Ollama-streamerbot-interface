@@ -6208,6 +6208,15 @@ class TwitchEventSubWebSocketClient:
                 self._required_chat_retry_state = {
                     "attempts": 0, "next_retry_at": 0.0, "status": "idle",
                 }
+                # Required chat revocations use the same durable audit trail
+                # as optional contracts. Clear their active warning only after
+                # reconciliation has positively confirmed the desired contract.
+                for revocation in self._subscription_revocations:
+                    if (type(revocation) is dict
+                            and revocation.get("family") == "required"
+                            and revocation.get("type") == required_chat_spec.get("type")):
+                        revocation["resolved"] = True
+                        revocation["resolved_at"] = round(time.time(), 3)
                 self._required_chat_recovery_history.append(recovery_record)
                 if len(self._required_chat_recovery_history) > 32:
                     del self._required_chat_recovery_history[:-32]
