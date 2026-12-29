@@ -1,3 +1,7 @@
+### P1 Align Cheer identity and amount validation with EventSub normalization
+- Native Cheer routing now rejects zero-bit events, requires the `is_anonymous` discriminator, and enforces the EventSub identity contract: anonymous cheers expose no user identity, while identified cheers require a valid user ID, login and display name.
+- Added regression coverage for anonymous/identified valid payloads, missing discriminator, inconsistent identities and zero bits. Tests have not yet been executed.
+
 ### P1 Align Follow timestamp routing with EventSub normalization
 - Native Follow routing now requires a valid RFC3339 `followed_at` timestamp and accepts timezone offsets, matching the EventSub normalizer rather than silently accepting missing values or restricting timestamps to UTC `Z`.
 - Added router regressions for UTC/offset acceptance and missing, timezone-naive and impossible dates. Test execution remains pending.
