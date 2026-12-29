@@ -5775,6 +5775,51 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(stored["notification_metrics"]["duplicates_suppressed"], 1)
             self.assertNotIn("delivery-private", path.read_text(encoding="utf-8"))
 
+    def test_rejected_normalized_event_retry_keeps_original_nested_payload(self):
+        delivered = []
+        frame = {
+            "metadata": {
+                "message_type": "notification",
+                "subscription_type": "channel.ad_break.begin",
+                "message_id": "mutable-pending-delivery",
+            },
+            "payload": {"event": {
+                "duration_seconds": 60,
+                "started_at": "2026-12-24T12:00:00Z",
+                "is_automatic": True,
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "original-login",
+                "broadcaster_user_name": "Original",
+                "requester_user_id": "channel-1",
+                "requester_user_login": "requester",
+                "requester_user_name": "Requester",
+            }},
+        }
+
+        def mutate_then_reject(event):
+            event.data["broadcaster_user_login"] = "mutated-login"
+            event.data["nested"] = {"attempt": 1}
+            return False
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=mutate_then_reject,
+        )
+        client._handle_frame(frame)
+        self.assertEqual(len(client._notification_pending_admissions), 1)
+
+        client.on_event = delivered.append
+        client._session_id = "session-retry"
+        client._session_generation = 1
+        client._session_ready = True
+        result = client.retry_pending_notification_admissions()
+
+        self.assertEqual(result["retried"], 1)
+        self.assertEqual(len(delivered), 1)
+        self.assertEqual(delivered[0].data["broadcaster_user_login"], "original-login")
+        self.assertNotIn("nested", delivered[0].data)
+
     def test_pending_notification_admission_survives_restart_and_retries_in_fifo_order(self):
         import json
         import tempfile
