@@ -3703,7 +3703,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "requestor": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
                     "broadcaster": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
                     "meta": {"provider": "twitch", "channel_id": "channel-1",
-                             "delivery_id": "ad-delivery-1"},
+                             "account_id": "channel-1", "delivery_id": "ad-delivery-1"},
                 },
             )
         finally:
