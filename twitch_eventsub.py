@@ -7273,6 +7273,11 @@ class TwitchEventSubWebSocketClient:
                     raise TwitchEventSubTransientError(
                         "EventSub session ownership changed before connected publication."
                     )
+                # A fresh session is now fully reconciled and serving. Clear
+                # any prior handoff error so diagnostics reflect current
+                # recovery state; retain the cumulative failure counter.
+                with self._status_lock:
+                    self._last_handoff_error = ""
                 session_started_at = self._clock()
                 next_url = EVENTSUB_URL
                 self._serve(candidate)
