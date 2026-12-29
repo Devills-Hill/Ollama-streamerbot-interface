@@ -37,6 +37,20 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             with self.subTest(valid_timestamp=timestamp):
                 self.assertTrue(TwitchRedemptionStatusStore._valid_timestamp(timestamp))
 
+    def test_timestamp_ordering_ignores_non_rfc3339_iso_extensions(self):
+        compare = TwitchRedemptionStatusStore._compare_timestamps
+        for timestamp in (
+            "2026-12-26 12:00:00Z", "2026-W52-1T12:00:00Z",
+            "2026-12-26t12:00:00Z", "2026-12-26T12:00:00z",
+            "2026-12-26T12:00:00+01:00:30",
+        ):
+            with self.subTest(timestamp=timestamp):
+                self.assertIsNone(compare(timestamp, "2026-12-26T12:00:00Z"))
+                self.assertIsNone(compare("2026-12-26T12:00:00Z", timestamp))
+        self.assertEqual(compare(
+            "2026-12-26T12:00:01.100Z", "2026-12-26T12:00:01.000Z",
+        ), 1)
+
     def test_corrupt_persisted_timestamp_using_iso_extension_is_rejected(self):
         import json
         with tempfile.TemporaryDirectory() as directory:
