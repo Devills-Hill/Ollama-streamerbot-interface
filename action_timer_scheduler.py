@@ -281,7 +281,7 @@ class NativeActionTimerScheduler:
                 thread = self._thread
                 self._stop.set()
         if thread and thread is not threading.current_thread():
-            thread.join(max(0.0, min(numeric_timeout, 5.0)))
+            thread.join(max(0.0, min(timeout, 5.0)))
         with self._lock:
             if thread is None or not thread.is_alive():
                 self._thread = None
