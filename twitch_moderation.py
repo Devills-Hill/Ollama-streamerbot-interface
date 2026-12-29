@@ -158,7 +158,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch moderation rate limit was reached.")
             if response.status_code == 409:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch reported a moderation conflict.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Twitch moderation outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the moderation request.")
         finally:
@@ -232,7 +232,7 @@ class TwitchModerationClient:
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "retryable_failure",
                                       detail="Twitch shoutout cooldown or rate limit is active.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown",
                                       detail="Shoutout outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure",
@@ -313,7 +313,7 @@ class TwitchModerationClient:
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "retryable_failure",
                                       detail="Twitch raid rate limit is active.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown",
                                       detail="Raid request outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure",
@@ -354,7 +354,7 @@ class TwitchModerationClient:
             if response.status_code in (401, 403): return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected broadcaster raid cancellation authorization.")
             if response.status_code == 404: return DeliveryResult("twitch", "twitch", "rejected", detail="No cancellable pending raid was found; check whether the raid has already started.")
             if response.status_code == 429: return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch raid cancellation rate limit is active.")
-            if response.status_code >= 500: return DeliveryResult("twitch", "twitch", "unknown", detail="Raid cancellation outcome is unknown; check Twitch before retrying.")
+            if response.status_code in (408, 425) or response.status_code >= 500: return DeliveryResult("twitch", "twitch", "unknown", detail="Raid cancellation outcome is unknown; check Twitch before retrying.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the raid cancellation request.")
         finally: _close_response(response)
 
@@ -412,7 +412,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the announcement request.")
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch announcement rate limit was reached.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Announcement outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the announcement request.")
         finally:
@@ -469,7 +469,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the chat message ID or request.")
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch chat moderation rate limit was reached.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Chat deletion outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the chat deletion request.")
         finally:
@@ -524,7 +524,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the chat-clear request.")
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rate-limited chat clearing; check channel state before running again.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Chat clear outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the chat-clear request.")
         finally:
@@ -557,7 +557,7 @@ class TwitchModerationClient:
             if response.status_code != 200:
                 if response.status_code in (401, 403):
                     return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected pinned-message read authorization.")
-                if response.status_code == 429 or response.status_code >= 500:
+                if response.status_code in (408, 425, 429) or response.status_code >= 500:
                     return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch could not complete the pinned-message read.")
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the pinned-message read.")
             try:
@@ -704,7 +704,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the pinned-message request or its target.")
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rate-limited the pinned-message operation; inspect current pin state before retrying.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Pinned-message mutation outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the pinned-message operation.")
         finally:
@@ -805,7 +805,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the blocked term request.")
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch blocked-terms rate limit was reached.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Blocked term update outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the blocked term request.")
         finally:
@@ -865,7 +865,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the AutoMod decision; the message may have expired or already been reviewed.")
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch AutoMod decision rate limit was reached.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod decision outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the AutoMod decision.")
         finally:
@@ -932,7 +932,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the AutoMod settings request.")
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch AutoMod settings rate limit was reached.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod settings outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the AutoMod settings request.")
         finally:
@@ -990,7 +990,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the Shield Mode request.")
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch Shield Mode rate limit was reached.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Shield Mode outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the Shield Mode request.")
         finally:
@@ -1045,7 +1045,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the slow mode settings.")
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch chat-settings rate limit was reached.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Slow mode update outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the slow mode update.")
         finally:
@@ -1094,7 +1094,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the chat color.")
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch chat-color rate limit was reached.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Chat color update outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the chat color update.")
         finally:
@@ -1155,7 +1155,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the chat mode settings.")
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch chat-settings rate limit was reached.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Chat mode update outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the chat mode update.")
         finally:
@@ -1230,7 +1230,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch moderation rate limit was reached.")
             if response.status_code == 409:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch reported a moderation conflict.")
-            if response.status_code >= 500:
+            if response.status_code in (408, 425) or response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Twitch moderation outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the moderation request.")
         finally:
