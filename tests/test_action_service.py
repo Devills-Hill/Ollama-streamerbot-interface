@@ -922,6 +922,7 @@ class NativeActionServiceTests(unittest.TestCase):
                     "user_name": "Saint_Prototype_NR5",
                     "total": 1,
                     "tier": "1000",
+                    "is_anonymous": False,
                 },
             )
             replay_alias = NormalizedEvent(
@@ -940,6 +941,7 @@ class NativeActionServiceTests(unittest.TestCase):
                     "cumulative_months": 2,
                     "streak_months": 2,
                     "duration_months": 2,
+                    "message": {"text": "Thanks for the support!", "emotes": []},
                 },
             )
             try:
