@@ -1,3 +1,7 @@
+### P1 Align Shoutout timestamp routing with EventSub normalization
+- Native Shoutout routing now requires the normalized started_at timestamp, accepts RFC3339 timezone offsets (not only UTC Z), and validates optional cooldown timestamps and their chronology. This matches the EventSub normalizer's required start time and cooldown contract.
+- Added regressions for offset timestamps, missing/invalid start times, null cooldowns and cooldowns preceding the shoutout. Execution remains pending.
+
 ### P1 Validate Prediction top-predictor Twitch login identities
 - Prediction end notifications now require each top predictor login to satisfy Twitch's 1–25 character ASCII alphanumeric/underscore login format at both the EventSub normalization and Native Action routing boundaries. This prevents malformed identity data from entering the normalized event stream or matching actions.
 - Added focused normalizer and router regressions for invalid logins; execution remains pending.
