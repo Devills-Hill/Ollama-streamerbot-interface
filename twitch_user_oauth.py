@@ -320,7 +320,13 @@ class TwitchOAuthTransactionStore:
         path = self._path_for_state(state)
         with self._lock, _exclusive_oauth_store_lock(self._store_lock_path):
             now = self._validated_now()
-            record = _read_private_json(path, _MAX_TRANSACTION_BYTES)
+            try:
+                record = _read_private_json(path, _MAX_TRANSACTION_BYTES)
+            except ValueError:
+                path.unlink(missing_ok=True)
+                raise TwitchUserOAuthError(
+                    "OAuth callback state is invalid or expired."
+                ) from None
             if not isinstance(record, dict):
                 raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
             expected_binding = hashlib.sha256(session_binding.encode()).hexdigest()
