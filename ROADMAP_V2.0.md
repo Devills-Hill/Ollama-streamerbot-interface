@@ -8432,3 +8432,10 @@
 - `_model_id()` previously concatenated `/models` directly onto `llama_url` without applying the same local-host allowlist used by chat completion. It also preserved a permitted trailing `/`, producing a double-slash route. It now validates against loopback plus the explicitly trusted Docker `llama` host and normalizes the base URL before requesting `/models`.
 - Added regression coverage for trailing-slash normalization and rejection of an untrusted host before any HTTP request.
 - Commits: `0d1e1e1` (runtime), `8f11a29` (test). Tests not executed.
+
+
+### P1 Event-reaction settings admission guard — December 29, 2026
+
+- Event-reaction workers now verify the refreshed settings provider result before reading permissions or starting inference. A provider exception or non-dictionary result previously fell into the generic worker exception logger; it now fails closed with an `authorization_blocked` diagnostic and a concise activity entry. The in-flight reservation is still released by the worker's existing `finally` block.
+- Added an asynchronous regression test proving a settings failure after event admission prevents model generation, records the diagnostic and releases the reservation.
+- Commits: `5ff81c2` (runtime), `b53b5e8` (test). Tests not executed.
