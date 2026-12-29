@@ -80,6 +80,19 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(parent_frames, [{"signal": None}])
         self.assertIs(parent.metadata["_native_action_stop_requested"], False)
 
+    def test_unexpected_executor_error_does_not_expose_exception_class(self):
+        registry = SubActionExecutorRegistry()
+        def fail_with_sensitive_type(_config, _context, _cancellation):
+            raise RuntimeError("private provider response")
+        registry.register("sensitive_failure", fail_with_sensitive_type)
+        result = ActionExecutionEngine(registry).execute(
+            action([step("run", "sensitive_failure")]),
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.error, "Action execution failed unexpectedly.")
+        self.assertNotIn("RuntimeError", result.error)
+        self.assertNotIn("private provider response", result.error)
+
     def test_root_execution_cleans_owned_metadata_after_unexpected_failure(self):
         class ExplodingSteps(list):
             def __iter__(self):
