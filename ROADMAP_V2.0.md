@@ -1,3 +1,8 @@
+### P1 Prevent stale EventSub retries after access revocation
+- A new authorization/removal revocation now blocks any previously scheduled retry for that exact subscription contract. This prevents a stale beta-maintenance or manual retry deadline from triggering API retries after access has been revoked.
+- Beta-maintenance revocations explicitly replace blocked retry state with a fresh bounded automatic retry schedule.
+- Added regression coverage for both state transitions. Tests added; execution is pending.
+
 ### P1 Verify EventSub revocation deduplication across restarts
 - Extended the durable audit-history round-trip test to replay the same Twitch message ID after client recreation and assert it remains a single audit record. This verifies duplicate suppression is backed by persisted identity, not only in-memory state.
 - Test added; execution is pending.
