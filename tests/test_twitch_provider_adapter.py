@@ -4176,7 +4176,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             "thread_message_id": "thread-1", "thread_user_id": "thread-user-1",
         }
         invalid_replies = [
-            None,
+            [],
             "not-an-object",
             {**valid_reply, "parent_user_id": ""},
             {**valid_reply, "parent_user_login": None},
