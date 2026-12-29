@@ -8260,6 +8260,13 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
                 "position_seconds": 10, "description": "Moment"})
         self.assertTrue(matches_trigger(trigger, event))
 
+    def test_stream_marker_accepts_rfc3339_timezone_offset(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+            data={"id": "marker-1", "created_at": "2026-12-27T13:00:00+01:00",
+                "position_seconds": 10})
+        self.assertTrue(matches_trigger(trigger, event))
+
 
 class TwitchFollowRewardIdentityPayloadRegressionTests(unittest.TestCase):
     def test_follow_rejects_malformed_followed_at(self):
