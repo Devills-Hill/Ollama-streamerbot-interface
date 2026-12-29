@@ -1454,6 +1454,28 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             self.assertEqual([path.name for path in recovery.iterdir()], [evidence["filename"]])
             self.assertEqual(active.read_bytes(), active_bytes)
 
+    def test_fatal_partial_active_backup_write_removes_incomplete_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            active_bytes = active.read_bytes()
+            real_write = os.write
+            calls = {"count": 0}
+
+            def fail_after_partial_write(fd, data):
+                calls["count"] += 1
+                if calls["count"] == 1:
+                    return real_write(fd, data[:5])
+                raise SystemExit("fatal backup write failure")
+
+            with patch.object(journal_module.os, "write", side_effect=fail_after_partial_write):
+                with self.assertRaisesRegex(SystemExit, "fatal backup write failure"):
+                    journal_module._preserve_active_journal_snapshot(
+                        active, root, hashlib.sha256(active_bytes).hexdigest())
+            recovery = root / "journal-recovery"
+            self.assertEqual([path.name for path in recovery.iterdir()], [evidence["filename"]])
+            self.assertEqual(active.read_bytes(), active_bytes)
+
     def test_file_fsync_failure_retains_complete_backup_as_uncertain_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
