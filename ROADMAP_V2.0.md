@@ -7095,3 +7095,7 @@
 - Moved revocation-history persistence out of `_status_lock` in the active EventSub frame handler. Previously, a filesystem write could hold the lifecycle lock during authorization loss or optional subscription revocation, delaying keepalive processing, session handoff, and shutdown. The handler now publishes the bounded audit record and subscription health atomically under the lock, then persists once after releasing it.
 - Samples the audit timestamp before acquiring the lifecycle lock. Existing session-generation fencing and the atomic authorization-revoked stop transition are preserved.
 - Added regression coverage asserting the persistence callback runs exactly once and observes the lifecycle lock as unowned. Test added, not executed.
+
+### Required EventSub recovery audit persistence outside lifecycle lock
+- Followed the revocation lock audit through fresh-session reconciliation and found a second path that resolved durable `channel.chat.message` revocation records while holding `_status_lock`, then synchronously wrote the connection-history file. Moved timestamp sampling before the lock and persist only when a previously unresolved required revocation actually transitions to resolved, after the lock is released.
+- Added a fresh-session regression test that verifies the persistence callback runs once outside the lifecycle lock and the audit record receives its resolution timestamp. Test added, not executed.
