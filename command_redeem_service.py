@@ -1087,18 +1087,16 @@ class NativeDispatchService:
                         envelope.context["random_values"] = self.roll_store.values_for_event(
                             envelope.profile, envelope.provider_event_id
                         )
-                    except BaseException:
+                    except Exception:
                         outcome["reason"] = "rng_failed"
                         return "rng_failed"
                 else:
                     envelope.context["random_values"] = {}
                 try:
                     handler_result = handler(envelope)
-                except BaseException:
-                    # A fatal handler failure must not escape the dispatch boundary
-                    # and terminate its consumer. The handler may already have caused
-                    # an external effect, so report only an ambiguous failure and let
-                    # the caller's delivery policy decide whether to retry.
+                except Exception:
+                    # Ordinary handler failures may follow an external side effect;
+                    # report an ambiguous failure without replaying automatically.
                     outcome["reason"] = "handler_failed"
                     return "handler_failed"
                 # Provider adapters return an explicit DeliveryResult.
