@@ -12,7 +12,7 @@
 - Valid condition evaluation now begins from a deterministic successful outcome; invalid configuration and lookup/comparison failures still override it and fail closed.
 - Unexpected engine exceptions now emit only their exception class to the native execution logger. Exception text and action/provider payloads are deliberately excluded.
 - Regression coverage includes verified viewer identity flowing through dispatch into a membership resolver, and a separate assertion that unexpected exception diagnostics do not leak exception text.
-- Focused test execution is pending.
+- Verified on the project host after pulling `f22daf44d`: `MembershipGroupContainsActionTests::test_dispatch_event_carries_verified_viewer_identity_into_membership_resolver` passed (1 passed). The test confirms the dispatch context retains the verified Twitch actor identity and the membership condition completes.
 
 ### P1 Native Action announcement template interpolation — December 29, 2026
 
