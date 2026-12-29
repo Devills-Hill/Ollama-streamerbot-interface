@@ -1,3 +1,7 @@
+### P1 Prevent EventSub aggregate-health inventory drift
+- Added an AST-backed contract test that extracts every optional family registered by the live `_subscribe` lifecycle and requires an exact match with the aggregate health inventory. This catches future subscription additions that would otherwise be invisible to aggregate health.
+- Test added; execution is pending.
+
 ### P1 Native Twitch aggregate health covers every optional EventSub family
 - Fixed the aggregate broadcaster EventSub health inventory to include chat notifications, stream lifecycle, follows and raids. These optional families were being subscribed and tracked individually but were omitted from aggregate health, allowing the dashboard to report healthy while one of these capabilities was unavailable.
 - Added an exact inventory regression test covering all 30 optional EventSub families. Test added; execution is pending.
