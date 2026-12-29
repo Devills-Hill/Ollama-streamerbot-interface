@@ -3510,6 +3510,8 @@ class TwitchEventSubWebSocketClient:
         self._optional_retry_family_cursor = ""
         self._optional_retry_state = {}
         self._optional_retry_wakeup = threading.Event()
+        # Optional API repair must never block the live WebSocket reader.
+        self._optional_recovery_thread = None
         self.required_subscription_status = {"status": "enabled", "reason": ""}
         self._required_chat_spec = None
         self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
@@ -6833,6 +6835,43 @@ class TwitchEventSubWebSocketClient:
                 }
         return outcomes
 
+    def _run_optional_recovery_worker(self, session_id, session_generation):
+        """Run slow optional API recovery away from the live WebSocket reader."""
+        try:
+            self._retry_unavailable_optional_subscriptions(
+                max_families=1, expected_session_id=session_id,
+                expected_session_generation=session_generation,
+            )
+        except Exception:
+            # Optional recovery is best-effort; it must not tear down chat.
+            pass
+        finally:
+            with self._status_lock:
+                if self._optional_recovery_thread is threading.current_thread():
+                    self._optional_recovery_thread = None
+
+    def _schedule_optional_subscription_recovery(self, *, session_id,
+                                                 session_generation):
+        """Schedule one optional recovery task without blocking socket I/O."""
+        with self._status_lock:
+            if (self._stop.is_set() or session_id != self._session_id
+                    or session_generation != self._session_generation):
+                return False
+            current = self._optional_recovery_thread
+            if current is not None and current.is_alive():
+                return False
+            worker = threading.Thread(
+                target=self._run_optional_recovery_worker,
+                args=(session_id, session_generation),
+                name="twitch-eventsub-optional-recovery",
+                daemon=True,
+            )
+            self._optional_recovery_thread = worker
+            self._retry_scheduler_metrics["optional_runs"] += 1
+            self._retry_scheduler_metrics["last_queue"] = "optional"
+            worker.start()
+            return True
+
     def _retry_unavailable_optional_subscriptions(
             self, max_families=1, *, expected_session_id=None,
             expected_session_generation=None):
@@ -7782,9 +7821,8 @@ class TwitchEventSubWebSocketClient:
                     )
                 else:
                     selected_queue = "optional"
-                    self._retry_unavailable_optional_subscriptions(
-                        max_families=1, expected_session_id=session_id,
-                        expected_session_generation=session_generation,
+                    self._schedule_optional_subscription_recovery(
+                        session_id=session_id, session_generation=session_generation,
                     )
                 prefer_required = not prefer_required
                 with self._status_lock:
@@ -7797,21 +7835,19 @@ class TwitchEventSubWebSocketClient:
                 )
             elif optional_due or manual_retry:
                 selected_queue = "optional"
-                self._retry_unavailable_optional_subscriptions(
-                    max_families=1, expected_session_id=session_id,
-                    expected_session_generation=session_generation,
+                self._schedule_optional_subscription_recovery(
+                    session_id=session_id, session_generation=session_generation,
                 )
             if not self._session_matches(session_id, session_generation):
                 return
-            if selected_queue:
-                key = selected_queue + "_runs"
+            if selected_queue == "required":
                 with self._status_lock:
                     if (self._session_id != session_id
                             or self._session_generation != session_generation
                             or self._stop.is_set()):
                         return
-                    self._retry_scheduler_metrics[key] += 1
-                    self._retry_scheduler_metrics["last_queue"] = selected_queue
+                    self._retry_scheduler_metrics["required_runs"] += 1
+                    self._retry_scheduler_metrics["last_queue"] = "required"
             # Reuse the loop's validated monotonic sample. Recovery callbacks
             # are host/provider code; another clock call here could trigger
             # lifecycle changes or strand the worker on a clock exception.
