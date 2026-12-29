@@ -9822,6 +9822,22 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
                 with self.assertRaises(TwitchEventSubError):
                     client._handle_frame(frame)
 
+    def test_handle_frame_rejects_malformed_notification_subscription_types(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        for subscription_type in (None, [], {}, 42, "", "channel.follow\u200b"):
+            frame = {
+                "metadata": {
+                    "message_type": "notification",
+                    "subscription_type": subscription_type,
+                },
+            }
+            with self.subTest(subscription_type=subscription_type):
+                with self.assertRaises(TwitchEventSubError):
+                    client._handle_frame(frame)
+
     def test_serve_drops_malformed_notification_without_reconnecting(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
