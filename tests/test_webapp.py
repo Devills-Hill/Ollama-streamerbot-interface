@@ -3052,6 +3052,17 @@ class CommandRedeemEditorContractTests(unittest.TestCase):
 
 
 class NativeTwitchEventSubRetryApiContractTests(unittest.TestCase):
+    def test_eventsub_retry_routes_map_adapter_failure_to_service_unavailable(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        delivery_route = source[source.index('if self.path == "/api/v1/twitch/eventsub/retry-deliveries":'):
+                                source.index('if self.path == "/api/v1/twitch/eventsub/retry":')]
+        optional_route = source[source.index('if self.path == "/api/v1/twitch/eventsub/retry":'):
+                                source.index('if self.path == "/api/v1/twitch/oauth/disconnect"')]
+        self.assertIn('"recovery_unavailable", "recovery_failed"', delivery_route)
+        self.assertIn('"recovery_failed", "clock_unavailable"', optional_route)
+        self.assertIn('self.send_json(503,', delivery_route)
+        self.assertIn('self.send_json(503,', optional_route)
+
     def test_retry_api_does_not_report_noop_optional_recovery_as_success(self):
         source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
         route = source[source.index('if self.path == "/api/v1/twitch/eventsub/retry":'):
