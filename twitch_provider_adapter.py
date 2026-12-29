@@ -3723,6 +3723,8 @@ class NativeTwitchProviderAdapter:
                 or not isinstance(item.get("user_login"), str)
                 or re.fullmatch(r"[A-Za-z0-9_]{1,25}", item["user_login"]) is None
                 or not isinstance(item.get("user_name"), str) or not 1 <= len(item["user_name"]) <= 100
+                or any(ord(char) < 32 or 0x7f <= ord(char) <= 0x9f
+                       or 0xd800 <= ord(char) <= 0xdfff for char in item["user_name"])
                 or not isinstance(followed_at, str) or len(followed_at) > 64):
             raise RuntimeError("Twitch follow relationship record is invalid.")
         try:
