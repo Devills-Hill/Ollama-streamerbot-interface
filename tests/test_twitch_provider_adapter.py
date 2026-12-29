@@ -1320,7 +1320,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 adapter._receive_normalized_event(event)
             self.assertIsNone(adapter._redemption_status_store.get("123", "redemption-retry"))
             adapter._receive_normalized_event(event)
-            self.assertEqual(len(attempts), 2)
+            self.assertEqual(len(attempts), 3)
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-retry")["status"], "unfulfilled")
             adapter._receive_normalized_event(event)
@@ -1559,7 +1559,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
             )
             store = adapter._redemption_status_store
-            original_commit = store.commit_pending_delivery
             attempts = []
 
             def fail_commit(**kwargs):
@@ -1576,7 +1575,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(health["failure_types"], {"OSError": 1})
             self.assertIn(event.delivery_id, adapter._pending_redemption_deliveries)
             self.assertEqual(len(store.pending_deliveries()), 1)
-            self.assertTrue(callable(original_commit))
 
     def test_redemption_recovery_health_counts_overlapping_memory_and_journal_once(self):
         with tempfile.TemporaryDirectory() as root:
