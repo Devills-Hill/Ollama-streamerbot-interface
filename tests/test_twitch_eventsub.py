@@ -12050,6 +12050,35 @@ class TwitchRedemptionRecoveryInterruptionDiagnosticsTests(unittest.TestCase):
         self.assertEqual(client._notification_pending_admission_overflow, 1)
         self.assertEqual(len(client._notification_pending_admissions), 0)
 
+    def test_unmeasurable_pending_entry_blocks_admission_without_eviction(self):
+        from twitch_eventsub import TwitchEventSubWebSocketClient
+
+        class FatalSerialization(dict):
+            def keys(self):
+                raise SystemExit("pending entry cannot be measured")
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="100", bot_user_id="200",
+            subscription_client=None, on_event=lambda _event: False,
+        )
+        retained_key = "delivery-retained"
+        retained_event = FatalSerialization({"kind": "existing"})
+        client._notification_pending_admissions[retained_key] = (
+            retained_event, "a" * 64,
+        )
+        fingerprint = __import__("hashlib").sha256(b"delivery-new").hexdigest()
+
+        self.assertFalse(client._store_pending_notification_admission(
+            "delivery-new", {"kind": "new"}, fingerprint,
+            subscription_type="channel.chat.message",
+        ))
+        self.assertIn(retained_key, client._notification_pending_admissions)
+        self.assertIs(
+            client._notification_pending_admissions[retained_key][0], retained_event,
+        )
+        self.assertNotIn("delivery-new", client._notification_pending_admissions)
+        self.assertEqual(client._notification_pending_admission_overflow, 1)
+
     def test_persisted_cursor_is_marked_interrupted_after_restart(self):
         import tempfile
         from pathlib import Path
