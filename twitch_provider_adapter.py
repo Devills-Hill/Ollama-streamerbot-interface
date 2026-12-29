@@ -1938,7 +1938,7 @@ class NativeTwitchProviderAdapter:
                 raw = {}
             remaining = raw.get("remaining_seconds") if isinstance(raw, dict) else None
             if (isinstance(remaining, bool) or not isinstance(remaining, (int, float))
-                    or not math.isfinite(remaining) or not 0 <= remaining <= 86400):
+                    or not 0 <= remaining <= 86400 or not math.isfinite(remaining)):
                 return {"active": False, "remaining_seconds": 0.0}
             return {
                 "active": raw.get("active") is True and remaining > 0,
