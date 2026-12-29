@@ -7608,6 +7608,28 @@ class NativeCommandRedeemAIPromptTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+    def test_command_output_safety_check_blocks_on_settings_failure(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: (_ for _ in ()).throw(
+                RuntimeError("private settings backend detail")
+            ),
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="native-command-safety-")),
+        )
+        try:
+            self.assertFalse(
+                runtime._native_command_output_safety_check(runtime.session_generation)
+            )
+            diagnostic = runtime.snapshot()["output_diagnostics"][-1]
+            self.assertEqual(diagnostic["kind"], "command_redeem")
+            self.assertEqual(diagnostic["reason"], "authorization_blocked")
+            self.assertTrue(any(
+                "settings could not be verified" in item["message"]
+                for item in runtime.snapshot()["recent_activity"]
+            ))
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_command_ai_execution_settings_failure_blocks_before_inference(self):
         from types import SimpleNamespace
         runtime = HeadlessChatbotRuntime(
