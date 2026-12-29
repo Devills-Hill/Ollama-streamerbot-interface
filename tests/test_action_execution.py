@@ -3463,6 +3463,35 @@ class ConditionalActionExecutionTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
 
 
+class ConditionalExistenceOperatorTests(unittest.TestCase):
+    def _run(self, operator, variables):
+        calls = []
+        registry = SubActionExecutorRegistry()
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "target",
+                       "operator": operator, "auto_type": False},
+            "children": [step("yes", "record", {"value": "yes"})],
+            "else_children": [step("no", "record", {"value": "no"})],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables=variables))
+        return result, calls
+
+    def test_exists_and_not_exists_preserve_lookup_boolean_without_auto_type(self):
+        for operator, variables, expected in (
+            ("exists", {"target": "present"}, ["yes"]),
+            ("exists", {}, ["no"]),
+            ("not_exists", {}, ["yes"]),
+            ("not_exists", {"target": "present"}, ["no"]),
+        ):
+            with self.subTest(operator=operator, variables=variables):
+                result, calls = self._run(operator, variables)
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertEqual(calls, expected)
+
+
 class ConditionalRawValueOperatorTests(unittest.TestCase):
     def _run(self, operator, value, auto_type=False):
         calls = []
