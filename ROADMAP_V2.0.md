@@ -1,4 +1,7 @@
 
+### P0 user-facing documentation cleanup
+- Removed the retired external integration name and obsolete WebSocket setup wording from the installation and migration guide. Extended the no-external-integration regression contract to include the README so this user-facing terminology cannot silently return. Tests have not been executed in this remote editing session.
+
 ### P0 deployment and verification wording cleanup
 - Removed the retired external integration name from the offline check runner's coverage notice. The P0 regression guard recursively scans deployment scripts, so even stale test-output wording there would violate its zero-reference contract. This is wording-only; tests have not been executed in this remote editing session.
 ### P1 EventSub reconciliation metadata validation
