@@ -8602,6 +8602,14 @@ class TwitchModeratorVipShieldPayloadRegressionTests(unittest.TestCase):
         self.assertTrue(matches_trigger(trigger, self._shield("end", {
             "started_at": "2026-12-27T12:00:00Z", "ended_at": "2026-12-27T12:10:00Z"})))
 
+    def test_shield_mode_accepts_rfc3339_timezone_offsets(self):
+        trigger = {"type": "channel.shield_mode", "config": {}}
+        self.assertTrue(matches_trigger(trigger, self._shield(data={
+            "started_at": "2026-12-27T13:00:00+01:00"})))
+        self.assertTrue(matches_trigger(trigger, self._shield("end", {
+            "started_at": "2026-12-27T13:00:00+01:00",
+            "ended_at": "2026-12-27T13:10:00+01:00"})))
+
 
 class TwitchChatSettingsPayloadValidationRegressionTests(unittest.TestCase):
     def _event(self, data=None, channel_id="100"):
