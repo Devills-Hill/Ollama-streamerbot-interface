@@ -31,7 +31,9 @@ AUTHORIZE_URL = "https://id.twitch.tv/oauth2/authorize"
 TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 REVOKE_URL = "https://id.twitch.tv/oauth2/revoke"
 VALIDATE_URL = "https://id.twitch.tv/oauth2/validate"
-REQUIRED_CHAT_SCOPES = frozenset({"user:read:chat", "user:write:chat", "moderator:read:followers"})
+REQUIRED_CHAT_SCOPES = frozenset({"user:read:chat", "user:write:chat"})
+OPTIONAL_FOLLOW_SCOPES = frozenset({"moderator:read:followers"})
+REQUESTED_CHAT_SCOPES = REQUIRED_CHAT_SCOPES | OPTIONAL_FOLLOW_SCOPES
 REQUIRED_BROADCASTER_SCOPES = frozenset({
     "channel:read:subscriptions", "channel:read:redemptions", "channel:read:vips",
     "channel:manage:redemptions", "moderator:read:followers", "channel:moderate",
@@ -515,7 +517,9 @@ class TwitchUserOAuthClient:
         self.session = session or requests.Session()
         self.clock = clock
         self.required_scopes = required_scopes
-        self.authorization_scopes = authorization_scopes if authorization_scopes is not None else required_scopes
+        self.authorization_scopes = authorization_scopes if authorization_scopes is not None else (
+            REQUESTED_CHAT_SCOPES if required_scopes == REQUIRED_CHAT_SCOPES else required_scopes
+        )
         if (not isinstance(required_scopes, frozenset)
                 or len(required_scopes) > 64
                 or _validated_scope_set(list(required_scopes)) is None
