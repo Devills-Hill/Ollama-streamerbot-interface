@@ -708,7 +708,7 @@ def setting_user_help_info(key: str) -> dict:
     }
     help_text = {
         "privacy": ("Changes what local usage or viewer information is retained. Viewer-memory retention affects stored profile lifetime; analytics is opt-in and does not retroactively erase existing records.", "Change this when enabling/disabling a privacy feature or shortening the period for which viewer information is retained."),
-        "safety": ("Changes whether public messages, proactive output or external Streamer.bot actions are permitted. These controls affect live-stream behaviour; Offline Test Mode continues to suppress outbound effects.", "Change this when intentionally enabling an output capability or keeping public output/actions disabled during setup."),
+        "safety": ("Changes whether public messages, proactive output or native Action execution are permitted. These controls affect live-stream behaviour; Offline Test Mode continues to suppress outbound effects.", "Change this when intentionally enabling an output capability or keeping public output/actions disabled during setup."),
         "events": ("Changes which Twitch and OBS events are processed or allowed to trigger work, how duplicates are handled, and how much event-related work or temporary stream context is retained.", "Change this when an event should no longer trigger a reaction, repeats too often, or event processing needs a smaller queue/context limit."),
         "inference": ("Changes model selection, prompt context, generation behaviour or request limits. Larger context/output limits can increase memory use and inference time; sampling changes affect response variation.", "Change this when responses need a different length or style, inference is timing out, or the model needs a different suitability target."),
         "personality": ("Changes the companion's prompt and response style. Consent prompts are off by default across chat replies, event reactions and proactive messages; enabling them adds consent reminders for genuinely sensitive personal topics. This setting does not disable privacy protections or core safety boundaries.", "Enable consent prompts only if you want the bot to proactively raise consent considerations; leave it off to avoid unsolicited consent questions and lectures in ordinary conversation and fictional channel games."),
@@ -5277,7 +5277,7 @@ class Handler(BaseHTTPRequestHandler):
                 command_context = None
                 if "command_type" in payload and payload["command_type"] != "pp_rng_joke":
                     raise ValueError("Unsupported structured command type.")
-                # Older Streamer.bot action copies send the already-rolled PP
+                # Legacy command clients may send the already-rolled PP
                 # measurement but predate the explicit command_type field. The
                 # validated measurement is itself the structured command marker:
                 # never send this legacy PP payload through the LLM.
