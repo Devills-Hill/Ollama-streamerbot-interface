@@ -7755,6 +7755,35 @@ class NativeTwitchRecentFollowersAdapterTests(unittest.TestCase):
         response.close = Mock()
         return response
 
+    def test_latest_follower_rejects_missing_or_inconsistent_total(self):
+        record = {"user_id": "123", "user_login": "viewer",
+                  "user_name": "Viewer", "followed_at": "2026-12-27T12:00:00Z"}
+        for payload in (
+            {"data": [record]},
+            {"total": True, "data": [record]},
+            {"total": 0, "data": [record]},
+            {"total": 1, "data": []},
+            {"total": -1, "data": []},
+        ):
+            with self.subTest(payload=payload), tempfile.TemporaryDirectory() as root:
+                adapter = self.make_adapter(root)
+                response = self.response(payload)
+                with patch("twitch_provider_adapter.requests.get", return_value=response), \
+                     patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
+                    with self.assertRaisesRegex(RuntimeError, "invalid response"):
+                        adapter.get_latest_follower("channel-1")
+                response.close.assert_called_once()
+
+    def test_latest_follower_accepts_consistent_empty_channel(self):
+        payload = {"total": 0, "data": []}
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            response = self.response(payload)
+            with patch("twitch_provider_adapter.requests.get", return_value=response), \
+                 patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
+                self.assertIsNone(adapter.get_latest_follower("channel-1"))
+            response.close.assert_called_once()
+
     def test_recent_followers_returns_minimized_page_and_cursor(self):
         payload = {
             "total": 42,
