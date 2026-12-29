@@ -5583,6 +5583,29 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
         ]), [])
 
 
+class TwitchRaidEnvelopeIdentityParityTests(unittest.TestCase):
+    def make_event(self):
+        return NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.raid",
+            channel_id="123456",account_id="123456",actor_id="654321",
+            occurred_at="2026-12-27T12:00:00Z",delivery_id="raid-envelope",
+            data={"source_channel_id":"654321","source_channel_login":"raider",
+                "source_channel_name":"Raider","target_channel_id":"123456",
+                "target_channel_login":"broadcaster","target_channel_name":"Broadcaster","viewers":25})
+
+    def test_accepts_eventsub_target_and_actor_envelope(self):
+        self.assertEqual(len(NativeActionTriggerRouter().route(self.make_event(),
+            [action("match","channel.raid")])),1)
+
+    def test_rejects_source_or_unrelated_channel_envelopes(self):
+        router=NativeActionTriggerRouter()
+        for field,value in (("channel_id","654321"),("account_id","654321"),
+                            ("actor_id","123456"),("channel_id","999999")):
+            event=self.make_event()
+            setattr(event,field,value)
+            with self.subTest(field=field,value=value):
+                self.assertEqual(router.route(event,[action("reject","channel.raid")]),[])
+
+
 class TwitchRaidSourceLoginFilterTests(unittest.TestCase):
     def setUp(self):
         self.router = NativeActionTriggerRouter()
