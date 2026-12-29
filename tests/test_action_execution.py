@@ -3561,6 +3561,29 @@ class ConditionalStringOperatorExecutionTests(unittest.TestCase):
                 self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
                 self.assertEqual(calls, [True])
 
+    def test_case_insensitive_string_operators_use_unicode_casefold_boundaries(self):
+        cases = (
+            ("contains_ignore_case", "xßy", "ss", True),
+            ("contains_ignore_case", "xßy", "s", False),
+            ("starts_with_ignore_case", "ßeta", "ss", True),
+            ("starts_with_ignore_case", "ßeta", "s", False),
+            ("ends_with_ignore_case", "Straße", "SSE", True),
+            ("ends_with_ignore_case", "Straße", "SE", False),
+        )
+        for operator, actual, expected, should_match in cases:
+            with self.subTest(operator=operator, actual=actual, expected=expected):
+                calls = []
+                registry = SubActionExecutorRegistry()
+                registry.register("test", lambda config, context, cancel: calls.append(True))
+                definition = action([{"id": "condition", "type": "condition", "enabled": True,
+                                     "config": {"source": "variable", "name": "message",
+                                                "operator": operator, "value": expected,
+                                                "auto_type": False},
+                                     "children": [step("inside", "test")]}])
+                result = ActionExecutionEngine(registry).execute(
+                    definition, context=ExecutionContext(variables={"message": actual}))
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertEqual(calls, [True] if should_match else [])
     def test_string_operators_fail_closed_for_non_text_values(self):
         registry = SubActionExecutorRegistry()
         definition = action([{
