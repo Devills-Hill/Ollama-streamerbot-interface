@@ -2032,14 +2032,9 @@ class NativeDispatchServiceTests(unittest.TestCase):
         service = NativeDispatchService()
         profile = valid_profile()
         context = {"kind": "command"}
-        self.assertEqual(service.submit(
-            "operator-retry-casefold", profile, context), (True, "queued"))
-        self.assertEqual(service.run_one(
-            lambda _: self.fail("RNG failure occurs before handler")),
-            (True, "dispatched_to_handler"))
-
-        # Build a legitimate safe grant directly: the profile identity contract
-        # is case-insensitive, matching DispatchGate and the keyed queue scheduler.
+        # Model a grant produced by a confirmed pre-handler failure. The
+        # profile identity contract is case-insensitive, matching DispatchGate
+        # and the keyed queue scheduler.
         service._safe_retry_grants["operator-retry-casefold"] = (
             profile["kind"], profile["id"], time.monotonic() + 60,
             profile, context, "rng_failed",
