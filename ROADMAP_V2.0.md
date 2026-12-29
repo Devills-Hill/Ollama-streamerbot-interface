@@ -7512,3 +7512,8 @@
 ### P1 Enforce Guest Star EventSub envelope identity
 - Guest Star Action routing now requires the normalized account to match the broadcaster and validates actor identity against the event contract: guest for guest updates, host for session end, and no actor for session begin/settings updates.
 - Added regression coverage for broadcaster-account and lifecycle actor consistency. Tests have not yet been executed.
+
+
+### Enforce Poll, Prediction and Goal EventSub envelope identity
+- Native Action routing now requires poll, prediction and goal events to carry the broadcaster as both channel and account identity, with no actor identity, matching Twitch's broadcaster-scoped lifecycle contracts.
+- Added regression assertions for mismatched account and unexpected actor identities on poll and prediction events. Tests have not yet been executed in this remote editing session.
