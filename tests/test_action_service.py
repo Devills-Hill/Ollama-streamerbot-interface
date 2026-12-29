@@ -292,7 +292,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 group = service.membership_group_store.create_group("VIP")
                 service.membership_group_store.add_member(group["id"], {
                     "provider": "twitch", "platform": "twitch",
-                    "account_id": "broadcaster-1", "user_id": "viewer-7",
+                    "account_id": "1001", "user_id": "2002",
                 })
                 calls = []
                 service.points_store.award_many = lambda *args, **kwargs: calls.append(args)
@@ -2790,7 +2790,7 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             service.trigger_router.route = route_then_replace
             try:
                 event = NormalizedEvent(provider="twitch", platform="twitch",
-                    event_type="stream.offline", channel_id="channel-1", account_id="channel-1", actor_id=None,
+                    event_type="stream.offline", channel_id="1001", account_id="1001", actor_id=None,
                     occurred_at="2026-12-29T12:00:00Z", delivery_id="offline-snapshot-race", data={})
                 jobs = service.dispatch_event(event, safety_check=lambda: True)
                 self.assertEqual(len(jobs), 1)
@@ -2827,7 +2827,7 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
             try:
                 event = NormalizedEvent(provider="twitch", platform="twitch", event_type="stream.offline",
-                    channel_id="channel-1", account_id="channel-1", actor_id=None, occurred_at="2026-12-29T12:00:00Z", delivery_id="offline-1", data={})
+                    channel_id="1001", account_id="1001", actor_id=None, occurred_at="2026-12-29T12:00:00Z", delivery_id="offline-1", data={})
                 jobs = service.dispatch_event(event, safety_check=lambda: True)
                 self.assertEqual(len(jobs), 1)
                 deadline = time.monotonic() + 2
@@ -5502,8 +5502,8 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                 service._submit_definition = capture
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type="channel.follow",
-                    channel_id="broadcaster-1", account_id="broadcaster-1",
-                    actor_id="viewer-7", occurred_at="2026-12-29T12:00:00Z",
+                    channel_id="1001", account_id="1001",
+                    actor_id="2002", occurred_at="2026-12-29T12:00:00Z",
                     delivery_id="membership-identity-dispatch", data={},
                 )
                 self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), ["captured-job"])
@@ -5513,8 +5513,8 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                 self.assertTrue(resolver(group["id"], context.arguments.snapshot()))
                 self.assertEqual(context.lookup("actor_identity").value, {
                     "provider": "twitch", "platform": "twitch",
-                    "account_id": "broadcaster-1", "actor_id": "viewer-7",
-                    "key": '["twitch","twitch","broadcaster-1","viewer-7"]',
+                    "account_id": "1001", "actor_id": "2002",
+                    "key": '["twitch","twitch","1001","2002"]',
                 })
                 # Exercise the actual condition engine with the routed context,
                 # not just the resolver callback in isolation.
