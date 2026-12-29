@@ -10654,6 +10654,17 @@ class TwitchExtendedChatNoticeActionVariableTests(unittest.TestCase):
                 for other_flag in other_flags:
                     self.assertNotIn(other_flag, args)
 
+    def test_subscription_lifecycle_notices_expose_is_subscribed(self):
+        notice_types = (
+            "sub", "resub", "shared_chat_sub", "shared_chat_resub",
+            "gift_paid_upgrade", "prime_paid_upgrade",
+            "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade",
+        )
+        for notice_type in notice_types:
+            with self.subTest(notice_type=notice_type):
+                args = self._route_notice(notice_type, {})
+                self.assertIs(args["isSubscribed"], True)
+
     def test_extended_notice_types_expose_semantic_boolean_flags(self):
         cases = (
             ("announcement", "isAnnouncement"),
