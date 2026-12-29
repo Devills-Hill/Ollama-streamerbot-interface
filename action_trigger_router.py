@@ -1014,7 +1014,7 @@ class NativeActionTriggerRouter:
                 if key in config and (
                         not isinstance(config[key], str) or not config[key] or len(config[key]) > 500):
                     return False
-            if "level" in config and (type(config["level"]) is not int or not 0 <= config["level"] <= 4):
+            if "level" in config and (type(config["level"]) is not int or not 0 <= config["level"] <= 100):
                 return False
             if trigger.get("type") == "twitch.automod.message.update" and event.event_type != "automod.message.update":
                 return False
@@ -4671,7 +4671,7 @@ class NativeActionTriggerRouter:
                         status = event.data.get("status")
                         if isinstance(category, str) and re.fullmatch(r"[A-Z_]{1,64}", category, flags=re.ASCII):
                             moderation_context["automodCategory"] = category
-                        if type(level) is int and 0 <= level <= 4:
+                        if type(level) is int and 0 <= level <= 100:
                             moderation_context["automodLevel"] = level
                         if isinstance(status, str) and status in {"approved", "denied", "invalid"}:
                             moderation_context["automodStatus"] = status
