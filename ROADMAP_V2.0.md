@@ -1,3 +1,7 @@
+### P1 Native Action Unicode case-insensitive text matching parity
+- Applied original-character boundary checks to case-insensitive Text Contains, Starts With and Ends With, matching Text Replace's full Unicode case-fold behavior.
+- Prevents partial matches inside multi-character folds (for example, matching s against sharp-s), while preserving whole-fold matches. Added focused executor regression coverage; tests have not yet been executed.
+
 ### P1 Native Action Unicode case-insensitive replacement parity
 - Aligned Text Replace with the execution engine's Unicode case-fold semantics, including multi-character folds such as sharp-s to ss.
 - Matches are accepted only at original-character boundaries, preventing partial replacement inside a case-fold expansion; regression coverage includes both behaviors. Tests have not yet been executed.
