@@ -1867,7 +1867,31 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             else:
                 raise ValueError("Unsupported built-in handler.")
         elif mode == "ai_prompt":
-            settings = self.settings_provider()
+            try:
+                settings = self.settings_provider()
+            except Exception as exc:
+                self._record_output_diagnostic(
+                    "command_redeem", "twitch", "permanent_failure", "authorization_blocked",
+                )
+                self._record_activity(
+                    "Command/redeem AI response was blocked because current settings could not be verified.",
+                    "command_redeem",
+                )
+                self._log(
+                    "Native command/redeem AI response suppressed: settings refresh failed "
+                    f"({type(exc).__name__})."
+                )
+                return False
+            if not isinstance(settings, dict):
+                self._record_output_diagnostic(
+                    "command_redeem", "twitch", "permanent_failure", "authorization_blocked",
+                )
+                self._record_activity(
+                    "Command/redeem AI response was blocked because current settings are invalid.",
+                    "command_redeem",
+                )
+                self._log("Native command/redeem AI response suppressed: settings refresh returned invalid data.")
+                return False
             safe_context = {
                 key: preview_context.get(key)
                 for key in (
@@ -2014,26 +2038,27 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "Creator instructions (trusted configuration):\n"
                 + str(profile.get("prompt", ""))[:8000]
             )
-            options = {
-                "temperature": settings.get("temperature", 0.75),
-                "top_p": settings.get("top_p", 0.9),
-                "top_k": settings.get("top_k", 40),
-                "repeat_penalty": settings.get("repeat_penalty", 1.1),
-                "num_predict": min(160, int(settings.get("num_predict", 180))),
-            }
             try:
+                options = {
+                    "temperature": settings.get("temperature", 0.75),
+                    "top_p": settings.get("top_p", 0.9),
+                    "top_k": settings.get("top_k", 40),
+                    "repeat_penalty": settings.get("repeat_penalty", 1.1),
+                    "num_predict": min(160, max(1, int(settings.get("num_predict", 180)))),
+                }
+                timeout = min(90.0, max(1.0, float(settings.get("inference_timeout", 90))))
                 with self._inference_lock:
                     if self.stop_event.is_set():
                         return False
+                    model_id = self._model_id(settings)
                     generated = self._llama_inference(
-                        self.llama_url, self._model_id(settings),
+                        self.llama_url, model_id,
                         [
                             {"role": "system", "content": system_prompt},
                             {"role": "user", "content": "Untrusted event data (JSON):\n" + encoded_context},
                         ],
                         options, analytics_kind="command",
-                        timeout=min(90.0, max(1.0, float(settings.get("inference_timeout", 90)))),
-                        allowed_hosts={"llama"},
+                        timeout=timeout, allowed_hosts={"llama"},
                     )
                 response = " ".join(llama_response_text(generated).split())[:400].strip()
             except Exception as exc:
