@@ -2269,7 +2269,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 response = Mock()
                 response.status_code = 200
                 response.iter_content.return_value = [json.dumps({"data": [{
-                    "id": redemption_id, "status": status,
+                    "id": redemption_id, "broadcaster_id": "123", "status": status,
                     "reward": {"id": "456"},
                 }]}).encode()]
                 return response
@@ -2284,6 +2284,36 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "123", "redemption-1")["status"], "fulfilled")
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-2")["status"], "canceled")
+
+    def test_helix_reconciliation_rejects_cross_broadcaster_record(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._redemption_status_store.apply_update(
+                broadcaster_id="123", redemption_id="redemption-1",
+                reward_id="456", status="unfulfilled", delivery_id="initial-delivery",
+            )
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            response = Mock()
+            response.status_code = 200
+            response.iter_content.return_value = [json.dumps({"data": [{
+                "id": "redemption-1", "broadcaster_id": "999",
+                "status": "FULFILLED", "reward": {"id": "456"},
+            }]}).encode()]
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                with self.assertRaisesRegex(RuntimeError, "mismatched redemption identity"):
+                    adapter.reconcile_reward_redemptions()
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["status"], "unfulfilled")
+            self.assertIsNotNone(adapter._redemption_status_store.reconciliation_checkpoint())
+            response.close.assert_called_once()
 
     def test_helix_reconciliation_rejects_invalid_status_for_known_redemption_id(self):
         import json
@@ -2304,7 +2334,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             response = Mock()
             response.status_code = 200
             response.iter_content.return_value = [json.dumps({"data": [{
-                "id": "redemption-1", "status": "PENDING",
+                "id": "redemption-1", "broadcaster_id": "123", "status": "PENDING",
                 "reward": {"id": "456"},
             }]}).encode()]
             with patch("twitch_provider_adapter.requests.get", return_value=response):
