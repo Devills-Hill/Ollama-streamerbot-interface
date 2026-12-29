@@ -9881,6 +9881,30 @@ class TwitchModeratorDisplayNameParityTests(unittest.TestCase):
             config={"moderator_user_name": "Other"})]), [])
 
 
+class TwitchFollowTimestampParityTests(unittest.TestCase):
+    def make_event(self, followed_at):
+        return NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.follow",
+            channel_id="123",account_id="123",actor_id="456",
+            occurred_at=followed_at,delivery_id="follow-time",data={
+                "broadcaster_user_id":"123","broadcaster_user_login":"broadcaster",
+                "broadcaster_user_name":"Broadcaster","user_id":"456",
+                "user_login":"follower","user_name":"Follower","followed_at":followed_at})
+
+    def test_accepts_rfc3339_offset_and_utc_follow_timestamps(self):
+        router=NativeActionTriggerRouter()
+        for timestamp in ("2026-12-27T00:00:00+02:00","2026-12-26T22:00:00Z"):
+            event=self.make_event(timestamp)
+            self.assertEqual(len(router.route(event,[action("match","channel.follow")])),1)
+
+    def test_rejects_missing_invalid_and_non_rfc3339_follow_timestamps(self):
+        router=NativeActionTriggerRouter()
+        for timestamp in (None,"2026-12-27T00:00:00","2026-13-40T00:00:00Z"):
+            event=self.make_event(timestamp)
+            if timestamp is None:
+                event.data.pop("followed_at")
+            self.assertEqual(router.route(event,[action("reject","channel.follow")]),[])
+
+
 class TwitchShoutoutTimestampParityTests(unittest.TestCase):
     def make_event(self, *, started_at="2026-12-27T00:00:00+02:00",
                    cooldown_ends_at=None, include_cooldown=False):
