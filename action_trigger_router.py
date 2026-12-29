@@ -2530,7 +2530,7 @@ class NativeActionTriggerRouter:
             if marker_url is not None:
                 if (not isinstance(marker_url, str) or not marker_url
                         or len(marker_url) > 2048
-                        or any(ord(char) < 32 or ord(char) == 127 for char in marker_url)
+                        or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in marker_url)
                         or not marker_url.startswith("https://")):
                     return False
                 try:
@@ -2556,7 +2556,7 @@ class NativeActionTriggerRouter:
                 return False
             if "description" in event.data and (
                     not isinstance(description, str) or len(description) > 140
-                    or any(ord(char) < 32 or ord(char) == 127 for char in description)):
+                    or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in description)):
                 return False
             if "position_seconds" in event.data and (
                     isinstance(position, bool) or not isinstance(position, int)
