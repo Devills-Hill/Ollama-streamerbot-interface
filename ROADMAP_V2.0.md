@@ -1,3 +1,7 @@
+### P1 Native Twitch aggregate health covers every optional EventSub family
+- Fixed the aggregate broadcaster EventSub health inventory to include chat notifications, stream lifecycle, follows and raids. These optional families were being subscribed and tracked individually but were omitted from aggregate health, allowing the dashboard to report healthy while one of these capabilities was unavailable.
+- Added an exact inventory regression test covering all 30 optional EventSub families. Test added; execution is pending.
+
 ### P1 EventSub routes enforce Twitch-native trigger boundaries
 - Added a catalogue-derived regression contract that walks every declared EventSub event type, resolves the normalized reward-redemption aliases, and verifies every routed trigger is marked Twitch-native. Only the intentionally provider-neutral `chat.message` and `chat.command` trigger contracts are exempt.
 - This complements the exhaustive foreign-provider rejection test: newly added EventSub routes can no longer be accidentally omitted from the central provider-boundary catalogue. Test added; execution is pending.
