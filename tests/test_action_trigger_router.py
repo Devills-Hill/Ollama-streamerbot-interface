@@ -1294,8 +1294,25 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         context = matches[0][1]
         self.assertEqual(context.lookup("event_type").value, "channel.chat.message")
         self.assertEqual(context.lookup("platform").value, "twitch")
-        self.assertEqual(context.lookup("event").value, {"text": "hello there"})
+        self.assertEqual(context.lookup("event").value, {"text": "hello there", "actor_id": "actor-1"})
         self.assertEqual(context.lookup("account_id").value, "100")
+
+    def test_event_context_actor_id_is_canonical_and_preserves_null(self):
+        router = NativeActionTriggerRouter()
+        for actor_id, payload_actor in (("canonical-actor", "spoofed-actor"), (None, "stale-actor")):
+            with self.subTest(actor_id=actor_id):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.chat.message",
+                    channel_id="100", account_id="100", actor_id=actor_id,
+                    occurred_at="2026-12-29T12:00:00Z",
+                    delivery_id=f"actor-context-{actor_id}",
+                    data={"text": "hello", "actor_id": payload_actor},
+                )
+                matches = router.route(event, [action("chat", "chat.message")])
+                self.assertEqual(len(matches), 1)
+                arguments = matches[0][1].arguments.snapshot()
+                self.assertEqual(arguments["actor_id"], actor_id)
+                self.assertEqual(arguments["event"]["actor_id"], actor_id)
 
     def test_explicit_account_identity_is_available_to_action_context(self):
         event = NormalizedEvent(
