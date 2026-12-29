@@ -267,6 +267,25 @@ def _safe_event_data(value: Any) -> Any:
     return value
 
 
+TWITCH_NATIVE_TRIGGER_TYPES = frozenset({
+    "channel.follow", "channel.subscription", "channel.subscription.gift_subscription",
+    "channel.subscription.gift_bomb", "channel.subscription.pay_it_forward",
+    "channel.raid",
+    "channel.chat.notification", "channel.chat.message_moderation",
+    "channel.chat.message_delete", "channel.chat.clear",
+    "channel.warning", "channel.unban_request", "channel.suspicious_user",
+    "channel.moderator", "channel.vip", "channel.shield_mode",
+    "channel.chat_settings", "channel.shared_chat", "channel.shoutout", "channel.guest_star",
+    "channel.cheer", "channel.hype_train", "channel.poll",
+    "stream.online", "stream.offline",
+    "channel.prediction", "channel.goal", "channel.charity",
+    "channel.update", "channel.stream_marker", "channel.ad_break.begin",
+    "channel.reward_redemption", "channel.reward_redemption_update",
+    "channel.ban", "channel.unban", "twitch.automod.message.hold",
+    "twitch.automod.message.update",
+})
+
+
 class NativeActionTriggerRouter:
     """Match enabled action triggers and create bounded per-event contexts."""
 
@@ -312,24 +331,7 @@ class NativeActionTriggerRouter:
             trigger["config"] = config
         # These trigger contracts are sourced from Twitch EventSub and must
         # never match a similarly named event emitted by another provider.
-        twitch_native_triggers = {
-            "channel.follow", "channel.subscription", "channel.subscription.gift_subscription",
-            "channel.subscription.gift_bomb", "channel.subscription.pay_it_forward",
-            "channel.raid",
-            "channel.chat.notification", "channel.chat.message_moderation",
-            "channel.chat.message_delete", "channel.chat.clear",
-            "channel.warning", "channel.unban_request", "channel.suspicious_user",
-            "channel.moderator", "channel.vip", "channel.shield_mode",
-            "channel.chat_settings", "channel.shared_chat", "channel.shoutout", "channel.guest_star",
-            "channel.cheer", "channel.hype_train", "channel.poll",
-            "stream.online", "stream.offline",
-            "channel.prediction", "channel.goal", "channel.charity",
-            "channel.update", "channel.stream_marker", "channel.ad_break.begin",
-            "channel.reward_redemption", "channel.reward_redemption_update",
-            "channel.ban", "channel.unban", "twitch.automod.message.hold",
-            "twitch.automod.message.update",
-        }
-        if trigger_type in twitch_native_triggers and event.provider != "twitch":
+        if trigger_type in TWITCH_NATIVE_TRIGGER_TYPES and event.provider != "twitch":
             return False
         config = trigger.get("config", {})
         common_keys = {"platform", "channel_id", "account_id", "actor_id"}
