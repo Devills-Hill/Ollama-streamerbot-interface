@@ -5145,3 +5145,10 @@ class NativeActionService:
 - Updated tests to exercise typed execution outcomes and bounded signal-variable names rather than legacy `None` returns or invalid-name assumptions.
 - Corrected queue-admission test doubles to accept the current idempotency/source-event arguments.
 - The full service suite must be rerun after these fixture corrections; no passing status is inferred from edits alone.
+
+
+### P1 Twitch acknowledgement JSON depth handling — December 29, 2026
+
+- Hardened five successful-response parsers (raid acceptance, blocked-term creation, AutoMod settings, Shield Mode, and permanent ban) to classify Python JSON recursion failures as unverified/unknown outcomes. A bounded 16 KiB response can still be deeply nested enough to trigger RecursionError; that exception previously escaped the delivery contract after a side effect may have completed.
+- Added a regression using a deeply nested permanent-ban acknowledgement and asserted an unknown result plus response cleanup.
+- Commits: ed82d39 (runtime), 716ddbc (test). Tests not executed in this environment.
