@@ -3120,10 +3120,11 @@ class ActionExecutionEngine:
                                 valid_branches = False
                                 break
                             if branch.get("type") == "logic.default":
-                                if branch_config or default_branch is not None:
+                                if branch_config or default_index is not None:
                                     valid_branches = False
                                     break
-                                default_branch = branch
+                                if branch.get("enabled", True) is True:
+                                    default_branch = branch
                                 default_index = branch_index
                             elif set(branch_config) == {"value"}:
                                 candidate = branch_config["value"]
