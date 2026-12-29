@@ -6194,7 +6194,8 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
     def test_native_provider_event_admission_never_waits_for_full_queue(self):
-        from provider_contracts import NormalizedEvent
+        from types import SimpleNamespace
+        from provider_contracts import NormalizedEvent, ProviderIdentity
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: {},
             llama_url="http://llama:8080/v1",
@@ -6256,16 +6257,20 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
     def test_native_callback_is_rejected_after_stop_signal_before_generation_changes(self):
-        from provider_contracts import NormalizedEvent
+        from types import SimpleNamespace
+        from provider_contracts import NormalizedEvent, ProviderIdentity
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: {},
             llama_url="http://llama:8080/v1",
             data_dir=Path(tempfile.mkdtemp()),
         )
+        runtime.native_twitch_adapter = SimpleNamespace(
+            identity=ProviderIdentity(provider="twitch", platform="twitch", account_id="12345"),
+        )
         try:
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="12345",
-                event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-stopping",
+                account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-stopping",
                 data={"user_id": "viewer-1"},
             )
             generation = runtime._connection_generation
@@ -6280,7 +6285,8 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
     def test_native_callback_from_superseded_connection_is_rejected(self):
-        from provider_contracts import NormalizedEvent
+        from types import SimpleNamespace
+        from provider_contracts import NormalizedEvent, ProviderIdentity
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: {},
             llama_url="http://llama:8080/v1",
@@ -6289,11 +6295,17 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
         try:
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="12345",
-                event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-stale",
+                account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-stale",
                 data={"user_id": "viewer-1"},
             )
             stale_generation = runtime._connection_generation
             runtime.stop()
+            # stop() releases the retired adapter; restore a test identity so
+            # this callback reaches the connection-generation fence rather
+            # than the earlier no-active-adapter rejection.
+            runtime.native_twitch_adapter = SimpleNamespace(
+                identity=ProviderIdentity(provider="twitch", platform="twitch", account_id="12345"),
+            )
             self.assertFalse(runtime.queue_normalized_provider_event(
                 event, connection_generation=stale_generation,
             ))
