@@ -3492,6 +3492,35 @@ class ConditionalExistenceOperatorTests(unittest.TestCase):
                 self.assertEqual(calls, expected)
 
 
+class ConditionalAutoTypeListParityTests(unittest.TestCase):
+    def _run_condition(self, actual, operator, expected, *, auto_type=True):
+        registry = SubActionExecutorRegistry()
+        observed = []
+        registry.register("record", lambda config, context, cancel: observed.append(config["value"]))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "target",
+                       "operator": operator, "auto_type": auto_type, "value": expected},
+            "children": [step("yes", "record", {"value": "matched"})],
+            "else_children": [step("no", "record", {"value": "not-matched"})],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"target": actual}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        return observed
+
+    def test_auto_type_is_applied_to_each_membership_candidate(self):
+        self.assertEqual(self._run_condition("7", "one_of", ["7"]), ["matched"])
+        self.assertEqual(self._run_condition("true", "one_of", ["true"]), ["matched"])
+        self.assertEqual(self._run_condition("1.5", "one_of", ["1.5"]), ["matched"])
+        self.assertEqual(self._run_condition("1e3", "one_of", ["1000"]), ["matched"])
+
+    def test_auto_type_parses_decimal_and_fractional_numeric_values(self):
+        self.assertEqual(self._run_condition("1.5", "equals", 1.5), ["matched"])
+        self.assertEqual(self._run_condition(".5", "equals", 0.5), ["matched"])
+        self.assertEqual(self._run_condition("-2.25e2", "equals", -225.0), ["matched"])
+
+
 class ConditionalMembershipAutoTypeTests(unittest.TestCase):
     def test_one_of_and_not_one_of_stringify_list_values_when_auto_type_is_disabled(self):
         registry = SubActionExecutorRegistry()
