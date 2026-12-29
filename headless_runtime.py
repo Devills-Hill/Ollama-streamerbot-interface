@@ -2005,7 +2005,31 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # Keep provider content in a separate JSON data message. It is never
             # interpolated into the trusted instruction text, and the model has
             # no tools or ability to execute prompt-supplied commands.
-            settings = self.settings_provider()
+            try:
+                settings = self.settings_provider()
+            except Exception as exc:
+                self._record_output_diagnostic(
+                    "command_redeem", "twitch", "permanent_failure", "authorization_blocked",
+                )
+                self._record_activity(
+                    "Command/redeem AI response was blocked because current settings could not be verified.",
+                    "command_redeem",
+                )
+                self._log(
+                    "Native command/redeem AI response suppressed: settings refresh failed "
+                    f"({type(exc).__name__})."
+                )
+                return False
+            if not isinstance(settings, dict):
+                self._record_output_diagnostic(
+                    "command_redeem", "twitch", "permanent_failure", "authorization_blocked",
+                )
+                self._record_activity(
+                    "Command/redeem AI response was blocked because current settings are invalid.",
+                    "command_redeem",
+                )
+                self._log("Native command/redeem AI response suppressed: settings refresh returned invalid data.")
+                return False
             safe_context = {
                 key: context.get(key)
                 for key in (
