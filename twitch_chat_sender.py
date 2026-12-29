@@ -62,6 +62,7 @@ class TwitchChatSender:
         self.session = session or requests.Session()
         self._cooldown_lock = threading.Lock()
         self._cooldown_until = 0.0
+        self._fallback_rate_limit_delay = 1.0
         # Serialize the cooldown check and provider request as one operation.
         # Otherwise concurrent callers can all pass the check before one
         # receives a 429 and establishes the shared cooldown.
@@ -267,17 +268,25 @@ class TwitchChatSender:
                 # A 429 is an explicit rejection even when the provider omits
                 # or corrupts its timing headers. Apply a short local backoff
                 # rather than immediately allowing another concurrent POST.
-                if retry_delay is None:
-                    retry_delay = 1.0
+                with self._cooldown_lock:
+                    if retry_delay is None:
+                        # If Twitch omits or corrupts both timing headers,
+                        # progressively back off repeated explicit 429s.
+                        # The cap bounds recovery latency and never applies to
+                        # ambiguous post-send transport failures.
+                        retry_delay = self._fallback_rate_limit_delay
+                        self._fallback_rate_limit_delay = min(
+                            60.0, self._fallback_rate_limit_delay * 2.0,
+                        )
+                    else:
+                        self._fallback_rate_limit_delay = 1.0
+                    self._cooldown_until = max(
+                        self._cooldown_until, time.monotonic() + retry_delay,
+                    )
                 detail = ("Twitch chat rate limit was reached; retry after approximately "
                           + str(max(1, int(retry_delay + 0.999))) + " seconds."
                           if retry_delay is not None
                           else "Twitch chat rate limit was reached; retry after the provider cooldown.")
-                if retry_delay is not None:
-                    with self._cooldown_lock:
-                        self._cooldown_until = max(
-                            self._cooldown_until, time.monotonic() + retry_delay,
-                        )
                 return DeliveryResult(
                     "twitch", "twitch", "retryable_failure", detail=detail,
                     retry_after_seconds=retry_delay,
@@ -320,6 +329,8 @@ class TwitchChatSender:
                                   detail="Twitch returned an invalid delivery acknowledgement.")
         result = records[0]
         if result.get("is_sent") is True:
+            with self._cooldown_lock:
+                self._fallback_rate_limit_delay = 1.0
             delivery_id = result.get("message_id")
             if (not isinstance(delivery_id, str) or not delivery_id or len(delivery_id) > 256
                     or any(ord(char) < 32 or ord(char) == 127 for char in delivery_id)
