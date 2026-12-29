@@ -2955,7 +2955,12 @@ class ActionExecutionEngine:
                     stack_ref[:] = parent_stack
                     budget.action_stack = stack_ref
     
-        except Exception:
+        except Exception as exc:
+            # Report only the exception class: exception text can contain
+            # provider payloads, user content, or other sensitive values.
+            logging.getLogger("native_actions.execution").warning(
+                "Action execution failed unexpectedly (%s).", type(exc).__name__,
+            )
             # Always return a bounded outcome and release root-owned metadata,
             # even if malformed extension state escapes the step boundary.
             result = ActionExecutionResult(
@@ -3287,6 +3292,9 @@ class ActionExecutionEngine:
                     if isinstance(frames, list) and frames and frames[-1] is frame:
                         frames.pop()
                 elif step_type == "condition":
+                    # Every valid condition path must start from a deterministic
+                    # success state; invalid configuration below overrides it.
+                    outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
                     source = config.get("source")
                     name = config.get("name")
                     operator = config.get("operator")
