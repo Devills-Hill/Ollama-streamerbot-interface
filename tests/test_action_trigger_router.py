@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 from dataclasses import replace
+from dataclasses import replace
 
 from action_trigger_router import (EVENT_TRIGGER_TYPES, TWITCH_NATIVE_TRIGGER_TYPES,
                                     NativeActionTriggerRouter)
@@ -1755,6 +1756,19 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             data={"bits": 250, "message": "great stream"})
         self.assertEqual(router.route(missing_identity, [
             action("identified", "channel.cheer", config={"user_id": "456"})]), [])
+
+
+    def test_channel_update_requires_broadcaster_envelope_identity(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.update", channel_id="123", account_id="123",
+            actor_id=None, occurred_at="2026-12-29T00:00:00Z",
+            delivery_id="channel-update-envelope",
+            data={"broadcaster_user_id": "123", "title": "New title"})
+        trigger = {"type": "channel.update", "config": {}}
+        self.assertTrue(router._matches(trigger, event))
+        self.assertFalse(router._matches(trigger, replace(event, account_id="999")))
+        self.assertFalse(router._matches(trigger, replace(event, actor_id="456")))
 
     def test_channel_update_title_match_modes(self):
         router = NativeActionTriggerRouter()
@@ -4172,12 +4186,16 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
 class TwitchHypeTrainTriggerTests(unittest.TestCase):
     def test_hype_train_broadcaster_identity_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.hype_train.progress", channel_id="100", actor_id=None,
+            event_type="channel.hype_train.progress", channel_id="100", account_id="100", actor_id=None,
             occurred_at="2026-12-27T00:05:00Z", delivery_id="hype-broadcaster-identity",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer Display",
                   "id": "train-1", "level": 3, "total": 900})
         router = NativeActionTriggerRouter()
+        self.assertFalse(router._matches({"type": "channel.hype_train", "config": {}},
+            replace(event, account_id="999")))
+        self.assertFalse(router._matches({"type": "channel.hype_train", "config": {}},
+            replace(event, actor_id="200")))
         for config in ({"broadcaster_user_id": "100"},
                        {"broadcaster_user_login": "STREAMER"},
                        {"broadcaster_user_name": "streamer display"}):
