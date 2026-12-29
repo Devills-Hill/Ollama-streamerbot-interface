@@ -1,3 +1,10 @@
+### P1 Native Action store malformed JSON depth handling — December 29, 2026
+
+- The persisted action-store reader now converts `RecursionError` from deeply nested JSON into the same bounded `ValueError` contract used for other unreadable store files. Previously, a syntactically valid but excessively nested document could escape the JSON parsing boundary as an uncaught runtime exception.
+- Added a regression using a 10,000-level nested unknown JSON field and asserting the store reports the document as unreadable.
+- Status: IMPLEMENTED — NOT VERIFIED. The focused test has not been executed in this repository-only environment.
+- Commits: `6de46eb` (store), `75212ee` (test).
+
 ### P1 Native Action timer fatal-exit handling — December 29, 2026
 
 - Changed the timer worker's iteration boundary to catch ordinary `Exception` failures while allowing process-control exceptions such as `SystemExit` and `KeyboardInterrupt` to terminate the worker. Previously, catching `BaseException` swallowed those signals and could leave a timer worker alive after its owning thread requested termination.
