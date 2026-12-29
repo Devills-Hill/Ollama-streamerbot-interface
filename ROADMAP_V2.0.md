@@ -8135,3 +8135,10 @@
 - Commits: `64c639a6d61bc9e0830039c0f145d4570cd5a655` (service), `d51fc84509e77d83f2e6dbe0e02e091a895a30d8` (test).
 
 - Follow-up: reused the same Twitch reward-ID validator in redemption status synchronization, so fulfilled/canceled updates accept UUID reward IDs as well. Added a focused status-store regression test. Commits: `347e5f9dd49a04f1b9e4fa1bab5d63a59bf24342`, `a5350a78ce65c35c91ed36c72abb7f9029bf161e`.
+
+
+### Native Twitch reward UUID end-to-end support (2026-12-29)
+- Completed the earlier dispatch-layer UUID fix through the actual EventSub mapper and durable redemption status store. Creation/update notifications, persisted status validation, and reconciliation cursors now accept canonical Twitch custom reward UUIDs while preserving legacy numeric IDs and numeric broadcaster IDs.
+- Added focused mapper and persistence/reconciliation regression tests.
+- Tests have not been executed in this remote GitHub editing session.
+- Commits: `83ec092d6f0e8062f93a8a2f422bbda007f97dc2`, `e7e7f0dfb59f505bae4a90662283be001e23381c`, `ded9fbd8cdda1a29382dc1cc80dd27fc81a5a38a`, `e6f338a84d1607954e9ef9d2ea62f93c2937d2d9`, `1166aca047e80660dabe788110403fe5465f1593`.
