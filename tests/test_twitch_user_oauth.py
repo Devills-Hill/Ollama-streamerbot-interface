@@ -410,6 +410,20 @@ class TwitchUserTokenStoreTests(unittest.TestCase):
         self.store.clear()
         self.assertFalse(self.store.path.exists())
 
+    def test_save_persists_validated_snapshot_when_caller_mutates_payload(self):
+        import twitch_user_oauth
+        original_write = twitch_user_oauth._atomic_private_json
+        def mutate_after_validation(path, snapshot, max_bytes):
+            self.record["access_token"] = "mutated-after-validation"
+            self.record["scopes"].append("admin")
+            original_write(path, snapshot, max_bytes)
+        with patch("twitch_user_oauth._atomic_private_json", side_effect=mutate_after_validation):
+            self.store.save(self.record)
+        stored = self.store.read()
+        self.assertEqual(stored["access_token"], "access-secret")
+        self.assertEqual(stored["scopes"], sorted(REQUIRED_CHAT_SCOPES))
+
+
     def test_rejects_incomplete_or_invalid_token_records(self):
         with self.assertRaises(ValueError):
             self.store.save({"access_token": "secret"})
