@@ -3894,6 +3894,29 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     adapter.update_custom_reward("reward-1", {"unsupported": True})
                 request.assert_not_called()
 
+    def test_custom_reward_mutations_report_ambiguous_transport_failures_without_retry(self):
+        import requests
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            cases = (
+                (requests.Timeout("timed out"), "timed out; its outcome may be unknown"),
+                (requests.ConnectionError("connection reset"), "could not reach the API; its outcome may be unknown"),
+            )
+            for error, expected in cases:
+                with self.subTest(error=type(error).__name__):
+                    with patch("twitch_provider_adapter.requests.request", side_effect=error) as request:
+                        with self.assertRaisesRegex(ConnectionError, expected):
+                            adapter.create_custom_reward({"title": "Hello", "cost": 100})
+                        request.assert_called_once()
+                    with patch("twitch_provider_adapter.requests.request", side_effect=error) as request:
+                        with self.assertRaisesRegex(ConnectionError, expected):
+                            adapter.update_custom_reward("reward-1", {"title": "Hello again"})
+                        request.assert_called_once()
+
     def test_custom_reward_mutation_requires_matching_broadcaster_manage_scope(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
