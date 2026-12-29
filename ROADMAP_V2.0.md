@@ -1,3 +1,8 @@
+### P1 Make EventSub revocation processing idempotent
+- Revocation deliveries now retain their Twitch message ID in the bounded durable audit history and ignore duplicate delivery IDs. Replays no longer reset retry scheduling or append duplicate operator-visible history.
+- Older persisted records remain compatible; malformed optional message IDs are ignored rather than trusted.
+- Added a regression for duplicate delivery preserving retry state. Test added; execution is pending.
+
 ### P1 Preserve sibling EventSub capabilities after a single revocation
 - Fixed aggregate-only legacy family status handling: revoking one event in a previously enabled multi-event family now retains the known-enabled sibling event states and reports the family as partial instead of incorrectly marking the entire family unavailable.
 - Added a regression covering channel subscription event siblings and broadcaster aggregate health. Test added; execution is pending.
