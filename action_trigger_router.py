@@ -2946,6 +2946,17 @@ class NativeActionTriggerRouter:
                 return False
             if "status" in config and (not isinstance(config["status"], str) or config["status"] not in {"ACTIVE","COMPLETED","ARCHIVED"} or event.data.get("status") != config["status"]):
                 return False
+            for voting_field in ("bits_voting", "channel_points_voting"):
+                if voting_field in event.data:
+                    voting = event.data[voting_field]
+                    if not isinstance(voting, Mapping):
+                        return False
+                    enabled, amount = voting.get("is_enabled"), voting.get("amount_per_vote")
+                    if (not isinstance(enabled, bool) or isinstance(amount, bool)
+                            or not isinstance(amount, int) or not 0 <= amount <= 1_000_000
+                            or (enabled and amount < 1) or (not enabled and amount != 0)
+                            or set(voting) != {"is_enabled", "amount_per_vote"}):
+                        return False
             if "total_votes" in event.data:
                 total_votes = event.data["total_votes"]
                 if (isinstance(total_votes, bool) or not isinstance(total_votes, int)
@@ -2968,12 +2979,17 @@ class NativeActionTriggerRouter:
                             or len(event_choice["title"]) > 100
                             or any(ord(char) < 32 or ord(char) == 127 for char in event_choice["title"])):
                         return False
-                    if "votes" in event_choice:
-                        choice_votes = event_choice["votes"]
-                        if (isinstance(choice_votes, bool)
-                                or not isinstance(choice_votes, int)
-                                or not 0 <= choice_votes <= 10_000_000_000):
-                            return False
+                    for vote_field in ("votes", "channel_points_votes", "bits_votes"):
+                        if vote_field in event_choice:
+                            vote_count = event_choice[vote_field]
+                            if (isinstance(vote_count, bool) or not isinstance(vote_count, int)
+                                    or not 0 <= vote_count <= 10_000_000_000):
+                                return False
+                    if ("channel_points_votes" in event_choice and "bits_votes" in event_choice
+                            and "votes" in event_choice
+                            and event_choice["channel_points_votes"] + event_choice["bits_votes"]
+                            > event_choice["votes"]):
+                        return False
             if ("choices" in event.data and "total_votes" in event.data
                     and all(isinstance(item, Mapping) and "votes" in item for item in event.data["choices"])
                     and sum(item["votes"] for item in event.data["choices"]) != event.data["total_votes"]):
