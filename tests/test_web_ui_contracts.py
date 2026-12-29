@@ -14,6 +14,8 @@ class WebUIContractTests(unittest.TestCase):
         webapp = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         self.assertIn('"engine_native_types": [], "executable_types": []', webapp)
         self.assertIn('"runtime_available": False', webapp)
+        index_html = (Path(__file__).resolve().parents[1] / "web/index.html").read_text(encoding="utf-8")
+        self.assertIn("app.js?v=v2.0-native-action-capabilities-20261229-1", index_html)
 
     def test_twitch_reconciliation_dashboard_ignores_malformed_nested_records(self):
         source = (Path(__file__).resolve().parents[1] / "web/assets/js/commands-redeems.js").read_text(encoding="utf-8")
