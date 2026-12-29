@@ -8105,3 +8105,10 @@
 - Fragment arrays and string fields are bounded; malformed fragments and unexpected top-level transport metadata are excluded.
 - Existing regression coverage in `tests/test_headless_runtime.py` already asserts bits, fragment types, message type, shared-chat provenance, and exclusion of transport metadata. Tests have not been executed in this remote editing session.
 - Commit: `c17d7532e7b992f1e30e2175df8a67a40d233d78`.
+
+
+### Native Twitch action-context compatibility (2026-12-29)
+- Tightened chat-event normalization to preserve the established Native Actions context fields (reply/thread data, badges, roles, color, first-message flag, and both boolean/object shared-chat forms) alongside bounded message fragments/bits.
+- Excludes transport metadata and arbitrary top-level fields while retaining existing field shapes expected by action conditions and templates.
+- Existing focused regression test: `test_native_chat_action_event_preserves_reply_badges_and_roles`; not executed in this remote editing session.
+- Fix commit: `ee2b0bceafacd7fc866585ab48dd179af6239261`.
