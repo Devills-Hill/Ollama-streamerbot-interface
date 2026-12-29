@@ -3028,6 +3028,27 @@ class NativeTwitchChannelMetadataTriggerSchemaTests(unittest.TestCase):
                 self._validate(trigger_type, config)
 
 
+class NativeActionWhileSchemaValidationTests(unittest.TestCase):
+    def _validate(self, config):
+        item = sample_action()
+        item["subactions"] = [{
+            "id": "loop", "type": "logic.while", "enabled": True,
+            "config": config, "children": [],
+        }]
+        return validate_action_definition(item)
+
+    def test_while_rejects_unhashable_source_and_operator_values(self):
+        base = {"source": "variable", "name": "flag", "operator": "equals", "value": True}
+        for field, value in (("source", []), ("source", {}), ("operator", []), ("operator", {})):
+            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                self._validate({**base, field: value})
+
+    def test_while_accepts_supported_comparison_configuration(self):
+        config = {"source": "variable", "name": "flag", "operator": "equals",
+                  "value": True, "max_iterations": 10, "ignore_case": False}
+        self.assertEqual(self._validate(config)["subactions"][0]["config"], config)
+
+
 class NativeTwitchAdModerationRewardTriggerSchemaTests(unittest.TestCase):
     def _validate(self, trigger_type, config):
         item = sample_action()
