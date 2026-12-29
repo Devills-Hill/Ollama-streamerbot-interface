@@ -7814,6 +7814,9 @@ class NativeCommandRedeemPreviewEligibilityTests(unittest.TestCase):
             runtime.command_redeem_dispatch.stop_workers(timeout=0)
 
 class NativeCommandRedeemAIPromptTests(unittest.TestCase):
+    def make_runtime(self):
+        return HeadlessRuntimeTests().make_runtime()
+
     def test_ai_command_settings_failure_is_diagnosed_before_inference(self):
         from types import SimpleNamespace
         runtime = HeadlessChatbotRuntime(
@@ -8266,6 +8269,9 @@ if __name__ == "__main__":
 
 
 class CompatibilityDeduplicationScopeTests(unittest.TestCase):
+    def make_runtime(self):
+        return HeadlessRuntimeTests().make_runtime()
+
     def test_compatibility_admission_preserves_trusted_scope_outside_payload(self):
         from provider_contracts import NormalizedEvent
         runtime, adapter = CompatibilityProviderEventAdmissionTests._runtime_and_adapter()
