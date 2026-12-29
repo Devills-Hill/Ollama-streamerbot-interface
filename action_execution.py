@@ -3021,7 +3021,8 @@ class ActionExecutionEngine:
                 record_skipped(steps, step_index)
                 return ActionExecutionStatus.COMPLETED, None
             loop_frames = context.metadata.get("_native_action_loop_frames")
-            if isinstance(loop_frames, list) and loop_frames and loop_frames[-1].get("signal") in {"break", "continue"}:
+            active_loop_frame = loop_frames[-1] if isinstance(loop_frames, list) and loop_frames else None
+            if isinstance(active_loop_frame, Mapping) and active_loop_frame.get("signal") in {"break", "continue"}:
                 record_skipped(steps, step_index)
                 return ActionExecutionStatus.COMPLETED, None
             if cancellation.is_set():
