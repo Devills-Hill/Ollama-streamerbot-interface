@@ -1,3 +1,7 @@
+### Verify provider cooldown health contract
+- Added Native Twitch adapter regression coverage proving active cooldown time is rounded and bounded before entering runtime health, while non-finite timing data fails closed to an inactive zero-duration state.
+- Dashboard and adapter coverage now exercise both sides of the rate-limit visibility path. Tests added but not executed in this remote editing session.
+
 ### Surface Twitch chat rate-limit cooldown in provider health
 - The Native Twitch provider-health panel now displays an explicit chat-delivery state: ready or rate limited with the remaining cooldown in seconds.
 - Dashboard rendering accepts only a boolean active flag and finite, bounded cooldown duration (0–24 hours); malformed diagnostics are omitted rather than breaking the wider health panel.
