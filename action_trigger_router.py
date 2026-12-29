@@ -2741,13 +2741,12 @@ class NativeActionTriggerRouter:
                     or len(event.data["description"]) > 500
                     or any(ord(char) < 32 or ord(char) == 127 for char in event.data["description"])):
                 return False
+            if not _is_rfc3339_timestamp(event.data["started_at"]):
+                return False
+            started = datetime.fromisoformat(event.data["started_at"].replace("Z", "+00:00"))
             if kind == "end":
-                if "ended_at" not in event.data:
+                if "ended_at" not in event.data or not _is_rfc3339_timestamp(event.data["ended_at"]):
                     return False
-                if (not _is_rfc3339_timestamp(event.data["started_at"])
-                        or not _is_rfc3339_timestamp(event.data["ended_at"])):
-                    return False
-                started = datetime.fromisoformat(event.data["started_at"].replace("Z", "+00:00"))
                 ended = datetime.fromisoformat(event.data["ended_at"].replace("Z", "+00:00"))
                 if ended < started:
                     return False
