@@ -619,6 +619,13 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                     status="fulfilled", delivery_id="d", updated_at="bad" + chr(0xD800),
                 )
 
+    def test_deeply_nested_json_is_rejected_as_invalid_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            path.write_text("[" * 1500 + "0" + "]" * 1500, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid JSON"):
+                TwitchRedemptionStatusStore(path).snapshot()
+
     def test_corrupt_nested_state_is_rejected_before_use(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "state.json"
