@@ -4185,7 +4185,8 @@ class NativeTwitchProviderAdapter:
                 )
             except (TypeError, ValueError, OverflowError):
                 valid_redeemed_at = False
-            if (not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
+            if (item.get("broadcaster_id") != self.broadcaster_user_id
+                    or not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
                     or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)
                     or redemption_id in seen or not isinstance(reward, dict)
                     or reward.get("id") != reward_id
@@ -4205,7 +4206,8 @@ class NativeTwitchProviderAdapter:
                 raise ConnectionError("Twitch redemption record failed validation.")
             seen.add(redemption_id)
             result.append({
-                "id": redemption_id, "reward_id": reward_id,
+                "id": redemption_id, "broadcaster_id": item["broadcaster_id"],
+                "reward_id": reward_id,
                 "reward_title": reward_title, "reward_prompt": reward_prompt,
                 "reward_cost": reward_cost,
                 "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_redemption", redemption_id),
@@ -4448,6 +4450,7 @@ class NativeTwitchProviderAdapter:
             records = page.get("redemptions") if isinstance(page, dict) else None
             if (not isinstance(records, list) or len(records) > 1
                     or any(not isinstance(item, dict)
+                           or item.get("broadcaster_id") != self.broadcaster_user_id
                            or item.get("id") != redemption_id
                            or item.get("reward_id") != reward_id
                            or item.get("status") != state
