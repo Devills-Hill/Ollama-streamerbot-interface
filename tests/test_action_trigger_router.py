@@ -8615,6 +8615,45 @@ class TwitchHypeTrainPayloadScopeRegressionTests(unittest.TestCase):
         self.assertTrue(matches_trigger(trigger, self._event()))
 
 
+class TwitchLifecycleTriggerTimestampContractTests(unittest.TestCase):
+    def _event(self, event_type, timestamps):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="timestamp-contract",
+            data={"broadcaster_user_id": "100", **timestamps},
+        )
+
+    def test_poll_lifecycle_timestamps(self):
+        trigger = {"type": "channel.poll", "config": {}}
+        for field in ("started_at", "ends_at", "ended_at"):
+            self.assertFalse(matches_trigger(trigger, self._event(
+                "channel.poll.begin", {field: "not-a-time"})))
+        self.assertTrue(matches_trigger(trigger, self._event("channel.poll.begin", {
+            "started_at": "2026-12-27T13:00:00+01:00",
+            "ends_at": "2026-12-27T13:05:00+01:00",
+        })))
+
+    def test_prediction_lifecycle_timestamps(self):
+        trigger = {"type": "channel.prediction", "config": {}}
+        for field in ("started_at", "locks_at", "locked_at", "ended_at"):
+            self.assertFalse(matches_trigger(trigger, self._event(
+                "channel.prediction.begin", {field: "not-a-time"})))
+        self.assertTrue(matches_trigger(trigger, self._event("channel.prediction.begin", {
+            "started_at": "2026-12-27T13:00:00+01:00",
+            "locks_at": "2026-12-27T13:05:00+01:00",
+        })))
+
+    def test_goal_lifecycle_timestamps(self):
+        trigger = {"type": "channel.goal", "config": {}}
+        for field in ("started_at", "ended_at"):
+            self.assertFalse(matches_trigger(trigger, self._event(
+                "channel.goal.begin", {field: "not-a-time"})))
+        self.assertTrue(matches_trigger(trigger, self._event("channel.goal.begin", {
+            "started_at": "2026-12-27T13:00:00+01:00",
+        })))
+
+
 class TwitchPollPredictionGoalPayloadScopeRegressionTests(unittest.TestCase):
     def _event(self, trigger_type, suffix, data=None, channel_id="100"):
         payload = {"broadcaster_user_id": "100"}
