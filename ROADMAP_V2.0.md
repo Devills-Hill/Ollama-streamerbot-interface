@@ -482,3 +482,10 @@
 ### Native chat credential-scrubbing bypass closure
 - Closed a bypass in the initial credential scrub: explicit normalized fields (`user`, `reply`, `reply_data`, and `message_data`) were being rebuilt from original provider dictionaries after the sanitized provider-field copy. Those explicit branches now pass through the same recursive scrubber, so credentials cannot re-enter the Native Actions payload through overrides.
 - Regression coverage now includes credential-like fields in reply, user, and nested message-fragment data. Host test execution remains pending; no live Twitch claim is made.
+
+
+### P0 Native Twitch chat reply context excludes opaque raw payloads — December 30, 2026
+
+- The normalized Native Actions chat context already recursively removed credential-like keys from reply metadata, but an opaque `reply_data.raw_payload` wrapper remained as an empty object after its nested secret fields were stripped. This contradicted the regression contract that raw provider payloads are not propagated into the action context.
+- The normalized `reply_data` now omits the `raw_payload` field entirely while retaining the typed parent-message metadata. The existing `test_native_chat_action_event_preserves_reply_badges_and_roles` assertion covers this behavior alongside credential stripping and preservation of badges/roles.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires the focused headless-runtime regression and then the full `tests/test_headless_runtime.py` batch.
