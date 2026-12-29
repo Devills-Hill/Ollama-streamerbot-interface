@@ -271,6 +271,7 @@
 - The inspection path remains read-only and still permits admission when a committed/unreserved entry can be evicted. Added focused regression coverage for profile and user capacity. Tests added but not executed in this remote GitHub editing session.
 
 - Native Twitch stream lifecycle routing now accepts the EventSub `stream.offline` stream ID, validates normalized RFC3339 timestamps consistently (including offsets), and projects canonical `stream_id` / `stream_type` fields into Action variables.
+- Native Twitch stream lifecycle Actions now enforce EventSub envelope identity parity: the account must match the broadcaster and lifecycle events cannot carry a viewer actor.
 ## V2.0 PRIORITY RESET — STREAMER.BOT REMOVAL + NATIVE TWITCH FIRST
 
 **This priority order supersedes the historical completion log below.** The V2.0 MVP is now explicitly a standalone application with native Twitch integration. Streamer.bot is not a dependency, runtime, control plane, or supported integration.
