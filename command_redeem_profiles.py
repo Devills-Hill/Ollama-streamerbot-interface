@@ -283,9 +283,24 @@ class EventRollStore:
                 os.close(fd)
         if len(raw) > self.MAX_STORE_BYTES:
             raise ValueError("Stored command/redeem random-roll cache exceeds the size limit.")
+        def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+            result: dict[str, Any] = {}
+            for key, item in pairs:
+                if key in result:
+                    raise ValueError("Duplicate JSON object key.")
+                result[key] = item
+            return result
+
+        def reject_nonstandard_constant(value: str) -> None:
+            raise ValueError("Non-standard JSON numeric constant.")
+
         try:
-            value = json.loads(raw.decode("utf-8"))
-        except (UnicodeError, json.JSONDecodeError, RecursionError):
+            value = json.loads(
+                raw.decode("utf-8"),
+                object_pairs_hook=reject_duplicate_keys,
+                parse_constant=reject_nonstandard_constant,
+            )
+        except (UnicodeError, json.JSONDecodeError, RecursionError, ValueError):
             raise ValueError("Stored command/redeem random-roll cache is corrupt.") from None
         if not isinstance(value, dict) or len(value) > self.max_entries:
             raise ValueError("Stored command/redeem random-roll cache is invalid or oversized.")
