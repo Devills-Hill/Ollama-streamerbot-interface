@@ -2098,33 +2098,36 @@ def _safe_twitch_user_id(value: Any) -> bool:
     """Twitch account IDs are bounded decimal strings, never arbitrary provider text."""
     return isinstance(value, str) and value.isascii() and value.isdigit() and 1 <= len(value) <= 32
 
-def _validate_eventsub_condition_account_ids(condition: Any) -> bool:
-    """Reject unsafe account IDs and structurally unbounded subscription conditions."""
+def _eventsub_condition_failure(condition: Any) -> str | None:
+    """Return a bounded field/category diagnostic without exposing provider values."""
     pending = [(condition, 0)]
     visited = 0
     while pending:
         current, depth = pending.pop()
         visited += 1
         if visited > 10000 or depth > 32:
-            return False
+            return "condition_structure"
         if type(current) is dict:
             if len(current) > 1024:
-                return False
+                return "condition_structure"
             for key, value in current.items():
                 if not _safe_eventsub_text(key, maximum=128):
-                    return False
-                if key.endswith("_user_id") and not _safe_twitch_user_id(value):
-                    return False
+                    return "condition_key"
+                if key.endswith("_user_id"):
+                    if not isinstance(value, str):
+                        return "condition_user_id_type"
+                    if not _safe_twitch_user_id(value):
+                        return "condition_user_id_format"
                 if type(value) in (dict, list):
                     pending.append((value, depth + 1))
                 elif (isinstance(value, str) and len(value) > 4096
                       or value is not None
                       and (type(value) not in (str, int, float, bool)
                            or (type(value) is float and not math.isfinite(value)))):
-                    return False
+                    return "condition_value"
         elif type(current) is list:
             if len(current) > 4096:
-                return False
+                return "condition_structure"
             for value in current:
                 if type(value) in (dict, list):
                     pending.append((value, depth + 1))
@@ -2132,10 +2135,15 @@ def _validate_eventsub_condition_account_ids(condition: Any) -> bool:
                       or value is not None
                       and (type(value) not in (str, int, float, bool)
                            or (type(value) is float and not math.isfinite(value)))):
-                    return False
+                    return "condition_value"
         elif current is not None:
-            return False
-    return True
+            return "condition_structure"
+    return None
+
+
+def _validate_eventsub_condition_account_ids(condition: Any) -> bool:
+    """Reject unsafe account IDs and structurally unbounded subscription conditions."""
+    return _eventsub_condition_failure(condition) is None
 
 
 def _reject_eventsub_json_constant(value: str):
@@ -2930,8 +2938,12 @@ class TwitchEventSubSubscriptionClient:
                             raise ValueError
                         diagnostic_stage = "inventory_record_condition"
                         condition = item["condition"]
-                        if (not isinstance(condition, dict)
-                                or not _validate_eventsub_condition_account_ids(condition)):
+                        if not isinstance(condition, dict):
+                            diagnostic_stage = "inventory_record_condition_shape"
+                            raise ValueError
+                        condition_failure = _eventsub_condition_failure(condition)
+                        if condition_failure is not None:
+                            diagnostic_stage = "inventory_" + condition_failure
                             raise ValueError
                         diagnostic_stage = "inventory_record_metadata"
                         record = {
