@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from action_definitions import ActionDefinitionStore
+from action_execution import ExecutionContext
 from action_history import ActionExecutionHistoryStore
 from action_service import NativeActionService, _twitch_delivery_confirmed, _valid_pinned_chat_read_result, _valid_twitch_record_list, _valid_twitch_schedule, _valid_twitch_channel_info, _valid_twitch_follower_record, _valid_twitch_subscriber_record
 from action_queue import ActionQueueScheduler, QueueSchedulerError
@@ -36,7 +37,7 @@ class NativeActionServiceTests(unittest.TestCase):
             "tier": "1000", "isGift": False,
         })
         for field, value in (("user_id", "12x"), ("login", "bad login"),
-                             ("name", "bad\\nname"), ("name", "bad\\ud800name"),
+                             ("name", "bad\nname"), ("name", "bad\ud800name"),
                              ("tier", "4000"), ("is_gift", 0)):
             invalid = dict(valid)
             invalid[field] = value
@@ -95,7 +96,7 @@ class NativeActionServiceTests(unittest.TestCase):
         self.assertEqual(_valid_twitch_follower_record(record)["userId"], "123")
         self.assertIsNone(_valid_twitch_follower_record({**record, "user_id": 123}))
         self.assertIsNone(_valid_twitch_follower_record({**record, "login": "invalid login"}))
-        self.assertIsNone(_valid_twitch_follower_record({**record, "name": "bad\\nname"}))
+        self.assertIsNone(_valid_twitch_follower_record({**record, "name": "bad\nname"}))
         self.assertIsNone(_valid_twitch_follower_record({**record, "followed_at": "not-a-date"}))
         self.assertIsNone(_valid_twitch_follower_record({**record, "followed_at": "2026-01-01T00:00:00"}))
         future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
@@ -1271,9 +1272,9 @@ class NativeActionServiceTests(unittest.TestCase):
                 self.assertEqual(calls, ["timeout", "ban", "unban"])
                 for outcome in outcomes:
                     self.assertIsNotNone(outcome)
-                    self.assertIn("outcome is unknown", outcome.message)
-                    self.assertIn("do not retry automatically", outcome.message)
-                    self.assertNotIn("sensitive provider detail", outcome.message)
+                    self.assertIn("outcome is unknown", outcome.error)
+                    self.assertIn("do not retry automatically", outcome.error)
+                    self.assertNotIn("sensitive provider detail", outcome.error)
             finally:
                 service.shutdown()
 
@@ -5509,7 +5510,7 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                 result = service.executors.get("membership.group.contains")(
                     {"group_id":group["id"]}, context, threading.Event())
                 self.assertFalse(result.has_result)
-                self.assertIn("verified", result.message)
+                self.assertIn("verified", result.error)
             finally:
                 service.shutdown()
 
