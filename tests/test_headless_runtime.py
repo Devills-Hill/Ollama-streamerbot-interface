@@ -41,7 +41,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 runtime._dispatch_native_action_event(
                     event, safety_check=lambda: True, generation=3,
                 )
-            self.assertEqual(len(runtime.snapshot()["activity"]), 1)
+            self.assertEqual(len(runtime.snapshot()["recent_activity"]), 1)
         finally:
             runtime.native_action_service.shutdown()
 
@@ -1688,6 +1688,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             settings_provider=lambda: {
                 "action_execution_enabled": True, "offline_mode": False,
             },
+            llama_url="http://llama:8080/v1",
             data_dir=Path(tempfile.mkdtemp(prefix="native-action-safety-test-")),
         )
         generation = runtime.session_generation
@@ -1941,6 +1942,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
             channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-29T12:00:00Z", delivery_id="retired-generation-1",
             data={"user_id": "viewer-1"},
         )
         runtime.session_generation += 1
@@ -3520,12 +3522,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
     def test_offline_mode_blocks_streamerbot_action_execution(self):
         runtime = self.make_runtime()
-        runtime.settings_provider = lambda: {"offline_mode": True}
-        runtime.connection = Mock()
+        runtime.settings_provider = lambda: {
+            "offline_mode": True, "action_execution_enabled": True,
+        }
         runtime.connected.set()
-        with self.assertRaisesRegex(PermissionError, "blocked while Offline test mode"):
-            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
-        runtime.connection.request.assert_not_called()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        self.assertFalse(runtime._native_action_safety_check(runtime.session_generation))
 
     def test_offline_mode_suppresses_runtime_messages_and_captures_preview(self):
         runtime = self.make_runtime()
@@ -5550,15 +5553,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 llama_url="http://llama:8080/v1",
                 data_dir=Path(directory),
             )
-            runtime.connection = Mock()
             runtime.connected.set()
+            runtime.stream_live.set()
+            runtime.stream_state = "live"
             set_emergency_stop(Path(directory), True)
-            with self.assertRaisesRegex(PermissionError, "emergency stop"):
-                runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
-            runtime.connection.request.assert_not_called()
+            self.assertFalse(runtime._native_action_safety_check(runtime.session_generation))
             settings["offline_mode"] = True
             self.assertTrue(runtime._send_runtime_message("local preview", runtime.session_generation))
-            runtime.connection.request.assert_not_called()
             self.assertTrue(runtime.snapshot()["emergency_stop"])
 
 
@@ -5587,7 +5588,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 llama_url="http://llama:8080/v1",
                 data_dir=Path(directory),
             )
-            runtime.connection = Mock()
+            from provider_contracts import DeliveryResult
+            adapter = Mock()
+            adapter.is_connected = True
+            runtime.native_twitch_adapter = adapter
             runtime.connected.set()
             runtime.stream_live.set()
 
@@ -5602,12 +5606,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
             stop_completed = threading.Event()
             delivery_result = []
 
-            def blocked_send(*args, **kwargs):
+            def blocked_send(_outbound):
                 delivery_entered.set()
                 allow_delivery_to_finish.wait(2)
-                return {"status": "ok"}
+                return DeliveryResult("twitch", "twitch", "sent")
 
-            runtime.connection.request.side_effect = blocked_send
+            adapter.send_chat.side_effect = blocked_send
             sender = threading.Thread(
                 target=lambda: delivery_result.append(
                     runtime._send_runtime_message("in-flight reply", generation)
@@ -5637,7 +5641,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.emergency_stop_activated()
             self.assertEqual(runtime.reply_queue.qsize(), 0)
             self.assertFalse(runtime._send_runtime_message("must remain blocked", runtime.session_generation))
-            self.assertEqual(runtime.connection.request.call_count, 1)
+            self.assertEqual(adapter.send_chat.call_count, 1)
 
 
     def test_runtime_message_rechecks_provider_ownership_after_final_chat_interlock(self):
