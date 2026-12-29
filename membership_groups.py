@@ -85,7 +85,7 @@ class MembershipGroupStore:
             if len(raw)>16*1024*1024:
                 raise ValueError("membership state is too large")
             state=json.loads(raw.decode("utf-8"))
-        except (OSError,UnicodeError,json.JSONDecodeError) as exc:
+        except (OSError,UnicodeError,json.JSONDecodeError,RecursionError) as exc:
             raise ValueError("membership state is invalid") from exc
         finally:
             if fd is not None:
