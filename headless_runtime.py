@@ -4978,6 +4978,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "badges": user.get("badges") if isinstance(user.get("badges"), list) else [],
                                 "roles": user.get("roles") if isinstance(user.get("roles"), list) else [],
                                 "color": user.get("color") if isinstance(user.get("color"), str) else None,
+                                "first_message": user.get("first_message") if isinstance(user.get("first_message"), bool) else None,
                             },
                         ),
                         safety_check=lambda: self._native_action_safety_check(generation),
