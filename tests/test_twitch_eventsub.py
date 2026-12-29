@@ -2065,6 +2065,43 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["message_id"], "chat-message-1")
         self.assertEqual(event.data["user"], "viewer")
 
+    def test_chat_notification_preserves_typed_message_fragments(self):
+        frame = self.frame()
+        fragments = [
+            {"type": "text", "text": "Hello "},
+            {"type": "emote", "text": "Kappa", "emote": {
+                "id": "25", "emote_set_id": "", "owner_id": "twitch",
+            }},
+            {"type": "mention", "text": "@viewer", "mention": {
+                "user_id": "viewer-2", "user_login": "viewer2", "user_name": "Viewer Two",
+            }},
+            {"type": "cheermote", "text": "Cheer100", "cheermote": {
+                "prefix": "Cheer", "bits": 100, "tier": 1,
+            }},
+        ]
+        frame["payload"]["event"]["message"]["fragments"] = fragments
+        event = normalize_chat_notification(
+            frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+        )
+        self.assertEqual(event.data["message_fragments"], fragments)
+
+    def test_chat_notification_rejects_malformed_or_oversized_fragments(self):
+        cases = (
+            [None],
+            [{"type": "unknown", "text": "x"}],
+            [{"type": "emote", "text": 1}],
+            [{"type": "text", "text": "x", "extra": object()}],
+            [{"type": "text", "text": "x" * 5000}],
+        )
+        for fragments in cases:
+            with self.subTest(fragments_type=type(fragments[0]).__name__):
+                frame = self.frame()
+                frame["payload"]["event"]["message"]["fragments"] = fragments
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_chat_notification(
+                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    )
+
     def test_chat_message_requires_complete_safe_participant_profiles(self):
         for field in ("broadcaster_user_login", "broadcaster_user_name",
                       "chatter_user_login", "chatter_user_name"):
