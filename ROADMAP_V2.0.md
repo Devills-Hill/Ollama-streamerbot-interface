@@ -1,3 +1,10 @@
+### P1 Twitch chat routing reuses validated settings for stream context — December 30, 2026
+
+- The headless chat path correctly captured settings before command/redeem admission, but then called `_remember_stream_context()` without that snapshot. That helper performed two more settings-provider reads, allowing a backend failure after successful admission to abort routing before the chat message was recorded/processed.
+- Chat now passes its validated settings snapshot into stream-context recording. Non-chat event paths retain the fresh-read behavior and revalidation after topic extraction.
+- The existing regression `test_native_chat_reuses_validated_settings_snapshot_through_routing` asserts that no third settings lookup occurs and the event reaches native action dispatch.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires the focused test and full `tests/test_headless_runtime.py` run.
+
 ### P1 Commands & Redeems history safe-retry identity matching — December 30, 2026
 
 - Traced the history-page safe-retry action from the saved profile selector to the candidate list. The profile store and retry cache treat profile IDs case-insensitively (`casefold()`), but the dashboard matched the history row's retry candidate using strict JavaScript string equality. If an operator changed only the profile ID's casing, the backend still recognized the same profile and retained delivery, but the history page could hide its per-record safe-retry action.
