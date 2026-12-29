@@ -3767,12 +3767,20 @@ class TwitchEventSubWebSocketClient:
                         ))
                         or (resolved and resolved_at is None)):
                     raise ValueError("invalid_record")
-                validated_revocations.append({
+                message_id = item.get("message_id")
+                if (message_id is not None
+                        and (type(message_id) is not str
+                             or not _safe_eventsub_text(message_id, maximum=256))):
+                    raise ValueError("invalid_record")
+                validated_item = {
                     "family": family, "type": event_type, "status": status,
                     "recovery_action": action, "received_at": float(received_at),
                     "resolved": resolved,
                     "resolved_at": float(resolved_at) if resolved_at is not None else None,
-                })
+                }
+                if message_id is not None:
+                    validated_item["message_id"] = message_id
+                validated_revocations.append(validated_item)
             required_history = document.get("required_chat_recovery_history", []) if schema_version >= 8 else []
             if type(required_history) is not list or len(required_history) > 32:
                 raise ValueError("invalid_document")
@@ -5250,7 +5258,17 @@ class TwitchEventSubWebSocketClient:
                 except Exception:
                     retry_deadline = None
             received_at = round(time.time(), 3)
+            metadata = frame.get("metadata", {})
+            message_id = metadata.get("message_id") if isinstance(metadata, dict) else None
+            if not _safe_eventsub_text(message_id, maximum=256):
+                message_id = None
             with self._status_lock:
+                # EventSub deliveries are at-least-once. A repeated revocation
+                # must not reset retry state or duplicate the audit record.
+                if (message_id is not None and any(
+                        isinstance(item, dict) and item.get("message_id") == message_id
+                        for item in self._subscription_revocations)):
+                    return
                 # The retiring socket is read opportunistically during reconnect
                 # handoff. Its revocations must not mutate the replacement
                 # session's subscription health or stop that session.
@@ -5270,11 +5288,14 @@ class TwitchEventSubWebSocketClient:
                     "beta_maintenance": "automatic_retry",
                     "unknown": "manual_review",
                 }[normalized_status]
-                self._subscription_revocations.append({
+                revocation_record = {
                     "type": revoked_type, "status": normalized_status, "family": family or "required",
                     "recovery_action": recovery_action,
                     "received_at": received_at,
-                })
+                }
+                if message_id is not None:
+                    revocation_record["message_id"] = message_id
+                self._subscription_revocations.append(revocation_record)
                 self._subscription_revocations = self._subscription_revocations[-32:]
                 if family is None:
                     self.required_subscription_status = {
