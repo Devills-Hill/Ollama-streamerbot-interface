@@ -323,7 +323,8 @@ class NativeDispatchService:
                 profile = validate_profile(raw_profile)
             except (TypeError, ValueError):
                 return False, "invalid_profile"
-            if profile.get("kind") != grant[0] or profile.get("id") != grant[1]:
+            if (profile.get("kind") != grant[0]
+                    or str(profile.get("id", "")).casefold() != grant[1].casefold()):
                 return False, "safe_retry_profile_mismatch"
             if not isinstance(context, dict):
                 return False, "safe_retry_payload_unavailable"
