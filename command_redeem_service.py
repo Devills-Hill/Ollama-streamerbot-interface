@@ -1184,13 +1184,22 @@ class NativeDispatchService:
             # confirm the release, retain both claims and fail closed.
             durable_released = True
             if self.dedupe_store is not None:
-                try:
-                    durable_released = self.dedupe_store.release(result_event_id) is True
-                except BaseException:
-                    durable_released = False
+                # A release can fail after its atomic rename (for example,
+                # directory fsync failure) or during a transient storage fault.
+                # release() is idempotent, so make one bounded recovery attempt
+                # before permanently suppressing this otherwise-safe delivery.
+                for _attempt in range(2):
+                    try:
+                        durable_released = self.dedupe_store.release(result_event_id) is True
+                    except BaseException:
+                        durable_released = False
+                    if durable_released:
+                        break
                 if not durable_released:
                     self._dedupe_error = True
                     result = "durable_dedupe_release_failed"
+                else:
+                    self._dedupe_error = False
             if durable_released:
                 queue_released = self.queue.release_event_id(result_event_id)
                 if not queue_released:
