@@ -92,7 +92,22 @@ def _atomic_private_json(path: Path, payload: dict[str, Any], max_bytes: int) ->
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
-        os.chmod(path, 0o600)
+        # The file contents are durable after the first fsync, but the rename
+        # itself can still be lost on a host crash until the parent directory
+        # entry is flushed. The temporary inode already has mode 0600, so avoid
+        # a second path-based chmod that could follow a swapped directory entry.
+        directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+        directory_fd = None
+        try:
+            directory_fd = os.open(path.parent, directory_flags)
+            os.fsync(directory_fd)
+        except OSError:
+            # Some mounted filesystems do not support directory fsync. Keep the
+            # atomic replacement and private file intact on those platforms.
+            pass
+        finally:
+            if directory_fd is not None:
+                os.close(directory_fd)
     except Exception:
         try:
             os.unlink(temporary)
