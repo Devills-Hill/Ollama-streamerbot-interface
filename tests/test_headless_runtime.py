@@ -3796,7 +3796,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "connected": True, "user_id": "52669597", "login": "devills_hill",
         }
         runtime.native_twitch_adapter = SimpleNamespace(
-            bot_user_id="52669597",
+            _websocket=SimpleNamespace(bot_user_id="52669597"),
             oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: bot_status)),
         )
 
