@@ -3385,7 +3385,14 @@ class ActionExecutionEngine:
                                 # List Contains is a collection operation: preserve
                                 # the native collection and stringify only its scalar
                                 # search value when automatic typing is disabled.
-                                if not (operator == "contains" and isinstance(actual, list)):
+                                if operator == "contains" and isinstance(actual, list):
+                                    # Streamer.bot's disabled auto-type mode compares
+                                    # textual scalar values, including collection items.
+                                    actual = [
+                                        item if isinstance(item, (str, list, dict)) else str(item)
+                                        for item in actual
+                                    ]
+                                else:
                                     actual = actual if isinstance(actual, str) else str(actual)
                                 if operator in {"one_of", "not_one_of"} and isinstance(expected, list):
                                     expected = [item if isinstance(item, str) else str(item) for item in expected]
