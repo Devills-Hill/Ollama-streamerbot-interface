@@ -7811,3 +7811,8 @@
 ### Native Actions disabled Switch default handling
 - Fixed Switch dispatch so a disabled default branch remains structurally validated and positioned as the default, but is never selected as the fallback. Previously it executed when no enabled case matched, unlike disabled case branches.
 - Added regression coverage confirming the disabled default and its descendants are skipped. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions Switch case scalar validation parity
+- Runtime now rejects mapping/list case values and non-finite floating-point values, matching the schema's JSON-scalar validation and finite JSON-number contract. Invalid cases fail the Switch before branch dispatch.
+- Added regression coverage for arrays, objects, NaN and infinity. Tests have not been executed in this remote GitHub editing session.
