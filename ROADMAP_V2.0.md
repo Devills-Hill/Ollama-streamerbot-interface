@@ -1,3 +1,7 @@
+### P1 Native Action list Contains conversion parity
+- With automatic typing disabled, list-valued Contains sources now preserve collection semantics while converting scalar elements to the same textual representation used for scalar comparisons.
+- Added regression cases for numeric, boolean and null collection elements. Tests have not yet been executed.
+
 ### P1 Native Action regex safety enforcement correction
 - Corrected over-escaped regex guards in definition validation and execution. Backreferences, lookarounds, atomic/conditional groups and quantified groups are now detected as intended; .NET named-capture forms are normalized correctly. Added regressions for blocked constructs and accepted named captures. Tests have not yet been executed.
 
