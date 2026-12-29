@@ -1,8 +1,8 @@
 # Development, Update, Testing and Verification Guide
 
-This guide is the operating procedure for making changes to **LocalCast AI** and proving that each change works. It covers the developer workflow, local tests, Docker deployment, model/inference checks, Streamer.bot checks, Windows-VM command bridge checks, data safety and recovery.
+This guide is the operating procedure for making changes to **LocalCast AI** and proving that each change works. It covers the developer workflow, local tests, Docker deployment, model/inference checks, native Twitch OAuth/EventSub/chat, Native Actions, Commands & Redeems, data safety and recovery.
 
-The project is developed on the `develop` branch. The only supported application interface and deployment is the Docker/browser dashboard with llama.cpp inference and Streamer.bot. The former Tkinter desktop interface and installer have been removed. `streamerbot_ai.py` is a retired-entrypoint notice only. The supported runtime is `webapp.py` plus `headless_runtime.py`; production modules must not import the retired module.
+The project is developed on the `develop` branch. The supported application is the Docker/browser dashboard with llama.cpp inference and the application's native Twitch integration, Native Actions, and Commands & Redeems. External Streamer.bot runtime/client integrations, the former Tkinter desktop interface and installer have been retired. `streamerbot_ai.py` is a retired-entrypoint notice only. The supported runtime is `webapp.py` plus `headless_runtime.py`; production modules must not import the retired module.
 
 > **Project rules**
 >
@@ -27,12 +27,14 @@ The project is developed on the `develop` branch. The only supported application
 | Personality | Character voice, prompt construction and state | `personality.py`, `character_guide.py` |
 | Viewer memory | Owner-managed per-viewer notes, validation, privacy and retention | `viewer_memory.py` |
 | Character continuity | Owner-curated persistent curiosity cards | `character_continuity.py` |
-| Streamer.bot transport/protocol | WebSocket, authentication, subscriptions and request correlation | `streamerbot_connection.py`, `streamerbot_protocol.py` |
+| Native Twitch transport/provider | OAuth token lifecycle, EventSub WebSocket, Helix chat delivery and provider lifecycle | `twitch_user_oauth.py`, `twitch_eventsub.py`, `twitch_chat_sender.py`, `twitch_provider_adapter.py`, `provider_registry.py` |
+| Native Actions | Validated action definitions, bounded execution, triggers, queues and execution history | `action_definitions.py`, `action_execution.py`, `action_service.py`, `action_trigger_router.py` |
+| Commands & Redeems | Native command/reward profiles, event dispatch, deduplication and recovery | `command_redeem_*.py` |
 | llama.cpp integration | Local inference requests and response validation | `llama_runtime.py` |
 | Model manager | GGUF discovery, download, validation and selection | `model_manager.py` |
 | Settings | Defaults, validation and persisted configuration | `runtime_settings.py`, `settings_storage.py` |
 | Docker deployment | Build, startup, GPU selection, model recovery and persistent volumes | `Dockerfile`, `docker-compose.yml`, `docker-up.sh`, `docker-deploy.sh` |
-| Streamer.bot command bridge | Receives the existing Streamer.bot command arguments and calls the dashboard API | `streamerbot-command.py` |
+| Native Twitch runtime | Registers the native provider, queues normalized events and applies final outbound safety interlocks | `headless_runtime.py` |
 
 Read the relevant code and tests before editing. `streamerbot_ai.py` is not a compatibility runtime: it is a notice-only retired entrypoint, and production code must not import it. Runtime changes belong in the supported browser/headless modules and their dedicated policy/domain helpers. A dashboard control is not complete just because its HTML exists: it must load the setting, validate it, save it, affect runtime behaviour, and survive a reload.
 
@@ -42,8 +44,7 @@ The current setup described by the project is:
 
 - Linux host: Docker Engine, dashboard container and llama.cpp container.
 - Dashboard: normally `http://127.0.0.1:8000` on the Linux host.
-- Streamer.bot and its Python command bridge: Windows QEMU VM, separate from Docker.
-- The Windows VM reaches the Linux host through the configured host/VM network. In the existing libvirt NAT setup the host gateway has been `192.168.122.1`; verify the actual network before relying on it.
+- Twitch is accessed directly by the native provider from the backend container; no external Streamer.bot process or Windows command bridge is part of the supported runtime.
 - Inference GPU: RTX 2070 SUPER, 8 GB VRAM.
 - Quadro P4000: reserved for transcoding, not llama.cpp.
 
@@ -853,10 +854,10 @@ The roadmap contains several target-host checks. Group them so one deployment an
 2. **Model/inference:** model file discovery, selected-model persistence, llama.cpp startup/readiness, real generation, missing-model behaviour.
 3. **Automated regression suite:** run all Python tests and shell syntax checks on the exact deployed commit.
 4. **Dashboard/API:** settings persistence, authentication modes, second LAN device, Model Manager inspection/download/resume.
-5. **Streamer.bot connection:** authentication, discovery, subscriptions, reconnect and recovery.
-6. **Addressed chat:** mention/reply while live and offline, no response to unrelated chat, one delivered response.
-7. **Windows command bridge:** run the exact original command and verify placeholder expansion, PP interpretation and Twitch delivery.
-8. **Memory and character:** viewer isolation/retention, character continuity, movie-reference relevance/cooldown and reset behaviour.
+5. **Native Twitch:** bot/broadcaster OAuth identity and scopes, EventSub welcome and channel.chat.message subscription, normalized event admission, mention detection, inference, and Helix send acknowledgement.
+6. **Native Actions:** definition validation, trigger matching, execution queue, permissions/emergency stop, sub-action execution, history and restart recovery.
+7. **Commands & Redeems:** command/reward profile persistence, event subscription, deduplication, dispatch, retry/recovery and redemption status reconciliation.
+8. **Memory and character:** viewer isolation/retention, character continuity, relevance/cooldown and reset behaviour.
 9. **Optional reactions/actions:** harmless isolated action first, then one event-reaction category at a time.
 10. **Close roadmap items:** attach evidence, check only items whose acceptance criteria passed, recalculate completion.
 
@@ -905,7 +906,7 @@ Use `Not run` rather than implying success. Use `Not applicable` only when the c
 - Never delete the `nr5-data` or `nr5-models` volumes to fix an application bug.
 - Never assign the Quadro P4000 to llama.cpp; keep inference on the RTX 2070 SUPER.
 - Never expose the dashboard or llama.cpp service directly to the public internet.
-- Never enable a potentially destructive Streamer.bot action merely to see whether action execution works.
+- Never enable a potentially destructive Native Action merely to see whether action execution works.
 - Never test public chat reactions without knowing exactly what message will be sent.
 - Never commit `.env`, bearer tokens, passwords, private viewer notes, logs or backups.
 - Never use GitHub Actions for this project.
@@ -944,11 +945,11 @@ The runner creates a disposable `APP_DATA_DIR`, directs Python bytecode into a t
 
 The existing `scripts/run_tests.sh` remains the isolated containerized Python-suite option. It runs with networking disabled and a read-only source mount. The unified runner is intended for a developer checkout; install the declared Python requirements first.
 
-### 15.1 Event replay and Streamer.bot protocol simulation
+### 15.1 Native Twitch EventSub and provider simulation
 
-`tests/support/streamerbot_simulator.py` provides an in-memory peer for the production `StreamerBotConnection` packet dispatcher. `tests/test_streamerbot_event_simulator.py` verifies ordered event delivery, event bursts, malformed-envelope rejection, request/response correlation, and disconnect/reconnect handling. These tests are part of ordinary unittest discovery and never open a socket or execute external actions.
+The supported provider boundary is NativeTwitchProviderAdapter, composed by headless_runtime.py and registered with ProviderRegistry. Fixture-driven tests cover OAuth/token handling, EventSub protocol and subscription contracts, normalized provider events, adapter lifecycle, chat delivery outcomes and runtime queue/policy behaviour. These tests must use fake HTTP/WebSocket peers and never send public chat or execute real channel mutations.
 
-The simulator is deliberately below the live integration boundary: it proves how the production transport dispatches packets, not that a real Streamer.bot installation emitted a particular event or that the complete chatbot generated and delivered the correct response. Extend it with sanitized recorded fixtures and expected downstream outcomes as each event workflow is brought under test. Never replay secrets, private viewer content or unsanitized raw session logs.
+Offline fixtures prove protocol and application behaviour, not live Twitch authorization, EventSub subscription acceptance, notification delivery or Helix message delivery. Live acceptance is a separate operator-initiated test against a controlled channel. Never replay secrets, private viewer content or unsanitized raw session logs.
 
 ### 15.2 Whole-application automation layers
 
@@ -959,7 +960,7 @@ Build and maintain automation in these layers, keeping offline and live acceptan
 3. **External-service simulators:** deterministic test doubles for Streamer.bot request/event traffic, llama.cpp OpenAI-compatible responses, OBS connection/status, filesystem failures and host telemetry. No public Twitch posting or destructive action in ordinary tests.
 4. **Frontend browser automation:** use Playwright against an isolated disposable application instance to cover every workspace, primary editor save/refresh/reset, dirty-state navigation, dialogs, keyboard flows, responsive breakpoints, loading/empty/error states and API failure recovery. Add axe-core scans and computed contrast/touch-target checks where the rendered page permits reliable measurement.
 5. **API-to-browser integration:** exercise the actual local backend with disposable data and mocked external dependencies; verify browser request, backend validation, persistence/read-back and rendered state as one workflow.
-6. **Live integration acceptance:** a separately enabled, explicitly configured test Streamer.bot instance verifies authentication, catalog discovery, subscription acknowledgement, actual event reception, reconnect and safe event reactions. Live Twitch, OBS scene changes, hardware/GPU inference and deployment remain opt-in acceptance, never implicit side effects of the default suite.
+6. **Live integration acceptance:** a separately enabled, explicitly configured Twitch test channel verifies OAuth identity/scopes, EventSub subscription acknowledgement, actual chat notification receipt, reconnect and one harmless chat send. OBS scene changes, hardware/GPU inference and deployment remain opt-in acceptance, never implicit side effects of the default suite.
 7. **Reports and evidence:** retain command, commit, environment, test count, pass/fail, skipped checks and failure logs. A skipped or unavailable layer must be reported as such, never silently counted as passed.
 
 ### 15.3 Event acceptance contract
