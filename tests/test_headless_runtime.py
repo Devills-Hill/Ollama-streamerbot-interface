@@ -6285,8 +6285,14 @@ class HeadlessRuntimeTests(unittest.TestCase):
             llama_url="http://llama:8080/v1",
             data_dir=Path(tempfile.mkdtemp()),
         )
-        connection = Mock()
-        runtime.connection = connection
+        from provider_contracts import DeliveryResult, OutboundMessage
+
+        adapter = Mock()
+        adapter.is_connected = True
+        adapter.send_chat.return_value = DeliveryResult(
+            "twitch", "twitch", "sent", delivery_id="fixture-event-reaction",
+        )
+        runtime.native_twitch_adapter = adapter
         runtime.connected.set()
         runtime.stream_live.set()
 
@@ -6301,10 +6307,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
             while runtime.event_reaction_in_flight and time.monotonic() < deadline:
                 time.sleep(0.01)
 
-        connection.request.assert_called_once_with(
-            "SendMessage", timeout=10, platform="twitch", bot=True,
-            internal=False, message="A safe synthetic reaction.",
-        )
+        adapter.send_chat.assert_called_once_with(OutboundMessage(
+            platform="twitch", bot=True, internal=False,
+            message="A safe synthetic reaction.",
+        ))
         self.assertEqual(runtime.snapshot()["event_reactions_sent"], 1)
         self.assertIn("twitch/follow", runtime.event_reaction_last_by_key)
         self.assertFalse(runtime.event_reaction_in_flight)
