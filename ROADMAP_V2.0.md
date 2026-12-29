@@ -356,3 +356,10 @@
 - Host execution pending; no live Twitch API call is claimed.
 
 - Follow-up fixture sweep also replaced placeholder broadcaster strings in the adjacent recent-follower and follow-age scope tests with a numeric Twitch ID, so those tests reach their intended permission and adapter boundaries.
+
+
+### Regression fixture corrections — recent followers and native transport (2026-12-29)
+
+- Corrected the recent-follower cursor validation case to pass an actual newline character. The prior fixture passed the two printable characters backslash and n, which are valid in Twitch's opaque printable-ASCII pagination cursor and therefore did not exercise the rejection branch.
+- Removed a test patch against the retired StreamerBotConnection module symbol. The native runtime no longer imports that compatibility transport; the regression now verifies the observable contract directly: legacy URL settings do not prevent native adapter startup and runtime.connection remains unset.
+- These are test-only contract corrections; no production validation or transport behavior was relaxed. Host verification pending, and no live Twitch API or chat delivery is claimed.
