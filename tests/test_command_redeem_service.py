@@ -813,11 +813,11 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
     def test_worker_does_not_swallow_process_control_exceptions(self):
         service = NativeDispatchService()
-        service._worker_handler = lambda *_: None
+        service._worker_handler = lambda *_: (_ for _ in ()).throw(SystemExit("stop worker"))
+        service.submit("worker-fatal-handler", valid_profile(), {"kind": "command"})
         worker = threading.Thread(target=service._worker_loop)
-        with patch.object(service, "run_one", side_effect=SystemExit("stop worker")):
-            worker.start()
-            worker.join(timeout=1.0)
+        worker.start()
+        worker.join(timeout=1.0)
         self.assertFalse(worker.is_alive())
         diagnostics = service.diagnostics_snapshot()
         self.assertEqual(diagnostics["worker_error_count"], 1)
