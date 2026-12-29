@@ -590,6 +590,21 @@ class NativeDispatchService:
                 return False, "workers_stopping"
             return self._submit_locked(provider_event_id, raw_profile, context)
 
+    def _release_durable_claim(self, provider_event_id: str) -> bool:
+        """Release a pre-handler claim, retrying one ambiguous/transient failure."""
+        if self.dedupe_store is None:
+            return True
+        released = False
+        for _attempt in range(2):
+            try:
+                released = self.dedupe_store.release(provider_event_id) is True
+            except Exception:
+                released = False
+            if released:
+                break
+        self._dedupe_error = not released
+        return released
+
     def _submit_locked(self, provider_event_id: str, raw_profile: Any,
                context: Any) -> tuple[bool, str]:
         if not _valid_delivery_identity(provider_event_id):
@@ -637,7 +652,7 @@ class NativeDispatchService:
                 # new deliveries until retention is deliberately expanded.
                 self._dedupe_error = False
                 return False, "durable_dedupe_capacity_exhausted"
-            except BaseException:
+            except Exception:
                 self._dedupe_error = True
                 return False, "durable_dedupe_unavailable"
             self._dedupe_error = False
@@ -647,16 +662,11 @@ class NativeDispatchService:
         if not accepted and reason == "invalid_envelope":
             reason = "invalid_context"
         if not accepted and claimed:
-            try:
-                released = self.dedupe_store.release(provider_event_id) is True
-            except BaseException:
-                released = False
+            released = self._release_durable_claim(provider_event_id)
             if not released:
                 # A retained claim is safer than admitting a potentially
                 # duplicate delivery; report degraded persistence explicitly.
-                self._dedupe_error = True
                 return False, "durable_dedupe_release_failed"
-            self._dedupe_error = False
         outcome = "admitted" if accepted else (reason if reason in {"queue_full", "duplicate", "invalid_profile"} else "suppressed")
         self._record_diagnostic(profile, outcome)
         if self.history_store is not None:
@@ -1188,18 +1198,9 @@ class NativeDispatchService:
                 # directory fsync failure) or during a transient storage fault.
                 # release() is idempotent, so make one bounded recovery attempt
                 # before permanently suppressing this otherwise-safe delivery.
-                for _attempt in range(2):
-                    try:
-                        durable_released = self.dedupe_store.release(result_event_id) is True
-                    except BaseException:
-                        durable_released = False
-                    if durable_released:
-                        break
+                durable_released = self._release_durable_claim(result_event_id)
                 if not durable_released:
-                    self._dedupe_error = True
                     result = "durable_dedupe_release_failed"
-                else:
-                    self._dedupe_error = False
             if durable_released:
                 queue_released = self.queue.release_event_id(result_event_id)
                 if not queue_released:
