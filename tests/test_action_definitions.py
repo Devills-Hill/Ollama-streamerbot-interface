@@ -1824,6 +1824,20 @@ class ConditionalMembershipOperatorSchemaTests(unittest.TestCase):
             self.assertEqual(normalized["subactions"][0]["config"]["operator"], operator)
 
 
+    def test_case_insensitive_string_operators_reject_empty_values(self):
+        for operator in ("contains_ignore_case", "starts_with_ignore_case", "ends_with_ignore_case"):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "condition", "type": "condition", "enabled": True,
+                "name": "Case-insensitive text",
+                "config": {"source": "variable", "name": "message", "operator": operator,
+                           "value": ""},
+                "children": [],
+            }]
+            with self.subTest(operator=operator), self.assertRaises(ValueError):
+                validate_action_definition(definition)
+
+
 class ConditionalElseBranchSchemaTests(unittest.TestCase):
     def test_else_branch_is_validated_and_normalized_recursively(self):
         definition = sample_action()
