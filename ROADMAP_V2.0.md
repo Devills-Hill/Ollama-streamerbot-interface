@@ -1,3 +1,7 @@
+### P1 Twitch OAuth issued-token expiry clock bounds
+- Authorization-code exchange and token refresh now validate the clock before calculating persisted token expiry, including reserving room for Twitch's bounded `expires_in`; invalid clocks or timestamps that would overflow the supported range fail as retryable errors rather than leaking conversion errors or attempting invalid persistence.
+- Added regression coverage for clock exceptions, non-finite/non-numeric values, booleans, and expiry-range overflow. Tests have not yet been executed.
+
 ### P0 external integration guard coverage expansion
 - Strengthened the Docker build contract to validate every local `COPY` source, including single-file destinations such as the requirements manifest; the previous check only covered directory-style `/app/` copies. Focused test execution remains pending.
 - Extended the retired-integration regression test to scan environment templates, dependency manifests, Compose variants, and additional deployment configuration formats, in addition to active Python, browser, and deployment sources. This closes gaps where stale endpoint variables or optional client dependencies could re-enter a fresh install unnoticed. Focused test execution remains pending.
