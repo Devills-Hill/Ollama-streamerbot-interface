@@ -9881,6 +9881,38 @@ class TwitchModeratorDisplayNameParityTests(unittest.TestCase):
             config={"moderator_user_name": "Other"})]), [])
 
 
+class TwitchShoutoutTimestampParityTests(unittest.TestCase):
+    def make_event(self, *, started_at="2026-12-27T00:00:00+02:00",
+                   cooldown_ends_at=None, include_cooldown=False):
+        data={"broadcaster_user_id":"123","broadcaster_user_login":"broadcaster",
+            "broadcaster_user_name":"Broadcaster","viewer_count":12,
+            "moderator_user_id":"300","moderator_user_login":"mod",
+            "moderator_user_name":"Moderator","to_broadcaster_user_id":"456",
+            "to_broadcaster_user_login":"targetchannel","to_broadcaster_user_name":"Target"}
+        if started_at is not None:
+            data["started_at"]=started_at
+        if include_cooldown:
+            data["cooldown_ends_at"]=cooldown_ends_at
+        return NormalizedEvent(provider="twitch",platform="twitch",
+            event_type="channel.shoutout.create",channel_id="123",account_id="123",
+            actor_id="300",occurred_at=started_at,delivery_id="shoutout-time",
+            data=data)
+
+    def test_accepts_offset_timestamp_and_null_optional_cooldown(self):
+        router=NativeActionTriggerRouter()
+        event=self.make_event(include_cooldown=True)
+        self.assertEqual(len(router.route(event,[action("match","channel.shoutout")])),1)
+
+    def test_requires_start_timestamp_and_validates_cooldown_chronology(self):
+        router=NativeActionTriggerRouter()
+        for event in (
+            self.make_event(started_at=None),
+            self.make_event(cooldown_ends_at="2026-12-26T23:59:59Z",include_cooldown=True),
+            self.make_event(cooldown_ends_at="not-a-timestamp",include_cooldown=True),
+        ):
+            self.assertEqual(router.route(event,[action("reject","channel.shoutout")]),[])
+
+
 class TwitchShoutoutDisplayNameFilterTests(unittest.TestCase):
     def make_event(self, event_type="channel.shoutout.create", delivery="shoutout-display-name"):
         data={"broadcaster_user_id":"123","broadcaster_user_login":"broadcaster",
