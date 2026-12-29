@@ -6990,3 +6990,7 @@
 - Moderation mutations now classify HTTP 408 and 425 like server-side ambiguous outcomes: bans, unbans, shoutouts, chat moderation/deletion/clear, pinned-message changes, AutoMod decisions/settings and related changes report `unknown` rather than inviting unsafe automatic retries.
 - Read-only pinned-message lookup classifies 408/425 as retryable alongside 429/5xx because repeating a read cannot duplicate a moderation action.
 - Added regression coverage for ban/unban, shoutout, pinned-message read and pin/update/unpin paths, including response cleanup. Tests added but not executed.
+
+### Native Twitch Helix timeout classification
+- Extended HTTP 408/425 handling across Helix lookups and mutations. Read-only lookups now report transient API unavailability; reward, redemption, prediction, poll, stream-marker/clip and channel-setting mutations preserve ambiguous-outcome semantics and never invite a potentially duplicating retry.
+- Added regression coverage for charity lookup transient handling and custom-reward creation ambiguity. Tests added but not executed.
