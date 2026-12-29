@@ -188,14 +188,21 @@ function renderList(){
    stateButton.disabled=busy||(!profile.enabled&&profile.identity_scope==="legacy_unscoped");
    stateButton.title=profile.identity_scope==="legacy_unscoped"?"Migrate to a provider/account identity before enabling.":"Change only this local response profile; provider command/reward state is not modified.";
    stateButton.onclick=async event=>{
-    event.stopPropagation();if(busy)return;busy=true;stateButton.disabled=true;
+    event.stopPropagation();if(busy)return;
+    const operationSelection=selectionToken;
+    const targetKind=profile.kind,targetId=profile.id,targetWasEnabled=profile.enabled;
+    busy=true;stateButton.disabled=true;
     try{
      const result=await api("/api/v1/commands-redeems/profile/state",{method:"POST",body:JSON.stringify({
-      kind:profile.kind,id:profile.id,state:profile.enabled?"Disabled":"Enabled",expected_revision:revision
+      kind:targetKind,id:targetId,state:targetWasEnabled?"Disabled":"Enabled",expected_revision:revision
      })});
      revision=result.revision;profiles=result.profiles||[];renderList();
-     status("Local profile "+(profile.enabled?"disabled":"enabled")+". Provider command/reward state was not changed.");
-    }catch(error){status("Profile state was not changed. "+error.message);}
+     if(operationSelection===selectionToken){
+      status("Local profile "+(targetWasEnabled?"disabled":"enabled")+". Provider command/reward state was not changed.");
+     }
+    }catch(error){
+     if(operationSelection===selectionToken)status("Profile state was not changed. "+error.message);
+    }
     finally{busy=false;renderList();}
    };
    root.append(stateButton);
