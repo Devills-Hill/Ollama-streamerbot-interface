@@ -1,3 +1,9 @@
+### P1 Native Action delivery identity verification — December 29, 2026
+
+- Centralized success validation for native Twitch action side effects. All 15 delivery-result boundaries now require a concrete `DeliveryResult` with both provider and platform equal to Twitch, plus a confirmed `sent` status.
+- Foreign-provider/platform responses and malformed results can no longer be reported as successful native actions.
+- Added focused regression coverage for valid, foreign-provider, wrong-platform, unknown-status and malformed results. Tests have not been executed in this remote GitHub editing session.
+
 ### P1 Native Actions capability inventory correction — December 29, 2026
 
 - Found a false-negative in the executor capability contract: the editor classified every advertised type absent from `SubActionExecutorRegistry` as unsupported, but the action engine interprets structured control-flow types directly and intentionally does not register them as callables.
