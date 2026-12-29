@@ -426,6 +426,7 @@ class ActionQueueScheduler:
                         self._condition.wait()
             queue, job = selected
             execution_status = None
+            cancelled_before_start = False
             try:
                 if self._invocation_journal is not None:
                     # A failed durable start transition must prevent all side effects.
