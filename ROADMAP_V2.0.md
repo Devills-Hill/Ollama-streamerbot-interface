@@ -8418,3 +8418,10 @@
 - Moved `_model_id()` into the addressed-chat inference exception boundary. Previously, a failed llama.cpp `/models` request or an unloaded configured model escaped before `ollama_inference_failed` diagnostics were recorded, leaving only the generic reply-worker failure even though generation could not start.
 - Added regression coverage asserting discovery failure skips completion and records the retryable Ollama diagnostic/activity.
 - Commits: `b01824f` (runtime), `f26cca2` (test). Tests not executed.
+
+
+### P1 Model prompt formatting correction — December 29, 2026
+
+- Fixed 29 double-escaped newline sequences in `headless_runtime.py`. They were being passed to the model as literal `\\n` text instead of line breaks across chat, event-reaction, and related prompt templates, reducing prompt readability and weakening the intended separation of instructions, metadata and untrusted event content.
+- Added a focused addressed-chat regression test asserting real line breaks in the system and user prompts.
+- Commits: `2404343` (runtime), `baeeff9` (test). Tests not executed.
