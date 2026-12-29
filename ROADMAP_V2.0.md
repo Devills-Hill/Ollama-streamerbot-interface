@@ -1,3 +1,7 @@
+### P1 Native Action skipped-branch memory bounds
+- Skipped-branch telemetry now uses iterator frames rather than copying all abandoned descendants into temporary lists. The existing record budget is applied during traversal, including both sequence cancellation and condition/switch branch handling.
+- Added a 50,000-item flat-branch regression capped at the configured execution budget. Tests have not yet been executed.
+
 ### P1 Native Action skipped-branch telemetry bounds
 - Condition branches now record skipped descendants iteratively with a strict remaining-step budget, matching the runtime's top-level skipped-branch handling. Deep abandoned branches cannot trigger Python recursion errors or unbounded telemetry allocation.
 - Added a 1,200-level nesting regression with a bounded history assertion. Tests have not yet been executed.
