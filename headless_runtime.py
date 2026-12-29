@@ -4586,7 +4586,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._observe_native_command_event(data)
             return
         offline_mode = self.settings_provider().get("offline_mode") is True
-        if not isinstance(data, dict) or (data.get("isTest") is True and not offline_mode):
+        if data.get("isTest") is True and not offline_mode:
             # Test events are ignored in normal operation. Offline test mode is
             # the explicit opt-in that allows them through the ordinary pipeline.
             return
