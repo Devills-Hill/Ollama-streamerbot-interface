@@ -532,6 +532,14 @@ class NativeDispatchService:
                 self._worker_draining = True
                 self._worker_stop.set()
                 started_workers = [item for item in starting_workers if item.is_alive()]
+                # Starting a replacement generation cleared the previous
+                # health latch. A partial launch is itself a worker-pool
+                # failure, even when rollback successfully stops every thread.
+                with self._diagnostic_lock:
+                    self._worker_error_count += 1
+                    self._worker_last_error_type = type(exc).__name__[:80]
+                    self._worker_last_error_at = time.time()
+                    self._worker_health_degraded = True
                 startup_failure = exc
             else:
                 return len(starting_workers)
