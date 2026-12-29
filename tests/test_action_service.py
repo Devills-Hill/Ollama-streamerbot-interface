@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
 from action_history import ActionExecutionHistoryStore
-from action_service import NativeActionService, _twitch_delivery_confirmed, _valid_pinned_chat_read_result, _valid_twitch_record_list, _valid_twitch_schedule, _valid_twitch_channel_info, _valid_twitch_follower_record, _valid_twitch_subscriber_record
+from action_service import NativeActionService, _normalize_action_file_line, _twitch_delivery_confirmed, _valid_pinned_chat_read_result, _valid_twitch_record_list, _valid_twitch_schedule, _valid_twitch_channel_info, _valid_twitch_follower_record, _valid_twitch_subscriber_record
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 
 
@@ -29,6 +29,14 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_action_file_auto_type_never_emits_non_finite_floats(self):
+        for value in ("1e999", "-9.9e999", ".9e999"):
+            with self.subTest(value=value):
+                self.assertEqual(_normalize_action_file_line(value, True), value)
+        self.assertEqual(_normalize_action_file_line("1.25e2", True), 125.0)
+        self.assertEqual(_normalize_action_file_line("true", True), True)
+        self.assertEqual(_normalize_action_file_line("1e999", False), "1e999")
+
     def test_twitch_subscriber_record_requires_safe_identity_and_exact_types(self):
         valid = {"user_id": "123", "login": "viewer_1", "name": "Viewer One",
                  "tier": "1000", "is_gift": False}
