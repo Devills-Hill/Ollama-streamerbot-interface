@@ -294,6 +294,20 @@ class TwitchPermanentBanTransportTests(unittest.TestCase):
         self.assertEqual(self.client.unban_user("3003").status, "unknown")
         self.assertTrue(response.closed)
 
+    def test_unban_interrupted_acknowledgement_stream_returns_unknown(self):
+        import requests
+
+        class InterruptedResponse(FakeResponse):
+            def iter_content(self, chunk_size):
+                raise requests.ConnectionError("response stream interrupted")
+                yield b""
+
+        response = InterruptedResponse(204)
+        self.session.delete.return_value = response
+        result = self.client.unban_user("3003")
+        self.assertEqual(result.status, "unknown")
+        self.assertTrue(response.closed)
+
     def test_unban_unexpected_success_body_is_not_accepted(self):
         self.session.delete.return_value = FakeResponse(200, {"data": []})
         self.assertEqual(self.client.unban_user("3003").status, "permanent_failure")
