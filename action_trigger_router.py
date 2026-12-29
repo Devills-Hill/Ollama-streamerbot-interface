@@ -1509,6 +1509,10 @@ class NativeActionTriggerRouter:
                     return False
         message_filters = ("message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains")
         if any(key in config for key in message_filters) and trigger.get("type") != "channel.warning":
+            if any(key in config and (
+                    not isinstance(config[key], str) or not config[key]
+                    or len(config[key]) > 500) for key in message_filters):
+                return False
             text = event.data.get("message")
             if isinstance(text, Mapping):
                 text = text.get("text")
