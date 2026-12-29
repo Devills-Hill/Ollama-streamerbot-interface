@@ -2522,7 +2522,7 @@ def normalize_chat_notification(frame: dict[str, Any], *,
     twitch_message_type = event.get("message_type")
     if twitch_message_type not in {
         "text", "channel_points_highlighted", "channel_points_sub_only",
-        "power_ups_message_effect",
+        "power_ups_message_effect", "power_ups_gigantified_emote",
     }:
         raise TwitchEventSubError("EventSub chat message type is invalid.")
     color = event.get("color")
