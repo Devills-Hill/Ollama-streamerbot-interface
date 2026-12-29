@@ -451,12 +451,11 @@ class ActionQueueScheduler:
             # critical section. Otherwise cancel() can acknowledge cancellation in
             # the gap after a completed outcome was selected but before it is fenced.
             with self._condition:
-                # A cancellation request is cooperative once trusted runner
-                # code has started. Do not overwrite a completed side effect
-                # merely because cancel() raced with the runner's final return.
-                # A runner that observes cancellation reports "cancelled";
-                # cancellation before runner entry is terminal immediately.
-                if cancelled_before_start:
+                # A cancellation accepted while the job is still running wins
+                # over the runner's result, including exceptions and result-status
+                # extraction. Once this lock reserves finalizing, cancel() can no
+                # longer be accepted and the selected outcome is fenced.
+                if cancelled_before_start or job.cancellation.is_set():
                     terminal_status = "cancelled"
                 elif execution_status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
                     terminal_status = execution_status
