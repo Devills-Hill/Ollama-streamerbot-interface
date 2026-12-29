@@ -3531,17 +3531,19 @@ class ActionExecutionEngine:
                             outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison is invalid."
                         else:
                             def record_skipped(items: list[Any]) -> None:
-                                # Iterator frames avoid copying large abandoned
-                                # branches before applying the telemetry budget.
+                                # Bound visits as well as records: comment-only
+                                # branches otherwise bypass the telemetry cap.
                                 pending = [iter(items)]
+                                visited = 0
                                 recorded = 0
                                 remaining = max(0, self.max_steps - counter[0] - len(records))
-                                while pending and recorded < remaining:
+                                while pending and visited < remaining and recorded < remaining:
                                     try:
                                         child = next(pending[-1])
                                     except StopIteration:
                                         pending.pop()
                                         continue
+                                    visited += 1
                                     if not isinstance(child, Mapping):
                                         continue
                                     if child.get("type") != "comment":
