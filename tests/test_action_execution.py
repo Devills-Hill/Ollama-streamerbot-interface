@@ -2749,7 +2749,9 @@ class NativeActionExecutionContractTests(unittest.TestCase):
                 "source_name": "source", "target_name": "destination", "operation": "upper",
             }),
         ]), context=ExecutionContext(variables={"source": "hello"}), cancellation=cancellation)
-        self.assertEqu    def test_core_variable_delete_removes_local_value_and_preserves_parent(self):
+        self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
+
+    def test_core_variable_delete_removes_local_value_and_preserves_parent(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
         parent = ExecutionVariableScope({"inherited": "parent", "local": "parent"})
