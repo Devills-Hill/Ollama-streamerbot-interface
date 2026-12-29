@@ -1,7 +1,6 @@
 """Offline regression tests for the Docker web control plane."""
 import importlib
 import hashlib
-import importlib.util
 import json
 import os
 import tempfile
@@ -1040,47 +1039,6 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
             self.assertTrue(first_event.endswith(b"\n\n"))
         finally:
             stream.close()
-
-
-class CommandBridgeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        script = Path(__file__).resolve().parents[1] / "streamerbot-command.py"
-        spec = importlib.util.spec_from_file_location("nr5_command_bridge", script)
-        cls.bridge = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(cls.bridge)
-
-    def test_pp_command_extracts_viewer_and_same_rng_from_expanded_argv(self):
-        payload = self.bridge.build_payload([
-            "ExampleUser", "their", "pp", "measures", "out", "at", "17",
-            "cm", "long", "make", "a", "joke", "about", "it!",
-        ])
-        self.assertEqual(payload, {
-            "message": "their pp measures out at 17 cm long make a joke about it!",
-            "viewer_name": "ExampleUser",
-            "pp_measurement": 17,
-            "command_type": "pp_rng_joke",
-        })
-
-    def test_pp_command_supports_streamerbot_single_argument_and_case(self):
-        payload = self.bridge.build_payload([
-            "ExampleUser THEIR PP MEASURES OUT AT 30 cm long make a joke!"
-        ])
-        self.assertEqual(payload["viewer_name"], "ExampleUser")
-        self.assertEqual(payload["pp_measurement"], 30)
-        self.assertEqual(payload["command_type"], "pp_rng_joke")
-
-    def test_invalid_pp_rng_does_not_create_trusted_command_metadata(self):
-        with self.assertRaisesRegex(ValueError, "1-30 cm"):
-            self.bridge.build_payload([
-                "ExampleUser their pp measures out at 31 cm long make a joke!"
-            ])
-
-    def test_non_pp_command_keeps_plain_message_compatibility(self):
-        self.assertEqual(
-            self.bridge.build_payload(["Viewer", "hello", "Number", "5"]),
-            {"message": "Viewer hello Number 5"},
-        )
 
 
 class WebSettingsTests(unittest.TestCase):
@@ -2145,7 +2103,7 @@ class WebRuntimeControlTests(unittest.TestCase):
             urllib.request.urlopen(request, timeout=2)
         self.assertEqual(caught.exception.code, 404)
 
-    def test_command_reply_resolves_username_over_streamerbot_and_records_same_rng_value(self):
+    def test_command_reply_resolves_username_over_twitch_and_records_same_rng_value(self):
         base = self._server()
         runtime = Mock()
         runtime.snapshot.return_value = {"running": True}
