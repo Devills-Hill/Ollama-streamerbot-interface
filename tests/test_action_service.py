@@ -42,13 +42,22 @@ class NativeActionServiceTests(unittest.TestCase):
                     capabilities["unsupported_count"],
                     len(capabilities["unsupported_types"]),
                 )
+                executable = set(capabilities["executable_types"])
+                engine_native = {
+                    "comment", "condition", "flow.stop", "group", "logic.break",
+                    "logic.case", "logic.default", "logic.loop-break",
+                    "logic.loop-continue", "logic.switch", "logic.while",
+                }
+                self.assertEqual(set(capabilities["engine_native_types"]), engine_native)
+                self.assertTrue(engine_native.issubset(executable))
+                self.assertTrue(set(capabilities["registered_types"]).issubset(executable))
                 self.assertEqual(
-                    set(capabilities["advertised_types"]) & set(capabilities["registered_types"]),
-                    set(capabilities["advertised_types"]) - set(capabilities["unsupported_types"]),
+                    set(capabilities["unsupported_types"]),
+                    set(capabilities["advertised_types"]) - executable,
                 )
-                self.assertTrue(
-                    set(capabilities["unsupported_types"]).isdisjoint(capabilities["registered_types"])
-                )
+                self.assertTrue(set(capabilities["unsupported_types"]).isdisjoint(executable))
+                self.assertEqual(capabilities["executable_count"],
+                                 len(set(capabilities["advertised_types"]) & executable))
             finally:
                 service.shutdown()
 
