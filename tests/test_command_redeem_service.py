@@ -1746,6 +1746,40 @@ class NativeDispatchServiceTests(unittest.TestCase):
             (False, "unmatched_or_ambiguous"))
         self.assertEqual(service.queue.size, 0)
 
+    def test_concurrent_history_writes_do_not_erase_newer_failure(self):
+        class ConcurrentHistoryStore:
+            def __init__(self):
+                self.success_started = threading.Event()
+                self.release_success = threading.Event()
+
+            def append(self, _profile, event_id, _outcome):
+                if event_id == "history-slow-success":
+                    self.success_started.set()
+                    self.release_success.wait(2)
+                    return
+                raise OSError("history write failed")
+
+        store = ConcurrentHistoryStore()
+        service = NativeDispatchService(history_store=store)
+        profile = valid_profile()
+        results = []
+        first = threading.Thread(target=lambda: results.append(service.submit(
+            "history-slow-success", profile, {"kind": "command"})))
+        second = threading.Thread(target=lambda: results.append(service.submit(
+            "history-failure", profile, {"kind": "command"})))
+        first.start()
+        self.assertTrue(store.success_started.wait(1))
+        second.start()
+        # The second write must wait for the in-flight successful append and
+        # then publish its failure; it cannot be overwritten by the older call.
+        store.release_success.set()
+        first.join(2)
+        second.join(2)
+        self.assertFalse(first.is_alive())
+        self.assertFalse(second.is_alive())
+        self.assertEqual(len(results), 2)
+        self.assertEqual(service.diagnostics_snapshot()["history_status"], "degraded")
+
     def test_fatal_history_store_failure_does_not_hide_accepted_admission(self):
         class FatalHistoryStore:
             def append(self, *_args):
