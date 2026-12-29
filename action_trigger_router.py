@@ -3365,7 +3365,10 @@ class NativeActionTriggerRouter:
                         return False
                 else:
                     is_gift = supplied_is_gift
-            if config.get("tier") is not None and tier != config["tier"]:
+            if "tier" in config and (
+                    not isinstance(config["tier"], str)
+                    or config["tier"] not in {"1000", "2000", "3000"}
+                    or tier != config["tier"]):
                 return False
             if "is_gift" in config and is_gift is not config["is_gift"]:
                 return False
