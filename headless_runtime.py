@@ -3230,14 +3230,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         )
 
     def _remember_stream_context(self, message: str, source: str = "", event_type: str = "",
-                                 expected_generation: int | None = None) -> None:
-        settings = self.settings_provider()
+                                 expected_generation: int | None = None,
+                                 settings_snapshot: dict[str, Any] | None = None) -> None:
+        # Chat routing already validates one settings snapshot before command
+        # admission. Reuse it here rather than performing an unguarded provider
+        # read after admission; other event paths retain the fresh-read behavior.
+        settings = settings_snapshot if isinstance(settings_snapshot, dict) else self.settings_provider()
         if not settings.get("stream_memory_enabled"):
             return
         topics = self._extract_stream_topics(message) if message else []
-        # Re-read at the event-consumption boundary so a save made while topic
-        # extraction was running governs both the update and the retained limit.
-        settings = self.settings_provider()
+        # For callers without a validated event snapshot, re-read at the
+        # consumption boundary so a save made during topic extraction applies.
+        if settings_snapshot is None:
+            settings = self.settings_provider()
         if not settings.get("stream_memory_enabled"):
             return
         # Reject disabled event context before recording either its event label
@@ -5562,7 +5567,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if generation != self.session_generation:
                 return
             self.last_chat_activity = time.monotonic()
-        self._remember_stream_context(text, expected_generation=generation)
+        self._remember_stream_context(text, expected_generation=generation, settings_snapshot=settings)
         # The native adapter's primary identity is the broadcaster, which may differ
         # from the chat bot. Prefer the configured login, but fall back to the login
         # authenticated by the dedicated bot OAuth grant when the setting is blank.
