@@ -1,3 +1,10 @@
+### P1 Native Action configuration recursion-error handling — December 29, 2026
+
+- Action-definition validation now converts `RecursionError` during JSON-compatible sub-action config normalization into the same bounded `ValueError` used for other invalid config values. Previously, a deeply nested API-supplied config could escape the validation boundary before schema-specific checks.
+- Added a regression using a 10,000-level nested config value passed through `validate_action_definition`.
+- Status: IMPLEMENTED — NOT VERIFIED. Tests have not been executed in this environment.
+- Commit: `85f111c` (validator), `8ba2cbd` (test).
+
 ### P1 Native Action import recursion-error handling — December 29, 2026
 
 - Group-import and full-store-backup validation now normalize `RecursionError` raised while serializing oversized-depth package structures into their documented `ValueError` validation errors. The same handling covers canonical integrity serialization.
