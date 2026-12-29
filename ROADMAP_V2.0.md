@@ -8627,3 +8627,11 @@
 - Continued the shutdown audit and found `_worker_loop` also caught `BaseException`, unlike the corrected history persistence boundary. A `SystemExit` raised while processing an event was recorded as an ordinary worker error and the worker continued indefinitely. The worker now catches `Exception` for recoverable dispatch failures while allowing process-control exceptions to terminate that worker.
 - Added a focused worker-thread regression asserting `SystemExit` terminates the worker and is not counted as an ordinary dispatch error.
 - Commits: `192518f` (service), `511c98d` (test). Tests not executed.
+
+
+### P1 Final membership mapping audit — December 29, 2026
+
+- A follow-up scan found one additional group-points path still iterating the membership store's group/member dictionaries as lists. It now resolves multiplier group names from `.values()` at both levels; the bulk award resolver and membership conditions use the canonical mapping contract.
+- Corrected the claim-finalization regression fixture to use the same broadcaster account and channel ID, as required for durable Twitch delivery idempotency.
+- Corrected remaining membership test assertions to retrieve the group's member mapping by value rather than the obsolete list index.
+- Commits: `a845bd2` (group-points mapping), `0ae6170` (regression fixtures). Host pytest rerun pending.
