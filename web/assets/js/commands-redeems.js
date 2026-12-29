@@ -1093,11 +1093,12 @@ async function save(){
  }
  const currentSelection=selectionToken;
  const profileIdAtSave=$("commands-redeems-id").value;
+ const profileKindAtSave=$("commands-redeems-kind").value;
  busy=true;
  try{
   const data=await api("/api/v1/commands-redeems/profile/save",{method:"POST",body:JSON.stringify({profile:currentProfile(),expected_revision:revision})});
   revision=data.revision;profiles=data.profiles||[];renderList();
-  if(currentSelection===selectionToken&&selected?.id===profileIdAtSave){
+  if(currentSelection===selectionToken&&selected?.kind===profileKindAtSave&&selected?.id===profileIdAtSave){
    $("commands-redeems-delete").hidden=false;
    status("Profile saved. New profiles remain disabled until you explicitly enable them.");
   }
