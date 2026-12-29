@@ -1247,6 +1247,21 @@ class ActionDefinitionTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+    def test_switch_rejects_padded_input_name(self):
+        definition = sample_action()
+        definition["subactions"] = [{
+            "id": "switch", "type": "logic.switch", "enabled": True,
+            "name": "Switch", "config": {"source": "variable", "name": " choice "},
+            "weight": 1,
+            "children": [{
+                "id": "case", "type": "logic.case", "enabled": True,
+                "name": "Case", "config": {"value": "yes"}, "weight": 1,
+                "children": [],
+            }],
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(definition)
+
 
 class SandboxedFileExistenceDefinitionTests(unittest.TestCase):
     def test_file_and_folder_existence_schemas_normalize_paths_and_defaults(self):
