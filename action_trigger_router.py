@@ -1694,8 +1694,9 @@ class NativeActionTriggerRouter:
                 return False
             broadcaster_id = event.data.get("broadcaster_user_id")
             if (not _is_twitch_user_id(broadcaster_id)
-                    or not isinstance(event.channel_id, str)
-                    or event.channel_id != broadcaster_id):
+                    or event.channel_id != broadcaster_id
+                    or event.account_id != broadcaster_id
+                    or event.actor_id is not None):
                 return False
             if not _matches_twitch_identity_filter(
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
@@ -2393,8 +2394,9 @@ class NativeActionTriggerRouter:
                 return False
             broadcaster_id = event.data.get("broadcaster_user_id")
             if (not _is_twitch_user_id(broadcaster_id)
-                    or not isinstance(event.channel_id, str)
-                    or event.channel_id != broadcaster_id):
+                    or event.channel_id != broadcaster_id
+                    or event.account_id != broadcaster_id
+                    or event.actor_id is not None):
                 return False
             if not _matches_twitch_identity_filter(
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
