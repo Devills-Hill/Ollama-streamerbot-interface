@@ -1626,6 +1626,12 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         raise ValueError("Normalized Twitch login is invalid.")
     if display_name is not None and not isinstance(display_name, str):
         raise ValueError("Normalized Twitch display name is invalid.")
+    twitch_message_type = data.get("twitch_message_type")
+    if twitch_message_type is not None and twitch_message_type not in {
+        "text", "channel_points_highlighted", "channel_points_sub_only",
+        "power_ups_message_effect",
+    }:
+        raise ValueError("Normalized Twitch chat message type is invalid.")
     first_message = data.get("chatter_is_first_time")
     if first_message is None:
         first_message = data.get("first_message")
@@ -1691,6 +1697,8 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "fragments": copy.deepcopy(fragments),
                 **({"bits": bits} if bits is not None else {}),
                 "message_type": "chat",
+                **({"twitch_message_type": twitch_message_type}
+                   if twitch_message_type is not None else {}),
             },
             "reply": ({
                 "parentMessageId": data["reply"]["parent_message_id"],
