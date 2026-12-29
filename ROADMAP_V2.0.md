@@ -1,3 +1,7 @@
+### P1 Native Action regex capture freshness
+- Each Regex Match now clears capture variables left by the preceding pattern when those captures are absent from the current pattern, preventing stale named/numeric capture data from leaking into later steps.
+- Capture tracking is invocation-local for nested actions. Added sequential-pattern and child-scope regressions. Tests have not yet been executed.
+
 ### P1 Native Action list Contains auto-type parity
 - With automatic typing enabled, list-valued Contains now applies the same scalar auto-type conversion to each text element as it does to scalar comparison values.
 - Added numeric, boolean and negative-match regressions. Tests have not yet been executed.
