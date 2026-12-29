@@ -681,7 +681,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             raise ValueError("Normalized Twitch channel update has incomplete or invalid broadcaster, channel, or classification metadata.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "ChannelUpdate",
                 "delivery_id": event.delivery_id,
-                "data": {**data, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                "data": {**data, "actor_id": event.actor_id, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                     "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type == CHAT_MESSAGE_DELETE_TYPE:
         data = dict(event.data)
@@ -693,7 +693,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             raise ValueError("Normalized Twitch message-delete event has incomplete broadcaster, target or message identity.")
         return {"timestamp": event.occurred_at, "source": "Twitch",
             "type": "ChatMessageDeleted", "delivery_id": event.delivery_id,
-            "data": {**data, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+            "data": {**data, "actor_id": event.actor_id, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                 "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in CHAT_CLEAR_EVENT_TYPES:
         data = dict(event.data)
@@ -773,7 +773,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         return {"timestamp": event.occurred_at, "source": "Twitch",
                 "type": "UnbanRequestCreated" if is_create else "UnbanRequestResolved",
                 "delivery_id": event.delivery_id,
-                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], "actor_id": event.actor_id, **data,
+                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data, "actor_id": event.actor_id,
                     **participants,
                     "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                         "channel_id": event.channel_id, "account_id": event.account_id}}}
@@ -878,7 +878,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             raise ValueError("Normalized Twitch chat settings event has an invalid broadcaster identity.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "ChatSettings",
                 "delivery_id": event.delivery_id,
-                "data": {**data, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                "data": {**data, "actor_id": event.actor_id, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                     "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in SHARED_CHAT_EVENT_TYPES:
         data = dict(event.data)
@@ -906,7 +906,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 raise ValueError("Normalized Twitch shared chat participants omit the broadcaster or host.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "SharedChat",
                 "delivery_id": event.delivery_id,
-                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], "actor_id": event.actor_id, **data,
+                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data, "actor_id": event.actor_id,
                          "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                                   "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in SHOUTOUT_EVENT_TYPES:
@@ -960,7 +960,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         return {"timestamp": event.occurred_at, "source": "Twitch",
                 "type": "CharityDonation" if event.event_type.endswith(".donate") else "CharityCampaign",
                 "delivery_id": event.delivery_id,
-                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
+                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data, "actor_id": event.actor_id,
                          "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                                   "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in GOAL_EVENT_TYPES:
