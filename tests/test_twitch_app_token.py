@@ -191,6 +191,30 @@ class TwitchAppTokenTests(unittest.TestCase):
             provider.get_access_token()
         self.assertNotIn("secret leak", str(caught.exception))
 
+    def test_transient_token_endpoint_statuses_are_retryable_and_closed(self):
+        for status in (408, 425, 429, 503):
+            with self.subTest(status=status):
+                response = FakeResponse(status=status)
+                provider = TwitchAppTokenProvider(
+                    self.data, session=FakeSession([response]), clock=self.clock
+                )
+                from twitch_app_token import TwitchTokenTransientError
+                with self.assertRaises(TwitchTokenTransientError):
+                    provider.get_access_token()
+                self.assertTrue(response.closed)
+
+    def test_token_transport_failure_is_classified_as_transient(self):
+        import requests
+        from twitch_app_token import TwitchTokenTransientError
+        provider = TwitchAppTokenProvider(
+            self.data,
+            session=FakeSession([requests.ConnectionError("private network detail")]),
+            clock=self.clock,
+        )
+        with self.assertRaises(TwitchTokenTransientError) as caught:
+            provider.get_access_token()
+        self.assertNotIn("private network detail", str(caught.exception))
+
     def test_rejects_malformed_or_unsafe_token_response(self):
         for payload in (
             {},
