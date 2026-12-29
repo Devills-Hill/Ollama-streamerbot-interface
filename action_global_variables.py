@@ -303,11 +303,16 @@ class GlobalVariableStore:
             document = self._read()
             if scope == "user" and user_key is not None:
                 self._migrate_legacy_scope(document, user_identity, user_key)
+            # Check scope capacity before _target() creates a missing user
+            # namespace. Checking afterwards can never detect that new scope.
+            if (create_if_missing and scope == "user" and user_key not in document["user_globals"]
+                    and len(document["user_globals"]) >= MAX_USER_SCOPES):
+                raise ValueError("Global variable capacity has been reached.")
             target = self._target(document, scope, user_key)
             if key in target:
                 return True, copy.deepcopy(target[key])
             if create_if_missing:
-                if len(target) >= MAX_GLOBALS or (scope == "user" and user_key not in document["user_globals"] and len(document["user_globals"]) >= MAX_USER_SCOPES):
+                if len(target) >= MAX_GLOBALS:
                     raise ValueError("Global variable capacity has been reached.")
                 target[key] = _validate_value(default_value)
                 document["revision"] += 1
