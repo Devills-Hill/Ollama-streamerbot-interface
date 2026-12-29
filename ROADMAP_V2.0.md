@@ -8369,3 +8369,11 @@
 - Moved the snapshot assertion immediately after successful admission and before dequeue. The test still verifies the mapped event fields and generation after retrieving it, and now checks snapshot lock acquisition while the event is actually queued.
 - Test-only correction committed to `develop`; no production queue or snapshot behavior was changed.
 - Awaiting the focused rerun and full `tests/test_headless_runtime.py` run. This remains code-side verification, not live Twitch verification.
+
+
+### P1 Twitch mention-fragment identity preservation — December 29, 2026
+
+- Traced EventSub mention fragments through the provider mapper and the headless chat handler. The provider correctly supplied the mentioned user's `user_id` and `user_login`, but the runtime's action-context sanitizer stripped both fields before calling the mention trigger policy.
+- Updated the bounded fragment projection to retain validated mention identity (`user_id` up to 256 chars and `user_login` up to 64 chars), allowing exact identity-based mention matching even when message text does not contain a textual `@login`.
+- Existing provider contract test verifies mention identity survives provider mapping; focused runtime sanitization test still needs to be added and the suite run.
+- Commit: 4f7243c. Tests not executed.
