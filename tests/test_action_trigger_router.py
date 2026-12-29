@@ -10977,3 +10977,20 @@ class TwitchStreamMarkerUnicodeParityRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.stream_marker", "config": {}}
         self.assertTrue(matches_trigger(trigger, self._event(user_name="Creator\u007f")))
         self.assertFalse(matches_trigger(trigger, self._event(user_name="Creator\ud800")))
+
+
+
+class TwitchEventSubRfc3339CaseParityRegressionTests(unittest.TestCase):
+    def test_stream_marker_accepts_lowercase_rfc3339_t_and_z(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+            channel_id="123", data={"broadcaster_user_id": "123",
+                "created_at": "2026-12-27t13:00:00z", "position_seconds": 10})
+        self.assertTrue(matches_trigger(trigger, event))
+
+    def test_stream_marker_accepts_lowercase_rfc3339_t_with_offset(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+            channel_id="123", data={"broadcaster_user_id": "123",
+                "created_at": "2026-12-27t13:00:00+01:00", "position_seconds": 10})
+        self.assertTrue(matches_trigger(trigger, event))
