@@ -384,6 +384,10 @@ class OutboundMessage:
             raise ValueError("Unsupported chat platform.")
         if type(self.message) is not str or not self.message.strip() or len(self.message) > MAX_TEXT:
             raise ValueError("message must be non-empty bounded text.")
+        if any(ord(char) < 32 or ord(char) == 127 for char in self.message):
+            raise ValueError("message contains control characters.")
+        if any(0xD800 <= ord(char) <= 0xDFFF for char in self.message):
+            raise ValueError("message contains invalid Unicode surrogate code points.")
         if (not isinstance(self.bot, bool) or not isinstance(self.internal, bool)
                 or not isinstance(self.allow_sender_fallback, bool)):
             raise ValueError("bot, internal and sender fallback flags must be booleans.")
