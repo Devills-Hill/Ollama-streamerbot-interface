@@ -1694,7 +1694,7 @@ class NativeActionTriggerRouter:
                 if key in event.data and (
                         isinstance(event_value, bool)
                         or not isinstance(event_value, int)
-                        or not 0 <= event_value <= 10_000_000_000):
+                        or not 0 <= event_value <= 10**15):
                     return False
             for key in ("minimum_level", "maximum_level", "minimum_total", "maximum_total"):
                 value = config.get(key)
@@ -1712,7 +1712,7 @@ class NativeActionTriggerRouter:
                     continue
                 value = event.data.get(field)
                 if (isinstance(value, bool) or not isinstance(value, int)
-                        or not 0 <= value <= 10_000_000_000
+                        or not 0 <= value <= 10**15
                         or minimum_key in config and value < config[minimum_key]
                         or maximum_key in config and value > config[maximum_key]):
                     return False
@@ -1724,7 +1724,7 @@ class NativeActionTriggerRouter:
                                or item.get("type") not in {"bits", "subscription", "other"}
                                or isinstance(item.get("total"), bool)
                                or not isinstance(item.get("total"), int)
-                               or not 0 <= item["total"] <= 10_000_000_000
+                               or not 0 <= item["total"] <= 10**15
                                or (item.get("user_id") is not None
                                    and not _is_twitch_user_id(item.get("user_id")))
                                or (item.get("user_name") is not None
@@ -1758,7 +1758,7 @@ class NativeActionTriggerRouter:
                 if "minimum_contribution_total" in config and (
                         isinstance(minimum_contribution, bool)
                         or not isinstance(minimum_contribution, int)
-                        or not 0 <= minimum_contribution <= 10_000_000_000):
+                        or not 0 <= minimum_contribution <= 10**15):
                     return False
                 def contribution_matches(item):
                     if not isinstance(item, Mapping):
@@ -2640,7 +2640,7 @@ class NativeActionTriggerRouter:
                 return False
             if (isinstance(amount.get("value"), bool)
                     or not isinstance(amount.get("value"), int)
-                    or not 0 <= amount["value"] <= 10_000_000_000
+                    or not 0 <= amount["value"] <= 10**15
                     or not isinstance(amount.get("currency"), str)
                     or not re.fullmatch(r"[A-Z]{3}", amount["currency"], flags=re.ASCII)):
                 return False
@@ -2655,7 +2655,7 @@ class NativeActionTriggerRouter:
                 if (not isinstance(current_amount, Mapping)
                         or isinstance(current_amount.get("value"), bool)
                         or not isinstance(current_amount.get("value"), int)
-                        or not 0 <= current_amount["value"] <= 10_000_000_000
+                        or not 0 <= current_amount["value"] <= 10**15
                         or current_amount.get("currency") != amount.get("currency")):
                     return False
             for optional_amount_key in (("current_amount", "target_amount") if kind == "donate"
@@ -2665,7 +2665,7 @@ class NativeActionTriggerRouter:
                     if (not isinstance(optional_amount, Mapping)
                             or isinstance(optional_amount.get("value"), bool)
                             or not isinstance(optional_amount.get("value"), int)
-                            or not 0 <= optional_amount["value"] <= 10_000_000_000
+                            or not 0 <= optional_amount["value"] <= 10**15
                             or not isinstance(optional_amount.get("currency"), str)
                             or not re.fullmatch(r"[A-Z]{3}", optional_amount["currency"], flags=re.ASCII)):
                         return False
@@ -2695,7 +2695,7 @@ class NativeActionTriggerRouter:
             if "minimum_amount" in config or "maximum_amount" in config:
                 actual = amount.get("value") if isinstance(amount, Mapping) else None
                 if (isinstance(actual, bool) or not isinstance(actual, int)
-                        or not 0 <= actual <= 10_000_000_000
+                        or not 0 <= actual <= 10**15
                         or ("minimum_amount" in config and actual < config["minimum_amount"])
                         or ("maximum_amount" in config and actual > config["maximum_amount"])):
                     return False
