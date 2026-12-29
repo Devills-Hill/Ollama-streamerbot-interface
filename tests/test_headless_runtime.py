@@ -3567,7 +3567,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         # social response. Assert the documented actor fields and separation
         # of channel context from people instead of obsolete thank-you wording.
         cases = [
-            ("Twitch", "Follow", ("data.user",)),
+            ("Twitch", "Follow", ("data.targetUser", "data.broadcaster")),
             ("Twitch", "Sub", ("data.user", "data.broadcaster")),
             ("Twitch", "ReSub", ("data.user", "data.gifter", "never be substituted")),
             ("Twitch", "GiftSub", ("data.user", "data.recipient", "never substitute")),
