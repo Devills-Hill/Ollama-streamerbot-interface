@@ -683,7 +683,7 @@ def normalize_reward_redemption_update_notification(frame: dict[str, Any], *, br
         event_type="channel.reward_redemption_update",
         channel_id=event.channel_id, account_id=event.account_id, actor_id=event.actor_id,
         occurred_at=updated_at, delivery_id=event.delivery_id,
-        data=dict(event.data),
+        data={**event.data, "status_updated_at": updated_at},
     )
 
 
