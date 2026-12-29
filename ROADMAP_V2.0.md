@@ -437,3 +437,7 @@
 
 ### Ad-break reaction fixture consistency
 - Updated the expected event-reaction payload in the ad-break pipeline regression to include the same explicit account binding present in the dispatched provider envelope. The test now checks the complete unchanged reaction payload rather than omitting a field supplied by the fixture.
+
+### Flat Streamer.bot AutoMod event normalization
+- Fixed the native runtime bridge for flat Streamer.bot AutoMod event envelopes. It now maps provider camelCase fields (`messageId`, `heldAt`, participant objects) into the canonical Native Actions payload (`message_id`, `held_at`, explicit broadcaster/user/moderator identities) and excludes transport metadata. Nested canonical `automod` payloads remain supported.
+- Expanded the regression to assert message, user, moderator, broadcaster, hold timestamp and provider-metadata isolation. This is code/test coverage, not a live Streamer.bot event exercise.
