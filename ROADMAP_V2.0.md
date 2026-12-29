@@ -1,3 +1,11 @@
+### P1 Native Twitch chat fragment recursion validation — December 29, 2026
+
+- The normalized chat-event mapper validates a bounded list of message fragments and serializes it to enforce the aggregate UTF-8 size limit. An emote/cheermote/mention metadata object can contain extra nested JSON fields; sufficiently deep nesting caused `json.dumps` to raise `RecursionError`, which previously escaped the mapper instead of producing its documented invalid-fragments `ValueError`.
+- The fragment serialization boundary now normalizes recursion failures alongside type, value and Unicode errors. This keeps malformed provider data inside the event validation contract, allowing the adapter's normal invalid-event handling to reject it instead of leaking an unexpected runtime exception.
+- Added a regression with a valid emote identity and 1,200 levels of extra nested metadata, asserting a normalized fragment validation error.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused mapping test and full Twitch provider adapter suite have not been executed in this environment.
+- Commits: `ae20ab4` (mapper), `8bae248` (regression).
+
 ### P1 Native Twitch chat metrics malformed-depth handling — December 29, 2026
 
 - The durable Twitch chat delivery-metrics reader normalized malformed JSON, encoding and filesystem errors but did not catch `RecursionError`. A bounded (under 4 KiB) metrics file containing deeply nested JSON could therefore escape the reader and prevent sender construction or dashboard health reads.
