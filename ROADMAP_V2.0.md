@@ -8154,3 +8154,9 @@
 - Applied the canonical Twitch reward-ID validator at the overflow-recovery catalog boundary, preventing malformed reward identities from entering durable recovery cursors or Helix history queries.
 - Added an end-to-end overflow recovery regression covering a canonical UUID reward ID through catalog selection, Helix-page lookup, and normalized event delivery.
 - Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Twitch configured-prefix inference guard (2026-12-29)
+- Removed the hard-coded exclamation-mark assumption from chat inference suppression. Messages using the configured Twitch command prefix are now excluded from conversational replies even when the command is unknown or has no matching profile.
+- Added a regression to the custom-prefix dispatch test for an unknown prefixed message that also mentions the bot.
+- Tests have not been executed in this remote GitHub editing session.
