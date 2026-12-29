@@ -5139,9 +5139,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 runtime.native_twitch_adapter = Adapter()
                 settings = {"send_platform": "twitch", "chat_output_enabled": True,
                             "context_messages": 0}
-                with patch.object(runtime, "_model_id", return_value="localcast-local"), \\
-                     patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A generated reply."}}]}), \\
-                     patch("headless_runtime.llama_response_text", return_value="A generated reply."):
+                with (
+                    patch.object(runtime, "_model_id", return_value="localcast-local"),
+                    patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A generated reply."}}]}),
+                    patch("headless_runtime.llama_response_text", return_value="A generated reply."),
+                ):
                     runtime._generate_and_send_inner(
                         "Alice", "@localcastbot hello", settings,
                         runtime.session_generation, send_to_chat=True,
