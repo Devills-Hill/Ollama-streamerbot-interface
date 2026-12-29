@@ -1589,6 +1589,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
             data={"message": "hello", "user_id": "viewer-1", "user_login": "viewer"},
         )
         self.assertTrue(runtime.queue_normalized_provider_event(event))
+        # Admission recursively enters the same condition through _queue_event;
+        # snapshot must acquire it while the newly admitted item is still queued.
+        snapshot = runtime.snapshot()
+        self.assertEqual(snapshot["event_queue_depth"], 1)
         queued, generation = runtime.event_queue.get_nowait()
         self.assertEqual(queued["source"], "Twitch")
         self.assertEqual(queued["type"], "ChatMessage")
@@ -1596,10 +1600,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(queued["data"]["meta"]["channel_id"], "channel-1")
         self.assertEqual(queued["delivery_id"], "delivery-1")
         self.assertEqual(generation, runtime.session_generation)
-        # Admission recursively enters the same condition through _queue_event;
-        # the runtime snapshot must still acquire it immediately after callback.
-        snapshot = runtime.snapshot()
-        self.assertEqual(snapshot["event_queue_depth"], 1)
         runtime.event_queue.task_done()
         runtime.native_action_service.shutdown()
 
