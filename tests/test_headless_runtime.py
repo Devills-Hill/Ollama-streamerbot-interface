@@ -3767,6 +3767,27 @@ class HeadlessRuntimeTests(unittest.TestCase):
         ))
         runtime.native_action_service.shutdown()
 
+    def test_addressed_chat_prompt_uses_real_line_breaks_for_metadata(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        settings = {"offline_mode": True, "context_messages": 0}
+        inference = Mock(return_value={
+            "choices": [{"message": {"content": "Hello!"}}],
+        })
+        with patch.object(runtime, "_model_id", return_value="localcast-model"), \
+             patch.object(runtime, "_llama_inference", inference):
+            runtime._generate_and_send_inner(
+                "Alice", "hello", settings, runtime.session_generation,
+            )
+
+        messages = inference.call_args.args[2]
+        system_prompt = messages[0]["content"]
+        user_prompt = messages[-1]["content"]
+        self.assertIn("\n\nCURRENT CONVERSATIONAL TURN", system_prompt)
+        self.assertNotIn("\\n\\nCURRENT CONVERSATIONAL TURN", system_prompt)
+        self.assertIn("\n\nhello", user_prompt)
+        runtime.native_action_service.shutdown()
+
     def test_addressed_native_twitch_reply_threads_to_incoming_message(self):
         from provider_contracts import DeliveryResult, ProviderIdentity
 
