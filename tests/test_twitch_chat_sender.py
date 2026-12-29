@@ -682,6 +682,14 @@ class TwitchChatSenderTests(unittest.TestCase):
                 sender, _, _ = self.make_sender(FakeResponse(status=status))
                 self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, expected)
 
+    def test_timeout_and_too_early_responses_are_unknown_to_prevent_duplicate_posts(self):
+        for status in (408, 425):
+            with self.subTest(status=status):
+                sender, session, _ = self.make_sender(FakeResponse(status=status))
+                result = sender.send_chat(OutboundMessage("twitch", "hello"))
+                self.assertEqual(result.status, "unknown")
+                self.assertEqual(len(session.calls), 1)
+
     def test_server_failure_is_unknown_to_prevent_duplicate_posts(self):
         sender, _, _ = self.make_sender(FakeResponse(status=503))
         self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status,
