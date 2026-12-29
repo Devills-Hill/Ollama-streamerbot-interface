@@ -8184,3 +8184,9 @@
 - The LLM chat-reply path now validates the provider's concrete DeliveryResult type and destination platform before treating a send as confirmed.
 - Diagnostics now preserve the provider's actual rejected, retryable, permanent, or unknown outcome instead of labelling every non-success as a rejection; malformed and mismatched results are recorded as unknown and never counted as sent.
 - Added focused regression coverage for retryable, unknown, malformed, and wrong-platform results. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Twitch provider identity verification (2026-12-29)
+- All native Twitch outbound chat boundaries now require both a valid DeliveryResult and the expected Twitch provider identity, in addition to matching the destination platform.
+- Foreign-provider results are classified as unknown, never counted as confirmed sends, and are not automatically retried because the transport outcome may be ambiguous.
+- Extended reply-path regression coverage with a mismatched provider result. Tests not executed in this remote editing session.
