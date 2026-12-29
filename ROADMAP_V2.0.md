@@ -1,3 +1,9 @@
+### P1 Native Actions user-global default creation respects scope capacity — December 30, 2026
+
+- Traced `GlobalVariableStore.get(..., scope="user", create_if_missing=True)` and found that `_target()` called `setdefault()` to allocate a missing user namespace before the capacity check tested whether that namespace was absent. The subsequent `user_key not in document["user_globals"]` condition was therefore always false for the newly allocated scope, allowing default creation to exceed `MAX_USER_SCOPES`.
+- Moved the new-scope capacity check ahead of `_target()` allocation. Existing scopes can still create defaults at capacity; new scopes fail without writing an empty namespace. Added a regression with a patched two-scope limit and verified the rejected third lookup does not increase the stored scope count.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_action_global_variables.GlobalVariableStoreTests.test_get_create_default_enforces_user_scope_capacity_before_allocation`, followed by `python -m unittest tests.test_action_global_variables`.
+
 ### P1 Native provider context API credential and cookie redaction — December 30, 2026
 
 - Extended recursive provider-context redaction beyond OAuth token/password fields to API keys, proxy authorization and cookie/set-cookie values. This protects nested native-action context such as chat fragments, user objects and reply metadata from carrying additional common credential forms into action arguments/history.
