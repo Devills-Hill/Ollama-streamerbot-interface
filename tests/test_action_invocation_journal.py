@@ -1206,6 +1206,22 @@ class JournalValidatedRestoreTests(unittest.TestCase):
         evidence = preserve_corrupt_journal_evidence(source)
         return active, evidence
 
+    def test_restore_temp_is_removed_when_fatal_initial_file_sync_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            active_before = active.read_bytes()
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            with patch.object(journal_module.os, "fsync", side_effect=SystemExit("fatal restore temp fsync")):
+                with self.assertRaisesRegex(SystemExit, "fatal restore temp fsync"):
+                    restore_journal_evidence(root, active, candidate["filename"],
+                                              preview["sha256"], preview["active_sha256"])
+            self.assertEqual(active.read_bytes(), active_before)
+            leftovers = [item.name for item in root.iterdir()
+                         if item.name.startswith(".action-invocations-restore-")]
+            self.assertEqual(leftovers, [])
+
     def test_restore_temp_is_removed_when_initial_file_sync_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
