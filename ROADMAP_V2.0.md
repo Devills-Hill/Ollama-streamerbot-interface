@@ -448,3 +448,6 @@
 ### Flat Streamer.bot AutoMod event normalization
 - Fixed the native runtime bridge for flat Streamer.bot AutoMod event envelopes. It now maps provider camelCase fields (`messageId`, `heldAt`, participant objects) into the canonical Native Actions payload (`message_id`, `held_at`, explicit broadcaster/user/moderator identities) and excludes transport metadata. Nested canonical `automod` payloads remain supported.
 - Expanded the regression to assert message, user, moderator, broadcaster, hold timestamp and provider-metadata isolation. This is code/test coverage, not a live Streamer.bot event exercise.
+
+### Provider capability failure fixture contract
+- Updated the capability-discovery failure regression adapter to implement the complete structural `ProviderAdapter` lifecycle contract (`connect`, `disconnect`, and `send_chat`). The test continues to inject a fatal exception specifically from `capabilities()`; registry admission is no longer bypassed by an invalid adapter fixture.
