@@ -8411,3 +8411,10 @@
 
 - Replaced a direct `self.on_log(...)` invocation in the pre-inference personality-state path with the runtime's guarded `_log(...)` method. A consumer-supplied log callback can no longer abort addressed-chat generation before the Ollama request merely because the callback raises.
 - Commits: `9b05e74` (runtime). No tests executed.
+
+
+### P1 Ollama model-discovery failure handling — December 29, 2026
+
+- Moved `_model_id()` into the addressed-chat inference exception boundary. Previously, a failed llama.cpp `/models` request or an unloaded configured model escaped before `ollama_inference_failed` diagnostics were recorded, leaving only the generic reply-worker failure even though generation could not start.
+- Added regression coverage asserting discovery failure skips completion and records the retryable Ollama diagnostic/activity.
+- Commits: `b01824f` (runtime), `f26cca2` (test). Tests not executed.
