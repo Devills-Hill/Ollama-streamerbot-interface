@@ -9987,6 +9987,19 @@ class TwitchCheerIdentityParityTests(unittest.TestCase):
         for event in (self.make_event(anonymous=True),self.make_event()):
             self.assertEqual(len(router.route(event,[action("match","channel.cheer")])),1)
 
+    def test_rejects_actor_and_account_identity_mismatches(self):
+        router=NativeActionTriggerRouter()
+        for event in (self.make_event(anonymous=False, actor_id_override=True),
+                      self.make_event(anonymous=True, actor_id_override=True)):
+            if event.data["is_anonymous"]:
+                event.actor_id="200"
+            else:
+                event.actor_id="201"
+            self.assertEqual(router.route(event,[action("reject","channel.cheer")]),[])
+        mismatched=self.make_event()
+        mismatched.account_id="101"
+        self.assertEqual(router.route(mismatched,[action("reject","channel.cheer")]),[])
+
     def test_rejects_missing_anonymity_flag_and_inconsistent_identity(self):
         router=NativeActionTriggerRouter()
         for event in (self.make_event(is_anonymous=None),
