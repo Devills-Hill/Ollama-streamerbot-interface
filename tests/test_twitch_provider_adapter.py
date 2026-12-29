@@ -5300,6 +5300,25 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
             adapter._websocket.diagnostics.return_value["pending_socket_close_count"] = 99999
             self.assertEqual(adapter.diagnostics()["pending_socket_close_count"], 0)
 
+    def test_runtime_health_exposes_bounded_chat_delivery_cooldown(self):
+        with tempfile.TemporaryDirectory() as root:
+            sender = Mock()
+            sender.cooldown_health.return_value = {
+                "active": True, "remaining_seconds": 12.34,
+            }
+            adapter = self.make_adapter(root, sender=sender)
+            health = adapter.runtime_health()
+            self.assertEqual(health["chat_delivery_cooldown"], {
+                "active": True, "remaining_seconds": 12.3,
+            })
+            sender.cooldown_health.return_value = {
+                "active": True, "remaining_seconds": float("nan"),
+            }
+            health = adapter.runtime_health()
+            self.assertEqual(health["chat_delivery_cooldown"], {
+                "active": False, "remaining_seconds": 0.0,
+            })
+
     def test_runtime_health_combines_reconciliation_and_bounded_admission_metrics(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
