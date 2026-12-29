@@ -619,6 +619,19 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                     status="fulfilled", delivery_id="d", updated_at="bad" + chr(0xD800),
                 )
 
+    def test_duplicate_nested_json_keys_are_rejected_as_invalid_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            path.write_text(
+                '{"schema_version":6,"revision":0,"redemptions":{},'
+                '"deliveries":[],"pending":{},"reconcile_pending":null,'
+                '"reconcile_cursors":{},"reconcile_last_reward_id":null,'
+                '"overflow_last_reward_id":null,"nested":{"x":1,"x":2}}',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "invalid JSON"):
+                TwitchRedemptionStatusStore(path).snapshot()
+
     def test_duplicate_json_keys_are_rejected_in_durable_state(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "state.json"
