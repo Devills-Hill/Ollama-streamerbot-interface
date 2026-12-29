@@ -1,3 +1,7 @@
+### P1 EventSub routes enforce Twitch-native trigger boundaries
+- Added a catalogue-derived regression contract that walks every declared EventSub event type, resolves the normalized reward-redemption aliases, and verifies every routed trigger is marked Twitch-native. Only the intentionally provider-neutral `chat.message` and `chat.command` trigger contracts are exempt.
+- This complements the exhaustive foreign-provider rejection test: newly added EventSub routes can no longer be accidentally omitted from the central provider-boundary catalogue. Test added; execution is pending.
+
 ### P1 Exhaustive Native Twitch trigger provider boundary
 - Promoted the Twitch-only Native Action trigger catalogue to a module-level immutable contract and added an exhaustive regression test that iterates every Twitch-native trigger type, selects a routed EventSub event, and verifies foreign-provider events are rejected. This closes the gap where the existing hand-picked provider-boundary test could omit newly added trigger types.
 - Focused test added; execution is pending.
