@@ -5176,6 +5176,19 @@ class TwitchEventSubWebSocketClient:
                 "hype_train" if revoked_type in HYPE_TRAIN_EVENT_TYPES else None
             )
             reason = "subscription_" + status
+            retry_deadline = None
+            if status == "beta_maintenance":
+                # The injected clock is host code. Never invoke it while the
+                # lifecycle lock is held; a callback may reconfigure this
+                # provider. Session ownership is checked again below.
+                try:
+                    retry_now = self._clock()
+                    if (not isinstance(retry_now, bool)
+                            and isinstance(retry_now, (int, float))
+                            and math.isfinite(retry_now)):
+                        retry_deadline = float(retry_now) + 30.0
+                except Exception:
+                    retry_deadline = None
             with self._status_lock:
                 # The retiring socket is read opportunistically during reconnect
                 # handoff. Its revocations must not mutate the replacement
@@ -5209,9 +5222,9 @@ class TwitchEventSubWebSocketClient:
                     }
                     # Beta maintenance is temporary; permission/configuration
                     # revocations remain operator-driven to avoid retry storms.
-                    if status == "beta_maintenance":
+                    if retry_deadline is not None:
                         self._required_chat_retry_state = {
-                            "attempts": 0, "next_retry_at": self._clock() + 30.0,
+                            "attempts": 0, "next_retry_at": retry_deadline,
                             "status": "scheduled",
                         }
                         self._optional_retry_wakeup.set()
@@ -5237,9 +5250,9 @@ class TwitchEventSubWebSocketClient:
                     # Only beta maintenance is expected to clear without an
                     # operator permission/configuration change. Other revocations
                     # remain manually retryable without hammering Helix.
-                    if status == "beta_maintenance":
+                    if retry_deadline is not None:
                         self._optional_retry_state[(family, revoked_type)] = {
-                            "attempts": 0, "next_retry_at": self._clock() + 30.0,
+                            "attempts": 0, "next_retry_at": retry_deadline,
                             "status": "scheduled",
                         }
                         self._optional_retry_wakeup.set()
