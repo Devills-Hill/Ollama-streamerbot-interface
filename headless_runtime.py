@@ -3917,7 +3917,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         while not self._background_shutdown.wait(5):
             if self.stop_event.is_set() or emergency_stop_active(self.data_dir):
                 continue
-            settings = self.settings_provider()
+            try:
+                settings = self.settings_provider()
+            except Exception as exc:
+                self._log(
+                    "Proactive message polling skipped because settings could not be verified "
+                    f"({type(exc).__name__})."
+                )
+                continue
+            if not isinstance(settings, dict):
+                self._log("Proactive message polling skipped because settings are invalid.")
+                continue
             if (settings.get("proactive_enabled") is not True
                     or settings.get("chat_output_enabled", True) is not True):
                 continue
@@ -3960,7 +3970,31 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # Re-read durable settings after inference and immediately before
                 # public delivery. Event permissions may have changed while the model
                 # was generating; fail closed if any retained event context is now disabled.
-                latest_settings = self.settings_provider()
+                try:
+                    latest_settings = self.settings_provider()
+                except Exception as exc:
+                    self._record_output_diagnostic(
+                        "proactive", "twitch", "permanent_failure", "authorization_blocked",
+                    )
+                    self._record_activity(
+                        "Proactive message cancelled because current settings could not be verified before delivery.",
+                        "proactive",
+                    )
+                    self._log(
+                        "Proactive message cancelled before delivery: settings refresh failed "
+                        f"({type(exc).__name__})."
+                    )
+                    continue
+                if not isinstance(latest_settings, dict):
+                    self._record_output_diagnostic(
+                        "proactive", "twitch", "permanent_failure", "authorization_blocked",
+                    )
+                    self._record_activity(
+                        "Proactive message cancelled because current settings are invalid.",
+                        "proactive",
+                    )
+                    self._log("Proactive message cancelled before delivery: settings refresh returned invalid data.")
+                    continue
                 with self._lock:
                     still_quiet = (generation == self.session_generation
                                    and activity == self.last_chat_activity
