@@ -658,7 +658,7 @@ class NativeActionTriggerRouter:
                     or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data["user_login"], flags=re.ASCII)
                     or not isinstance(event.data.get("user_name"), str)
                     or not event.data["user_name"].strip() or len(event.data["user_name"]) > 100
-                    or any(ord(char) < 32 or ord(char) == 127 for char in event.data["user_name"])):
+                    or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in event.data["user_name"])):
                 return False
             for login_key in ("broadcaster_user_login", "user_login"):
                 if login_key in event.data and event.data[login_key] is not None and (
@@ -2522,7 +2522,7 @@ class NativeActionTriggerRouter:
             if "id" in event.data and (
                     not isinstance(event.data["id"], str) or not event.data["id"]
                     or len(event.data["id"]) > 256
-                    or any(ord(char) < 32 or ord(char) == 127 for char in event.data["id"])):
+                    or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in event.data["id"])):
                 return False
             if "created_at" in event.data and not _is_rfc3339_timestamp(event.data["created_at"]):
                 return False
