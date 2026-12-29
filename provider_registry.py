@@ -691,6 +691,30 @@ class ProviderRegistry:
                                         break
                                 if valid_duration:
                                     detail["connection_duration"] = duration_detail
+                        connection_reliability = candidate.get("connection_reliability")
+                        if isinstance(connection_reliability, dict):
+                            reliability_detail = {}
+                            reliability_valid = True
+                            for field in ("sample_sessions", "sample_outages", "history_window"):
+                                value = connection_reliability.get(field)
+                                if type(value) is int and 0 <= value <= 64:
+                                    reliability_detail[field] = value
+                                else:
+                                    reliability_valid = False
+                                    break
+                            if reliability_valid:
+                                for field in ("average_session_uptime_seconds", "average_outage_seconds", "longest_outage_seconds"):
+                                    value = connection_reliability.get(field)
+                                    if value is None:
+                                        reliability_detail[field] = None
+                                    elif (type(value) in (int, float) and 0 <= value <= 315360000
+                                          and math.isfinite(value)):
+                                        reliability_detail[field] = round(float(value), 1)
+                                    else:
+                                        reliability_valid = False
+                                        break
+                            if reliability_valid:
+                                detail["connection_reliability"] = reliability_detail
                         transition_count = candidate.get("connection_transition_count")
                         if type(transition_count) is int and 0 <= transition_count <= 2147483647:
                             detail["connection_transition_count"] = transition_count
