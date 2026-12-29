@@ -7048,3 +7048,7 @@
 ### EventSub short clean-close retry throttling
 - Follow-up to stable-session backoff: clean peer closes under the 30-second stability threshold now use the same bounded exponential reconnect backoff as transport failures. Previously the worker reset backoff for stable clean closes but immediately retried short clean closes, allowing a server-side close loop to spin without any exception.
 - Both fresh sessions and successful reconnect-handoff sessions now pause and increase backoff after short normal returns; sessions lasting at least 30 seconds reset backoff. Added a focused worker-loop regression test for the short clean-close case. Test added, not executed.
+
+### Required EventSub recovery failure persistence
+- Fixed a durability gap in required chat subscription recovery: failed reconciliation attempts were appended to the in-memory recovery history and retry schedule but were not persisted, unlike successful attempts and optional-contract failures. The dashboard could therefore lose the most recent required-chat recovery failure after a process restart.
+- Failed required recovery now persists its updated retry state and audit record after releasing the lifecycle status lock. Shutdown/stale-claim paths remain non-publishing. Extended the mismatched-confirmation regression test to assert persistence. Test added/updated, not executed.
