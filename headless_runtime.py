@@ -6327,7 +6327,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             )
             self.character_state = selected_state
             self.character_state_remaining = remaining
-        self.on_log(f"Personality state selected: {selected_state} (setting: {configured_state})")
+        self._log(f"Personality state selected: {selected_state} (setting: {configured_state})")
         try:
             profile_guidance = build_character_guidance(read_character_profile(self.data_dir))
         except (OSError, ValueError, TypeError):
