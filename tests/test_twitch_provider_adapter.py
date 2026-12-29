@@ -8304,3 +8304,26 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
             self.assertIsNone(admission["retry_last_success_at"])
             self.assertEqual(admission["pending_admission_batch_size"], 8)
 
+    def test_normalized_reward_creation_and_update_accept_uuid_reward_ids(self):
+        reward_id = "7f8a1b2c-3d4e-4f50-8a9b-0c1d2e3f4a5b"
+        base = {
+            "broadcaster_user_id": "123", "redemption_id": "redemption-uuid",
+            "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
+            "user_input": "", "status": "unfulfilled",
+            "reward": {"id": reward_id, "title": "Bonus", "cost": 100},
+        }
+        created = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="123", account_id="123", actor_id="viewer-1",
+            occurred_at="2026-12-29T10:00:00Z", delivery_id="uuid-create",
+            data=base,
+        )
+        updated = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
+            channel_id="123", account_id="123", actor_id="viewer-1",
+            occurred_at="2026-12-29T10:01:00Z", delivery_id="uuid-update",
+            data={**base, "status": "fulfilled"},
+        )
+        self.assertEqual(normalized_twitch_event_to_runtime(created)["data"]["reward"]["id"], reward_id)
+        self.assertEqual(normalized_twitch_event_to_runtime(updated)["data"]["redemption"]["reward"]["id"], reward_id)
+
