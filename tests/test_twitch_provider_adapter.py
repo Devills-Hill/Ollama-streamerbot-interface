@@ -4130,7 +4130,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                   "user_id": "viewer-1",
                   "user_login": "viewer", "user_name": "Viewer",
                   "broadcaster_user_id": "channel-1", "bot_user_id": "bot-1",
-                  "message_type": "chat", "twitch_message_type": "channel_points_highlighted",
+                  "message_type": "chat", "twitch_message_type": "power_ups_gigantified_emote",
                   "chatter_is_first_time": True,
                   "message_fragments": [
                       {"type": "text", "text": "hello "},
@@ -4158,7 +4158,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["message"]["bits"], 100)
         self.assertEqual(mapped["data"]["message"]["message_type"], "chat")
         self.assertEqual(
-            mapped["data"]["message"]["twitch_message_type"], "channel_points_highlighted",
+            mapped["data"]["message"]["twitch_message_type"], "power_ups_gigantified_emote",
         )
         self.assertEqual(mapped["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "eventsub-message-1")
