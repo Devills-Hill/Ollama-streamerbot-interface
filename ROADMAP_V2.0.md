@@ -7705,3 +7705,7 @@
 ### Native Actions membership conversion parity
 - With auto_type disabled, one_of/not_one_of now compare the stringified source against stringified scalar list entries, rather than leaving numeric and boolean list entries in their original types. Added focused regression coverage.
 - Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions condition auto-type parity
+- Applied auto_type consistently to each one_of/not_one_of candidate, and corrected decimal parsing so ordinary fractional and exponent-form numeric strings are recognized. Added focused regression tests; not executed in this remote editing session.
