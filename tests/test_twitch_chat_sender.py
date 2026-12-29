@@ -106,6 +106,45 @@ class TwitchChatSenderTests(unittest.TestCase):
                 session=FakeSession(), metrics_path=path,
             ).delivery_health()["attempts"], 3)
 
+    def test_delivery_metrics_merge_concurrent_sender_instances(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "twitch-chat-delivery-metrics.json"
+            senders = [
+                TwitchChatSender("client-1", FakeTokens(), "channel-1",
+                                 session=FakeSession(), metrics_path=path)
+                for _ in range(4)
+            ]
+            barrier = threading.Barrier(40)
+            errors = []
+
+            def send(index):
+                try:
+                    barrier.wait(timeout=5)
+                    result = senders[index % len(senders)].send_chat(
+                        OutboundMessage("twitch", f"message-{index}")
+                    )
+                    if result.status != "sent":
+                        errors.append(result.status)
+                except Exception as exc:
+                    errors.append(type(exc).__name__)
+
+            workers = [threading.Thread(target=send, args=(index,)) for index in range(40)]
+            for worker in workers:
+                worker.start()
+            for worker in workers:
+                worker.join(timeout=10)
+            self.assertTrue(all(not worker.is_alive() for worker in workers))
+            self.assertEqual(errors, [])
+            persisted = TwitchChatSender(
+                "client-1", FakeTokens(), "channel-1",
+                session=FakeSession(), metrics_path=path,
+            ).delivery_health()
+            self.assertEqual(persisted, {
+                "attempts": 40, "sent": 40, "rejected": 0,
+                "retryable_failure": 0, "permanent_failure": 0, "unknown": 0,
+            })
+
+
     def test_metrics_storage_failure_never_changes_chat_delivery_result(self):
         with tempfile.TemporaryDirectory() as root:
             directory_as_file = Path(root) / "metrics-directory"
