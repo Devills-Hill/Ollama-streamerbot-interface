@@ -388,3 +388,6 @@
 
 ### Native runtime regression fixture follow-up
 - Updated the legacy Streamer.bot URL compatibility test to assert successful native Twitch adapter startup and the absence of the retired runtime `connection` attribute, rather than dereferencing that removed compatibility surface. This remains a code-side regression test; it does not represent a live Twitch connection check.
+
+### Ad-break normalized payload regression
+- Corrected the headless runtime regression assertion to verify the normalized `duration_seconds` field (mapped from Streamer.bot's documented `lengthSeconds`) and requester identity. The normalized event intentionally does not leak raw provider envelope fields such as `meta` or `lengthSeconds`.
