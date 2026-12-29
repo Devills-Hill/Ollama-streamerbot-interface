@@ -1466,7 +1466,8 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
     def test_chat_command_uses_native_twitch_command_prefix_and_name_grammar(self):
         router = NativeActionTriggerRouter()
-        for invalid_command in ("hello", "!hello world", "!hello!", "!" , "!" + "a" * 121):
+        for invalid_command in ("hello", "!hello world", "!hello!", "!" , "!" + "a" * 121,
+                               "éhello", " !hello", "!he llo"):
             with self.subTest(command=invalid_command):
                 self.assertEqual(router.route(self.event(text="!hello"), [
                     action("invalid-definition", "chat.command", config={"command": invalid_command})
