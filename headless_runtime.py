@@ -4605,7 +4605,27 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if source.casefold() == "command" and event_type.casefold() == "triggered":
             self._observe_native_command_event(data)
             return
-        offline_mode = self.settings_provider().get("offline_mode") is True
+        try:
+            runtime_settings = self.settings_provider()
+            if not isinstance(runtime_settings, dict):
+                raise ValueError("invalid runtime settings")
+            offline_mode = runtime_settings.get("offline_mode") is True
+        except Exception as exc:
+            # Native Twitch chat has a narrower command-admission boundary below
+            # that records a retryable authorization diagnostic and prevents command
+            # text from falling through to addressed-chat inference. Let that boundary
+            # classify the failure rather than escaping the EventSub callback. Other
+            # event classes fail closed because routing cannot be classified safely.
+            native_chat = (
+                source.casefold() == "twitch"
+                and event_type.casefold() == "chatmessage"
+                and isinstance(data.get("meta"), dict)
+                and data["meta"].get("provider") == "twitch"
+            )
+            if not native_chat:
+                self._log(f"Runtime event routing unavailable ({type(exc).__name__}); event rejected.")
+                return
+            offline_mode = False
         if data.get("isTest") is True and not offline_mode:
             # Test events are ignored in normal operation. Offline test mode is
             # the explicit opt-in that allows them through the ordinary pipeline.
