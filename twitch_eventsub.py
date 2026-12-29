@@ -5374,7 +5374,7 @@ class TwitchEventSubWebSocketClient:
                             self._remember_notification_delivery(delivery_key, delivery_fingerprint)
                         persist_admission = True
             if persist_admission:
-                self._persist_connection_history()
+                self._persist_connection_history(force=fatal_callback_error is not None)
             if fatal_callback_error is not None:
                 raise fatal_callback_error
             return
@@ -7616,8 +7616,10 @@ class TwitchEventSubWebSocketClient:
                 except BaseException:
                     # Even an internal bookkeeping failure after removal must
                     # persist the partial terminal transition before propagating.
+                    # Force bypasses the normal dirty-storage cooldown: this
+                    # checkpoint is the only protection against replay after restart.
                     if persist_outcome:
-                        self._persist_connection_history()
+                        self._persist_connection_history(force=True)
                     raise
 
                 # Commit each terminal callback outcome before invoking the next
