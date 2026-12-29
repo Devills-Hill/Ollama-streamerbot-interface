@@ -882,13 +882,15 @@ class NativeActionTriggerRouter:
                 "channel.chat.user_message_hold": {"hold", "channel.chat.user_message_hold"},
                 "channel.chat.user_message_update": {"update", "channel.chat.user_message_update"},
             }
-            if configured is not None and (not isinstance(configured, list) or not configured
+            if "event_types" in config and (
+                    not isinstance(configured, list) or not configured
                     or len(configured) > 2
                     or any(not isinstance(item, str) or item not in {"hold", "update",
                         "channel.chat.user_message_hold", "channel.chat.user_message_update"} for item in configured)
                     or len(set(configured)) != len(configured)):
                 return False
-            if configured is not None and not (event_type_aliases.get(event.event_type, set()) & set(configured)):
+            if "event_types" in config and not (
+                    event_type_aliases.get(event.event_type, set()) & set(configured)):
                 return False
             kind = "hold" if event.event_type == "channel.chat.user_message_hold" else "update"
             if "status" in config and (kind != "update" or not isinstance(config["status"], str)
