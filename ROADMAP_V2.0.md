@@ -1,4 +1,6 @@
 ### P1 EventSub reconciliation metadata validation
+- Extended the pure reconciliation planner's condition validation with bounded nesting, node count, object/list sizes, key safety, and scalar string length. Added focused regression cases for oversized and deeply nested conditions; tests have not been executed in this remote editing session.
+
 - Tightened the reconciliation planner's public input boundary: desired event type/version and inventory ID/type/version/status/session metadata now use the same bounded, control-character-safe validation as the live inventory reader.
 - Added focused regression cases for control characters and oversized metadata. Tests were added but not executed in this remote editing session.
 
