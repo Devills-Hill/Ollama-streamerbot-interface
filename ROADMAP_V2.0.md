@@ -8247,3 +8247,8 @@
 - Latest-follower results now use the same strict record validation as paginated follower results; malformed mappings no longer trigger unsafe key access or leak unvalidated fields.
 - Follower records require valid numeric IDs, Twitch login syntax, bounded safe display names, timezone-aware timestamps, and timestamps that are not in the future.
 - Added regression coverage for malformed identities, unsafe names, missing timezone and future timestamps. Tests have not been executed in this remote GitHub editing session.
+
+### Twitch chat delivery diagnostics — December 29, 2026
+- Native Helix chat sends now retain Twitch's structured `drop_reason.code` and a bounded, control-character-sanitized reason message when HTTP 200 reports `is_sent=false`. This distinguishes AutoMod holds, chat-mode restrictions, duplicate suppression and other platform drops in runtime delivery diagnostics instead of collapsing them into a generic rejection.
+- Added focused sender regression cases for valid and malformed drop-reason payloads.
+- Implementation and tests committed; tests have **not** been executed in this environment.
