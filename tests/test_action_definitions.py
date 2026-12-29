@@ -3028,6 +3028,25 @@ class NativeTwitchChannelMetadataTriggerSchemaTests(unittest.TestCase):
                 self._validate(trigger_type, config)
 
 
+class NativeActionSwitchSchemaValidationTests(unittest.TestCase):
+    def _validate(self, source):
+        item = sample_action()
+        item["subactions"] = [{
+            "id": "switch", "type": "logic.switch", "enabled": True,
+            "config": {"source": source, "name": "flag"}, "children": [],
+        }]
+        return validate_action_definition(item)
+
+    def test_switch_rejects_unhashable_source(self):
+        for source in ([], {}):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                self._validate(source)
+
+    def test_switch_accepts_supported_source(self):
+        self.assertEqual(self._validate("variable")["subactions"][0]["config"],
+                         {"source": "variable", "name": "flag"})
+
+
 class NativeActionWhileSchemaValidationTests(unittest.TestCase):
     def _validate(self, config):
         item = sample_action()
