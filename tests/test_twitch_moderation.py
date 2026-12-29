@@ -929,6 +929,16 @@ class TwitchPinnedChatTransportTests(unittest.TestCase):
         self.assertEqual(self.client.get_pinned_chat_message(), {"found": False, "broadcaster_id": "1001"})
         self.assertEqual(self.session.get.call_args.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002"})
 
+    def test_get_pinned_message_treats_timeout_statuses_as_retryable(self):
+        self.oauth.store.status.return_value["scopes"] = ["moderator:read:chat_messages"]
+        for status in (408, 425):
+            with self.subTest(status=status):
+                response = FakeResponse(status)
+                self.session.get.return_value = response
+                result = self.client.get_pinned_chat_message()
+                self.assertEqual(result.status, "retryable_failure")
+                self.assertTrue(response.closed)
+
     def test_get_pinned_message_rejects_excessively_nested_json_safely(self):
         self.oauth.store.status.return_value["scopes"] = ["moderator:read:chat_messages"]
         response = FakeResponse(200, chunks=[b"[" * 1200 + b"0" + b"]" * 1200])
@@ -1003,6 +1013,24 @@ class TwitchPinnedChatTransportTests(unittest.TestCase):
             result = operation("msg-abc", duration) if method != "delete" else operation("msg-abc")
             self.assertEqual(result.status, "unknown", method)
             self.assertTrue(response.closed, method)
+
+    def test_pin_mutation_timeout_statuses_are_unknown(self):
+        self.oauth.store.status.return_value["scopes"] = ["moderator:manage:chat_messages"]
+        for method, operation in (
+            ("put", self.client.pin_chat_message),
+            ("patch", self.client.update_pinned_chat_message),
+            ("delete", self.client.unpin_chat_message),
+        ):
+            for status in (408, 425):
+                with self.subTest(method=method, status=status):
+                    response = FakeResponse(status)
+                    getattr(self.session, method).return_value = response
+                    result = operation("msg-abc", 300) if method == "put" else (
+                        operation("msg-abc", "new text") if method == "patch"
+                        else operation("msg-abc")
+                    )
+                    self.assertEqual(result.status, "unknown")
+                    self.assertTrue(response.closed)
 
     def test_pin_duration_and_message_id_are_validated_before_transport(self):
         for duration in (True, 29, 1801, "300"):
