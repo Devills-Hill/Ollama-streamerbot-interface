@@ -1,3 +1,10 @@
+### P1 Native Twitch chat reply authorization fail-closed handling — December 29, 2026
+
+- Audited the reply-generation path from mention detection through Ollama generation and native Twitch delivery.
+- The initial post-inference Offline Test Mode check previously allowed a settings-provider exception or malformed settings object to escape the reply path. It now records an authorization-blocked delivery diagnostic, records the failed delivery, and suppresses the outbound message.
+- Corrected stale-session exits in the reply method to return an empty string consistently rather than an implicit null value.
+- Tests have not been executed in this remote GitHub editing session.
+
 ### P1 Native Twitch subscriber record validation — December 29, 2026
 
 - Centralized subscriber identity validation before exposing records to action variables, including numeric user IDs, valid logins, safe bounded display names, supported subscription tiers and exact boolean gift flags.
