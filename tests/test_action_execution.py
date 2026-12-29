@@ -4282,6 +4282,25 @@ class NativeActionFlowControlTests(unittest.TestCase):
         missing = engine.execute(action([switch]), context=ExecutionContext())
         self.assertEqual(missing.status, ActionExecutionStatus.FAILED)
 
+    def test_switch_does_not_execute_disabled_default_branch(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        switch = step("switch", "logic.switch", {"source": "variable", "name": "choice"}, children=[
+            step("case-a", "logic.case", {"value": "a"},
+                 children=[step("case-child", "record", {"value": "case"})]),
+            step("default", "logic.default", enabled=False,
+                 children=[step("fallback", "record", {"value": "fallback"})]),
+        ])
+        result = ActionExecutionEngine(registry).execute(
+            action([switch]), context=ExecutionContext(variables={"choice": "unknown"}),
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [])
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["default"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["fallback"], StepExecutionStatus.SKIPPED)
+
     def test_switch_rejects_whitespace_and_overlong_names(self):
         for name in (" ", "x" * 65):
             with self.subTest(name=name):
