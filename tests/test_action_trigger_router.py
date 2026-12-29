@@ -10544,6 +10544,36 @@ class TwitchPayItForwardNotificationTests(unittest.TestCase):
 
 
 class TwitchRaidAndUnraidActionVariableTests(unittest.TestCase):
+    def test_raid_chat_notification_exposes_is_raid_and_raider_identity(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-29T11:00:00Z", delivery_id="raid-notice-vars",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "chatter_user_id": "200",
+                "chatter_user_login": "moderator", "chatter_user_name": "Moderator",
+                "chatter_is_anonymous": False, "notice_type": "raid",
+                "notice_data": {"raid": {
+                    "user_id": "300", "user_login": "raider",
+                    "user_name": "Raider", "viewer_count": 42,
+                }},
+                "system_message": "Raider is raiding!",
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("raid-notice-vars", "channel.chat.notification",
+                          config={"notice_types": ["raid"]})])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertTrue(args["isRaid"])
+        self.assertEqual(args["raidUserId"], "300")
+        self.assertEqual(args["raidUserLogin"], "raider")
+        self.assertEqual(args["raidUserName"], "Raider")
+        self.assertEqual(args["viewers"], 42)
+        self.assertNotIn("isUnraid", args)
+
     def test_chat_raid_notice_exposes_raider_target_and_shared_chat_context(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.raid",
