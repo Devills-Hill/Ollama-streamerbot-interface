@@ -7615,6 +7615,17 @@ class NativeTwitchChannelLifecycleMappingTests(unittest.TestCase):
                 self.assertEqual(mapped["data"]["id"], "resource-1")
                 self.assertEqual(mapped["data"]["broadcaster"]["userId"], "100")
                 self.assertEqual(mapped["delivery_id"], "channel-event-1")
+                self.assertIsNone(mapped["data"]["actor_id"])
+
+    def test_charity_donation_preserves_donor_actor_identity(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.charity_campaign.donate",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="donation-1",
+            data={"broadcaster_user_id": "100", "id": "donation-1", "user_id": "200"},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["data"]["actor_id"], "200")
 
     def test_channel_event_rejects_broadcaster_identity_mismatch(self):
         with self.assertRaises(ValueError):
