@@ -3376,7 +3376,13 @@ class ActionExecutionEngine:
                                         except ValueError:
                                             return value
                                     return value
-                                actual = auto_type(actual)
+                                if operator == "contains" and isinstance(actual, list):
+                                    actual = [
+                                        auto_type(item) if isinstance(item, str) else item
+                                        for item in actual
+                                    ]
+                                else:
+                                    actual = auto_type(actual)
                                 if operator in {"one_of", "not_one_of"} and isinstance(expected, list):
                                     expected = [auto_type(item) for item in expected]
                                 else:
