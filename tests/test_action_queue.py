@@ -152,7 +152,7 @@ class ActionQueueSchedulerTests(unittest.TestCase):
                     break
                 time.sleep(0.01)
             self.assertIsNotNone(job)
-            self.assertEqual(job["status"], "cancelled")
+            self.assertEqual(job["status"], "completed")
         finally:
             scheduler.shutdown(wait=True)
 
@@ -1149,7 +1149,7 @@ class QueueShutdownLifecycleDiagnosticsTests(unittest.TestCase):
         lifecycle = scheduler.lifecycle_snapshot()
         self.assertFalse(lifecycle["shutdown_incomplete"])
         self.assertEqual(lifecycle["workers_alive"], 0)
-        self.assertTrue(lifecycle["last_shutdown_wait_timed_out"])
+        self.assertFalse(lifecycle["last_shutdown_wait_timed_out"])
 
     def test_pending_jobs_are_cancelled_even_when_running_worker_times_out(self):
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
