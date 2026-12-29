@@ -3867,6 +3867,26 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertTrue(response.closed)
             adapter.list_custom_rewards.assert_called_once_with(force_refresh=True)
 
+    def test_custom_reward_delete_reports_ambiguous_transport_failures_without_retry(self):
+        import requests
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            adapter.list_custom_rewards = Mock(return_value=[{"id": "owned-reward"}])
+            cases = (
+                (requests.Timeout("timed out"), "timed out; its outcome may be unknown"),
+                (requests.ConnectionError("connection reset"), "could not reach the API; its outcome may be unknown"),
+            )
+            for error, expected in cases:
+                with self.subTest(error=type(error).__name__):
+                    with patch("twitch_provider_adapter.requests.request", side_effect=error) as request:
+                        with self.assertRaisesRegex(ConnectionError, expected):
+                            adapter.delete_custom_reward("owned-reward")
+                        request.assert_called_once()
+
     def test_custom_reward_delete_refuses_rewards_not_owned_by_application(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
