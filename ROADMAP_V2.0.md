@@ -8037,3 +8037,6 @@
 ### P0 Native Twitch bot-login resolution
 - Addressed-chat routing now prefers the explicit dashboard bot login and falls back to the login from the authenticated native bot OAuth grant, but only when the stored OAuth user ID matches the adapter's bot identity. This prevents a blank optional setting from silently suppressing every mention while avoiding accidental use of the broadcaster identity when bot and broadcaster differ.
 - Added focused resolver and native chat-routing regression coverage. Tests have not been executed in this remote GitHub editing session.
+
+
+- **Native Twitch chat isolation:** single-type EventSub reconciliation now uses Twitch's server-side `type` filter. Required `channel.chat.message` setup no longer parses unrelated optional/legacy subscription records before it can create the chat listener. Focused regression tests cover the query filter and chat-only reconciliation.
