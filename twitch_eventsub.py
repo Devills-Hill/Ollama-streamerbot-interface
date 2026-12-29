@@ -7625,7 +7625,7 @@ class TwitchEventSubWebSocketClient:
                         frame, expected_session_id=session_id,
                         expected_session_generation=session_generation,
                     )
-                except TwitchEventSubError:
+                except (TwitchEventSubError, KeyError, TypeError, ValueError, AttributeError, OverflowError):
                     # A malformed individual notification is not a broken
                     # WebSocket session. Drop it, record a bounded rejection,
                     # and keep the healthy transport alive for later events.
