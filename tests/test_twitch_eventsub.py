@@ -12311,10 +12311,11 @@ class TwitchEventSubFrameMetadataSafetyTests(unittest.TestCase):
                     parse_eventsub_frame(self._frame(**{field: "invalid\ud800metadata"}))
 
     def test_notification_metadata_rejects_del_and_c1_controls(self):
-        for control in ("\x7f", "\x85", "\x9f"):
-            with self.subTest(control=ord(control)):
-                with self.assertRaises(TwitchEventSubError):
-                    parse_eventsub_frame(self._frame(message_id=f"delivery{control}id"))
+        for field in ("message_type", "message_id", "subscription_type", "subscription_version"):
+            for control in ("\x7f", "\x85", "\x9f"):
+                with self.subTest(field=field, control=ord(control)):
+                    with self.assertRaises(TwitchEventSubError):
+                        parse_eventsub_frame(self._frame(**{field: f"invalid{control}metadata"}))
 
     def test_valid_notification_metadata_remains_accepted(self):
         frame = parse_eventsub_frame(self._frame())
