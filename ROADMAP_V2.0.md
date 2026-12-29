@@ -7943,3 +7943,8 @@
 ### P1 Twitch OAuth transaction expiry timestamp bounds
 - Transaction creation now reserves room for the configured TTL inside the supported Unix timestamp range, preventing it from persisting an expiry value that token-store validation and interoperable timestamp handling cannot represent.
 - Added a boundary regression for clocks at the maximum supported timestamp. Tests have not yet been executed in this remote editing session.
+
+### EventSub reconnect startup syntax repair (2026-12-29)
+- Fixed the malformed indentation in the replacement-session clean-close handling inside the EventSub reconnect handoff. The block now remains inside its nested `try`, allowing the reconnect/authentication/transport exception handlers to parse correctly.
+- The backend startup traceback reported `twitch_eventsub.py:7777` as a SyntaxError; this prevented the chatbot runtime from importing while leaving the basic Waitress health/access endpoints available.
+- Committed as `6617f55ac4560ab069b278087c23e406ca869417`. Runtime compilation and focused tests have not yet been executed in this remote edit session.
