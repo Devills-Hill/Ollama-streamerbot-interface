@@ -7801,3 +7801,8 @@
 ### Native Actions While schema input hardening
 - While schema validation now type-checks source and operator before set membership, ensuring malformed JSON arrays/objects consistently raise validation errors instead of leaking TypeError. Added valid-config and unhashable-input regression coverage.
 - Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions Switch name validation parity
+- Switch schema now type-checks its source selector before set membership, returning controlled validation errors for malformed JSON values. Runtime now enforces the schema's trimmed non-empty 64-character name limit.
+- Added schema and runtime regression coverage for malformed selectors and invalid names. Tests have not been executed in this remote GitHub editing session.
