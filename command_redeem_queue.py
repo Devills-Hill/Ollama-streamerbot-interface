@@ -41,6 +41,8 @@ class BoundedDispatchQueue:
         self._seen: dict[str, None] = {}
         self._pending: set[str] = set()
         self._lock = threading.Lock()
+        # Guarded by queue.mutex: a profile may have only one claimed envelope.
+        self._active_profile_keys: set[Any] = set()
         self._dropped = 0
 
     @property
@@ -118,6 +120,58 @@ class BoundedDispatchQueue:
                 return False
             del self._seen[provider_event_id]
             return True
+
+    def process_one_available(self, processor: Callable[[DispatchEnvelope], Any], *,
+                              profile_key: Callable[[DispatchEnvelope], Any],
+                              timeout: float = 0.0) -> tuple[bool, Any]:
+        """Process the oldest envelope whose profile is not already active.
+
+        Scanning and claiming happen under queue.mutex, so workers never block
+        while holding a dequeued same-profile event. This preserves FIFO order
+        within each profile while allowing unrelated profiles to use the pool.
+        """
+        if not callable(processor) or not callable(profile_key):
+            raise ValueError("processor and profile_key must be callable.")
+        timeout = _bounded_timeout(timeout)
+        deadline = __import__("time").monotonic() + timeout
+        envelope = None
+        claimed_key = None
+        with self._queue.not_empty:
+            while envelope is None:
+                for index, candidate in enumerate(self._queue.queue):
+                    try:
+                        candidate_key = profile_key(candidate)
+                        hash(candidate_key)
+                    except Exception:
+                        # Invalid scheduler identity must not wedge the queue;
+                        # give this envelope a unique claim for this attempt.
+                        candidate_key = ("invalid-profile-key", candidate.provider_event_id)
+                    if candidate_key in self._active_profile_keys:
+                        continue
+                    del self._queue.queue[index]
+                    self._active_profile_keys.add(candidate_key)
+                    envelope, claimed_key = candidate, candidate_key
+                    self._queue.not_full.notify()
+                    break
+                if envelope is not None:
+                    break
+                remaining = deadline - __import__("time").monotonic()
+                if remaining <= 0:
+                    return False, None
+                self._queue.not_empty.wait(remaining)
+        try:
+            try:
+                return True, processor(envelope)
+            except Exception:
+                return True, None
+        finally:
+            with self._queue.not_empty:
+                self._active_profile_keys.discard(claimed_key)
+                self._queue.not_empty.notify_all()
+            with self._lock:
+                self._pending.discard(envelope.provider_event_id)
+                self._prune_seen_locked()
+            self._queue.task_done()
 
     def run_one(self, handler: Callable[[DispatchEnvelope], Any], *, timeout: float = 0.0) -> bool:
         """Process one item on a worker thread; handler failures do not kill the worker."""
