@@ -7686,3 +7686,6 @@
 
 ### Native Actions regex runtime coverage
 - Added runtime regression coverage for Native Actions Regex Match safety guards, .NET named-capture normalization, capture exports, and input/capture limits. Tests added; not executed in this remote GitHub editing session.
+
+### Native Actions regex schema validation correction
+- Fixed malformed indentation in Regex Match schema safety validation so the schema module can parse and apply the same safe-subset, named-capture normalization, syntax, and capture-count checks as the runtime. Tests not executed in this remote GitHub editing session.
