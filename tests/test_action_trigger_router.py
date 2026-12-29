@@ -10961,6 +10961,24 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
 
 
 
+class TwitchStreamMarkerRequiredPayloadRegressionTests(unittest.TestCase):
+    def test_stream_marker_rejects_each_missing_required_eventsub_field(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        required = {
+            "id": "marker-1",
+            "description": "Moment",
+            "position_seconds": 10,
+            "created_at": "2026-12-27T12:00:00Z",
+        }
+        for missing in required:
+            with self.subTest(missing=missing):
+                data = {"broadcaster_user_id": "123", **required}
+                data.pop(missing)
+                event = NormalizedEvent(provider="twitch",
+                    event_type="channel.stream.marker.create", channel_id="123", data=data)
+                self.assertFalse(matches_trigger(trigger, event))
+
+
 class TwitchStreamMarkerUnicodeParityRegressionTests(unittest.TestCase):
     def _event(self, **data):
         payload = {"broadcaster_user_id": "123", "id": "marker-1",
