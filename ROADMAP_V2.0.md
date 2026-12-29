@@ -7249,3 +7249,7 @@
 ### Twitch chat delivery metrics merge safely across backend workers
 - Persisted delivery metrics previously used atomic replacement but only an instance-local thread lock. Multiple backend workers each held stale in-memory snapshots and could overwrite one another's increments, causing dashboard delivery totals to under-report real chat activity.
 - Metrics updates now acquire a private, symlink-resistant inter-process lock, reload the latest committed aggregate while holding it, apply exactly one delivery delta, and atomically replace the file. In-memory counters remain available if telemetry storage or locking fails, and telemetry still cannot alter the delivery result. Added a 40-send concurrency regression test across four independent sender instances. Test added, not executed.
+
+### Long-lived Twitch sender health reads cross-worker metric updates
+- Cross-worker writes were merged safely, but `delivery_health()` returned only the instance's cached snapshot. A backend worker with a long-lived sender could therefore continue showing stale dashboard totals even while sibling workers successfully persisted new deliveries.
+- `delivery_health()` now reloads the atomically replaced metrics file before returning its snapshot and updates its cache when the persisted aggregate is at least as recent as the local view. Added an assertion to the existing multi-instance concurrency test proving a sender created before the 40 concurrent sends sees the final aggregate without being reconstructed. Test added, not executed.
