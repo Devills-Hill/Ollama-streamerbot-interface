@@ -373,6 +373,45 @@ class TwitchEventSubTypeFilteredInventoryTests(unittest.TestCase):
         self.assertEqual(result["created"][0]["type"], "channel.chat.message")
 
 
+class TwitchEventSubAsyncOptionalRecoveryTests(unittest.TestCase):
+    def test_optional_recovery_runs_off_reader_thread_and_is_single_flight(self):
+        import threading
+        import time
+        entered = threading.Event()
+        release = threading.Event()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+        )
+        with client._status_lock:
+            client._session_id = "session-1"
+            client._session_generation = 1
+        calls = []
+        def slow_recovery(**kwargs):
+            calls.append(threading.current_thread().name)
+            entered.set()
+            release.wait(2)
+        client._retry_unavailable_optional_subscriptions = slow_recovery
+        started = time.monotonic()
+        self.assertTrue(client._schedule_optional_subscription_recovery(
+            session_id="session-1", session_generation=1,
+        ))
+        self.assertLess(time.monotonic() - started, 0.25)
+        self.assertTrue(entered.wait(1))
+        self.assertFalse(client._schedule_optional_subscription_recovery(
+            session_id="session-1", session_generation=1,
+        ))
+        self.assertNotEqual(calls[0], threading.current_thread().name)
+        release.set()
+        worker = client._optional_recovery_thread
+        if worker is not None:
+            worker.join(1)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(client.diagnostics()["retry_scheduler"]["optional_runs"], 1)
+
+
 class TwitchEventSubReconciliationShutdownTests(unittest.TestCase):
     def test_inventory_pagination_stops_before_requesting_next_page(self):
         stop = {"value": False}
