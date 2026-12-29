@@ -7877,6 +7877,10 @@
 - Added focused regression coverage for NaN, positive Infinity and negative Infinity at document and nested levels. Tests have not yet been executed in this remote editing session.
 
 
+### P1 Command/redeem profile-store JSON integrity
+- Profile persistence now rejects duplicate keys at every JSON nesting level, non-standard NaN/Infinity constants and non-integer schema versions. Malformed files fail with a stable unreadable-store error rather than accepting ambiguous configuration.
+- Added regression coverage for duplicate top-level/nested keys, boolean/float schema versions and all non-standard numeric constants. Tests have not yet been executed in this remote editing session.
+
 ### P1 Command/redeem event-roll cache JSON integrity
 - Persistent random-roll cache reads now reject duplicate keys at every JSON object depth and Python's non-standard NaN/Infinity constants. This prevents ambiguous cached event results from being silently accepted during retry recovery.
 - Added regression coverage for duplicate event identities, duplicate roll names and all three non-standard numeric constants. Tests have not yet been executed in this remote editing session.
