@@ -1064,7 +1064,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-role-exclusion-1",
-            data={"text": "!hello", "roles": ["subscriber"]},
+            data={"text": "!hello", "roles": ["subscriber"], "user_id": "200", "broadcaster_user_id": "100"},
         )
         self.assertEqual(len(router.route(event, [
             action("non-mod", "chat.message", config={"excluded_roles": ["moderator"]}),
@@ -1094,7 +1094,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="founder-role-filter",
-            data={"text": "hello", "roles": ["founder"]},
+            data={"text": "hello", "roles": ["founder"], "user_id": "200", "broadcaster_user_id": "100"},
         )
         router = NativeActionTriggerRouter()
         matches = router.route(event, [
@@ -1197,13 +1197,52 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0][1].arguments.snapshot()["role"], 1)
 
+    def test_elevated_twitch_roles_are_rejected_without_valid_channel_identity(self):
+        for data in (
+            {"text": "hello", "roles": ["moderator"], "user_id": "200"},
+            {"text": "hello", "roles": ["moderator"], "user_id": "200",
+             "broadcaster_user_id": "999"},
+            {"text": "hello", "roles": ["moderator"], "user_id": "invalid",
+             "broadcaster_user_id": "100"},
+        ):
+            with self.subTest(data=data):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.chat.message",
+                    channel_id="100", actor_id="200",
+                    occurred_at="2026-12-29T12:00:00Z",
+                    delivery_id=f"untrusted-role-{len(str(data))}", data=data,
+                )
+                self.assertEqual(NativeActionTriggerRouter().route(event, [
+                    action("requires-moderator", "chat.message",
+                           config={"required_roles": ["moderator"]}),
+                ]), [])
+
+    def test_broadcaster_badge_is_not_granted_to_another_chatter(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="200",
+            occurred_at="2026-12-29T12:00:00Z", delivery_id="false-broadcaster-badge",
+            data={
+                "text": "hello", "roles": ["broadcaster"],
+                "user_id": "200", "broadcaster_user_id": "100",
+            },
+        )
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("requires-broadcaster", "chat.message",
+                   config={"required_roles": ["broadcaster"]}),
+        ]), [])
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [
+            action("ordinary-viewer", "chat.message",
+                   config={"required_roles": ["viewer"]}),
+        ])), 1)
+
     def test_chat_message_required_roles_match_authoritative_twitch_roles(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-roles-1",
-            data={"text": "hello", "roles": ["moderator", "subscriber"]},
+            data={"text": "hello", "roles": ["moderator", "subscriber"], "user_id": "200", "broadcaster_user_id": "100"},
         )
         self.assertEqual(len(router.route(event, [
             action("moderator", "chat.message", config={"required_roles": ["moderator"]}),
