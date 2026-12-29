@@ -1,3 +1,7 @@
+### P1 Cover required-chat retry revocation
+- Added a focused regression proving user removal for required chat blocks an older scheduled retry while preserving its attempt count. This complements optional-family retry coverage and protects the required chat path from stale automatic retries.
+- Test added; execution is pending.
+
 ### P1 Prevent stale EventSub retries after access revocation
 - A new authorization/removal revocation now blocks any previously scheduled retry for that exact subscription contract. This prevents a stale beta-maintenance or manual retry deadline from triggering API retries after access has been revoked.
 - Beta-maintenance revocations explicitly replace blocked retry state with a fresh bounded automatic retry schedule.
