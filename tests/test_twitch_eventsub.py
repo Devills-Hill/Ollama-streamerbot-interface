@@ -5264,6 +5264,7 @@ class TwitchEventSubShutdownTimeoutTests(unittest.TestCase):
         worker = client._optional_recovery_thread
         worker.join(timeout=1)
         self.assertFalse(worker.is_alive())
+        self.assertIs(client._optional_recovery_thread, worker)
         self.assertEqual(client.state, "stopped")
 
     def test_stop_waits_for_optional_recovery_worker(self):
