@@ -43,6 +43,10 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
             '{"access_token":"token","extension":NaN}',
             '{"access_token":"token","extension":Infinity}',
             '{"access_token":"token","extension":-Infinity}',
+            '{"access_token":"' + 'a' * 8193 + '"}',
+        )
+        invalid_documents += (
+            '{"nested":' + '[' * 1100 + '0' + ']' * 1100 + '}',
         )
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "oauth.json"
