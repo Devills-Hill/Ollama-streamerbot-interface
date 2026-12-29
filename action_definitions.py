@@ -68,11 +68,13 @@ def _validate_json_object(value: Any, label: str, *, max_bytes: int = 16_384) ->
     return json.loads(encoded)
 
 
-def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = None, parent_kind: str | None = None) -> list[dict[str, Any]]:
+def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = None, ids: set[str] | None = None, parent_kind: str | None = None) -> list[dict[str, Any]]:
     if depth > MAX_NESTING_DEPTH:
         raise ValueError("Sub-action nesting exceeds the supported depth.")
     if count is None:
         count = [0]
+    if ids is None:
+        ids = set()
     if not isinstance(value, list):
         raise ValueError("Sub-actions must be an ordered list.")
     result: list[dict[str, Any]] = []
@@ -83,6 +85,9 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         if not isinstance(raw, dict) or set(raw) - _ALLOWED_STEP_FIELDS:
             raise ValueError("A sub-action contains unsupported fields.")
         step_id = _validate_id(raw.get("id"), "Sub-action id")
+        if step_id in ids:
+            raise ValueError("Sub-action IDs must be unique across the entire action.")
+        ids.add(step_id)
         kind = raw.get("type")
         if not isinstance(kind, str) or kind not in _ALLOWED_SUBACTION_TYPES:
             raise ValueError("Unsupported sub-action type.")
@@ -1310,7 +1315,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             config["random"] = random_selection
             if "children" not in raw:
                 raise ValueError("Group sub-actions require an ordered children list.")
-            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count, ids=ids)
             if "else_children" in raw:
                 raise ValueError("Only condition steps may define an else branch.")
         elif kind == "condition":
@@ -1372,11 +1377,11 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                     raise ValueError("Case-insensitive string conditions require a non-empty text value.")
             if "children" not in raw:
                 raise ValueError("Condition sub-actions require an ordered children list.")
-            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count, ids=ids)
         elif kind == "logic.switch":
             if "children" not in raw or "else_children" in raw:
                 raise ValueError("Switch requires an ordered children list of case/default branches.")
-            branches = _validate_steps(raw["children"], depth=depth + 1, count=count, parent_kind="logic.switch")
+            branches = _validate_steps(raw["children"], depth=depth + 1, count=count, ids=ids, parent_kind="logic.switch")
             if not branches or any(branch["type"] not in {"logic.case", "logic.default"} for branch in branches):
                 raise ValueError("Switch children must be case or default branches.")
             defaults = [index for index, branch in enumerate(branches) if branch["type"] == "logic.default"]
@@ -1393,15 +1398,15 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         elif kind in {"logic.case", "logic.default"}:
             if "children" not in raw or "else_children" in raw:
                 raise ValueError("Switch branches require children and do not accept an else branch.")
-            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count, parent_kind=kind)
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count, ids=ids, parent_kind=kind)
         elif kind == "logic.while":
             if "children" not in raw or "else_children" in raw:
                 raise ValueError("While requires children and does not accept an else branch.")
-            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count, ids=ids)
         elif "children" in raw:
             raise ValueError("Only group, condition, while, switch and switch branches may contain children.")
         if kind == "condition" and "else_children" in raw:
-            step["else_children"] = _validate_steps(raw["else_children"], depth=depth + 1, count=count)
+            step["else_children"] = _validate_steps(raw["else_children"], depth=depth + 1, count=count, ids=ids)
         elif kind != "condition" and "else_children" in raw:
             raise ValueError("Only condition steps may contain an else branch.")
         result.append(step)
