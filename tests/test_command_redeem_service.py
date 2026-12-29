@@ -2120,6 +2120,9 @@ class NativeDispatchServiceTests(unittest.TestCase):
                     raise OSError("transient directory sync failure")
                 return True
 
+            def snapshot(self):
+                return {"revision": 1, "retained": 0, "retention_limit": 10}
+
         store = FlakyDedupeStore()
         service = NativeDispatchService(dedupe_store=store)
         profile = valid_profile(random_values=[
