@@ -4927,6 +4927,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 "family": "channel_follows", "type": "channel.follow",
                 "status": "authorization_revoked", "recovery_action": "reauthorize_account",
                 "received_at": 1700000000.0, "resolved": False, "resolved_at": None,
+                "message_id": "revocation-delivery-123",
             }]
             first._persist_connection_history()
             second = self.make_client(history_path=path)
@@ -4934,6 +4935,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 "family": "channel_follows", "type": "channel.follow",
                 "status": "authorization_revoked", "recovery_action": "reauthorize_account",
                 "received_at": 1700000000.0, "resolved": False, "resolved_at": None,
+                "message_id": "revocation-delivery-123",
             }])
             second._subscription_revocations[0]["resolved"] = True
             second._subscription_revocations[0]["resolved_at"] = 1700000100.0
