@@ -5374,7 +5374,7 @@ class TwitchEventSubWebSocketClient:
                             self._remember_notification_delivery(delivery_key, delivery_fingerprint)
                         persist_admission = True
             if persist_admission:
-                self._persist_connection_history(force=fatal_callback_error is not None)
+                self._persist_connection_history(force=True)
             if fatal_callback_error is not None:
                 raise fatal_callback_error
             return
@@ -7626,7 +7626,7 @@ class TwitchEventSubWebSocketClient:
                 # consumer. A process crash during a later callback therefore
                 # cannot replay all earlier successful deliveries from this batch.
                 if persist_outcome:
-                    self._persist_connection_history()
+                    self._persist_connection_history(force=True)
 
             if callback_error_seen and batch_outcome != "backpressured":
                 batch_outcome = "callback_error"
