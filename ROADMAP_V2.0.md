@@ -7287,3 +7287,8 @@
 ### Validate configured Twitch OAuth scope sets
 - `TwitchUserTokenStore` and `TwitchUserOAuthClient` now reject malformed scope names, oversized individual scope strings, and authorization/required scope sets above the supported 64-entry storage bound at construction time. This prevents invalid configuration from generating malformed consent URLs or failing later during token persistence.
 - Added constructor regressions for invalid characters, whitespace, overlong scopes and excessive scope counts. Tests have not been executed in this remote editing session.
+
+
+### Bound persisted Twitch OAuth expiry timestamps
+- Token-store reads and writes now reject non-positive expiry values and timestamps beyond the representable Unix-time range (year 9999). This keeps malformed or corrupted persisted metadata from being accepted as a valid token record and aligns the write/read contracts.
+- Added regression coverage for zero, negative and out-of-range expiry values on both save and read paths. Tests have not been executed in this remote GitHub editing session.
