@@ -2110,12 +2110,28 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     )
                 response = " ".join(llama_response_text(generated).split())[:400].strip()
             except Exception as exc:
+                self._record_output_diagnostic(
+                    "command_redeem", "twitch", "retryable_failure", "ollama_inference_failed",
+                )
+                self._record_activity(
+                    "Command/redeem AI response could not be generated because Ollama inference failed.",
+                    "command_redeem",
+                )
                 self._log("Native command/redeem AI inference failed (" + type(exc).__name__ + ").")
                 return False
         else:
             self._log("Native command/redeem profile was not dispatched: unsupported execution mode.")
             return False
         if not response:
+            if mode == "ai_prompt":
+                self._record_output_diagnostic(
+                    "command_redeem", "twitch", "permanent_failure", "empty_model_response",
+                )
+                self._record_activity(
+                    "Command/redeem AI response was empty; no Twitch message was sent.",
+                    "command_redeem",
+                )
+                self._log("Native command/redeem AI response was empty; delivery skipped.")
             return False
         # A response may span multiple platform-sized messages. Once the
         # first chunk is attempted, a later failure can mean partial delivery;
