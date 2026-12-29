@@ -2682,6 +2682,26 @@ class TwitchSubscriptionAndRewardProviderBoundaryTests(unittest.TestCase):
 
 
 class TwitchAdBreakAndCheerProviderBoundaryTests(unittest.TestCase):
+    def test_ad_break_accepts_lowercase_rfc3339_z_timestamps(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.ad_break.begin", channel_id="100",
+            account_id="100", actor_id="100", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="ad-break-lowercase-z", data={
+                "broadcaster_user_id": "100",
+                "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "requester_user_id": "100",
+                "requester_user_login": "streamer",
+                "requester_user_name": "Streamer",
+                "duration_seconds": 60, "is_automatic": True,
+                "started_at": "2026-12-27t12:00:00z",
+                "cooldown_ends_at": "2026-12-27t12:01:00z",
+                "target_cooldown_ends_at": "2026-12-27t12:02:00z",
+            })
+        self.assertEqual(len(router.route(event, [action("match",
+            "channel.ad_break.begin")])), 1)
+
     def test_ad_break_trigger_rejects_non_twitch_provider(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="other", platform="other",
