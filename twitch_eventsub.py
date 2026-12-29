@@ -5189,6 +5189,7 @@ class TwitchEventSubWebSocketClient:
                         retry_deadline = float(retry_now) + 30.0
                 except Exception:
                     retry_deadline = None
+            received_at = round(time.time(), 3)
             with self._status_lock:
                 # The retiring socket is read opportunistically during reconnect
                 # handoff. Its revocations must not mutate the replacement
@@ -5212,10 +5213,9 @@ class TwitchEventSubWebSocketClient:
                 self._subscription_revocations.append({
                     "type": revoked_type, "status": normalized_status, "family": family or "required",
                     "recovery_action": recovery_action,
-                    "received_at": round(time.time(), 3),
+                    "received_at": received_at,
                 })
                 self._subscription_revocations = self._subscription_revocations[-32:]
-                self._persist_connection_history()
                 if family is None:
                     self.required_subscription_status = {
                         "status": "unavailable", "reason": reason,
@@ -5267,6 +5267,10 @@ class TwitchEventSubWebSocketClient:
                         else "unavailable"
                     )
                     self.broadcaster_subscriptions_error = reason
+            # Persist the audit snapshot only after releasing the lifecycle
+            # lock. Storage I/O can block and must not stall keepalives,
+            # session handoff, or shutdown.
+            self._persist_connection_history()
             if status == "authorization_revoked":
                 # Keep the generation check, authorization state publication
                 # and global stop request atomic with session replacement.
