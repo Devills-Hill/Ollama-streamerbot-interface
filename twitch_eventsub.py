@@ -2207,20 +2207,18 @@ def parse_eventsub_frame(raw: str | bytes) -> dict[str, Any]:
     frame = _object(payload, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     message_type = metadata.get("message_type")
-    if not isinstance(message_type, str) or len(message_type) > 64:
+    if not _safe_eventsub_text(message_type, maximum=64):
         raise TwitchEventSubError("EventSub message type is invalid.")
     if message_type in {"notification", "session_welcome", "session_reconnect", "revocation"}:
         message_id = metadata.get("message_id")
-        if not isinstance(message_id, str) or not message_id or len(message_id) > 256:
+        if not _safe_eventsub_text(message_id, maximum=256):
             raise TwitchEventSubError("EventSub message identity is missing.")
     if message_type == "notification":
         subscription_type = metadata.get("subscription_type")
         subscription_version = metadata.get("subscription_version")
-        if (not isinstance(subscription_type, str) or not subscription_type
-                or len(subscription_type) > 128):
+        if not _safe_eventsub_text(subscription_type, maximum=128):
             raise TwitchEventSubError("EventSub subscription type is invalid.")
-        if (not isinstance(subscription_version, str) or not subscription_version
-                or len(subscription_version) > 32):
+        if not _safe_eventsub_text(subscription_version, maximum=32):
             raise TwitchEventSubError("EventSub subscription version is invalid.")
     return frame
 
