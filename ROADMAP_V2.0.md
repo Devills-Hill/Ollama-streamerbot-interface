@@ -10,6 +10,7 @@
 - The check was committed but not executed in this remote editing session; exact-HEAD regression acceptance remains pending.
 
 ### P0 external integration regression guard
+- Found and removed three stale external-provider module paths (`streamerbot_protocol.py`, `streamerbot_connection.py`, `streamerbot_provider_adapter.py`) from the production Dockerfile. Those source files had already been retired, so the stale COPY entries would break fresh image builds. Added a focused Dockerfile COPY-source existence contract; tests remain pending.
 - Expanded the regression guard to recursively cover shipped browser JavaScript/HTML/CSS plus nested scripts, deployment manifests, service definitions and the root Dockerfile. The prior focused source audit found the dashboard wording cleanup was the only active frontend hit; compatibility/migration identifiers remain out of scope unless they communicate with the retired external product. Test execution remains pending.
 - Added a focused source-level regression test asserting that the active headless runtime, web application, native Twitch adapter and Docker Compose deployment contain no external Streamer.bot references.
 - A targeted HEAD audit of those four shipped surfaces found no remaining references. The only remaining repository paths named for the retired product are the notice-only legacy entrypoint and the historical reference audit archive; these are not runtime integrations.
