@@ -972,7 +972,7 @@ function renderProviderRegistryHealth(runtime){
    const names=["attempts","sent","rejected","retryable_failure","permanent_failure","unknown"];
    const valid=names.every(name=>Number.isSafeInteger(metrics[name])&&metrics[name]>=0&&metrics[name]<=2147483647);
    if(valid&&metrics.attempts===metrics.sent+metrics.rejected+metrics.retryable_failure+metrics.permanent_failure+metrics.unknown){
-    chatMetrics="\\n  Chat sends: "+metrics.sent+" sent · "+metrics.rejected+" rejected · "+metrics.retryable_failure+" retryable · "+metrics.permanent_failure+" failed · "+metrics.unknown+" unknown";
+    chatMetrics="\n  Chat sends: "+metrics.sent+" sent · "+metrics.rejected+" rejected · "+metrics.retryable_failure+" retryable · "+metrics.permanent_failure+" failed · "+metrics.unknown+" unknown";
    }
   }
   const reconciliation=item.redemption_reconciliation&&typeof item.redemption_reconciliation==="object"?item.redemption_reconciliation:null;
