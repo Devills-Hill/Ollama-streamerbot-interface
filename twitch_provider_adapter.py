@@ -1983,6 +1983,7 @@ class NativeTwitchProviderAdapter:
         # ambiguous terminal outcome and checkpoints its delivery ID, so that
         # event will not necessarily be replayed. Keep the original payload in
         # memory and retry it here instead of relying on a provider retry.
+        memory_recovered = 0
         with self._event_delivery_lock:
             memory_batch = list(islice(
                 self._pending_redemption_deliveries.items(), 1024,
@@ -1996,6 +1997,7 @@ class NativeTwitchProviderAdapter:
                     # a partially successful stage/commit operation.
                     continue
                 self._pending_redemption_deliveries.pop(delivery_id, None)
+                memory_recovered += 1
 
         try:
             # Do not nest the recovery lock with the event-delivery lock:
@@ -2025,7 +2027,7 @@ class NativeTwitchProviderAdapter:
                         )
                 pending_memory = len(self._pending_redemption_deliveries)
 
-            recovered = sum(
+            recovered = memory_recovered + sum(
                 outcome not in {"missing", "duplicate", "error"}
                 for outcome in recovery["results"]
             )
