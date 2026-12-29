@@ -1,3 +1,9 @@
+### P1 Native Action announcement template interpolation — December 29, 2026
+
+- Fixed Twitch chat announcement interpolation to pass the execution argument and variable scopes required by the shared template resolver.
+- The previous call passed an ExecutionContext as a single scope and failed before the announcement provider was invoked; this also broke the existing interpolation/safety regression.
+- Focused Native Action regression execution is pending.
+
 ### P1 Native Action moderation ban template interpolation — December 29, 2026
 
 - Fixed the permanent moderation action to interpolate its reason using the execution context's argument and variable scopes, matching the timeout executor's contract.
