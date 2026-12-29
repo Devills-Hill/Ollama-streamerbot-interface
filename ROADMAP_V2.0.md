@@ -5125,3 +5125,9 @@ class NativeActionService:
 
 - Corrected a missing closing parenthesis introduced in the preceding numeric-ID hardening change. The validator edit would otherwise prevent `twitch_moderation.py` from importing; this correction restores valid module syntax.
 - Commit: `af30f4e`. Python tests/import checks have not been executed in this environment.
+
+### P1 Native Action shutdown timeout validation — December 29, 2026
+
+- Reject shutdown timeouts larger than the platform's `threading.TIMEOUT_MAX` before lifecycle state or schedulers are changed.
+- Python thread joins can raise `OverflowError` for out-of-range timeouts; validating only finiteness and non-negativity could leave the service marked stopped after an invalid request.
+- Existing regression coverage checks that an oversized timeout is rejected without stopping the service; execution on the user's host is pending.
