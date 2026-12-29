@@ -7831,7 +7831,14 @@ class TwitchEventSubWebSocketClient:
                     # Force bypasses the normal dirty-storage cooldown: this
                     # checkpoint is the only protection against replay after restart.
                     if persist_outcome:
-                        self._persist_connection_history(force=True)
+                        try:
+                            self._persist_connection_history(force=True)
+                        except BaseException:
+                            # Preserve the original callback/bookkeeping failure.
+                            # The persistence method has already latched degraded
+                            # storage health; replacing the triggering exception
+                            # would hide the failure that caused this boundary.
+                            pass
                     raise
 
                 # Commit each terminal callback outcome before invoking the next
