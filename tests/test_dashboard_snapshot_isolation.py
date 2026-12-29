@@ -2,6 +2,7 @@
 import threading
 import time
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 import webapp
@@ -11,7 +12,7 @@ class DashboardSnapshotIsolationTests(unittest.TestCase):
     def setUp(self):
         with webapp._DASHBOARD_SNAPSHOT_LOCK:
             webapp._DASHBOARD_SNAPSHOT_CACHE = {
-                "captured_at": None,
+                "captured_at": datetime.now(timezone.utc).isoformat(),
                 "llama": {"state": "checking"},
                 "runtime": {"running": False, "recent_activity": []},
                 "gpu_telemetry": {"status": "unavailable", "gpus": []},
@@ -63,7 +64,7 @@ class DashboardSnapshotIsolationTests(unittest.TestCase):
                 second = webapp.dashboard_activity_snapshot()
                 self.assertLess(time.monotonic() - started, 0.2)
                 self.assertTrue(second["refreshing"])
-                self.assertIsNone(second["captured_at"])
+                self.assertIsInstance(second["captured_at"], str)
                 release.set()
 
         deadline = time.monotonic() + 1
