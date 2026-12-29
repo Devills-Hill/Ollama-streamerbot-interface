@@ -8070,3 +8070,9 @@
 - Hardware discovery, GPU inventory/telemetry and selected-GGUF inspection now run in a single-flight daemon refresh with a 30-second freshness window. The hardware, setup, compatibility and configuration-overview readers return the last complete snapshot immediately instead of blocking Waitress workers; the first cold response explicitly reports that discovery is still running.
 - This targets the confirmed 20-second hardware/setup/configuration request path and prevents concurrent dashboard reads from duplicating host probes. Validation/apply operations retain their direct hardware checks.
 - Focused tests and live Docker verification are pending.
+
+
+### P0 Configuration and update-status request isolation (2026-12-29)
+- Moved configuration-overview construction and update/backup inventory refreshes to single-flight daemon workers with 30-second cached snapshots. These endpoints now return immediately instead of tying up Waitress workers while waiting on the application-data generation lock or filesystem inventory.
+- Update-status generation remains protected by the generation lock; only the request-thread wait was removed. Responses include refresh state and snapshot age so the UI/API can distinguish a cold cache from current data.
+- Focused tests and live Docker verification are pending.
