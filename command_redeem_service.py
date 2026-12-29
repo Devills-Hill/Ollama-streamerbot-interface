@@ -627,7 +627,10 @@ class NativeDispatchService:
             for _attempt in range(2):
                 try:
                     released = self.dedupe_store.release(provider_event_id) is True
-                except Exception:
+                except BaseException:
+                    # A storage adapter may raise after its atomic update has
+                    # committed. Treat that as ambiguous and retry the
+                    # idempotent release rather than leaking the claim.
                     released = False
                 if not released:
                     operation_failed = True
@@ -686,8 +689,15 @@ class NativeDispatchService:
                     # Capacity exhaustion is explicit backpressure, not store
                     # corruption. Preserve existing replay protection.
                     return False, "durable_dedupe_capacity_exhausted"
-                except Exception:
+                except BaseException:
+                    # claim() can fail after its atomic rename (for example,
+                    # directory fsync failure). No queue admission or handler
+                    # side effect has happened yet, so reconcile the ambiguous
+                    # claim by releasing it. If storage remains unavailable,
+                    # _release_durable_claim() fails closed and leaves the
+                    # retained claim in place.
                     self._dedupe_error = True
+                    self._release_durable_claim(provider_event_id)
                     return False, "durable_dedupe_unavailable"
                 if not claimed:
                     return False, "duplicate"
