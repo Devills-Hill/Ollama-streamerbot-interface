@@ -3034,7 +3034,7 @@ class ActionExecutionEngine:
             if callable(safety_check):
                 try:
                     authorized = safety_check() is True
-                except BaseException:
+                except Exception:
                     authorized = False
                 if not authorized:
                     return ActionExecutionStatus.CANCELLED, "Runtime authorization was revoked."
@@ -3211,7 +3211,7 @@ class ActionExecutionEngine:
                         if callable(safety_check):
                             try:
                                 authorized = safety_check() is True
-                            except BaseException:
+                            except Exception:
                                 authorized = False
                             if not authorized:
                                 outcome_status, outcome_error = ActionExecutionStatus.CANCELLED, "Runtime authorization was revoked."
