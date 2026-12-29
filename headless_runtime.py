@@ -5062,6 +5062,45 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             user_id = chatter.get("userId") or chatter.get("user_id")
             delivery_id = meta.get("delivery_id")
             try:
+                # Preserve Twitch's structured chat payload for native action
+                # conditions (bits, message type, fragments and shared-chat
+                # provenance), while deliberately excluding transport metadata
+                # and untrusted arbitrary top-level fields.
+                raw_message = data.get("message")
+                message_data: dict[str, Any] = {}
+                if isinstance(raw_message, dict):
+                    for key in ("bits", "fragments", "message_id", "message_type"):
+                        value = raw_message.get(key)
+                        if key == "bits":
+                            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                                message_data[key] = value
+                        elif key == "fragments":
+                            if isinstance(value, list):
+                                message_data[key] = [
+                                    {"type": item.get("type"), "text": item.get("text")}
+                                    for item in value[:100]
+                                    if isinstance(item, dict)
+                                    and isinstance(item.get("type"), str)
+                                    and isinstance(item.get("text"), str)
+                                ]
+                        elif isinstance(value, str) and len(value) <= 256:
+                            message_data[key] = value
+                normalized_data: dict[str, Any] = {
+                    "text": text,
+                    "user": dict(chatter),
+                    "message_data": message_data,
+                }
+                shared_chat = data.get("shared_chat")
+                if isinstance(shared_chat, dict):
+                    normalized_data["shared_chat"] = {
+                        key: value[:128]
+                        for key, value in shared_chat.items()
+                        if key in {"source_broadcaster_user_id", "source_message_id"}
+                        and isinstance(value, str)
+                    }
+                message_type = message_data.get("message_type")
+                if isinstance(message_type, str):
+                    normalized_data["message_type"] = message_type
                 normalized = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type="channel.chat.message",
                     channel_id=channel_id if isinstance(channel_id, str) else None,
@@ -5069,7 +5108,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     actor_id=user_id if isinstance(user_id, str) else None,
                     occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                     delivery_id=delivery_id if isinstance(delivery_id, str) else None,
-                    data={"text": text, "user": dict(chatter)},
+                    data=normalized_data,
                 )
                 self._dispatch_native_action_event(
                     normalized, safety_check=lambda: self._native_action_safety_check(generation),
