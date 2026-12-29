@@ -3606,7 +3606,8 @@ class NativeTwitchProviderAdapter:
                 redemption_id = item.get("id")
                 reward = item.get("reward")
                 status = item.get("status")
-                if (not isinstance(redemption_id, str) or not redemption_id
+                if (item.get("broadcaster_id") != self.broadcaster_user_id
+                        or not isinstance(redemption_id, str) or not redemption_id
                         or redemption_id not in batch or redemption_id in found
                         or not isinstance(reward, dict) or reward.get("id") != reward_id
                         or not isinstance(status, str)
