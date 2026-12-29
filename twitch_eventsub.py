@@ -6188,6 +6188,7 @@ class TwitchEventSubWebSocketClient:
                 raise TwitchEventSubShutdownError(
                     "EventSub required chat recovery stopped."
                 )
+            required_resolved_at = round(time.time(), 3)
             with self._status_lock:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
@@ -6295,11 +6296,11 @@ class TwitchEventSubWebSocketClient:
                             and revocation.get("family") == "required"
                             and revocation.get("type") == required_chat_spec.get("type")):
                         revocation["resolved"] = True
-                        revocation["resolved_at"] = round(time.time(), 3)
+                        revocation["resolved_at"] = required_resolved_at
                 self._required_chat_recovery_history.append(recovery_record)
                 if len(self._required_chat_recovery_history) > 32:
                     del self._required_chat_recovery_history[:-32]
-                self._persist_connection_history()
+            self._persist_connection_history()
         except TwitchEventSubAuthenticationError as exc:
             # Shutdown takes precedence over a late provider auth response.
             # Do not publish a terminal authorization state after the owner
@@ -6697,7 +6698,6 @@ class TwitchEventSubWebSocketClient:
                                 del self._optional_recovery_history[:-32]
                             if len(self._optional_recovery_history_archive) > 128:
                                 del self._optional_recovery_history_archive[:-128]
-                            self._persist_connection_history()
                         if owned_specs:
                             event_states = [
                                 item.get("status") for item in events.values()
@@ -6799,6 +6799,7 @@ class TwitchEventSubWebSocketClient:
                 # even if the injected clock fails after the provider call.
                 completed_at = recovery_started_at
             recovery_duration_ms = round(max(0.0, completed_at - recovery_started_at) * 1000.0, 1)
+            recovery_recorded_at = round(time.time(), 3)
             with self._status_lock:
                 # A retired worker must never publish recovery results into a
                 # replacement session's capability or retry state.
@@ -6851,7 +6852,7 @@ class TwitchEventSubWebSocketClient:
                             if isinstance(outcome, dict) else "RecoveryUnavailable"
                         ),
                         "at": round(completed_at, 3),
-                        "recorded_at": round(time.time(), 3),
+                        "recorded_at": recovery_recorded_at,
                         "duration_ms": recovery_duration_ms,
                     }
                     self._optional_recovery_history.append(dict(recovery_record))
@@ -6870,8 +6871,7 @@ class TwitchEventSubWebSocketClient:
                                     and revocation.get("family") == name
                                     and revocation.get("type") == event_type):
                                 revocation["resolved"] = True
-                                revocation["resolved_at"] = round(time.time(), 3)
-                        self._persist_connection_history()
+                                revocation["resolved_at"] = recovery_recorded_at
                         continue
                     retry = self._optional_retry_state.setdefault(key, {
                         "attempts": 0, "next_retry_at": completed_at, "status": "scheduled",
