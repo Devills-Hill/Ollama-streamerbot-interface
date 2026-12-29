@@ -1,0 +1,61 @@
+Host-side Bash syntax checks
+============================
+PASS  docker-up.sh
+PASS  docker-deploy.sh
+PASS  docker-apply-inference.sh
+
+JavaScript syntax checks
+========================
+PASS  web/assets/js/app.js
+PASS  web/assets/js/command-redeem-health.js
+PASS  web/assets/js/commands-redeems.js
+PASS  web/assets/js/dashboard-live.js
+PASS  web/assets/js/event-guidance.js
+PASS  web/assets/js/event-subscriptions.js
+PASS  web/assets/js/model-manager.js
+/home/administrator/Ollama-streamerbot-interface/web/assets/js/native-twitch-health.js:401
+          (item.last.duration_ms === null || (typeof item.last.duration_ms === "number" && Number.isFinite(item.last.duration_ms) && item.last.duration_ms >= 0 && item.last.duration_ms <= 3600000))))))) return null;
+                                                                                                                                                                                                           ^^^^^^
+
+SyntaxError: Unexpected token 'return'
+    at wrapSafe (node:internal/modules/cjs/loader:1900:18)
+    at checkSyntax (node:internal/main/check_syntax:88:3)
+
+Node.js v26.15.1
+FAIL  web/assets/js/native-twitch-health.js (exit 1)
+PASS  web/assets/js/profile-backup.js
+PASS  web/assets/js/settings-search.js
+PASS  web/assets/js/twitch-recovery.js
+PASS  web/assets/js/ui-core.js
+JavaScript files checked: 12
+
+Docker Compose configuration check
+==================================
+PASS  docker compose config --quiet
+
+Docker startup Python import inventory
+=======================================
+PASS: statically discovered startup Python modules/packages are included in Docker COPY sources.
+PASS  Docker startup Python import inventory
+
+Python compile checks
+=====================
+*** Error compiling 'tests/test_action_definitions.py'...
+  File "tests/test_action_definitions.py", line 383
+    {"id": "get-argument", "type": "core.arguments.get-argument", "core.arguments.get-or-default", "core.arguments.to-variable", "core.arguments.get-or-empty", "core.arguments.copy-or-default", "core.variables.get-or-default", "core.arguments.get-type", "core.arguments.exists", "enabled": True,
+                                                                                                ^
+SyntaxError: ':' expected after dictionary key
+
+*** Error compiling 'tests/test_action_execution.py'...
+  File "tests/test_action_execution.py", line 2752
+    self.assertEqu    def test_core_variable_delete_removes_local_value_and_preserves_parent(self):
+                      ^^^
+SyntaxError: invalid syntax
+
+*** Error compiling 'tests/test_web_ui_contracts.py'...
+  File "tests/test_web_ui_contracts.py", line 330
+    self.assertIn("if(action==="update")body.reward_id=rewardId;", editor)
+                  ^^^^^^^^^^^^^^^^^^^^
+SyntaxError: invalid syntax. Perhaps you forgot a comma?
+
+FAIL  Python compile checks (exit 1)

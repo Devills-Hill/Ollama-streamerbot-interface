@@ -1,0 +1,2 @@
+JavaScript syntax check failed: web/assets/js/native-twitch-health.js (exit 1)
+Python compile checks failed (exit 1).
