@@ -256,7 +256,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Chat sender and fallback selections must be booleans.")
             config.update({"bot": bot, "allow_sender_fallback": fallback})
             if set(config) - {"message", "bot", "allow_sender_fallback"}:
-                raise ValueError("Chat reply contains unsupported configuration fields.")
+                unsupported = sorted(set(config) - {"message", "bot", "allow_sender_fallback"})
+                raise ValueError(f"Chat reply contains unsupported configuration fields: {unsupported!r}.")
         if kind == "moderation.ban":
             reason = config.get("reason", "")
             if not isinstance(reason, str) or len(reason) > 500:
