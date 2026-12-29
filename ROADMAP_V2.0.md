@@ -7912,3 +7912,8 @@
 ### P1 Native Action state input validation
 - All Native Action state mutation and sub-action state validation now checks that state is a string before set membership. Malformed list/dict values return the documented ValueError instead of leaking TypeError.
 - Expanded regression coverage across all six public action, group, sub-action, trigger, timer and file-tail state mutation methods, including non-string and unhashable inputs. Tests have not yet been executed in this remote editing session.
+
+
+### P1 Twitch chat delivery metrics JSON integrity
+- Persisted native chat delivery metrics now reject duplicate keys at every object depth and Python's non-standard NaN/Infinity constants. Corrupt or ambiguous telemetry resets to the empty bounded snapshot instead of silently accepting shadowed fields.
+- Added focused regression cases for top-level/nested duplicate keys and non-standard numeric values. Tests have not yet been executed in this remote editing session.
