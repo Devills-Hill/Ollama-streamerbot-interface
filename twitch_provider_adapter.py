@@ -3952,13 +3952,22 @@ class NativeTwitchProviderAdapter:
         params = {"broadcaster_id": self.broadcaster_user_id}
         if reward_id is not None:
             params["id"] = reward_id
-        response = requests.request(
-            method, "https://api.twitch.tv/helix/channel_points/custom_rewards",
-            params=params, json=body,
-            headers={"Authorization": "Bearer " + token,
-                     "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
-            timeout=(5, 15), stream=True,
-        )
+        try:
+            response = requests.request(
+                method, "https://api.twitch.tv/helix/channel_points/custom_rewards",
+                params=params, json=body,
+                headers={"Authorization": "Bearer " + token,
+                         "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
+                timeout=(5, 15), stream=True,
+            )
+        except requests.Timeout:
+            raise ConnectionError(
+                "Twitch reward change timed out; its outcome may be unknown."
+            ) from None
+        except requests.RequestException:
+            raise ConnectionError(
+                "Twitch reward change could not reach the API; its outcome may be unknown."
+            ) from None
         try:
             expected_status = 200
             if response.status_code != expected_status:
