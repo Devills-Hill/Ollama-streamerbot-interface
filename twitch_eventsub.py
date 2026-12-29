@@ -6189,7 +6189,6 @@ class TwitchEventSubWebSocketClient:
                     "EventSub required chat recovery stopped."
                 )
             required_resolved_at = round(time.time(), 3)
-            required_resolved_at = round(time.time(), 3)
             with self._status_lock:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
