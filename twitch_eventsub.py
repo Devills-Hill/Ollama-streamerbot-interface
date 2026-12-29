@@ -6406,6 +6406,12 @@ class TwitchEventSubWebSocketClient:
                     "EventSub required chat recovery stopped."
                 ) from exc
             self._persist_connection_history()
+            # Persistence can overlap a reconnect. A late authorization
+            # failure must not escape into the replacement socket's worker.
+            with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
             raise
         except TwitchEventSubShutdownError:
             # Only the session and opaque claim that initiated this operation
