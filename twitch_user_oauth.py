@@ -366,6 +366,12 @@ class TwitchUserTokenStore:
             return record
 
     def save(self, payload: object) -> None:
+        """Persist credentials while excluding refresh/disconnect in all workers."""
+        lock_path = self.path.with_name(self.path.name + ".lock")
+        with _exclusive_oauth_store_lock(lock_path):
+            self._save_locked(payload)
+
+    def _save_locked(self, payload: object) -> None:
         if not isinstance(payload, dict) or set(payload) != {
             "access_token", "refresh_token", "expires_at", "scopes", "user_id", "login"
         }:
@@ -595,7 +601,7 @@ class TwitchUserOAuthClient:
             "scopes": sorted(validated_scopes),
             "user_id": validated["user_id"], "login": validated["login"],
         }
-        self.store.save(record)
+        self.store._save_locked(record)
         return self.store.status()
 
     def get_valid_access_token(self) -> str:
