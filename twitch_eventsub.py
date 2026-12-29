@@ -6754,7 +6754,9 @@ class TwitchEventSubWebSocketClient:
                             self._optional_retry_state[key] = {
                                 **retry, "status": "blocked", "next_retry_at": 0.0,
                             }
-                            self._optional_retry_state[key].pop("_claim_token", None)
+                            # Retain the opaque claim through durable history
+                            # persistence. It is released only after confirming
+                            # that this batch still owns it.
                             recovery_record = {
                                 "session_generation": session_generation,
                                 "family": name,
@@ -6827,6 +6829,13 @@ class TwitchEventSubWebSocketClient:
                     )
                     if not still_owns_claim:
                         return
+                    for spec in due:
+                        key = (name, spec["type"])
+                        retry = self._optional_retry_state.get(key, {})
+                        claim = claimed_retries.get(key, {}).get("token")
+                        if (type(retry) is dict and claim is not None
+                                and retry.get("_claim_token") is claim):
+                            retry.pop("_claim_token", None)
                 raise
             except TwitchEventSubShutdownError:
                 # Shutdown is terminal only while this session and at least
