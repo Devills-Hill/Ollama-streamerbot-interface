@@ -3894,14 +3894,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime._record_activity(f"activity {index}")
         self.assertEqual(len(runtime.snapshot()["recent_activity"]), 80)
 
-    def test_runtime_status_callback_failure_does_not_escape_connection_status(self):
+    def test_runtime_status_callback_failure_does_not_escape_native_twitch_status(self):
         runtime = self.make_runtime()
         runtime.on_status = Mock(side_effect=RuntimeError("UI callback failed"))
-        runtime.refresh_capabilities = Mock()
         runtime._connection_generation = 3
-        runtime._connection_status("Connected", 3)
+        runtime._native_twitch_status("connected", generation=3)
         self.assertTrue(runtime.connected.is_set())
-        runtime.on_status.assert_called_once_with("Connected")
+        runtime.on_status.assert_called_once_with("Native Twitch connected")
 
     def test_reconnecting_status_invalidates_session_after_transport_clears_connected(self):
         runtime = self.make_runtime()
@@ -3913,7 +3912,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.event_queue.put({"source": "Twitch", "type": "Follow", "data": {}})
         runtime.reply_queue.put(("Viewer", "old reply", {}, 4, "123"))
 
-        runtime._connection_status("Reconnecting in 2s", 3)
+        runtime._native_twitch_status("reconnecting", "Reconnecting in 2s", generation=3)
 
         self.assertFalse(runtime.connected.is_set())
         self.assertFalse(runtime.stream_live.is_set())
@@ -5992,7 +5991,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.stream_live.set()
 
         def generate(*args, **kwargs):
-            runtime._connection_status("Reconnecting")
+            runtime._native_twitch_status("reconnecting", "Reconnecting")
             return "A safe synthetic reaction."
 
         with patch.object(runtime, "_generate_event_reaction", side_effect=generate):
