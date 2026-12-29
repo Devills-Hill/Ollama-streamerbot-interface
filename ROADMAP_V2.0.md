@@ -1,3 +1,7 @@
+### P1 Apply RFC3339 offset support in Hype Train Native Action routing
+- Closed a source/roadmap drift: the Hype Train router still used a UTC-only regular expression even though the shared RFC3339 validator and existing offset regression contract accept timezone offsets. Replaced the duplicate regex with the shared validator for `started_at`, `expires_at` and `cooldown_end_time`.
+- Existing offset acceptance regression covers all three fields. Execution remains pending in the remote editing session.
+
 ### P1 Validate Goal start timestamps for every lifecycle event
 - Fixed a validation gap where `started_at` was required but only parsed for Goal end events. Begin/progress events now also require a valid RFC3339 start timestamp, matching the EventSub normalizer's unconditional timestamp validation. End chronology reuses the already parsed timestamp.
 - Added active-event malformed/missing start timestamp regression cases. Tests added; execution remains pending.
