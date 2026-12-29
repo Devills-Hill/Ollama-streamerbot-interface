@@ -7841,3 +7841,8 @@
 ### Native Actions Switch input-name schema parity
 - Schema validation now rejects whitespace-padded Switch input names, matching the runtime's canonical-name requirement.
 - Added a schema regression test. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions global sub-action identity
+- Definition validation now tracks sub-action IDs across the complete nested action tree, preventing collisions between siblings and nested branches.
+- Added regression coverage for a nested/sibling collision. Tests have not been executed in this remote GitHub editing session.
