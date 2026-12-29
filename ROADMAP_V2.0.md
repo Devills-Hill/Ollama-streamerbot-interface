@@ -1,3 +1,8 @@
+### P1 Poll schema parity and Goal optional-description compatibility
+- Completed Poll router/normalizer parity: the action boundary now enforces the exact 2–5 choice EventSub shape, canonical counters and voting structures, consistent totals, lifecycle status/timestamps and nullable end winner semantics. Poll bounds reflect the normalizer's actual limits.
+- Preserved the normalizer's valid empty Goal description contract (empty descriptions are permitted by Twitch EventSub); router validation does not impose a stricter non-empty requirement.
+- Added canonical Poll fixtures and regression cases. Tests added/updated; execution remains pending.
+
 ### P1 Align Poll Native Action validation with real EventSub payloads
 - Poll trigger validation now requires the complete normalized EventSub schema: poll identity/title/status, start/deadline timestamps, both voting configurations, 2–5 unique choices with all normalized counters, and an exact total-vote sum. End events require `ended_at` and `winning_vote_id` (nullable), with winner IDs constrained to actual choices. Active events reject end-only fields. Counter bounds now match the normalizer.
 - Added canonical payload acceptance plus malformed/inconsistent payload and end-detail regression tests. Tests added; execution is pending.
