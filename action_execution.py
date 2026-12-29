@@ -2985,14 +2985,17 @@ class ActionExecutionEngine:
         if not isinstance(steps, list):
             return ActionExecutionStatus.FAILED, "Sub-actions must be an ordered list."
         def record_skipped(items: list[Any]) -> None:
-            # Skipped descendants are telemetry, not executable work. Traverse
-            # iteratively and cap records so an abandoned draft cannot trigger
-            # unbounded recursion or allocate an unbounded history result.
-            pending = list(reversed(items))
+            # Iterator frames preserve depth-first order without copying entire
+            # abandoned branches into a temporary stack.
+            pending = [iter(items)]
             recorded = 0
-            remaining = max(0, self.max_steps - counter[0])
+            remaining = max(0, self.max_steps - counter[0] - len(records))
             while pending and recorded < remaining:
-                item = pending.pop()
+                try:
+                    item = next(pending[-1])
+                except StopIteration:
+                    pending.pop()
+                    continue
                 if not isinstance(item, Mapping):
                     continue
                 if item.get("type") != "comment":
@@ -3005,12 +3008,14 @@ class ActionExecutionEngine:
                         StepExecutionStatus.SKIPPED, skipped_at, skipped_at,
                     ))
                     recorded += 1
-                nested_items = []
-                for branch_name in ("children", "else_children"):
+                else:
+                    # Comments do not create telemetry records, but their nested
+                    # persisted structure is still traversed consistently.
+                    pass
+                for branch_name in ("else_children", "children"):
                     nested = item.get(branch_name)
-                    if isinstance(nested, list):
-                        nested_items.extend(nested)
-                pending.extend(reversed(nested_items))
+                    if isinstance(nested, list) and nested:
+                        pending.append(iter(nested))
 
         for step_index, step in enumerate(steps):
             if context.metadata.get("_native_action_stop_requested") is True:
@@ -3527,13 +3532,17 @@ class ActionExecutionEngine:
                             outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison is invalid."
                         else:
                             def record_skipped(items: list[Any]) -> None:
-                                # Keep skipped-branch telemetry iterative and bounded;
-                                # deeply nested abandoned branches must not recurse.
-                                pending = list(reversed(items))
+                                # Iterator frames avoid copying large abandoned
+                                # branches before applying the telemetry budget.
+                                pending = [iter(items)]
                                 recorded = 0
                                 remaining = max(0, self.max_steps - counter[0] - len(records))
                                 while pending and recorded < remaining:
-                                    child = pending.pop()
+                                    try:
+                                        child = next(pending[-1])
+                                    except StopIteration:
+                                        pending.pop()
+                                        continue
                                     if not isinstance(child, Mapping):
                                         continue
                                     if child.get("type") != "comment":
@@ -3546,12 +3555,10 @@ class ActionExecutionEngine:
                                             StepExecutionStatus.SKIPPED, skipped_at, skipped_at,
                                         ))
                                         recorded += 1
-                                    nested_items = []
-                                    for branch_name in ("children", "else_children"):
+                                    for branch_name in ("else_children", "children"):
                                         nested = child.get(branch_name)
-                                        if isinstance(nested, list):
-                                            nested_items.extend(nested)
-                                    pending.extend(reversed(nested_items))
+                                        if isinstance(nested, list) and nested:
+                                            pending.append(iter(nested))
                             else_children = step.get("else_children", [])
                             if matched:
                                 if isinstance(else_children, list):
