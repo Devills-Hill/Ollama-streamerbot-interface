@@ -198,7 +198,7 @@ class TwitchRedemptionStatusStore:
                 os.close(fd)
         try:
             data = json.loads(raw, object_pairs_hook=_unique_json_object)
-        except (json.JSONDecodeError, RecursionError, TypeError):
+        except (json.JSONDecodeError, RecursionError, TypeError, ValueError):
             raise ValueError("Redemption status state is invalid JSON.") from None
         if type(data) is not dict or type(data.get("schema_version")) is not int:
             raise ValueError("Redemption status state is invalid.")
