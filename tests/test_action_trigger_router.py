@@ -207,6 +207,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                          ["resub-months"])
         for config in ({"minimum_cumulative_months": 13},
                        {"maximum_cumulative_months": 11},
+                       {"minimum_cumulative_months": 19, "maximum_cumulative_months": 18},
                        {"minimum_duration_months": 4},
                        {"minimum_streak_months": 7}):
             with self.subTest(config=config):
