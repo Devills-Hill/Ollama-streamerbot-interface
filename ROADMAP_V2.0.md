@@ -7502,3 +7502,8 @@
 - Audited the active dashboard HTML and replaced remaining external-product references in help text and preview descriptions with neutral wording; expanded the regression guard to cover `web/index.html`. Legacy browser-storage aliases and recovery-export schema identifiers remain solely for compatibility and are not network integrations. Test execution remains pending.
 
 - Expanded the retired-integration guard from four hand-picked files to every top-level production Python module, shell script and YAML deployment file. The intentionally retired `streamerbot_ai.py` compatibility stub remains excluded; historical reference material is not runtime code. This makes new external integration references in active backend/deployment surfaces fail the focused regression test. Test execution remains pending.
+
+
+### P1 Enforce Ad Break EventSub envelope identity
+- Native Ad Break routing now requires the normalized account identity to match the broadcaster and the optional actor identity to match the requester. It rejects missing/mismatched requester actors and unexpected actors when Twitch omits requester identity.
+- Added focused regression coverage for broadcaster-account and optional requester-actor consistency. Tests have not yet been executed.
