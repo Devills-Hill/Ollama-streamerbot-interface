@@ -691,6 +691,20 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertFalse(self.client._refresh_lock.locked())
 
 
+    def test_refresh_lock_descriptor_is_close_on_exec(self):
+        real_open = os.open
+        opened_flags = []
+        def capture_open(path, flags, *args, **kwargs):
+            opened_flags.append(flags)
+            return real_open(path, flags, *args, **kwargs)
+        with patch("twitch_user_oauth.os.open", side_effect=capture_open):
+            with self.client._refresh_guard((0.2, 0.2), None):
+                pass
+        self.assertEqual(len(opened_flags), 1)
+        if hasattr(os, "O_CLOEXEC"):
+            self.assertTrue(opened_flags[0] & os.O_CLOEXEC)
+
+
     def test_explicit_timeout_bounds_wait_for_refresh_lock(self):
         client = self.client
         client._refresh_lock.acquire()
