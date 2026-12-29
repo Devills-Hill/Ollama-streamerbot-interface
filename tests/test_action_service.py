@@ -1480,6 +1480,54 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_chat_send_preserves_runtime_policy_failure_diagnostics(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=lambda message, safety: DeliveryResult(
+                    "runtime", "twitch", "permanent_failure",
+                    detail="Current chat-output permissions block public delivery.",
+                ),
+            )
+            try:
+                context = ExecutionContext(
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("chat.send")(
+                    {"message": "hello", "platform": "twitch"},
+                    context, threading.Event(),
+                )
+                self.assertIn("permissions block public delivery", outcome.error)
+            finally:
+                service.shutdown()
+
+    def test_chat_send_rejects_success_from_mismatched_provider_identity(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=lambda message, safety: DeliveryResult(
+                    "runtime", "twitch", "sent", delivery_id="unverified",
+                ),
+            )
+            try:
+                context = ExecutionContext(
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("chat.send")(
+                    {"message": "hello", "platform": "twitch"},
+                    context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+                self.assertIn("mismatched", outcome.error)
+            finally:
+                service.shutdown()
+
     def test_chat_send_includes_bounded_provider_delivery_diagnostics(self):
         from action_execution import ExecutionContext
         from provider_contracts import DeliveryResult
