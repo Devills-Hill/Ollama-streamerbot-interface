@@ -7575,6 +7575,19 @@ class TwitchGoalAmountBoundsRegressionTests(unittest.TestCase):
 
 
 class TwitchCharityPayloadBoundsRegressionTests(unittest.TestCase):
+    def test_charity_accepts_eventsub_maximum_amount_without_filter(self):
+        trigger = {"type": "channel.charity", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+            data={"amount": {"value": 10**15, "decimal_places": 4, "currency": "USD"}})
+        self.assertTrue(matches_trigger(trigger, event))
+
+    def test_charity_rejects_amount_above_eventsub_maximum(self):
+        trigger = {"type": "channel.charity", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+            data={"amount": {"value": 10**15 + 1, "currency": "USD"}})
+        self.assertFalse(matches_trigger(trigger, event))
+
+
     def test_charity_rejects_oversized_amount_without_amount_filter(self):
         trigger = {"type": "channel.charity", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
