@@ -5557,6 +5557,15 @@ class TwitchEventSubWebSocketClient:
                 for event_type, event_state in value.items():
                     key = (name, event_type)
                     if event_state.get("status") == "enabled":
+                        # A fresh session can restore a revoked contract without
+                        # passing through the in-session retry scheduler. Keep
+                        # the revocation for audit, but clear its active warning.
+                        for revocation in self._subscription_revocations:
+                            if (type(revocation) is dict
+                                    and revocation.get("family") == name
+                                    and revocation.get("type") == event_type):
+                                revocation["resolved"] = True
+                                revocation["resolved_at"] = round(time.time(), 3)
                         existing_retry = self._optional_retry_state.get(key, {})
                         # The retry scheduler owns running claims until it has
                         # published the matching attempt's recovery record.
@@ -5618,7 +5627,9 @@ class TwitchEventSubWebSocketClient:
             self.required_subscription_status = {"status": "enabled", "reason": ""}
             self._required_chat_spec = None
             self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
-            self._subscription_revocations = []
+            # Revocations are durable audit history, not session-scoped state.
+            # Keep them across reconnects and resolve only contracts positively
+            # confirmed by this session's reconciliation.
             self._optional_recovery_history = []
             self._required_chat_recovery_history = []
             self.broadcaster_subscriptions_status = (
@@ -5672,6 +5683,17 @@ class TwitchEventSubWebSocketClient:
             )
         if not self._session_matches(session_id, session_generation):
             return result
+        with self._status_lock:
+            if (session_id == self._session_id
+                    and session_generation == self._session_generation
+                    and not self._stop.is_set()):
+                for revocation in self._subscription_revocations:
+                    if (type(revocation) is dict
+                            and revocation.get("family") == "required"
+                            and revocation.get("type") == CHAT_MESSAGE_TYPE):
+                        revocation["resolved"] = True
+                        revocation["resolved_at"] = round(time.time(), 3)
+                self._persist_connection_history()
         self._set_state("subscribing", "Required Twitch chat subscription confirmed; reconciling optional event subscriptions.")
         self._subscribe_optional(
             "chat_notifications", None, result,
