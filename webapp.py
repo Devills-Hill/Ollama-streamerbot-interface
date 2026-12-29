@@ -3523,23 +3523,17 @@ class Handler(BaseHTTPRequestHandler):
                                  "credential_revision": credential_revision,
                                  "runtime_transport": transport})
         elif self.path == "/api/v1/events":
-            # Return one snapshot per request. A persistent SSE response ties up
-            # one Waitress worker for every open dashboard tab and can starve all
-            # ordinary API/page requests when enough tabs reconnect.
+            # Lightweight runtime/download polling only. Dashboard snapshots own
+            # GPU telemetry; duplicating that host read on this faster poll added
+            # needless work and amplified request bursts across open tabs.
             with RUNTIME_LOCK:
                 runtime = RUNTIME
             snapshot = runtime.snapshot() if runtime else {
                 "running": False, "connected": False, "stream_live": False,
             }
-            try:
-                inference_gpu_uuids = read_hardware_settings(DATA_DIR).get("inference_gpu_uuids", [])
-            except (OSError, ValueError, TypeError):
-                inference_gpu_uuids = []
             self.send_json(200, {
                 "runtime": snapshot,
                 "download": model_download_snapshot(),
-                "gpu_telemetry": read_host_gpu_telemetry(),
-                "inference_gpu_uuids": inference_gpu_uuids,
             })
         elif self.path == "/api/v1/commands-redeems/safe-retries":
             with RUNTIME_LOCK:
