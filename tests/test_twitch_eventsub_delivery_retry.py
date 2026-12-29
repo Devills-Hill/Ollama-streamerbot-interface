@@ -67,7 +67,7 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
             client._remember_notification_delivery(delivery_key, fingerprint)
             client._notification_rejected = 1
             client._notification_callback_errors = 1
-            client._persist_connection_history()
+            self.assertTrue(client._persist_connection_history())
 
             self.assertEqual(client._connection_history_storage_status, "healthy")
             restarted = TwitchEventSubWebSocketClient(
@@ -77,6 +77,23 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
             )
             self.assertIn(fingerprint, restarted._notification_persisted_fingerprints)
             self.assertEqual(restarted._connection_history_storage_status, "healthy")
+
+    def test_history_checkpoint_reports_storage_failure(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory) / "not-a-directory"
+            parent.write_text("block directory creation", encoding="utf-8")
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="123", bot_user_id="456",
+                subscription_client=None, on_event=lambda event: True,
+                history_path=parent / "history.json",
+            )
+            self.assertFalse(client._persist_connection_history(force=True))
+            self.assertEqual(client._connection_history_storage_status, "degraded")
+            self.assertTrue(client._connection_history_storage_dirty)
+            self.assertEqual(client._connection_history_storage_error, "NotADirectoryError")
 
     def test_pending_rejections_survive_process_restart(self):
         import hashlib
