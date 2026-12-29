@@ -1,3 +1,10 @@
+### P1 Native Twitch chat fails closed when routing settings are unavailable — December 29, 2026
+
+- Found that `_handle_event()` deliberately lets native Twitch chat continue after the initial settings read fails so the command/redeem admission boundary can record a retryable diagnostic. However, the same path dispatched the chat event to Native Actions before reaching that boundary.
+- Native Action dispatch is now skipped whenever the initial routing-settings lookup failed or returned a malformed value. Command/redeem admission still records the existing authorization diagnostic and returns before inference.
+- Added a focused regression asserting that settings failure neither dispatches a Native Action nor exposes the private settings exception.
+- State: IMPLEMENTED — NOT VERIFIED. The development host/test runner is not accessible in this session; the focused test and full runtime suite remain required.
+
 ### P0 Twitch provider adapter import blocker — December 29, 2026
 
 - Fixed a malformed string literal in channel-point redemption input validation that prevented `twitch_provider_adapter.py` from importing. Because `headless_runtime.py` imports this adapter, the syntax error blocked collection of the runtime regression suite.
