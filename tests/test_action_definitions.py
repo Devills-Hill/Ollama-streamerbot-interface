@@ -1502,6 +1502,15 @@ class PermanentBanTriggerScopeTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "unreadable"):
                         ActionDefinitionStore(path).snapshot()
 
+    def test_trigger_state_updates_reject_unhashable_state_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            for method in (store.set_timer_state, store.set_file_tail_state):
+                for state in ([], {}, {"Enabled": True}):
+                    with self.subTest(method=method.__name__, state=state):
+                        with self.assertRaisesRegex(ValueError, "state must be"):
+                            method("action", "trigger", state)
+
     def test_store_read_rejects_nonstandard_json_numeric_constants(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "actions.json"
