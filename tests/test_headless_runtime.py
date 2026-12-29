@@ -3460,20 +3460,27 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.event_reaction_last_by_key.get("twitch/follow"), 100.0)
 
     def test_event_reaction_guidance_identifies_correct_person_to_thank(self):
+        # Guidance is now a schema-specific identity contract, not a canned
+        # social response. Assert the documented actor fields and separation
+        # of channel context from people instead of obsolete thank-you wording.
         cases = [
-            ("Twitch", "Follow", "welcome the follower"),
-            ("Twitch", "Sub", "thank or welcome the subscriber"),
-            ("Twitch", "ReSub", "thank the returning subscriber"),
-            ("Twitch", "GiftSub", "thank the gift-giver"),
-            ("Twitch", "Raid", "raid direction is unknown"),
-            ("Twitch", "Cheer", "thank the chatter"),
-            ("Twitch", "RewardRedemption", "acknowledge the redeemer"),
-            ("YouTube", "SuperChat", "thank the identified sender"),
-            ("OBS", "SceneChanged", "use supplied names/status only"),
+            ("Twitch", "Follow", ("data.user",)),
+            ("Twitch", "Sub", ("data.user", "data.broadcaster")),
+            ("Twitch", "ReSub", ("data.user", "data.gifter", "never be substituted")),
+            ("Twitch", "GiftSub", ("data.user", "data.recipient", "never substitute")),
+            ("Twitch", "Raid", ("data.raider", "receiving broadcaster")),
+            ("Twitch", "Cheer", ("user object", "cheerer unknown")),
+            ("Twitch", "RewardRedemption", ("data.user", "redeemer")),
+            ("YouTube", "SuperChat", ("data.user", "broadcast", "never a person substitute")),
+            ("OBS", "SceneChanged", ("keep it opaque and silent", "do not infer")),
         ]
-        for source, event_type, expected in cases:
+        for source, event_type, expected_fragments in cases:
             with self.subTest(event_type=event_type):
-                self.assertIn(expected.casefold(), HeadlessChatbotRuntime._event_reaction_guidance(source, event_type).casefold())
+                guidance = HeadlessChatbotRuntime._event_reaction_guidance(
+                    source, event_type,
+                ).casefold()
+                for expected in expected_fragments:
+                    self.assertIn(expected.casefold(), guidance)
 
     def test_event_context_never_promotes_nested_aliases_without_a_contract(self):
         details = HeadlessChatbotRuntime._event_context_from_data({
