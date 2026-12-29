@@ -5181,3 +5181,10 @@ class NativeActionService:
 - Corrected the cross-event-type subscription replay regression fixture to use a real Twitch broadcaster/account ID, a numeric actor ID, and the broadcaster identity required by the Native Action subscription trigger contract.
 - Added the Twitch subscription subtype fields used by the gift and resubscription payload variants. The test continues to assert one admission for the shared delivery identity; production validation and deduplication are unchanged.
 - Focused verification pending on the development host.
+
+
+### P1 Native Action event projection validation — December 29, 2026
+
+- Fixed the trigger router's invalid-event projection path: malformed provider payloads now skip the affected action instead of returning a boolean from the list-returning router API and causing dispatch to fail with a type error.
+- Strengthened the subscription lifecycle alias regression fixture with the required Twitch EventSub anonymity and subscription-message fields. This keeps validation strict while testing delivery-ID deduplication across lifecycle aliases.
+- Verification pending: focused action-service regression batch on the developer's host.
