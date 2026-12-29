@@ -92,6 +92,29 @@ def _valid_twitch_schedule(result: Any) -> bool:
     )
 
 
+def _valid_twitch_follower_record(item: Any) -> dict[str, str] | None:
+    """Normalize a follower record only when identity and timestamp are trustworthy."""
+    if not isinstance(item, Mapping):
+        return None
+    user_id, login, name, followed_at = (
+        item.get("user_id"), item.get("login"), item.get("name"), item.get("followed_at")
+    )
+    if (not isinstance(user_id, str) or re.fullmatch(r"[0-9]{1,32}", user_id) is None
+            or not isinstance(login, str) or re.fullmatch(r"[A-Za-z0-9_]{1,25}", login) is None
+            or not isinstance(name, str) or not 1 <= len(name) <= 100
+            or any(ord(char) < 32 or ord(char) == 127
+                   or 0xD800 <= ord(char) <= 0xDFFF for char in name)
+            or not isinstance(followed_at, str) or not 1 <= len(followed_at) <= 64):
+        return None
+    try:
+        parsed = datetime.fromisoformat(followed_at.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None or parsed > datetime.now(parsed.tzinfo):
+        return None
+    return {"userId": user_id, "login": login, "name": name, "followedAt": followed_at}
+
+
 def _valid_twitch_channel_info(info: Any, broadcaster_id: str) -> bool:
     """Validate public channel metadata before exposing it to action variables."""
     if info is None or getattr(info, "broadcaster_id", None) != broadcaster_id:
@@ -2991,8 +3014,9 @@ class NativeActionService:
                     context.variables.set(base + "Found", False)
                     context.variables.set("twitchLatestFollowerFound", False)
                     return StepExecutionOutcome(result=None, has_result=True)
-                values = {"userId": follower["user_id"], "login": follower["login"],
-                          "name": follower["name"], "followedAt": follower["followed_at"]}
+                values = _valid_twitch_follower_record(follower)
+                if values is None:
+                    raise ValueError("Twitch latest-follower response is invalid.")
                 context.variables.set(base, values)
                 for key, value in values.items():
                     context.variables.set(base + key[0].upper() + key[1:], value)
@@ -3054,20 +3078,10 @@ class NativeActionService:
                     user_id, login, name, followed_at = (
                         item.get("user_id"), item.get("login"), item.get("name"), item.get("followed_at")
                     )
-                    if (not isinstance(user_id, str) or re.fullmatch(r"[0-9]{1,32}", user_id) is None
-                            or not isinstance(login, str) or re.fullmatch(r"[A-Za-z0-9_]{1,25}", login) is None
-                            or not isinstance(name, str) or not 1 <= len(name) <= 100
-                            or not isinstance(followed_at, str) or not 1 <= len(followed_at) <= 64):
+                    normalized = _valid_twitch_follower_record(item)
+                    if normalized is None:
                         raise ValueError("Twitch follower record is invalid.")
-                    try:
-                        parsed_followed_at = datetime.fromisoformat(followed_at.replace("Z", "+00:00"))
-                    except ValueError as exc:
-                        raise ValueError("Twitch follower timestamp is invalid.") from exc
-                    if parsed_followed_at.tzinfo is None or parsed_followed_at.utcoffset() is None:
-                        raise ValueError("Twitch follower timestamp must include a timezone.")
-                    followers.append({
-                        "userId": user_id, "login": login, "name": name, "followedAt": followed_at,
-                    })
+                    followers.append(normalized)
                 next_cursor = page.get("next_cursor")
                 if next_cursor is not None and (
                     not isinstance(next_cursor, str) or not 1 <= len(next_cursor) <= 512
