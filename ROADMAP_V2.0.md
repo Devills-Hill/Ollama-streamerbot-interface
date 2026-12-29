@@ -1,3 +1,11 @@
+### P1 Native Twitch chat uses one validated settings snapshot per routing phase — December 29, 2026
+
+- Found redundant settings-provider reads inside the event handler: deduplication reloaded settings after the initial validated routing read, and chat parsing reloaded them again after command/redeem admission had already refreshed and validated them.
+- These independent reads could fail between stages of a single event and could classify/deduplicate the same event against different settings snapshots. The chat-path read was outside the command/redeem error boundary.
+- Deduplication now receives the validated routing snapshot. Native Twitch chat processing reuses its validated command-admission snapshot; other chat providers reuse the initial routing snapshot.
+- Added `test_native_chat_reuses_validated_settings_snapshot_through_routing` to prove the ordinary native chat workflow completes with exactly the two intended settings reads and does not perform the redundant third lookup.
+- State: IMPLEMENTED — NOT VERIFIED. The test runner is unavailable in this session; execute the focused test and related runtime suite on the development host before changing this to VERIFIED COMPLETE.
+
 ### P1 Native Twitch chat fails closed when routing settings are unavailable — December 29, 2026
 
 - Found that `_handle_event()` deliberately lets native Twitch chat continue after the initial settings read fails so the command/redeem admission boundary can record a retryable diagnostic. However, the same path dispatched the chat event to Native Actions before reaching that boundary.
