@@ -1,3 +1,7 @@
+### P1 Enforce Twitch RFC3339 redemption timestamps
+- Centralized strict RFC3339 timestamp validation for native reward creation and redemption-status updates. Previously `datetime.fromisoformat` accepted non-RFC3339 extensions (space separators, week dates, lowercase separators, and offsets with seconds) outside Twitch's wire contract.
+- Added rejection coverage plus valid fractional-second/offset cases. Tests added; execution is pending.
+
 ### P1 Require channel-bound native Twitch chat replies
 - The Helix sender now rejects threaded replies unless the reply context explicitly identifies the configured broadcaster channel. A valid parent message ID alone is insufficient context and can no longer be sent under an implicitly selected channel.
 - Added a regression proving an unbound reply is rejected before any HTTP request. Test added; execution is pending.
