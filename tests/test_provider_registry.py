@@ -117,6 +117,7 @@ class ProviderRegistryTests(unittest.TestCase):
         for malformed in (
             {"active": "true", "remaining_seconds": 12},
             {"active": True, "remaining_seconds": float("nan")},
+            {"active": True, "remaining_seconds": 10 ** 1000},
             {"active": True, "remaining_seconds": 86401},
             {"active": False, "remaining_seconds": -1},
         ):
