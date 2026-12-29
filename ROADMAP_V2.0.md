@@ -1,3 +1,9 @@
+### P1 Provider credential redaction normalization correction — December 30, 2026
+
+- Corrected the denylist to include compact normalized spellings as well as underscore-separated spellings, so camelCase fields such as `apiKey` and `proxyAuthorization` are removed after key normalization.
+- Extended the native chat-action regression to cover camelCase proxy authorization in addition to API keys and cookie fields.
+- Status: IMPLEMENTED — NOT VERIFIED. Re-run the focused native chat-action regression and then the full headless runtime test module.
+
 ### P1 Native Actions user-global default creation respects scope capacity — December 30, 2026
 
 - Traced `GlobalVariableStore.get(..., scope="user", create_if_missing=True)` and found that `_target()` called `setdefault()` to allocate a missing user namespace before the capacity check tested whether that namespace was absent. The subsequent `user_key not in document["user_globals"]` condition was therefore always false for the newly allocated scope, allowing default creation to exceed `MAX_USER_SCOPES`.
