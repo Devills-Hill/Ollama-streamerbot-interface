@@ -1190,6 +1190,56 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_file_read_line_parses_percent_variables(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "action-files"
+            root.mkdir()
+            (root / "greeting.txt").write_text("Hello %viewer%", encoding="utf-8")
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                file_root=root,
+            )
+            try:
+                context = ExecutionContext(arguments={"viewer": "Ada"})
+                outcome = service.executors.get("file.read_line")(
+                    {"path": "greeting.txt", "line_number": 1,
+                     "variable_name": "greeting", "parse_variables": True},
+                    context, threading.Event(),
+                )
+                self.assertIsNotNone(outcome)
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(context.variables.lookup("greeting").value, "Hello Ada")
+            finally:
+                service.shutdown()
+
+    def test_file_read_lines_parses_percent_variables_before_type_normalization(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "action-files"
+            root.mkdir()
+            (root / "values.txt").write_text("%viewer%\\n42", encoding="utf-8")
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                file_root=root,
+            )
+            try:
+                context = ExecutionContext(arguments={"viewer": "Ada"})
+                outcome = service.executors.get("file.read_lines")(
+                    {"path": "values.txt", "variable_name": "values",
+                     "parse_variables": True, "auto_type": True},
+                    context, threading.Event(),
+                )
+                self.assertIsNotNone(outcome)
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(context.variables.lookup("values").value, ["Ada", 42])
+                self.assertEqual(context.variables.lookup("values0").value, "Ada")
+                self.assertEqual(context.variables.lookup("values1").value, 42)
+            finally:
+                service.shutdown()
+
     def test_file_write_obeys_emergency_stop_before_creating_target(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
