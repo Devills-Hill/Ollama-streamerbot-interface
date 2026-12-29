@@ -742,6 +742,44 @@ class NativeDispatchServiceTests(unittest.TestCase):
             (False, "durable_dedupe_unavailable"))
         self.assertEqual(service.queue.size, 0)
 
+    def test_ambiguous_fatal_claim_failure_releases_committed_claim(self):
+        class AmbiguousClaimStore:
+            def __init__(self):
+                self.claims = set()
+                self.fail_once = True
+
+            def claim(self, event_id):
+                if event_id in self.claims:
+                    return False
+                self.claims.add(event_id)
+                if self.fail_once:
+                    self.fail_once = False
+                    raise SystemExit("failure after durable commit")
+                return True
+
+            def release(self, event_id):
+                self.claims.discard(event_id)
+                return True
+
+            def snapshot(self):
+                return {"revision": 2, "retained": len(self.claims),
+                        "retention_limit": 10}
+
+        store = AmbiguousClaimStore()
+        service = NativeDispatchService(dedupe_store=store)
+        profile = valid_profile()
+        self.assertEqual(service.submit(
+            "ambiguous-fatal-claim", profile, {"kind": "command"}),
+            (False, "durable_dedupe_unavailable"))
+        self.assertNotIn("ambiguous-fatal-claim", store.claims)
+        self.assertEqual(service.queue.size, 0)
+        # The next provider retry can claim and enqueue the same delivery.
+        self.assertEqual(service.submit(
+            "ambiguous-fatal-claim", profile, {"kind": "command"}),
+            (True, "queued"))
+        self.assertEqual(service.queue.size, 1)
+        self.assertEqual(service.diagnostics_snapshot()["dedupe_status"], "degraded")
+
     def test_snapshot_failure_releases_durable_claim_for_safe_retry(self):
         class UncopyableContext(dict):
             def __deepcopy__(self, _memo):
