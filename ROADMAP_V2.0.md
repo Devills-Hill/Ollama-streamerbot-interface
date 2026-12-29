@@ -8053,3 +8053,8 @@
 - Moved the full dashboard snapshot collection (llama.cpp readiness, runtime/provider diagnostics, GPU telemetry, settings and audit reads) onto a single-flight daemon refresh worker. The HTTP handler now returns the last complete snapshot immediately, including a safe pending baseline on first load, so a stalled dependency cannot occupy Waitress request workers or amplify its queue.
 - Added a focused regression that blocks snapshot collection and verifies concurrent dashboard reads return promptly from cache.
 - Source changes committed; focused test execution and live Docker verification remain pending.
+
+### Dashboard snapshot regression test correction (2026-12-29)
+- Fixed the concurrency test's completion wait: it previously exited as soon as it saw the pre-existing baseline timestamp, before the background refresh had completed. It now waits for the refreshed `llama.state` and worker completion.
+- The first host execution exposed this test synchronization bug; rerun the focused test after pulling this commit. No production dashboard behavior was changed.
+- Commit: `090ce072302b9e9dd4084be5d7377a52b6bd119d`.
