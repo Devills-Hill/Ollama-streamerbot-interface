@@ -1331,6 +1331,29 @@ class ProviderRegistryCloseDiagnosticSchemaTests(unittest.TestCase):
         self.assertEqual(row["state"], "registered")
         self.assertNotIn("adapter_diagnostics", row)
 
+    def test_health_snapshot_exposes_only_consistent_chat_delivery_metrics(self):
+        registry = ProviderRegistry()
+        adapter = ProviderRegistryTests().make_adapter()
+        adapter.diagnostics.return_value = self.make_diagnostics()
+        valid = {
+            "attempts": 4, "sent": 1, "rejected": 1,
+            "retryable_failure": 1, "permanent_failure": 0, "unknown": 1,
+        }
+        adapter.diagnostics.return_value["chat_delivery_metrics"] = valid
+        registry.register(adapter)
+        detail = registry.health_snapshot()[0]["adapter_diagnostics"]
+        self.assertEqual(detail["chat_delivery_metrics"], valid)
+        for malformed in (
+            {**valid, "attempts": 5},
+            {**valid, "unknown": -1},
+            {**valid, "sent": True},
+            {**valid, "attempts": 10 ** 1000},
+        ):
+            with self.subTest(malformed=malformed):
+                adapter.diagnostics.return_value["chat_delivery_metrics"] = malformed
+                detail = registry.health_snapshot()[0]["adapter_diagnostics"]
+                self.assertNotIn("chat_delivery_metrics", detail)
+
     def test_health_snapshot_exposes_only_validated_required_chat_recovery_history(self):
         history = [{
             "session_generation": 3, "event_type": "channel.chat.message",
