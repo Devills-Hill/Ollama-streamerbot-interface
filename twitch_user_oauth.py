@@ -61,6 +61,19 @@ _MAX_PENDING_TRANSACTIONS = 16
 _TOKEN_FILE = "twitch-user-token.json"
 
 
+def _close_response(response: Any) -> None:
+    """Best-effort cleanup that must not override a completed OAuth response.
+
+    Requests has already delivered the bounded response body before this runs.
+    A cleanup exception must not turn a consumed, rotating refresh response
+    into a retryable failure that leaves the old refresh token on disk.
+    """
+    try:
+        _close_response(response)
+    except Exception:
+        pass
+
+
 def _valid_timeout_value(value: Any) -> bool:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
@@ -424,7 +437,7 @@ class TwitchUserOAuthClient:
                     raise TwitchUserOAuthError("Twitch authorization-code exchange was rejected.")
                 payload = read_bounded_json(response, max_bytes=_MAX_TOKEN_BYTES)
             finally:
-                response.close()
+                _close_response(response)
         except TwitchUserOAuthError:
             raise
         except requests.RequestException:
@@ -470,7 +483,7 @@ class TwitchUserOAuthClient:
                     raise TwitchUserOAuthError("Twitch user token validation failed.")
                 validated = read_bounded_json(response, max_bytes=_MAX_TOKEN_BYTES)
             finally:
-                response.close()
+                _close_response(response)
         except TwitchUserOAuthError:
             raise
         except requests.RequestException:
@@ -632,7 +645,7 @@ class TwitchUserOAuthClient:
                             "Twitch rotated the bot token but its response could not be read; reconnect the bot account."
                         ) from None
                 finally:
-                    response.close()
+                    _close_response(response)
             except TwitchUserOAuthError:
                 raise
             except requests.RequestException:
@@ -682,7 +695,7 @@ class TwitchUserOAuthClient:
                     if response.status_code not in (200, 204):
                         raise TwitchUserOAuthError("Twitch token revocation was rejected; local credentials were retained.")
                 finally:
-                    response.close()
+                    _close_response(response)
             except TwitchUserOAuthError:
                 raise
             except requests.RequestException:
