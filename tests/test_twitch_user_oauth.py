@@ -431,6 +431,27 @@ class TwitchUserTokenStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.save(bad)
 
+    def test_read_rejects_oversized_or_control_character_tokens(self):
+        invalid_records = (
+            dict(self.record, access_token="a" * 8193),
+            dict(self.record, refresh_token="r" * 8193),
+            dict(self.record, access_token="access\nadmin"),
+            dict(self.record, refresh_token="refresh\tadmin"),
+        )
+        for record in invalid_records:
+            with self.subTest(access_length=len(record["access_token"]),
+                              refresh_length=len(record["refresh_token"])):
+                self.store.path.write_text(json.dumps(record), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    self.store.read()
+
+    def test_read_rejects_more_scopes_than_save_accepts(self):
+        record = dict(self.record, scopes=[f"scope-{index}" for index in range(65)])
+        self.store.path.write_text(json.dumps(record), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.store.read()
+
+
     def test_read_rejects_boolean_expiry_metadata(self):
         self.store.path.write_text(json.dumps(dict(self.record, expires_at=True)))
         with self.assertRaises(ValueError):
