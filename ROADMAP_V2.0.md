@@ -8579,3 +8579,4 @@
 - Corrected the retention-boundary assertion: pruning runs before a new admission and therefore frees one slot when the retained history is already at its maximum.
 - Hardened the huge-timeout test's own subtest label so Python's integer-string conversion limit does not obscure the validation being tested.
 - Commits: `da1581f`, `12f017c`. Host pytest rerun pending.
+- A further fixture mismatch was corrected: progress updates are scoped to the admitted action ID, so the test now reports the actual `progress-validation` action rather than an unrelated ID. Commit: `6d66c03`.
