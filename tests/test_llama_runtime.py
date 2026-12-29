@@ -2,6 +2,8 @@
 
 import tempfile
 import unittest
+
+import requests
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -68,6 +70,51 @@ class LlamaRuntimeTests(unittest.TestCase):
         self.assertEqual(kwargs["json"]["reasoning_effort"], "none")
         self.assertEqual(kwargs["json"]["chat_template_kwargs"], {"enable_thinking": False})
         self.assertEqual(kwargs["timeout"], 12)
+
+    @patch("llama_runtime.requests.post")
+    def test_completion_closes_successful_response_after_json_decode(self, post):
+        response = Mock()
+        response.json.return_value = {"choices": [{"message": {"content": "Ready"}}]}
+        post.return_value = response
+
+        result = llama_chat_completion(
+            "http://127.0.0.1:8081/v1", "nr5-model",
+            [{"role": "user", "content": "Hello"}], {}, 5,
+        )
+
+        self.assertEqual(result["choices"][0]["message"]["content"], "Ready")
+        response.raise_for_status.assert_called_once_with()
+        response.json.assert_called_once_with()
+        response.close.assert_called_once_with()
+
+    @patch("llama_runtime.requests.post")
+    def test_completion_closes_error_response_when_status_check_fails(self, post):
+        response = Mock()
+        response.raise_for_status.side_effect = requests.HTTPError("server error")
+        post.return_value = response
+
+        with self.assertRaises(requests.HTTPError):
+            llama_chat_completion(
+                "http://127.0.0.1:8081/v1", "nr5-model",
+                [{"role": "user", "content": "Hello"}], {}, 5,
+            )
+
+        response.close.assert_called_once_with()
+        response.json.assert_not_called()
+
+    @patch("llama_runtime.requests.post")
+    def test_completion_closes_response_when_json_decode_fails(self, post):
+        response = Mock()
+        response.json.side_effect = ValueError("invalid JSON")
+        post.return_value = response
+
+        with self.assertRaisesRegex(ValueError, "invalid JSON"):
+            llama_chat_completion(
+                "http://127.0.0.1:8081/v1", "nr5-model",
+                [{"role": "user", "content": "Hello"}], {}, 5,
+            )
+
+        response.close.assert_called_once_with()
 
     @patch("llama_runtime.requests.post")
     def test_completion_closes_rejected_response_before_compatibility_retry(self, post):
