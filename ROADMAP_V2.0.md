@@ -1,3 +1,7 @@
+### P1 Reject empty Shared Chat participant payloads in Native Actions
+- Native Shared Chat routing now rejects an explicitly empty participant list, matching EventSub normalization for begin/update notifications, which requires at least one participant.
+- Added a focused regression alongside the 100/101 participant boundary tests. Tests have not yet been executed.
+
 ### P1 Align Shared Chat participant bounds with EventSub
 - Native Shared Chat routing now accepts up to 100 participants, matching the EventSub normalizer's documented bound instead of incorrectly rejecting otherwise valid sessions above six participants.
 - Added boundary regressions for 100 accepted and 101 rejected participants. Tests have not yet been executed.
