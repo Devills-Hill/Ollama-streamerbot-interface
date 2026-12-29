@@ -1,3 +1,7 @@
+### P1 Align Shared Chat participant bounds with EventSub
+- Native Shared Chat routing now accepts up to 100 participants, matching the EventSub normalizer's documented bound instead of incorrectly rejecting otherwise valid sessions above six participants.
+- Added boundary regressions for 100 accepted and 101 rejected participants. Tests have not yet been executed.
+
 ### P1 Enforce Raid EventSub envelope identity
 - Raid actions now require the event channel and account to be the raid destination broadcaster, and the actor to be the source broadcaster. Source-channel and unrelated-channel envelopes are rejected.
 - Added regression coverage for the valid EventSub envelope and mismatched channel/account/actor identities. Tests have not yet been executed.
