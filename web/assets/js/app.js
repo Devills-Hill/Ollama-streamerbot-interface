@@ -964,7 +964,7 @@ function renderProviderRegistryHealth(runtime){
   const cooldown=adapterDiagnostics&&adapterDiagnostics.chat_delivery_cooldown&&typeof adapterDiagnostics.chat_delivery_cooldown==="object"?adapterDiagnostics.chat_delivery_cooldown:null;
   let chatCooldown="";
   if(cooldown&&typeof cooldown.active==="boolean"&&typeof cooldown.remaining_seconds==="number"&&Number.isFinite(cooldown.remaining_seconds)&&cooldown.remaining_seconds>=0&&cooldown.remaining_seconds<=86400){
-   chatCooldown="\\n  Twitch chat delivery: "+(cooldown.active&&cooldown.remaining_seconds>0?"rate limited · retry in "+cooldown.remaining_seconds.toFixed(1)+"s":"ready");
+   chatCooldown="\n  Twitch chat delivery: "+(cooldown.active&&cooldown.remaining_seconds>0?"rate limited · retry in "+cooldown.remaining_seconds.toFixed(1)+"s":"ready");
   }
   const reconciliation=item.redemption_reconciliation&&typeof item.redemption_reconciliation==="object"?item.redemption_reconciliation:null;
   let redemption="";
