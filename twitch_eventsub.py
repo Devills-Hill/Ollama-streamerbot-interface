@@ -3951,8 +3951,7 @@ class TwitchEventSubWebSocketClient:
         # The persistence method takes its own consistent snapshot. Do not
         # retain the lifecycle lock while waiting for filesystem operations.
         try:
-            self._persist_connection_history()
-            return True
+            return self._persist_connection_history()
         finally:
             with self._status_lock:
                 self._connection_history_retry_in_progress = False
