@@ -165,11 +165,15 @@ def _read_private_json(path: Path, max_bytes: int) -> dict[str, Any] | None:
             raw = handle.read(max_bytes + 1)
         if len(raw) > max_bytes:
             raise ValueError("OAuth storage exceeds its size limit.")
-        value = json.loads(\n            raw.decode("utf-8"),\n            parse_constant=_reject_oauth_json_constant,\n            object_pairs_hook=_unique_oauth_json_object,\n        )
+        value = json.loads(
+            raw.decode("utf-8"),
+            parse_constant=_reject_oauth_json_constant,
+            object_pairs_hook=_unique_oauth_json_object,
+        )
         if not isinstance(value, dict):
             raise ValueError("OAuth storage has an invalid shape.")
         return value
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise ValueError("OAuth storage is unreadable.") from exc
     finally:
         if fd >= 0:
