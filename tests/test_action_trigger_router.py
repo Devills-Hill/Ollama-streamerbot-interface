@@ -11333,6 +11333,36 @@ class TwitchEventSubRfc3339CaseParityRegressionTests(unittest.TestCase):
                 "created_at": "2026-12-27t13:00:00+01:00", "position_seconds": 10})
         self.assertTrue(matches_trigger(trigger, event))
 
+class TwitchRewardRedemptionStatusFilterCaseTests(unittest.TestCase):
+    def _event(self, status):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption_update", channel_id="100",
+            account_id="100", actor_id="123456789",
+            occurred_at="2026-12-23T12:20:00Z",
+            data={
+                "redemption_id": "redemption-123",
+                "broadcaster_user_id": "100",
+                "broadcaster_user_login": "broadcaster",
+                "broadcaster_user_name": "Broadcaster",
+                "user_id": "123456789", "user_login": "viewer_login",
+                "user_name": "Viewer", "user_input": "", "status": status,
+                "redeemed_at": "2026-12-23T12:20:00Z",
+                "reward": {"id": "12345", "title": "VIP", "prompt": "", "cost": 250},
+            },
+        )
+
+    def test_status_filter_is_case_insensitive_for_supported_values(self):
+        trigger = {"type": "channel.reward_redemption_update",
+                   "enabled": True, "config": {"status": "FULFILLED"}}
+        self.assertTrue(matches_trigger(trigger, self._event("fulfilled")))
+
+    def test_status_filter_rejects_unknown_values(self):
+        trigger = {"type": "channel.reward_redemption_update",
+                   "enabled": True, "config": {"status": "pending"}}
+        self.assertFalse(matches_trigger(trigger, self._event("fulfilled")))
+
+
 class TwitchRewardRedemptionRequiredPayloadParityTests(unittest.TestCase):
     def _event(self, data):
         return NormalizedEvent(provider="twitch", platform="twitch",
