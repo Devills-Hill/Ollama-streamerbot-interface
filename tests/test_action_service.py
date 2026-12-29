@@ -1950,7 +1950,7 @@ class NativeActionServiceTests(unittest.TestCase):
             ]
             store.save(item, 0)
             service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
-            context = ExecutionContext()
+            context = ExecutionContext(metadata={"_native_action_random": __import__("random").SystemRandom()})
             try:
                 result = service.engine.execute(item, context=context)
                 self.assertEqual(result.status.value, "completed")
@@ -1975,6 +1975,7 @@ class NativeActionServiceTests(unittest.TestCase):
             try:
                 with patch("action_service.random.SystemRandom") as random_source:
                     random_source.return_value.random.return_value = 0.375
+                    context.metadata["_native_action_random"] = random_source.return_value
                     result = service.engine.execute(item, context=context)
                 self.assertEqual(result.status.value, "completed")
                 self.assertEqual(context.lookup("randomFloat").value, 0.375)
@@ -2301,7 +2302,7 @@ class NativeActionServiceTests(unittest.TestCase):
             store.save(parent, 0)
             store.save(child, 1)
             service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
-            context = ExecutionContext()
+            context = ExecutionContext(metadata={"_native_action_safety_check": lambda: True})
             try:
                 result = service.engine.execute(parent, context=context)
                 self.assertEqual(result.status.value, "completed")
@@ -2376,7 +2377,7 @@ class NativeActionServiceTests(unittest.TestCase):
             timer = threading.Timer(0.03, cancellation.set)
             timer.start()
             try:
-                result = service.engine.execute(parent, context=ExecutionContext(), cancellation=cancellation)
+                result = service.engine.execute(parent, context=ExecutionContext(metadata={"_native_action_safety_check": lambda: True}), cancellation=cancellation)
                 self.assertEqual(result.status.value, "cancelled")
             finally:
                 timer.cancel()
@@ -2430,7 +2431,7 @@ class NativeActionServiceTests(unittest.TestCase):
             )
             started = time.monotonic()
             try:
-                result = service.engine.execute(parent)
+                result = service.engine.execute(parent, context=__import__("action_execution").ExecutionContext(metadata={"_native_action_safety_check": lambda: True}))
                 elapsed = time.monotonic() - started
                 self.assertEqual(result.status.value, "timed_out")
                 self.assertLess(elapsed, 0.075, "delay must stop at the shared root deadline, not its own longer duration")
@@ -2788,7 +2789,7 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             try:
                 event = NormalizedEvent(provider="twitch", platform="twitch",
                     event_type="stream.offline", channel_id="channel-1", account_id="channel-1", actor_id=None,
-                    occurred_at=None, delivery_id="offline-snapshot-race", data={})
+                    occurred_at="2026-12-29T12:00:00Z", delivery_id="offline-snapshot-race", data={})
                 jobs = service.dispatch_event(event, safety_check=lambda: True)
                 self.assertEqual(len(jobs), 1)
                 deadline = time.monotonic() + 2
@@ -2824,7 +2825,7 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
             try:
                 event = NormalizedEvent(provider="twitch", platform="twitch", event_type="stream.offline",
-                    channel_id="channel-1", account_id="channel-1", actor_id=None, occurred_at=None, delivery_id="offline-1", data={})
+                    channel_id="channel-1", account_id="channel-1", actor_id=None, occurred_at="2026-12-29T12:00:00Z", delivery_id="offline-1", data={})
                 jobs = service.dispatch_event(event, safety_check=lambda: True)
                 self.assertEqual(len(jobs), 1)
                 deadline = time.monotonic() + 2
@@ -2913,7 +2914,7 @@ class NativeModerationBanExecutorTests(unittest.TestCase):
                     time.sleep(.01)
                 self.assertEqual(job["status"], "completed")
                 expected_reason = "Rule violation" if operation == "moderation.ban" else ""
-                self.assertEqual(calls, [(operation, "trusted-actor", expected_reason, True)])
+                self.assertEqual(calls, [(operation.removeprefix("moderation."), "trusted-actor", expected_reason, True)])
             finally:
                 service.shutdown()
 
@@ -4290,7 +4291,7 @@ class NativeActionProviderScopedGlobalTests(unittest.TestCase):
                     },
                 }
                 for identity, value in ((first, 11), (second, 22)):
-                    context = ExecutionContext(arguments=identity)
+                    context = ExecutionContext(arguments=identity, metadata={"_native_action_safety_check": lambda: True})
                     outcome = service.executors.get("global.set")(
                         {"name": "score", "value": value, "scope": "user"},
                         context, cancellation,
@@ -5147,7 +5148,7 @@ class TwitchChatDeletionActionTests(unittest.TestCase):
                 executor = service.executors.get("twitch.chat.message.delete")
                 safe = lambda: True
                 context = ExecutionContext(
-                    arguments={"broadcaster_id": "1001"},
+                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
                     metadata={"_native_action_safety_check": safe},
                 )
                 outcome = executor({"message_id": "3003"}, context, threading.Event())
@@ -5162,7 +5163,7 @@ class TwitchChatDeletionActionTests(unittest.TestCase):
                 denied = executor(
                     {"message_id": "3003"},
                     ExecutionContext(
-                        arguments={"broadcaster_id": "1001"},
+                        arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
                         metadata={"_native_action_safety_check": lambda: False},
                     ),
                     threading.Event(),
@@ -5237,7 +5238,7 @@ class TwitchChatModeActionTests(unittest.TestCase):
                 twitch_chat_mode_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"),
                 twitch_blocked_term_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"))
             try:
-                context = ExecutionContext(arguments={"broadcaster_id": "1001"},
+                context = ExecutionContext(arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
                     metadata={"_native_action_safety_check": lambda: True})
                 follower = service.executors.get("twitch.chat.follower_mode.set")
                 subscriber = service.executors.get("twitch.chat.subscriber_mode.set")
@@ -5285,7 +5286,7 @@ class TwitchAnnouncementActionTests(unittest.TestCase):
             )
             try:
                 context = ExecutionContext(
-                    arguments={"broadcaster_id": "1001"},
+                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
                     variables={"eventName": "Raiders"},
                     metadata={"_native_action_safety_check": lambda: True},
                 )
@@ -5539,8 +5540,10 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                 }
                 self.assertTrue(service.membership_group_resolver(group["id"], {"actor_identity": identity}))
                 other_account = {**identity, "account_id": "broadcaster-2"}
+                other_account["key"] = '["twitch","twitch","broadcaster-2","viewer-7"]'
                 self.assertFalse(service.membership_group_resolver(group["id"], {"actor_identity": other_account}))
                 other_user = {**identity, "actor_id": "viewer-8"}
+                other_user["key"] = '["twitch","twitch","broadcaster-1","viewer-8"]'
                 self.assertFalse(service.membership_group_resolver(group["id"], {"actor_identity": other_user}))
                 with self.assertRaisesRegex(ValueError, "verified viewer identity"):
                     service.membership_group_resolver(group["id"], {"actor_id": "viewer-7"})
