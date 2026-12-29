@@ -263,7 +263,9 @@ class TwitchOAuthTransactionStore:
                 continue
             record = _read_private_json(path, _MAX_TRANSACTION_BYTES)
             if (not isinstance(record, dict) or not isinstance(record.get("expires_at"), int)
-                    or isinstance(record.get("expires_at"), bool) or record["expires_at"] <= now):
+                    or isinstance(record.get("expires_at"), bool)
+                    or not 0 < record["expires_at"] <= 253402300799
+                    or record["expires_at"] <= now):
                 path.unlink(missing_ok=True)
             else:
                 active.append(path)
@@ -314,6 +316,7 @@ class TwitchOAuthTransactionStore:
             )
             if (set(record) != {"state", "verifier", "session_binding_hash", "expires_at"}
                     or not isinstance(expires_at, int) or isinstance(expires_at, bool)
+                    or not 0 < expires_at <= 253402300799
                     or expires_at <= now or not valid_verifier):
                 path.unlink(missing_ok=True)
                 raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
