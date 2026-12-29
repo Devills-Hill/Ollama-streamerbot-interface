@@ -86,7 +86,10 @@ class BoundedDispatchQueue:
                 envelope = DispatchEnvelope(
                     event_id, copy.deepcopy(profile), copy.deepcopy(context)
                 )
-            except Exception:
+            except BaseException:
+                # Deep-copying caller-owned payloads is a pre-admission
+                # boundary. Even process-control exceptions must reject the
+                # envelope here, before queue state or dedupe ownership changes.
                 return False, "invalid_envelope"
             try:
                 self._queue.put_nowait(envelope)
