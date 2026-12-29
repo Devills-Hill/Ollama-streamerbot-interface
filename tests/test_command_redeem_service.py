@@ -1001,6 +1001,27 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertCountEqual(handled, ["drain-first", "drain-second"])
         self.assertEqual(service.queue.size, 0)
 
+    def test_partial_worker_start_failure_marks_pool_health_degraded(self):
+        service = NativeDispatchService()
+        original_start = threading.Thread.start
+        starts = {"count": 0}
+
+        def fail_second_start(thread):
+            starts["count"] += 1
+            if starts["count"] == 2:
+                raise RuntimeError("simulated thread startup failure")
+            return original_start(thread)
+
+        with patch.object(threading.Thread, "start", fail_second_start):
+            with self.assertRaisesRegex(RuntimeError, "simulated thread startup failure"):
+                service.start_workers(lambda _envelope: None, workers=2)
+
+        diagnostics = service.diagnostics_snapshot()
+        self.assertEqual(diagnostics["worker_health"], "degraded")
+        self.assertEqual(diagnostics["worker_error_count"], 1)
+        self.assertEqual(service.worker_count, 0)
+        self.assertFalse(service._worker_draining)
+
     def test_managed_workers_dispatch_admitted_events_and_stop_cleanly(self):
         service = NativeDispatchService()
         received = []
