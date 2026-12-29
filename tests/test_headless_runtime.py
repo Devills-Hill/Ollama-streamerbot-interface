@@ -1134,6 +1134,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 release.wait(2)
                 return []
 
+            def send_chat(self, message):
+                from provider_contracts import DeliveryResult
+                return DeliveryResult("twitch", "twitch", "sent")
+
             def diagnostics(self):
                 return {"transport": "eventsub", "state": "connected"}
 
