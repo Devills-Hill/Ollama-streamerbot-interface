@@ -2071,7 +2071,10 @@ class NativeTwitchProviderAdapter:
         with self._redemption_recovery_lock:
             snapshot = copy.deepcopy(self._redemption_recovery_health)
         try:
-            snapshot["pending"] = len(self._redemption_status_store.pending_deliveries())
+            durable_pending = len(self._redemption_status_store.pending_deliveries())
+            with self._event_delivery_lock:
+                memory_pending = len(self._pending_redemption_deliveries)
+            snapshot["pending"] = durable_pending + memory_pending
         except Exception as exc:
             snapshot["pending"] = None
             snapshot["last_error"] = type(exc).__name__[:64]
