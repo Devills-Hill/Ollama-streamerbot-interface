@@ -7514,6 +7514,8 @@ class TwitchEventSubWebSocketClient:
             reason = "backpressured"
         elif last_outcome == "callback_error":
             reason = "callback_error"
+        elif last_outcome == "storage_error":
+            reason = "storage_error"
         elif pending and retried >= self._notification_pending_admission_batch_size:
             reason = "batch_limit"
         elif pending:
@@ -7627,9 +7629,15 @@ class TwitchEventSubWebSocketClient:
                 # consumer. A process crash during a later callback therefore
                 # cannot replay all earlier successful deliveries from this batch.
                 if persist_outcome:
-                    self._persist_connection_history(force=True)
+                    # Do not execute another consumer callback until this
+                    # terminal transition is durable. Otherwise a later
+                    # delivery could produce side effects while an earlier
+                    # delivery is still replayable after a process crash.
+                    if not self._persist_connection_history(force=True):
+                        batch_outcome = "storage_error"
+                        break
 
-            if callback_error_seen and batch_outcome != "backpressured":
+            if callback_error_seen and batch_outcome not in {"backpressured", "storage_error"}:
                 batch_outcome = "callback_error"
         finally:
             with self._notification_lock:
