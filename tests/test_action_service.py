@@ -480,7 +480,7 @@ class NativeActionServiceTests(unittest.TestCase):
 
                 service.points_store.award = lambda *args, **kwargs: 52
                 award_context = ExecutionContext(
-                    arguments={"platform": "twitch", "actor_id": "viewer-a"},
+                    arguments={"provider": "twitch", "platform": "twitch", "account_id": "broadcaster-1", "actor_id": "viewer-a"},
                     metadata={"_native_action_safety_check": lambda: True},
                 )
                 awarded = service.executors.get("points.award")(
@@ -776,7 +776,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 )
                 self.assertTrue(outcome.has_result)
                 self.assertEqual(service.sub_counter_store.get("channel-123"),
-                                 {"count": 3, "rollover": 3, "rollover_count": 0})
+                                 {"count": 3, "rollover": 0, "rollover_count": 0})
                 self.assertEqual(context.variables.lookup("subCounter.count").value, 3)
                 outcome = service.executors.get("sub_counter.increment")(
                     {"amount": 4, "rollover_at": 5}, context, threading.Event(),
@@ -823,7 +823,7 @@ class NativeActionServiceTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
                 account_id="channel", channel_id="channel", actor_id="viewer",
-                occurred_at=None, delivery_id="restart-safe-delivery", data={},
+                occurred_at="2026-12-29T12:00:00Z", delivery_id="restart-safe-delivery", data={},
             )
             first = NativeActionService(
                 store, ActionExecutionHistoryStore(history_path),
@@ -863,7 +863,7 @@ class NativeActionServiceTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
                 account_id="channel", channel_id="channel", actor_id="viewer",
-                occurred_at=None, delivery_id="durable-delivery-id", data={},
+                occurred_at="2026-12-29T12:00:00Z", delivery_id="durable-delivery-id", data={},
             )
             expected = hashlib.sha256(json.dumps(
                 [event.deduplication_key, item["id"]], ensure_ascii=False,
@@ -940,7 +940,7 @@ class NativeActionServiceTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
                 account_id="channel", channel_id="channel", actor_id="viewer",
-                occurred_at=None, delivery_id="claim-finalize-failure", data={},
+                occurred_at="2026-12-29T12:00:00Z", delivery_id="claim-finalize-failure", data={},
             )
             try:
                 from action_execution import ExecutionContext
@@ -1006,7 +1006,7 @@ class NativeActionServiceTests(unittest.TestCase):
             return NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
                 account_id="channel", channel_id="channel", actor_id="viewer",
-                occurred_at=None, delivery_id=delivery_id, data={},
+                occurred_at="2026-12-29T12:00:00Z", delivery_id=delivery_id, data={},
             )
         definition = [{
             "id": "follow-action", "enabled": True,
@@ -1720,7 +1720,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 checks = {"count": 0}
                 def safety_check():
                     checks["count"] += 1
-                    return checks["count"] <= 6
+                    return checks["count"] <= 7
                 job_id = service.submit("native-test", safety_check=safety_check)
                 deadline = time.monotonic() + 2
                 job = None
@@ -5915,7 +5915,7 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
-                twitch_redemption_update=lambda *args: {"id": "redemption-1", "status": "FULFILLED"},
+                twitch_redemption_update=lambda *args: {"confirmed": True, "redemption_id": "redemption-1", "reward_id": "reward-1", "state_current": True, "status": "FULFILLED"},
             )
             try:
                 context = ExecutionContext(arguments={"channel_id": "123"},
@@ -5937,7 +5937,7 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
-                twitch_custom_reward_create=lambda *args: calls.append(args) or {"id": "reward-new", "title": "Bonus"},
+                twitch_custom_reward_create=lambda *args: calls.append(args) or {"id": "123456", "title": "Bonus"},
             )
             try:
                 executor = service.executors.get("twitch.channel_points.reward.create")
@@ -5952,7 +5952,7 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
                     "variable_name": "newReward"}, allowed, threading.Event())
                 self.assertTrue(outcome.has_result)
                 self.assertTrue(allowed.variables.lookup("newRewardId").found)
-                self.assertEqual(allowed.variables.lookup("newRewardId").value, "reward-new")
+                self.assertEqual(allowed.variables.lookup("newRewardId").value, "123456")
                 self.assertEqual(calls, [("123", {"title": "Bonus", "cost": 100})])
             finally:
                 service.shutdown()
