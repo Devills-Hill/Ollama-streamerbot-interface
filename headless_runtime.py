@@ -1648,7 +1648,33 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Queue insertion is the next-message/next-event consumption boundary.
         # The event's earlier snapshot may have become stale while its payload
         # was being parsed or enriched, so use the latest durable controls here.
-        current_settings = self.settings_provider()
+        try:
+            current_settings = self.settings_provider()
+        except BaseException as exc:
+            self._record_output_diagnostic(
+                "chat", "twitch", "permanent_failure", "authorization_blocked",
+            )
+            self._record_usage(record_delivery_failure)
+            self._record_activity(
+                "An addressed reply was blocked because current settings could not be verified.",
+                "chat",
+            )
+            self._log(
+                "Addressed chat reply blocked before queue admission: settings refresh failed "
+                f"({type(exc).__name__})."
+            )
+            return False
+        if not isinstance(current_settings, dict):
+            self._record_output_diagnostic(
+                "chat", "twitch", "permanent_failure", "authorization_blocked",
+            )
+            self._record_usage(record_delivery_failure)
+            self._record_activity(
+                "An addressed reply was blocked because current settings are invalid.",
+                "chat",
+            )
+            self._log("Addressed chat reply blocked before queue admission: settings refresh returned invalid data.")
+            return False
         limit = self._bounded_int_setting(current_settings, "max_pending_replies", 25, 1, 1000)
         # Offline Test Mode simulates delivery, but the shared chat-output
         # permission still governs whether a reply may enter the outbound pipeline.
