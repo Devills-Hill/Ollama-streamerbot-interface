@@ -1183,6 +1183,17 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ActionDefinitionStore(path).snapshot()
 
+    def test_store_rejects_excessively_nested_json_as_unreadable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "actions.json"
+            nested = "[" * 10_000 + "0" + "]" * 10_000
+            path.write_text(
+                '{"schema_version":1,"revision":0,"actions":[],"unexpected":' + nested + "}",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "unreadable"):
+                ActionDefinitionStore(path).snapshot()
+
 
     def test_chat_message_trigger_accepts_bounded_viewer_identity_filters(self):
         from action_definitions import _validate_trigger_config
