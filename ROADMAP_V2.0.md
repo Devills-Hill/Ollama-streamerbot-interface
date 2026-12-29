@@ -7787,3 +7787,7 @@
 ### Native Actions Switch runtime/schema parity
 - Runtime Switch validation now rejects duplicate typed case values and requires a single default branch, if present, to be last. These checks include disabled branches, matching schema validation and preventing malformed definitions from becoming valid merely by toggling enablement.
 - Added runtime regressions for duplicate cases and a disabled default placed before a case. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions While iteration-limit parity
+- Runtime While validation now accepts the same 1–1000 iteration range as action-definition schema validation (previously runtime incorrectly capped loops at 100). Updated invalid-boundary coverage and added a maximum-limit acceptance regression. Tests have not been executed in this remote GitHub editing session.
