@@ -3658,6 +3658,7 @@ class TwitchEventSubReconnectReconciliationTests(unittest.TestCase):
     def test_successful_handoff_retains_subscriptions_without_reconciliation(self):
         reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
         bot_calls, broadcaster_calls = [], []
+        serve_ownership = []
 
         class Reconciler:
             def __init__(self, calls, prefix):
@@ -3684,9 +3685,11 @@ class TwitchEventSubReconnectReconciliationTests(unittest.TestCase):
                 return ("initial-session" if "old_socket" not in kwargs else "handoff-session", 10)
             def _serve(self, sock, **ownership):
                 self.serve_count += 1
-                self.assertEqual(ownership["expected_session_id"],
-                                 "initial-session" if self.serve_count == 1 else "handoff-session")
-                self.assertEqual(ownership["expected_session_generation"], self._session_generation)
+                serve_ownership.append((
+                    ownership["expected_session_id"],
+                    ownership["expected_session_generation"],
+                    self._session_generation,
+                ))
                 if self.serve_count == 1:
                     raise _ReconnectRequested(reconnect_url)
                 self._stop.set()
@@ -3694,6 +3697,10 @@ class TwitchEventSubReconnectReconciliationTests(unittest.TestCase):
         client = Worker()
         client._run()
         self.assertEqual(client.serve_count, 2)
+        self.assertEqual(serve_ownership, [
+            ("initial-session", 1, 1),
+            ("handoff-session", 2, 2),
+        ])
         self.assertEqual({session for _, session in bot_calls}, {"initial-session"})
         self.assertEqual({session for _, session in broadcaster_calls}, {"initial-session"})
         self.assertEqual(len(bot_calls), 5)
