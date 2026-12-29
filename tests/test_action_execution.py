@@ -2774,7 +2774,6 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         ]))
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
 
-al(cancelled.status, ActionExecutionStatus.CANCELLED)
 
     def test_core_variable_copy_copies_inherited_values_without_mutating_source(self):
         registry = SubActionExecutorRegistry()
