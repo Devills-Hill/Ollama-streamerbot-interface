@@ -5244,11 +5244,28 @@ class TwitchEventSubWebSocketClient:
             status = raw_status if isinstance(raw_status, str) and raw_status in known_statuses else "unknown"
             family = EVENTSUB_REVOCATION_FAMILY_BY_TYPE.get(revoked_type)
             reason = "subscription_" + status
+            received_at = round(time.time(), 3)
+            metadata = frame.get("metadata", {})
+            message_id = metadata.get("message_id") if isinstance(metadata, dict) else None
+            if not _safe_eventsub_text(message_id, maximum=256):
+                message_id = None
+            # Reject replayed or retired-session deliveries before invoking the
+            # injected clock. The final locked check below closes the race with
+            # another frame or a reconnect while the clock callback runs.
+            with self._status_lock:
+                if (message_id is not None and any(
+                        isinstance(item, dict) and item.get("message_id") == message_id
+                        for item in self._subscription_revocations)):
+                    return
+                if (expected_session_id is not None
+                        and (self._session_id != expected_session_id
+                             or self._session_generation != expected_session_generation)):
+                    return
             retry_deadline = None
             if status == "beta_maintenance":
                 # The injected clock is host code. Never invoke it while the
                 # lifecycle lock is held; a callback may reconfigure this
-                # provider. Session ownership is checked again below.
+                # provider. Session ownership is rechecked before publication.
                 try:
                     retry_now = self._clock()
                     if (not isinstance(retry_now, bool)
@@ -5257,11 +5274,6 @@ class TwitchEventSubWebSocketClient:
                         retry_deadline = float(retry_now) + 30.0
                 except Exception:
                     retry_deadline = None
-            received_at = round(time.time(), 3)
-            metadata = frame.get("metadata", {})
-            message_id = metadata.get("message_id") if isinstance(metadata, dict) else None
-            if not _safe_eventsub_text(message_id, maximum=256):
-                message_id = None
             with self._status_lock:
                 # EventSub deliveries are at-least-once. A repeated revocation
                 # must not reset retry state or duplicate the audit record.
