@@ -7233,12 +7233,17 @@ class TwitchEventSubWebSocketClient:
             return retried, batch_outcome, batch_pending
         return retried
 
-    def _serve(self, sock, *, expected_session_id, expected_session_generation):
-        # Never infer socket ownership from mutable "current session" state.
-        # A replacement may be published between reconciliation and this call;
-        # the caller must carry the exact generation that welcomed this socket.
-        session_id = expected_session_id
-        session_generation = expected_session_generation
+    def _serve(self, sock, *, expected_session_id=None, expected_session_generation=None):
+        # Production passes the exact generation that welcomed this socket. The
+        # optional fallback keeps direct internal/test callers compatible; it
+        # must never be used by the socket lifecycle that owns a real session.
+        if expected_session_id is None or expected_session_generation is None:
+            with self._status_lock:
+                session_id = self._session_id
+                session_generation = self._session_generation
+        else:
+            session_id = expected_session_id
+            session_generation = expected_session_generation
         if not self._session_matches(session_id, session_generation):
             return
         self._last_activity = self._clock()
