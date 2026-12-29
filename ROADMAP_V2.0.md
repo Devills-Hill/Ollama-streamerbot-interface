@@ -1,3 +1,9 @@
+### P1 Native provider context API credential and cookie redaction — December 30, 2026
+
+- Extended recursive provider-context redaction beyond OAuth token/password fields to API keys, proxy authorization and cookie/set-cookie values. This protects nested native-action context such as chat fragments, user objects and reply metadata from carrying additional common credential forms into action arguments/history.
+- Extended the native chat-action regression with mixed-case and hyphenated credential keys to verify normalization catches provider naming variations.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m pytest -q tests/test_headless_runtime.py::HeadlessRuntimeTests::test_native_chat_action_event_preserves_reply_badges_and_roles`, followed by the full headless runtime test module.
+
 ### P1 Native Actions condition global resolver process-control propagation — December 30, 2026
 
 - Audited the condition execution path after confirming membership and runtime safety resolvers already preserve process-control exceptions. Two persisted-global resolver boundaries still caught `BaseException`: global condition-name lookup and `%token%`/`~token~` expansion. A resolver-triggered `KeyboardInterrupt` or `SystemExit` was therefore silently converted into an ordinary missing-value condition failure instead of reaching the worker/runtime shutdown boundary.
