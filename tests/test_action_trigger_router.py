@@ -5845,7 +5845,8 @@ class TwitchStreamMarkerIdentityFilterTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer Display",
                   "user_id": "200", "user_login": "moderator",
-                  "user_name": "Moderator Display", "description": "Highlight",
+                  "user_name": "Moderator Display", "id": "marker-identity",
+                  "created_at": "2026-12-27T00:00:00Z", "description": "Highlight",
                   "position_seconds": 300})
         router = NativeActionTriggerRouter()
         for config in (
@@ -8290,7 +8291,9 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.stream_marker", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data={"broadcaster_user_id": "123",
-                "position_seconds": 1, "url": "https://www.twitch.tv/videos/123"})
+                "id": "marker-1", "description": "Moment",
+                "created_at": "2026-12-27T12:00:00Z", "position_seconds": 1,
+                "url": "https://www.twitch.tv/videos/123"})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_unsafe_urls(self):
@@ -8305,6 +8308,8 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
             with self.subTest(url=url):
                 event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
                     channel_id="123", data={"broadcaster_user_id": "123",
+                        "id": "marker-1", "description": "Moment",
+                        "created_at": "2026-12-27T12:00:00Z",
                         "position_seconds": 1, "url": url})
                 self.assertFalse(matches_trigger(trigger, event))
 
@@ -8313,6 +8318,8 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
             "config": {"maximum_position_seconds": 2**31 - 1}}
         event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data={"broadcaster_user_id": "123",
+                "id": "marker-1", "description": "Moment",
+                "created_at": "2026-12-27T12:00:00Z",
                 "position_seconds": 2**31 - 1})
         self.assertTrue(matches_trigger(trigger, event))
 
@@ -8321,6 +8328,8 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
             "config": {"minimum_position_seconds": 2**31}}
         event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data={"broadcaster_user_id": "123",
+                "id": "marker-1", "description": "Moment",
+                "created_at": "2026-12-27T12:00:00Z",
                 "position_seconds": 2**31})
         self.assertFalse(matches_trigger(trigger, event))
 
@@ -10954,7 +10963,9 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
 
 class TwitchStreamMarkerUnicodeParityRegressionTests(unittest.TestCase):
     def _event(self, **data):
-        payload = {"broadcaster_user_id": "123", "position_seconds": 1}
+        payload = {"broadcaster_user_id": "123", "id": "marker-1",
+            "description": "Moment", "created_at": "2026-12-27T12:00:00Z",
+            "position_seconds": 1}
         payload.update(data)
         return NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data=payload)
@@ -10986,6 +10997,7 @@ class TwitchEventSubRfc3339CaseParityRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.stream_marker", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data={"broadcaster_user_id": "123",
+                "id": "marker-1", "description": "Moment",
                 "created_at": "2026-12-27t13:00:00z", "position_seconds": 10})
         self.assertTrue(matches_trigger(trigger, event))
 
@@ -10993,5 +11005,6 @@ class TwitchEventSubRfc3339CaseParityRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.stream_marker", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data={"broadcaster_user_id": "123",
+                "id": "marker-1", "description": "Moment",
                 "created_at": "2026-12-27t13:00:00+01:00", "position_seconds": 10})
         self.assertTrue(matches_trigger(trigger, event))
