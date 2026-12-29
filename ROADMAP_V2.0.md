@@ -1,3 +1,6 @@
+### Correct native Twitch capability implementation evidence
+- The native Twitch capability now points to `twitch_provider_adapter.py` and its dedicated adapter tests, rather than the retired `streamerbot_connection.py` transport and tests. Capability support evidence now reflects the actual first-party Twitch implementation.
+
 ### Remove external Streamer.bot command discovery and profile identities
 - Native Commands/Redeems no longer query the legacy `GetCommands` capability or import the Streamer.bot protocol for subscription validation. Twitch chat commands are treated as native local profiles; reward discovery remains through Twitch Helix.
 - Removed the Streamer.bot command identity generator and stopped recognizing legacy `streamerbot:command:...` profile IDs as an active provider. Such stored profiles now resolve as legacy/unscoped and cannot remain enabled without migration.
