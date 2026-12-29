@@ -1649,6 +1649,36 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     bits = data.get("bits")
     if bits is not None and (type(bits) is not int or not 1 <= bits <= 2_147_483_647):
         raise ValueError("Normalized Twitch chat cheer bits are invalid.")
+    reply = data.get("reply")
+    runtime_reply = {}
+    if reply is not None:
+        reply_fields = (
+            ("parent_message_id", 256, False),
+            ("parent_user_id", 32, False),
+            ("parent_user_login", 256, False),
+            ("parent_user_name", 256, False),
+            ("parent_message_body", 5000, True),
+            ("thread_message_id", 256, False),
+            ("thread_user_id", 32, False),
+        )
+        if type(reply) is not dict:
+            raise ValueError("Normalized Twitch chat reply context is invalid.")
+        for field, maximum, allow_empty in reply_fields:
+            value = reply.get(field)
+            if (not isinstance(value, str) or len(value) > maximum
+                    or (not allow_empty and not value.strip())
+                    or any(ord(char) < 32 or ord(char) == 127
+                           or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+                raise ValueError("Normalized Twitch chat reply context is incomplete or invalid.")
+        runtime_reply = {
+            "parentMessageId": reply["parent_message_id"],
+            "parentUserId": reply["parent_user_id"],
+            "parentUserLogin": reply["parent_user_login"],
+            "parentUserName": reply["parent_user_name"],
+            "parentMessageBody": reply["parent_message_body"],
+            "threadMessageId": reply["thread_message_id"],
+            "threadUserId": reply["thread_user_id"],
+        }
     user = {"userId": user_id}
     if login:
         user["userLogin"] = login
@@ -1700,15 +1730,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 **({"twitch_message_type": twitch_message_type}
                    if twitch_message_type is not None else {}),
             },
-            "reply": ({
-                "parentMessageId": data["reply"]["parent_message_id"],
-                "parentUserId": data["reply"]["parent_user_id"],
-                "parentUserLogin": data["reply"]["parent_user_login"],
-                "parentUserName": data["reply"]["parent_user_name"],
-                "parentMessageBody": data["reply"]["parent_message_body"],
-                "threadMessageId": data["reply"]["thread_message_id"],
-                "threadUserId": data["reply"]["thread_user_id"],
-            } if isinstance(data.get("reply"), dict) else {}),
+            "reply": runtime_reply,
             "user": user,
             "first_message": first_message,
             "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
