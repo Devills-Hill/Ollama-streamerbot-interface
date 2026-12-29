@@ -10838,21 +10838,29 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
     def test_automod_hold_accepts_timezone_offset(self):
         trigger = {"type": "channel.chat.user_message_hold", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.chat.user_message_hold",
-            data={"held_at": "2026-12-27T13:00:00+01:00"})
+            channel_id="123", data={"held_at": "2026-12-27T13:00:00+01:00",
+                "broadcaster_user_id": "123", "user_id": "456", "user_login": "viewer",
+                "user_name": "Viewer", "message_id": "message-1", "message": {"text": "hello"},
+                "level": 1, "category": "spam"})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_shoutout_accepts_timezone_offset(self):
         trigger = {"type": "channel.shoutout.create", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.shoutout.create",
-            data={"started_at": "2026-12-27T13:00:00+01:00", "viewer_count": 1,
-                "moderator_user_id": "123", "to_broadcaster_user_id": "456"})
+            channel_id="123", data={"started_at": "2026-12-27T13:00:00+01:00",
+                "broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer", "viewer_count": 1,
+                "moderator_user_id": "789", "moderator_user_login": "mod",
+                "moderator_user_name": "Moderator", "to_broadcaster_user_id": "456",
+                "to_broadcaster_user_login": "target", "to_broadcaster_user_name": "Target"})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_reward_redemption_accepts_timezone_offset(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
-            data={"redeemed_at": "2026-12-27T13:00:00+01:00",
-                "reward": {"id": "reward-1", "cost": 100}})
+            channel_id="123", data={"redeemed_at": "2026-12-27T13:00:00+01:00",
+                "broadcaster_user_id": "123", "reward": {"id": "reward-1",
+                    "title": "Reward", "cost": 100}, "status": "unfulfilled"})
         self.assertTrue(matches_trigger(trigger, event))
 
 
