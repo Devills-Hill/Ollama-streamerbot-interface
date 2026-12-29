@@ -366,7 +366,7 @@ class NativeDispatchService:
             try:
                 dedupe_snapshot = self.dedupe_store.snapshot()
                 dedupe_status = "degraded" if self._dedupe_error else "healthy"
-            except BaseException:
+            except Exception:
                 self._dedupe_error = True
                 dedupe_status = "degraded"
         # Capture lifecycle state under its owning lock before taking the
