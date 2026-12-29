@@ -2537,7 +2537,7 @@ class ActionDefinitionStore:
                 object_pairs_hook=reject_duplicate_keys,
                 parse_constant=reject_nonstandard_constant,
             )
-        except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        except (UnicodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
             raise ValueError("Stored action definitions are unreadable.") from exc
         if (not isinstance(raw, dict) or type(raw.get("schema_version")) is not int
                 or raw.get("schema_version") != ACTION_STORE_SCHEMA_VERSION
