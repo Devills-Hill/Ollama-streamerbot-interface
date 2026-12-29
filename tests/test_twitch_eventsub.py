@@ -2205,7 +2205,7 @@ class TwitchEventSubTests(unittest.TestCase):
 
         for invalid in (
             {"metadata": [float("nan")]},
-            {"metadata": [[float("inf)]]},
+            {"metadata": [[float("inf")]]},
             {"metadata": ["x" * 4097]},
             {"metadata": [object()]},
         ):
