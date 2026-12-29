@@ -5112,7 +5112,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         elif key == "fragments":
                             if isinstance(value, list):
                                 message_data[key] = [
-                                    {"type": item.get("type"), "text": item.get("text")}
+                                    {
+                                        "type": item.get("type"),
+                                        "text": item.get("text"),
+                                        **({"user_id": item["user_id"][:256]}
+                                           if isinstance(item.get("user_id"), str)
+                                           and 0 < len(item["user_id"]) <= 256 else {}),
+                                        **({"user_login": item["user_login"][:64]}
+                                           if isinstance(item.get("user_login"), str)
+                                           and 0 < len(item["user_login"]) <= 64 else {}),
+                                    }
                                     for item in value[:100]
                                     if isinstance(item, dict)
                                     and isinstance(item.get("type"), str)
