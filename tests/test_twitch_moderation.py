@@ -457,6 +457,13 @@ class TwitchModerationIdentityValidationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 TwitchModerationClient(root, "broadcaster-name", Mock(), session=Mock())
 
+    def test_constructor_rejects_zero_broadcaster_id(self):
+        with tempfile.TemporaryDirectory() as root:
+            for invalid_id in ("0", "000000"):
+                with self.subTest(invalid_id=invalid_id):
+                    with self.assertRaises(ValueError):
+                        TwitchModerationClient(root, invalid_id, Mock(), session=Mock())
+
     def test_moderation_rejects_non_numeric_target_before_network_call(self):
         with tempfile.TemporaryDirectory() as root:
             session = Mock()
