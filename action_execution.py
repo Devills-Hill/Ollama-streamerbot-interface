@@ -3128,6 +3128,11 @@ class ActionExecutionEngine:
                                 default_index = branch_index
                             elif set(branch_config) == {"value"}:
                                 candidate = branch_config["value"]
+                                if (isinstance(candidate, (Mapping, list))
+                                        or not (candidate is None or type(candidate) in {str, bool, int, float})
+                                        or (isinstance(candidate, float) and not math.isfinite(candidate))):
+                                    valid_branches = False
+                                    break
                                 if any(type(candidate) is type(previous) and candidate == previous
                                        for previous in case_values):
                                     valid_branches = False
