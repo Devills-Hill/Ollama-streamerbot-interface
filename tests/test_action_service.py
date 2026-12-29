@@ -13,6 +13,7 @@ from action_execution import ExecutionContext
 from action_history import ActionExecutionHistoryStore
 from action_service import NativeActionService, _normalize_action_file_line, _twitch_delivery_confirmed, _valid_pinned_chat_read_result, _valid_twitch_record_list, _valid_twitch_schedule, _valid_twitch_channel_info, _valid_twitch_follower_record, _valid_twitch_subscriber_record
 from action_queue import ActionQueueScheduler, QueueSchedulerError
+from action_timer_scheduler import NativeActionTimerScheduler
 
 
 def definition():
@@ -26,6 +27,35 @@ def definition():
              "config": {"milliseconds": 1}}
         ],
     }
+
+
+class NativeActionTimerFatalExitTests(unittest.TestCase):
+    def test_timer_worker_does_not_swallow_process_control_exceptions(self):
+        class FatalDefinitions:
+            def snapshot(self):
+                raise SystemExit("stop timer worker")
+
+        scheduler = NativeActionTimerScheduler(
+            FatalDefinitions(), lambda *_args, **_kwargs: "unused", poll_seconds=0.1,
+        )
+        exited = threading.Event()
+        captured = []
+        original_hook = threading.excepthook
+
+        def capture_thread_exception(args):
+            captured.append(args.exc_type)
+            exited.set()
+
+        threading.excepthook = capture_thread_exception
+        try:
+            scheduler.start(lambda: True)
+            self.assertTrue(exited.wait(2), "fatal timer exception should terminate its worker")
+            self.assertEqual(captured, [SystemExit])
+            self.assertEqual(scheduler.snapshot()["status"], "stopped")
+            self.assertEqual(scheduler.snapshot()["last_error"], "")
+        finally:
+            threading.excepthook = original_hook
+            scheduler.stop(timeout=1)
 
 
 class NativeActionServiceTests(unittest.TestCase):
