@@ -78,6 +78,42 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(call.kwargs["runtime_generation"], 3)
         runtime.native_action_service.shutdown()
 
+    def test_command_admission_settings_failure_never_falls_through_to_chat_reply(self):
+        runtime = self.make_runtime()
+        runtime.session_generation = 3
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.settings_provider = lambda: (_ for _ in ()).throw(
+            RuntimeError("private settings backend detail")
+        )
+        runtime._queue_reply = Mock()
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock()
+        event = {
+            "source": "Twitch", "type": "ChatMessage",
+            "timestamp": "2026-12-29T12:00:00Z", "delivery_id": "command-admission-settings-failure",
+            "data": {
+                "message": {"text": "!hello @localcastbot"},
+                "user": {"userId": "456", "userLogin": "viewer", "userName": "Viewer"},
+                "reply": {"userLogin": "localcastbot"},
+                "meta": {"provider": "twitch", "platform": "twitch",
+                         "account_id": "123", "channel_id": "123"},
+            },
+        }
+
+        runtime._handle_event(event, 3)
+
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event.assert_not_called()
+        runtime._queue_reply.assert_not_called()
+        diagnostic = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual(diagnostic["kind"], "command_redeem")
+        self.assertEqual(diagnostic["reason"], "authorization_blocked")
+        self.assertTrue(any(
+            "command settings or admission state could not be verified" in item["message"]
+            for item in runtime.snapshot()["recent_activity"]
+        ))
+        self.assertNotIn("private settings backend detail", repr(runtime.snapshot()))
+        runtime.native_action_service.shutdown()
+
     def test_unmatched_native_twitch_command_never_falls_through_to_chat_reply(self):
         runtime = self.make_runtime()
         runtime.session_generation = 3
