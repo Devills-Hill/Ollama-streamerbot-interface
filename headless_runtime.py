@@ -4562,9 +4562,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _is_duplicate_event(
         self, source: str, event_type: str, data: dict[str, Any], timestamp: Any = None,
-        *, provider_account_id: str | None = None, require_stable_id: bool = False,
+        *, settings: dict[str, Any], provider_account_id: str | None = None,
+        require_stable_id: bool = False,
     ) -> bool:
-        settings = self.settings_provider()
+        # Reuse the caller's validated routing snapshot. A second settings read
+        # here creates an unhandled failure window before event deduplication.
         if settings.get("deduplicate_events", True) is not True:
             return False
         key = self._stable_event_key(
@@ -4837,7 +4839,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if generation != self.session_generation:
                 return
         if routing_settings_available and self._is_duplicate_event(
-            source, event_type, data, event.get("timestamp"),
+            source, event_type, data, event.get("timestamp"), settings=runtime_settings,
         ):
             self._log(f"Duplicate Twitch event suppressed: {source}.{event_type}.")
             return
@@ -5469,7 +5471,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # incoming message ID in the provider's message object. Bind that
         # object locally for both trigger parsing and threaded reply metadata.
         message_data = data.get("message") if isinstance(data.get("message"), dict) else {}
-        settings = self.settings_provider()
+        # The command/redeem admission boundary has already refreshed and
+        # validated this snapshot. Reuse it for chat routing rather than making
+        # another unguarded settings read after admission has succeeded.
+        settings = admission_settings
         with self._lock:
             if generation != self.session_generation:
                 return
