@@ -41,7 +41,7 @@ from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_mem
 from viewer_conversation_memory import (VIEWER_CONVERSATION_MEMORY_LOCK, ViewerDigestConflict, delete_viewer_history, list_viewer_digests, read_viewer_history, format_viewer_conversation_context, update_viewer_digest_item)
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
 from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
-from streamerbot_protocol import StreamerBotProtocol
+from native_event_subscriptions import parse_subscriptions, subscription_events
 from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile, streamerbot_command_profile_id
 from command_redeem_migration import build_migration_preview, apply_migration, rollback_migration
 from membership_groups import MembershipGroupStore, MembershipConflict
@@ -806,11 +806,11 @@ def settings_compatibility_warnings(
             add("event_reactions_without_selection", "Event reactions are enabled, but no event types are selected for the companion to respond to.")
 
         try:
-            subscriptions = StreamerBotProtocol.parse_subscriptions(current.get("stream_events_json", "{}"))
+            subscriptions = parse_subscriptions(current.get("stream_events_json", "{}"))
             subscribed = {
                 (source.casefold(), event.casefold())
                 for source in subscriptions
-                for event in StreamerBotProtocol.subscription_events(subscriptions, source)
+                for event in subscription_events(subscriptions, source)
             }
         except (TypeError, ValueError):
             subscribed = set()
@@ -1224,7 +1224,7 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
             twitch_events = {name.casefold() for name in StreamerBotProtocol.subscription_events(subscriptions, "Twitch")}
             if not {"chatmessage", "streamonline", "streamoffline"}.issubset(twitch_events):
                 raise ValueError("Twitch subscriptions must include ChatMessage, StreamOnline and StreamOffline.")
-            # Persist the canonical category casing used by Streamer.bot's protocol.
+            # Persist canonical provider category casing.
             value = json.dumps(subscriptions, separators=(",", ":"))
         if key == "event_reaction_guidance_json":
             if len(value) > 16000:
