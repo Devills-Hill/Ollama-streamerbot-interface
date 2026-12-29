@@ -6401,17 +6401,38 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log("Generated a deterministic fictional PP-check joke; model inference was bypassed.")
         else:
             model_id = self._model_id(settings)
-            response = self._llama_inference(
-                self.llama_url,
-                model_id,
-                messages,
-                options,
-                analytics_kind="chat" if send_to_chat else "command",
-                timeout=float(settings.get("inference_timeout", 90)),
-                allowed_hosts={"llama"},
-            )
-            answer = llama_response_text(response)
+            try:
+                response = self._llama_inference(
+                    self.llama_url,
+                    model_id,
+                    messages,
+                    options,
+                    analytics_kind="chat" if send_to_chat else "command",
+                    timeout=float(settings.get("inference_timeout", 90)),
+                    allowed_hosts={"llama"},
+                )
+                answer = llama_response_text(response)
+            except BaseException as exc:
+                if send_to_chat:
+                    self._record_output_diagnostic(
+                        "chat", "twitch", "retryable_failure", "ollama_inference_failed",
+                    )
+                    self._record_activity(
+                        f"Reply generation failed while contacting the AI model ({type(exc).__name__}).",
+                        "chat",
+                    )
+                self._log(f"Addressed chat model inference failed: {type(exc).__name__}.")
+                return ""
         if not answer:
+            if send_to_chat:
+                self._record_output_diagnostic(
+                    "chat", "twitch", "permanent_failure", "empty_model_response",
+                )
+                self._record_activity(
+                    "The AI model returned an empty reply; nothing was sent to Twitch.",
+                    "chat",
+                )
+                self._log("Addressed chat reply stopped: Ollama returned no usable text.")
             return ""
         # This measures successful model generation, not chat delivery. Keep
         # the distinction explicit because offline/suppressed replies are previews.
@@ -6452,7 +6473,33 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 connection = self.native_twitch_adapter
                 for index, chunk in enumerate(chunks):
                     with OUTBOUND_EFFECT_LOCK:
-                        current_settings = self.settings_provider()
+                        try:
+                            current_settings = self.settings_provider()
+                        except BaseException as exc:
+                            self._record_output_diagnostic(
+                                "chat", "twitch", "permanent_failure", "authorization_blocked",
+                            )
+                            self._record_usage(record_delivery_failure, len(chunks) - index)
+                            self._record_activity(
+                                "The reply was generated but not sent because current output settings could not be verified.",
+                                "chat",
+                            )
+                            self._log(
+                                "Outbound chat reply suppressed: settings refresh failed "
+                                f"({type(exc).__name__})."
+                            )
+                            return ""
+                        if not isinstance(current_settings, dict):
+                            self._record_output_diagnostic(
+                                "chat", "twitch", "permanent_failure", "authorization_blocked",
+                            )
+                            self._record_usage(record_delivery_failure, len(chunks) - index)
+                            self._record_activity(
+                                "The reply was generated but not sent because current output settings are invalid.",
+                                "chat",
+                            )
+                            self._log("Outbound chat reply suppressed: settings refresh returned invalid data.")
+                            return ""
                         if current_settings.get("offline_mode") is True:
                             with self._lock:
                                 session_current = (
