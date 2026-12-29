@@ -8064,3 +8064,9 @@
 - Reduced the browser API request concurrency ceiling from eight to four so initial panel refresh bursts are less aggressive against the backend.
 - Added WSGI request occupancy and duration telemetry. Slow requests (>=1s), and requests arriving while at least eight requests are active, now log method, path (without query values), status, duration and active counts. Streaming responses remain counted until closed, allowing long-lived worker occupancy to be distinguished from slow route dispatch.
 - This is diagnostic instrumentation plus client-side load shedding; it does not claim the Waitress queue issue is resolved. Use the resulting log lines to identify the actual slow endpoint before tuning workers or changing route behavior.
+
+
+### P0 Hardware dashboard request-thread isolation (2026-12-29)
+- Hardware discovery, GPU inventory/telemetry and selected-GGUF inspection now run in a single-flight daemon refresh with a 30-second freshness window. The hardware, setup, compatibility and configuration-overview readers return the last complete snapshot immediately instead of blocking Waitress workers; the first cold response explicitly reports that discovery is still running.
+- This targets the confirmed 20-second hardware/setup/configuration request path and prevents concurrent dashboard reads from duplicating host probes. Validation/apply operations retain their direct hardware checks.
+- Focused tests and live Docker verification are pending.
