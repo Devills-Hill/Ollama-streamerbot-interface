@@ -803,14 +803,22 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # UI/logging failures must not break queue processing or lifecycle.
             pass
 
-    def _record_usage(self, callback: Callable[..., None], *args: Any, **kwargs: Any) -> None:
+    def _record_usage(
+        self, callback: Callable[..., None], *args: Any,
+        settings_snapshot: dict[str, Any] | None = None, **kwargs: Any,
+    ) -> None:
         # Analytics is strictly best-effort. Settings storage can be unavailable
         # precisely when a safety interlock is suppressing output; it must never
         # turn that safe suppression into a worker failure or mask the real result.
-        try:
-            settings = self.settings_provider()
-        except BaseException:
-            return
+        # Event handlers pass their already-validated snapshot so analytics does
+        # not introduce another settings-provider failure/read into ingress.
+        if isinstance(settings_snapshot, dict):
+            settings = settings_snapshot
+        else:
+            try:
+                settings = self.settings_provider()
+            except BaseException:
+                return
         if not isinstance(settings, dict) or settings.get("usage_analytics_enabled", False) is not True:
             return
         try:
@@ -5599,7 +5607,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if generation != self.session_generation:
                 return
             self._chat_messages_seen += 1
-        self._record_usage(record_chat_received)
+        self._record_usage(record_chat_received, settings_snapshot=settings)
         # Every valid channel message enters the transcript, not only @mentions.
         viewer_id = self.extract_twitch_user_id(source, chatter, data)
         if viewer_id and settings.get("viewer_memory_enabled") is True and not offline_mode:
