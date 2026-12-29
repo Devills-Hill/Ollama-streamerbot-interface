@@ -1349,6 +1349,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                     raise ValueError("Condition comparison value must be a JSON scalar.")
                 if operator == "regex_match" and (not isinstance(comparison, str) or not comparison or len(comparison) > 256):
                     raise ValueError("Regex Match requires a non-empty pattern of at most 256 characters.")
+                if operator in {"contains_ignore_case", "starts_with_ignore_case", "ends_with_ignore_case"} and (not isinstance(comparison, str) or not comparison):
+                    raise ValueError("Case-insensitive string conditions require a non-empty text value.")
             if "children" not in raw:
                 raise ValueError("Condition sub-actions require an ordered children list.")
             step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
