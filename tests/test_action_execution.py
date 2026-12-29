@@ -4390,6 +4390,36 @@ class NativeActionFlowControlTests(unittest.TestCase):
 
 
 class RandomGroupSkippedHistoryTests(unittest.TestCase):
+    def test_many_comment_only_unselected_branches_share_one_visit_budget(self):
+        class CountingChildren(list):
+            visits = 0
+            def __iter__(self):
+                for item in super().__iter__():
+                    self.visits += 1
+                    yield item
+
+        children = CountingChildren([
+            {"id": f"comment-{index}", "type": "comment", "enabled": True,
+             "config": {}, "children": []}
+            for index in range(5000)
+        ])
+        selected = step("selected", "test")
+        children.insert(0, selected)
+        registry = SubActionExecutorRegistry()
+        context = ExecutionContext(metadata={
+            "_native_action_random": type("FirstChoice", (), {
+                "choices": lambda self, population, *, weights, k: [population[0]]
+            })()
+        })
+        result = ActionExecutionEngine(registry, max_steps=64).execute(
+            action([{
+                "id": "random-group", "type": "group", "enabled": True,
+                "config": {"random": True}, "children": children,
+            }]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertLessEqual(children.visits, 64)
+
+
     def test_random_group_records_all_descendants_of_unselected_branch(self):
         registry = SubActionExecutorRegistry()
         calls = []
