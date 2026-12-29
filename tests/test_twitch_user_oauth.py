@@ -1422,6 +1422,19 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         with self.assertRaises(TwitchUserOAuthError):
             self.client.exchange_code(code="code", redirect_uri="http://localhost/callback", verifier="v" * 64)
         self.assertTrue(self.session.post.return_value.closed)
+    def test_token_lock_directory_failure_is_retryable_and_sanitized(self):
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "old-refresh",
+            "expires_at": 1000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        with patch.object(Path, "mkdir", side_effect=OSError("private filesystem detail")):
+            with self.assertRaises(TwitchUserOAuthTransientError) as caught:
+                self.client.get_valid_access_token()
+        self.assertNotIn("private filesystem detail", str(caught.exception))
+        self.assertEqual(self.client.store.read()["refresh_token"], "old-refresh")
+        self.session.post.assert_not_called()
+
     def test_revoke_lock_contention_is_bounded_and_keeps_credentials(self):
         self.client.store.save({
             "access_token": "access", "refresh_token": "refresh",
