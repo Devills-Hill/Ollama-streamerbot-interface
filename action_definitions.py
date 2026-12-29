@@ -202,9 +202,12 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             raise ValueError("Switch default branch does not accept configuration fields.")
         if kind == "logic.while":
             source, name, operator = config.get("source"), config.get("name"), config.get("operator")
-            if source not in {"variable", "argument"} or not isinstance(name, str) or not name.strip() or len(name) > 64:
+            if (not isinstance(source, str) or source not in {"variable", "argument"}
+                    or not isinstance(name, str) or not name.strip() or len(name) > 64):
                 raise ValueError("While requires a variable or argument name.")
-            if operator not in {"equals", "not_equals", "less_than", "greater_than"} or "value" not in config:
+            if (not isinstance(operator, str)
+                    or operator not in {"equals", "not_equals", "less_than", "greater_than"}
+                    or "value" not in config):
                 raise ValueError("While comparison is unsupported or missing a value.")
             maximum = config.get("max_iterations", 100)
             if isinstance(maximum, bool) or not isinstance(maximum, int) or not 1 <= maximum <= 1000:
