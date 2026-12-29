@@ -7104,3 +7104,8 @@
 - Removed synchronous history-file writes from `_set_state()`'s `_status_lock` critical section. State and bounded transition history are still published atomically; the persistence method takes its own consistent snapshot after lifecycle locks are released.
 - `_retry_pending_connection_history()` now claims one retry under `_status_lock`, performs disk I/O without holding that lock, and clears the in-progress claim in `finally`. This preserves single-writer retry behavior while allowing status, keepalive, and session lifecycle work to proceed during slow storage.
 - Added regression tests verifying state-transition and retry persistence callbacks observe the status lock as unowned. Existing concurrent retry test remains relevant. Tests added, not executed.
+
+### Remaining EventSub recovery writes moved outside lifecycle locks
+- Continued the persistence audit and found three recovery paths that still called the history writer while `_status_lock` was held: required-chat recovery success, optional-family authorization failure, and optional-family recovery success. Removed the nested writes; each path now commits its bounded in-memory audit/health transition under the lock and persists once after release.
+- Required and optional recovery timestamps are sampled before taking the status lock, avoiding wall-clock calls inside lifecycle critical sections. The optional auth-failure path retains one post-lock persistence attempt; optional success uses the existing single post-publication write.
+- Added regression tests asserting persistence observes the status lock as unowned for required recovery success and optional recovery success, including revocation resolution timestamps. Tests added, not executed.
