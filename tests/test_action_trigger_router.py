@@ -2884,6 +2884,35 @@ class TwitchChatModerationTargetIdentityTests(unittest.TestCase):
 
 
 class TwitchChatMessageIdentityNormalizationTests(unittest.TestCase):
+    def test_chat_identity_filters_reject_payload_actor_mismatch(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.message", channel_id="100", account_id="100",
+            actor_id="999", occurred_at="2026-12-29T12:00:00Z",
+            delivery_id="chat-filter-actor-mismatch",
+            data={"user_id": "200", "user_login": "SomeViewer",
+                  "user_name": "Some Viewer", "message": "hello"})
+        router = NativeActionTriggerRouter()
+        for config in (
+            {"user_id": "200"},
+            {"user_login": "someviewer"},
+            {"user_name": "Some Viewer"},
+            {"user_id": "200", "user_login": "someviewer"},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [
+                    action("mismatched-actor", "chat.message", config=config),
+                ]), [])
+
+    def test_chat_identity_filters_reject_missing_normalized_actor(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.message", channel_id="100", account_id="100",
+            actor_id=None, occurred_at="2026-12-29T12:00:00Z",
+            delivery_id="chat-filter-missing-actor",
+            data={"user_id": "200", "user_login": "SomeViewer", "message": "hello"})
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("missing-actor", "chat.message", config={"user_login": "someviewer"}),
+        ]), [])
+
     def test_chat_message_identity_filters_use_twitch_login_rules(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="chat.message", channel_id="100", account_id="100",
