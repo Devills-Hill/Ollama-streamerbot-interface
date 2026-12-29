@@ -5294,6 +5294,18 @@ class TwitchEventSubWebSocketClient:
                         dict(current_family.get("events", {}))
                         if isinstance(current_family, dict) else {}
                     )
+                    # Older callback-based family results expose only an
+                    # aggregate status. When that aggregate was fully enabled,
+                    # preserve the known-good sibling subscriptions rather
+                    # than treating the revoked event as the entire family.
+                    if (not event_states and isinstance(current_family, dict)
+                            and current_family.get("status") == "enabled"):
+                        event_states = {
+                            event_type: {"status": "enabled"}
+                            for event_type, event_family
+                            in EVENTSUB_REVOCATION_FAMILY_BY_TYPE.items()
+                            if event_family == family and event_type != revoked_type
+                        }
                     event_states[revoked_type] = {
                         "status": "unavailable", "reason": reason,
                     }
