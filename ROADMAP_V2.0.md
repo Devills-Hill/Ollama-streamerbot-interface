@@ -7700,3 +7700,8 @@
 
 ### Native Actions existence condition semantics
 - Preserved the boolean lookup result for exists and not_exists when auto_type is disabled. Added regression coverage for present and missing variables under both operators. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions membership conversion parity
+- With auto_type disabled, one_of/not_one_of now compare the stringified source against stringified scalar list entries, rather than leaving numeric and boolean list entries in their original types. Added focused regression coverage.
+- Tests have not been executed in this remote GitHub editing session.
