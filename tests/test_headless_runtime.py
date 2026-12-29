@@ -3743,7 +3743,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
         adapter = Mock()
         adapter.identity = ProviderIdentity("twitch", "twitch", "123456789")
         adapter.is_connected = True
-        adapter.send_chat.return_value = DeliveryResult("twitch", "twitch", "rejected")
+        adapter.send_chat.return_value = DeliveryResult(
+            "twitch", "twitch", "rejected",
+            detail="Twitch rejected the message: drop_reason=automod_held",
+        )
         runtime.native_twitch_adapter = adapter
         runtime.provider_registry.register(adapter)
         runtime.connection = Mock()
@@ -3760,6 +3763,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(len(chat_attempts), 1)
         self.assertEqual(chat_attempts[0]["status"], "rejected")
         self.assertEqual(chat_attempts[0]["reason"], "provider_rejected")
+        activity = runtime.snapshot()["recent_activity"]
+        self.assertTrue(any(
+            "drop_reason=automod_held" in item.get("message", "")
+            for item in activity if isinstance(item, dict)
+        ))
         runtime.native_action_service.shutdown()
 
     def test_addressed_reply_uses_90_second_default_inference_timeout(self):
