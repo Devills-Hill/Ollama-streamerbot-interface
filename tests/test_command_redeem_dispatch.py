@@ -169,6 +169,16 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         self.assertIsNone(resolve_command_profile(
             self.event(id="42"), malformed_ids))
 
+    def test_rejects_empty_supplied_provider_and_viewer_ids(self):
+        for value in ("",):
+            with self.subTest(root_id=value), self.assertRaisesRegex(ValueError, "must not be empty"):
+                validate_command_triggered(self.event(id=value))
+            with self.subTest(user_id=value), self.assertRaisesRegex(ValueError, "must not be empty"):
+                validate_command_triggered(self.event(user={"id": value}))
+        # Null and omitted IDs remain valid for providers that do not supply them.
+        self.assertIsNone(validate_command_triggered(self.event(id=None))["id"])
+        self.assertIsNone(validate_command_triggered(self.event(user={"id": None}))["user"]["id"])
+
     def test_rejects_whitespace_in_opaque_provider_and_viewer_ids(self):
         for value in (" resource-id", "resource-id ", "resource id", "\tresource-id"):
             with self.subTest(root_id=value), self.assertRaises(ValueError):
