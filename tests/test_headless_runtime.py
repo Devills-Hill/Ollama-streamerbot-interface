@@ -4851,147 +4851,63 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.connection.discover_capabilities.call_count, 1)
         self.assertEqual(runtime.capability_status, "failed")
 
-    def test_actions_require_global_switch_allowlist_confirmation_and_cooldown(self):
+    def test_native_action_submission_uses_runtime_interlocks_and_service_queue(self):
+        from action_queue import ActionQueueScheduler
+
         runtime = self.make_runtime()
-        settings = {
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.settings_provider = lambda: {
             "action_execution_enabled": True,
-            "action_allowlist_json": '["safe-action-id"]',
-            "action_cooldown_seconds": 60,
+            "offline_mode": False,
         }
-        runtime.settings_provider = lambda: settings
-        runtime.capability_status = "ready"
-        runtime.capabilities = {
-            "GetActions": {"status": "ok", "actions": [
-                {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
-            ]},
+        action = {
+            "schema_version": 1, "id": "safe-action-id", "name": "Safe test",
+            "group": "Tests", "description": "Runtime submission regression",
+            "enabled": True,
+            "options": {
+                "enabled": True, "concurrent": False, "always_run": False,
+                "exclude_from_history": False, "random_weight": 1,
+                "queue": "default",
+            },
+            "triggers": [],
+            "subactions": [{
+                "id": "delay", "type": "delay", "enabled": True,
+                "name": "Wait", "config": {"milliseconds": 1},
+            }],
         }
-        runtime.connection = Mock()
-        runtime.connection.connected = __import__("threading").Event()
-        runtime.connection.connected.set()
-        runtime.connection.request.return_value = {"status": "ok"}
-        with self.assertRaises(PermissionError):
-            runtime.execute_allowed_action("safe-action-id", "wrong")
-        response = runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
-        self.assertEqual(response["status"], "ok")
-        runtime.connection.request.assert_called_once_with(
-            "DoAction", timeout=15, action={"id": "safe-action-id"}, args={},
-        )
-        with self.assertRaises(PermissionError):
-            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
-
-
-    def test_action_permission_revoked_before_outbound_boundary_blocks_request(self):
-        runtime = self.make_runtime()
-        allowed = {
-            "action_execution_enabled": True,
-            "action_allowlist_json": '["safe-action-id"]',
-            "action_cooldown_seconds": 60,
-        }
-        revoked = allowed | {"action_execution_enabled": False}
-        snapshots = iter((allowed, allowed, revoked))
-        runtime.settings_provider = lambda: next(snapshots)
-        runtime.capability_status = "ready"
-        runtime.capabilities = {
-            "GetActions": {"status": "ok", "actions": [
-                {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
-            ]},
-        }
-        runtime.connection = Mock()
-        runtime.connection.connected = threading.Event()
-        runtime.connection.connected.set()
-
-        with self.assertRaisesRegex(PermissionError, "disabled before the action could be sent"):
-            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
-
-        runtime.connection.request.assert_not_called()
-        self.assertNotIn("safe-action-id", runtime._actions_in_flight)
-        self.assertNotIn("safe-action-id", runtime.action_last_run)
-
-
-    def test_concurrent_action_requests_cannot_bypass_cooldown(self):
-        runtime = self.make_runtime()
-        settings = {
-            "action_execution_enabled": True,
-            "action_allowlist_json": '["safe-action-id"]',
-            "action_cooldown_seconds": 1,
-        }
-        runtime.settings_provider = lambda: settings
-        runtime.capability_status = "ready"
-        runtime.capabilities = {
-            "GetActions": {"status": "ok", "actions": [
-                {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
-            ]},
-        }
-        runtime.connection = Mock()
-        runtime.connection.connected = __import__("threading").Event()
-        runtime.connection.connected.set()
-        request_started = __import__("threading").Event()
-        release_request = __import__("threading").Event()
-
-        def slow_request(*args, **kwargs):
-            request_started.set()
-            release_request.wait(timeout=2)
-            return {"status": "ok"}
-
-        runtime.connection.request.side_effect = slow_request
-        first = __import__("threading").Thread(
-            target=lambda: runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
-        )
-        first.start()
-        self.assertTrue(request_started.wait(timeout=1))
         try:
-            __import__("time").sleep(1.1)
-            with self.assertRaises(PermissionError):
-                runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+            runtime.action_definition_store.save(action, 0)
+            job_id = runtime.submit_native_action("safe-action-id")
+            deadline = time.monotonic() + 2
+            job = None
+            while time.monotonic() < deadline:
+                jobs = runtime.native_action_service.snapshot(include_completed=True)["jobs"]
+                job = next((item for item in jobs if item["id"] == job_id), None)
+                if job and job["status"] in {"completed", "failed", "cancelled"}:
+                    break
+                time.sleep(0.01)
+            self.assertIsNotNone(job)
+            self.assertEqual(job["status"], "completed")
         finally:
-            release_request.set()
-            first.join(timeout=2)
-        self.assertFalse(first.is_alive())
-        runtime.connection.request.assert_called_once()
+            runtime.native_action_service.shutdown(wait=True, timeout=2)
 
-    def test_action_timeout_retains_cooldown_to_prevent_duplicate_execution(self):
+    def test_native_action_submission_fails_closed_when_runtime_permission_is_disabled(self):
         runtime = self.make_runtime()
-        settings = {
-            "action_execution_enabled": True,
-            "action_allowlist_json": '["safe-action-id"]',
-            "action_cooldown_seconds": 1,
-        }
-        runtime.settings_provider = lambda: settings
-        runtime.capability_status = "ready"
-        runtime.capabilities = {"GetActions": {"status": "ok", "actions": [
-            {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
-        ]}}
-        runtime.connection = Mock()
-        runtime.connection.connected = threading.Event()
-        runtime.connection.connected.set()
-
-        def delayed_timeout(*args, **kwargs):
-            time.sleep(1.1)
-            raise TimeoutError("acknowledgement lost")
-
-        runtime.connection.request.side_effect = delayed_timeout
-        with self.assertRaises(TimeoutError):
-            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
-        with self.assertRaises(PermissionError):
-            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
-        runtime.connection.request.assert_called_once()
-
-    def test_actions_reject_unallowlisted_or_disabled_execution(self):
-        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
         runtime.settings_provider = lambda: {
             "action_execution_enabled": False,
-            "action_allowlist_json": '["other-id"]',
-            "action_cooldown_seconds": 60,
+            "offline_mode": False,
         }
-        with self.assertRaises(PermissionError):
-            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
-        runtime.settings_provider = lambda: {
-            "action_execution_enabled": True,
-            "action_allowlist_json": '["other-id"]',
-            "action_cooldown_seconds": 60,
-        }
-        with self.assertRaises(PermissionError):
-            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        try:
+            with self.assertRaises(PermissionError):
+                runtime.submit_native_action("safe-action-id")
+            self.assertEqual(runtime.native_action_service.scheduler.snapshot()["jobs"], [])
+        finally:
+            runtime.native_action_service.shutdown(wait=True, timeout=2)
 
     def test_viewer_notes_are_included_only_for_matching_stable_id(self):
         runtime = self.make_runtime()
