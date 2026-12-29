@@ -7415,7 +7415,7 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
         data.update(overrides)
         return NormalizedEvent(
             provider="twitch", platform="twitch", event_type=event_type,
-            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            channel_id="channel-1", account_id="channel-1", actor_id="moderator-1",
             occurred_at="2026-12-27T05:00:00Z", delivery_id="automod-delivery-1", data=data,
         )
 
@@ -7425,6 +7425,7 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["message"]["text"], "hello")
         self.assertEqual(mapped["data"]["level"], 4)
         self.assertEqual(mapped["data"]["moderator"]["userId"], "moderator-1")
+        self.assertEqual(mapped["data"]["actor_id"], "moderator-1")
         self.assertEqual(mapped["delivery_id"], "automod-delivery-1")
 
     def test_moderation_decision_maps_approved_and_denied(self):
@@ -7435,6 +7436,7 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
                 ))
                 self.assertEqual(mapped["type"], "AutoModMessageModerationUpdated")
                 self.assertEqual(mapped["data"]["status"], status)
+                self.assertEqual(mapped["data"]["actor_id"], "moderator-1")
 
     def test_hold_mapping_rejects_out_of_range_levels_and_blank_fields(self):
         for overrides in (
