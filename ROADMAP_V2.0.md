@@ -1,3 +1,7 @@
+### P1 Bind Helix redemption mutation acknowledgements to broadcaster
+- Redemption status PATCH acknowledgements must now echo the configured broadcaster ID in addition to the redemption ID, reward ID and requested status before local state is committed. A response for another broadcaster can no longer be mistaken for a confirmed mutation.
+- Added a cross-broadcaster acknowledgement rejection regression and updated valid response fixtures. Test added; execution is pending.
+
 ### P1 Enforce Twitch RFC3339 redemption timestamps
 - Centralized strict RFC3339 timestamp validation for native reward creation and redemption-status updates. Previously `datetime.fromisoformat` accepted non-RFC3339 extensions (space separators, week dates, lowercase separators, and offsets with seconds) outside Twitch's wire contract.
 - Added rejection coverage plus valid fractional-second/offset cases. Tests added; execution is pending.
