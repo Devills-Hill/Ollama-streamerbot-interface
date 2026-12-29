@@ -1,3 +1,7 @@
+### P1 Enforce Cheer envelope identity consistency
+- Cheer routing now verifies the normalized account ID matches the broadcaster, and the event actor ID matches the identified cheerer (or is null for anonymous cheers).
+- Added regression coverage for account/actor mismatches. Tests have not yet been executed.
+
 ### P1 Align Cheer identity and amount validation with EventSub normalization
 - Native Cheer routing now rejects zero-bit events, requires the `is_anonymous` discriminator, and enforces the EventSub identity contract: anonymous cheers expose no user identity, while identified cheers require a valid user ID, login and display name.
 - Added regression coverage for anonymous/identified valid payloads, missing discriminator, inconsistent identities and zero bits. Tests have not yet been executed.
