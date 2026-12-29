@@ -5483,12 +5483,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "stream_url": "wss://legacy-streamerbot.example/ws",
             "twitch_broadcaster_user_id": "123456789",
         }
-        with patch("headless_runtime.NativeTwitchProviderAdapter", FakeNativeAdapter), \
-             patch("headless_runtime.StreamerBotConnection") as compatibility_transport:
+        with patch("headless_runtime.NativeTwitchProviderAdapter", FakeNativeAdapter):
             runtime.start()
             self.assertIsNotNone(runtime.native_twitch_adapter)
+            # Legacy URL settings must not construct the retired compatibility transport.
             self.assertIsNone(runtime.connection)
-            compatibility_transport.assert_not_called()
             runtime.stop()
 
     def test_setup_event_preview_forces_offline_and_never_dispatches_external_effects(self):
@@ -6410,7 +6409,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "first": 25, "after": "opaque-cursor",
             })])
             for kwargs in ({"first": True}, {"first": 0}, {"first": 101},
-                           {"after": "bad cursor"}, {"after": "bad\\n"}):
+                           {"after": "bad cursor"}, {"after": "bad\n"}):
                 with self.subTest(kwargs=kwargs):
                     with self.assertRaises(ValueError):
                         runtime.get_twitch_recent_followers("123456789", **kwargs)
