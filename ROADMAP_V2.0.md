@@ -354,3 +354,5 @@
 ### Regression verification — follow-age adapter replacement test fixture (2026-12-29)
 - Corrected the follow-age adapter-replacement regression to use a canonical numeric Twitch broadcaster ID. Production validation remains strict; the test now reaches the intended adapter-swap race assertion.
 - Host execution pending; no live Twitch API call is claimed.
+
+- Follow-up fixture sweep also replaced placeholder broadcaster strings in the adjacent recent-follower and follow-age scope tests with a numeric Twitch ID, so those tests reach their intended permission and adapter boundaries.
