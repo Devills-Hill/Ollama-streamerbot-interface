@@ -3424,14 +3424,23 @@ class ActionExecutionEngine:
                                     raise TypeError("Membership condition requires a list.")
                                 found = any(type(actual) is type(item) and actual == item for item in expected)
                                 matched = found if operator == "one_of" else not found
-                            elif operator == "contains":
-                                matched = ((isinstance(actual, str) and isinstance(expected, str)
-                                            and expected in actual)
-                                           or (isinstance(actual, list) and any(type(item) is type(expected) and item == expected for item in actual)))
-                            elif operator in {"starts_with", "ends_with"}:
+                            elif operator in {"contains", "contains_ignore_case"}:
+                                if operator == "contains_ignore_case":
+                                    if not isinstance(actual, str) or not isinstance(expected, str):
+                                        raise TypeError("Case-insensitive Contains requires text values.")
+                                    matched = casefold_text_match(actual, expected, "contains")
+                                else:
+                                    matched = ((isinstance(actual, str) and isinstance(expected, str)
+                                                and expected in actual)
+                                               or (isinstance(actual, list) and any(type(item) is type(expected) and item == expected for item in actual)))
+                            elif operator in {"starts_with", "ends_with", "starts_with_ignore_case", "ends_with_ignore_case"}:
                                 if not isinstance(actual, str) or not isinstance(expected, str):
                                     raise TypeError("String condition requires text values.")
-                                matched = actual.startswith(expected) if operator == "starts_with" else actual.endswith(expected)
+                                if operator.endswith("_ignore_case"):
+                                    mode = "starts" if operator.startswith("starts") else "ends"
+                                    matched = casefold_text_match(actual, expected, mode)
+                                else:
+                                    matched = actual.startswith(expected) if operator == "starts_with" else actual.endswith(expected)
                             elif operator in {"greater_than", "greater_or_equal", "less_than", "less_or_equal"}:
                                 comparable = (isinstance(actual, (int, float)) and not isinstance(actual, bool)
                                               and isinstance(expected, (int, float)) and not isinstance(expected, bool))
