@@ -889,9 +889,9 @@ def settings_inventory() -> list[dict]:
         "proactive_max_per_hour": "Maximum number of proactive messages allowed per hour.",
         "viewer_memory_enabled": "Enable owner-managed long-term viewer memory.",
         "viewer_memory_retention_days": "Maximum retention period for viewer memory; zero disables time-based expiry.",
-        "action_execution_enabled": "Master permission for explicitly confirmed allowlisted Streamer.bot actions.",
-        "action_allowlist_json": "Exact Streamer.bot action IDs permitted for explicitly confirmed execution.",
-        "action_cooldown_seconds": "Minimum delay between external action executions.",
+        "action_execution_enabled": "Master permission for explicitly confirmed allowlisted native Actions.",
+        "action_allowlist_json": "Exact native Action IDs permitted for explicitly confirmed execution.",
+        "action_cooldown_seconds": "Minimum delay between manually confirmed native Action executions.",
         "proactive_enabled": "Allow the runtime to consider rate-limited proactive messages.",
         "usage_analytics_enabled": "Opt in to local aggregate token, latency and delivery metrics. Off by default; no chat text or viewer IDs are stored.",
     }
@@ -901,14 +901,14 @@ def settings_inventory() -> list[dict]:
         **{key: ("system-connection-settings", "Connections") for key in (
             "bot_login", "obs_websocket_host", "obs_websocket_port", "stream_url", "send_platform", "provider_mode", "twitch_broadcaster_user_id", "twitch_command_prefix"
         )},
-        **{key: ("streamerbot-event-settings", "Events & reactions") for key in (
+        **{key: ("native-twitch-event-settings", "Events & reactions") for key in (
             "stream_events_json", "event_response_events_json", "event_reaction_guidance_json",
             "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds", "stream_memory_max_topics",
             "proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour",
         )},
         "custom_instructions": ("character-identity", "Character identity"),
         "viewer_memory_retention_days": ("viewer-profile-editor", "Viewer profile & retention"),
-        **{key: ("streamerbot-guarded-actions", "Guarded actions") for key in (
+        **{key: ("native-action-safety", "Native Action safety") for key in (
             "action_allowlist_json", "action_cooldown_seconds"
         )},
         **{key: ("system-central-permissions-and-outbound-controls", "Central permissions") for key in (
@@ -940,8 +940,8 @@ def settings_inventory() -> list[dict]:
             "provider_mode": "Twitch integration",
             "twitch_broadcaster_user_id": "Twitch integration",
             "twitch_command_prefix": "Twitch integration",
-            "bot_login": "Streamer.bot connection",
-            "stream_url": "Streamer.bot connection",
+            "bot_login": "Twitch connection",
+            "stream_url": "Legacy connection setting",
             "obs_websocket_host": "OBS connection",
             "obs_websocket_port": "OBS connection",
             "send_platform": "Chat delivery",
@@ -996,13 +996,13 @@ def settings_inventory() -> list[dict]:
         result.append({
             "key": key,
             "label": {
-                "bot_login": "Twitch bot account login", "obs_websocket_host": "OBS WebSocket host", "obs_websocket_port": "OBS WebSocket port", "stream_url": "Streamer.bot WebSocket URL",
-                "stream_events_json": "Streamer.bot event subscriptions", "event_response_events_json": "Enabled event reactions", "event_reaction_guidance_json": "Per-event reaction guidance", "event_reaction_cooldowns_json": "Per-event reaction cooldowns",
+                "bot_login": "Twitch bot account login", "obs_websocket_host": "OBS WebSocket host", "obs_websocket_port": "OBS WebSocket port", "stream_url": "Legacy connection URL",
+                "stream_events_json": "Native Twitch event subscriptions", "event_response_events_json": "Enabled event reactions", "event_reaction_guidance_json": "Per-event reaction guidance", "event_reaction_cooldowns_json": "Per-event reaction cooldowns",
                 "send_platform": "Chat output platform", "provider_mode": "Twitch provider mode", "twitch_broadcaster_user_id": "Twitch broadcaster user ID", "twitch_command_prefix": "Twitch chat-command prefix", "chat_output_enabled": "Public chat output", "inference_timeout": "Inference request timeout", "model": "Preferred model", "custom_instructions": "Additional character guidance",
                 "personality_state": "Character mood", "personality_preset": "Personality preset", "personality_intensity": "Personality intensity", "trait_curiosity": "Curiosity", "trait_humour": "Humour", "trait_enthusiasm": "Enthusiasm", "trait_sarcasm": "Playful sarcasm", "trait_friendliness": "Friendliness", "trait_eccentricity": "Quirkiness",
                 "response_length": "Response length", "humour_level": "Overall humour level", "temperature": "Sampling temperature", "top_p": "Top-P sampling threshold", "top_k": "Top-K candidate limit", "repeat_penalty": "Repetition penalty", "num_ctx": "Model suitability context target", "num_predict": "Maximum generated tokens", "context_messages": "Conversation context messages", "max_pending_replies": "Pending reply queue limit",
                 "deduplicate_events": "Duplicate event filtering", "event_dedup_window_seconds": "Event deduplication window", "stream_memory_enabled": "Temporary stream-topic memory", "stream_memory_max_topics": "Temporary topic limit", "event_reactions_enabled": "Event reaction permission", "offline_mode": "Offline test mode",
-                "proactive_quiet_period_seconds": "Proactive quiet period", "proactive_cooldown_seconds": "Proactive message cooldown", "proactive_max_per_hour": "Proactive hourly limit", "viewer_memory_enabled": "Long-term viewer memory", "viewer_memory_retention_days": "Viewer memory retention", "action_execution_enabled": "Guarded action execution", "action_allowlist_json": "Allowed Streamer.bot actions", "action_cooldown_seconds": "Action cooldown", "proactive_enabled": "Proactive messages", "usage_analytics_enabled": "Aggregate usage analytics"
+                "proactive_quiet_period_seconds": "Proactive quiet period", "proactive_cooldown_seconds": "Proactive message cooldown", "proactive_max_per_hour": "Proactive hourly limit", "viewer_memory_enabled": "Long-term viewer memory", "viewer_memory_retention_days": "Viewer memory retention", "action_execution_enabled": "Guarded action execution", "action_allowlist_json": "Allowed native Actions", "action_cooldown_seconds": "Action cooldown", "proactive_enabled": "Proactive messages", "usage_analytics_enabled": "Aggregate usage analytics"
             }.get(key, key.replace("_", " ").title()),
             "description": descriptions.get(key, "Advanced application setting. Values are validated before they are saved."),
             "type": "number" if isinstance(expected, tuple) else expected.__name__,
@@ -1562,29 +1562,19 @@ def _queue_policy_drift(saved_queues: list[dict], live_queues: list[dict]) -> li
 
 
 def request_command_subscription_reconciliation() -> bool:
-    """Refresh the connected Streamer.bot event catalog after profile mutations.
+    """Report whether a live native Twitch session can reconcile profile changes.
 
-    Capability discovery is asynchronous and the runtime already reconciles the
-    native Command.Triggered subscription after a successful discovery. If the
-    runtime is stopped/disconnected, its next connection performs reconciliation.
+    Native Twitch subscription planning is performed by the provider adapter at
+    session startup. A stopped runtime applies profile changes on next connect;
+    never invoke the retired external-provider capability discovery path here.
     """
     with RUNTIME_LOCK:
         runtime = RUNTIME
-    if runtime is None or not runtime.connected.is_set():
-        return False
-    try:
-        runtime.refresh_capabilities()
-    except Exception as exc:
-        # The profile mutation is already durable. A background discovery
-        # scheduling failure must not turn a successful save into an HTTP 500
-        # that encourages clients to retry the mutation with a stale revision.
-        LOG.warning(
-            "Command subscription reconciliation could not be scheduled (%s).",
-            type(exc).__name__,
-        )
-        return False
-    return True
-
+    return bool(
+        runtime is not None
+        and runtime.connected.is_set()
+        and getattr(runtime, "native_twitch_adapter", None) is not None
+    )
 
 def model_download_snapshot() -> dict:
     with MODEL_DOWNLOAD_LOCK:
@@ -2573,7 +2563,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         origin = self.headers.get("Origin")
         if not origin:
-            # Streamer.bot command bridge and other local API clients do not send Origin.
+            # Local API clients do not send Origin.
             return True
         try:
             parsed_origin = urlsplit(origin)
@@ -2708,7 +2698,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/readyz":
             # Readiness requires the configured inference service to answer its
-            # model-list endpoint; Streamer.bot is intentionally not a startup gate.
+            # model-list endpoint; Native Twitch is intentionally not a startup gate.
             if llama_check().get("connected"):
                 self.send_json(200, {"status": "ready"})
             else:
@@ -3340,7 +3330,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/v1/emergency-stop":
             self.send_json(200, {
                 "enabled": emergency_stop_active(DATA_DIR),
-                "description": "Blocks outbound chat messages and external Streamer.bot actions.",
+                "description": "Blocks outbound chat messages and native Action execution.",
             }) 
         elif self.path == "/api/v1/profiles/templates":
             self.send_json(200, {"templates": [
@@ -3374,7 +3364,7 @@ class Handler(BaseHTTPRequestHandler):
                 "permissions": {
                     "chat_output": {"enabled": settings.get("chat_output_enabled", True), "platform": settings.get("send_platform", "twitch")},
                     "event_reactions": {"enabled": settings.get("event_reactions_enabled", False), "selected_event_count": sum(len(items) for items in response_events.values() if isinstance(items, list)) if isinstance(response_events, dict) else 0},
-                    "streamerbot_actions": {"enabled": settings.get("action_execution_enabled", False), "allowlisted_action_count": len(action_ids) if isinstance(action_ids, list) else 0, "requires_confirmation": True},
+                    "native_actions": {"enabled": settings.get("action_execution_enabled", False), "allowlisted_action_count": len(action_ids) if isinstance(action_ids, list) else 0, "requires_confirmation": True},
                     "proactive_messages": {"enabled": settings.get("proactive_enabled", False)},
                     "viewer_memory_writes": {"enabled": settings.get("viewer_memory_enabled", False), "retention_days": settings.get("viewer_memory_retention_days", 0)},
                     "stream_memory": {"enabled": settings.get("stream_memory_enabled", False)},
@@ -3867,14 +3857,6 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except (OSError, ValueError, TypeError):
                 self.send_json(503, {"error": "Command and redeem profiles are invalid or unavailable."})
-        elif self.path == "/api/v1/streamerbot/capabilities":
-            with RUNTIME_LOCK:
-                runtime = RUNTIME
-            self.send_json(200, {
-                "status": "not_configured", "integration": "streamerbot",
-                "capabilities": {},
-                "message": "Streamer.bot is an optional inactive integration in standalone V2.0.",
-            })
         elif self.path.startswith("/api/v1/models/search"):
             query = parse_qs(urlparse(self.path).query).get("q", [""])[0]
             try:
@@ -3895,7 +3877,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Transfer-Encoding"):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/actions/prompts/respond", "/api/v1/actions/prompts/cancel", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/actions/prompts/respond", "/api/v1/actions/prompts/cancel", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
             "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/twitch/eventsub/retry", "/api/v1/twitch/eventsub/retry-deliveries", "/api/v1/twitch/eventsub/recover-overflowed-redemptions", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/membership-groups/create", "/api/v1/membership-groups/rename", "/api/v1/membership-groups/delete", "/api/v1/membership-groups/members/add", "/api/v1/membership-groups/members/remove", "/api/v1/membership-groups/members/clear", "/api/v1/sub-counter/set", "/api/v1/sub-counter/increment", "/api/v1/sub-counter/import", "/api/v1/sub-counter/reset", "/api/v1/membership-groups/import/preview", "/api/v1/membership-groups/import", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/import", "/api/v1/commands-redeems/profile/disable-all", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/profile/state", "/api/v1/commands-redeems/retry-safe-delivery", "/api/v1/commands-redeems/preview", "/api/v1/commands-redeems/redemptions", "/api/v1/commands-redeems/rewards", "/api/v1/commands-redeems/migration/preview", "/api/v1/commands-redeems/migration/apply", "/api/v1/commands-redeems/migration/rollback", "/api/v1/commands-redeems/history/delete", "/api/v1/commands-redeems/history/retention", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/save-all", "/api/v1/actions/definitions/delete", "/api/v1/actions/file-watchers/save", "/api/v1/actions/file-watchers/delete", "/api/v1/actions/file-watchers/outbox/review", "/api/v1/actions/file-watchers/outbox/export/verify", "/api/v1/actions/file-watchers/outbox/reconcile/preview", "/api/v1/actions/file-watchers/repair-reference", "/api/v1/actions/invocations/review", "/api/v1/actions/invocations/idempotency-archive/review", "/api/v1/actions/invocations/idempotency-archive/assess", "/api/v1/actions/definitions/duplicate", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/rotation/recover/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/rotation/recover", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/idempotency-archive/history/export/verify", "/api/v1/actions/invocations/idempotency-archive/verify", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
@@ -5338,7 +5320,7 @@ class Handler(BaseHTTPRequestHandler):
                     except (LookupError, RuntimeError, ValueError) as exc:
                         # Viewer lookup is only needed for per-viewer memory. It
                         # must never block the actual command reply when the
-                        # viewer is absent from Streamer.bot's active-viewer list.
+                        # viewer is absent from Twitch active-viewer list.
                         LOG.warning(
                             "Command viewer lookup unavailable; sending reply without viewer-specific memory (%s).",
                             type(exc).__name__,
@@ -5355,7 +5337,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     if command_context is not None:
                         reply = runtime.generate_command_reply(
-                            message, display=str(payload.get("viewer_name") or "Streamer.bot command")[:40],
+                            message, display=str(payload.get("viewer_name") or "Twitch command")[:40],
                             viewer_id=viewer_id, command_context=command_context,
                         )
                     else:
@@ -5594,32 +5576,6 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 append_audit_event("native_action_execution_queued", {"action_id_hash": action_hash})
                 self.send_json(202, {"queued": True, "job_id": job_id})
-                return
-            if self.path == "/api/v1/actions/execute":
-                if not isinstance(payload, dict) or set(payload) != {"action_id", "confirmation"}:
-                    raise ValueError("Action execution requires exactly action_id and confirmation.")
-                action_id = payload["action_id"]
-                confirmation = payload["confirmation"]
-                if (not isinstance(action_id, str) or not action_id or len(action_id) > 128
-                        or not isinstance(confirmation, str) or len(confirmation) > 140):
-                    raise ValueError("action_id and confirmation must be bounded text values.")
-                action_hash = hashlib.sha256(action_id.encode("utf-8")).hexdigest()[:16]
-                append_audit_event("action_execution_requested", {"action_id_hash": action_hash})
-                try:
-                    result = get_runtime().execute_allowed_action(action_id, confirmation)
-                except PermissionError as exc:
-                    append_audit_event("action_execution_failed", {"action_id_hash": action_hash})
-                    self.send_json(403, {"error": str(exc)[:240]})
-                    return
-                except ConnectionError as exc:
-                    append_audit_event("action_execution_failed", {"action_id_hash": action_hash})
-                    self.send_json(503, {"error": str(exc)[:240]})
-                    return
-                except Exception:
-                    append_audit_event("action_execution_failed", {"action_id_hash": action_hash})
-                    raise
-                append_audit_event("action_execution_completed", {"action_id_hash": action_hash})
-                self.send_json(200, {"executed": True, "response": result})
                 return
             if self.path in {"/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume"}:
                 if not isinstance(payload, dict) or set(payload) != {"queue_id"}:
@@ -7657,13 +7613,6 @@ class Handler(BaseHTTPRequestHandler):
                     "preview": True, "sent": False,
                     "simulated_random_values": values,
                     "eligibility": eligibility, "result": preview,
-                })
-                return
-            if self.path == "/api/v1/streamerbot/capabilities/refresh":
-                self.send_json(410, {
-                    "error": "Streamer.bot discovery is inactive in standalone V2.0.",
-                    "integration": "streamerbot",
-                    "native_alternative": "Use Native Twitch and Commands & Redeems.",
                 })
                 return
             if self.path == "/api/v1/models/cancel":
