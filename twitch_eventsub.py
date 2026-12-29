@@ -282,7 +282,7 @@ def _validated_eventsub_timestamp(value: Any, label: str, *, optional: bool = Fa
     # fixed date/time and timezone shape, so constrain the lexical form first.
     if not re.fullmatch(
             r"\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})",
-            value):
+            value, flags=re.ASCII):
         raise TwitchEventSubError(f"EventSub {label} timestamp is not RFC3339.")
     try:
         normalized = value[:-1] + "+00:00" if value[-1:] in {"Z", "z"} else value
