@@ -6,6 +6,57 @@ from command_redeem_queue import BoundedDispatchQueue
 
 
 class BoundedDispatchQueueTests(unittest.TestCase):
+    def test_profile_scheduler_skips_busy_profile_and_preserves_its_fifo(self):
+        dispatch = BoundedDispatchQueue()
+        self.assertEqual(dispatch.submit(
+            "profile-a-first", {"id": "a"}, {}), (True, "queued"))
+        self.assertEqual(dispatch.submit(
+            "profile-a-second", {"id": "a"}, {}), (True, "queued"))
+        self.assertEqual(dispatch.submit(
+            "profile-b-first", {"id": "b"}, {}), (True, "queued"))
+
+        first_started = threading.Event()
+        release_first = threading.Event()
+        first_results = []
+
+        def first_processor(envelope):
+            first_started.set()
+            release_first.wait(2)
+            first_results.append(envelope.provider_event_id)
+
+        first_worker = threading.Thread(target=lambda: dispatch.process_one_available(
+            first_processor, profile_key=lambda item: item.profile["id"], timeout=1))
+        first_worker.start()
+        self.assertTrue(first_started.wait(1))
+
+        # A second consumer must skip the queued A event and take B rather than
+        # block on A or lose it to an in-flight suppression.
+        second_results = []
+        consumed, result = dispatch.process_one_available(
+            lambda item: second_results.append(item.provider_event_id),
+            profile_key=lambda item: item.profile["id"], timeout=0)
+        self.assertTrue(consumed)
+        self.assertIsNone(result)
+        self.assertEqual(second_results, ["profile-b-first"])
+
+        # A is still active, so its next event remains pending and unconsumed.
+        consumed, _ = dispatch.process_one_available(
+            lambda item: self.fail("busy profile must not be consumed"),
+            profile_key=lambda item: item.profile["id"], timeout=0)
+        self.assertFalse(consumed)
+        self.assertEqual(dispatch.size, 1)
+
+        release_first.set()
+        first_worker.join(timeout=2)
+        self.assertFalse(first_worker.is_alive())
+        self.assertEqual(first_results, ["profile-a-first"])
+        consumed, _ = dispatch.process_one_available(
+            lambda item: second_results.append(item.provider_event_id),
+            profile_key=lambda item: item.profile["id"], timeout=0)
+        self.assertTrue(consumed)
+        self.assertEqual(second_results, ["profile-b-first", "profile-a-second"])
+        self.assertEqual(dispatch.size, 0)
+
     def test_empty_generic_worker_poll_returns_false(self):
         dispatch = BoundedDispatchQueue()
         self.assertFalse(dispatch.run_one(lambda _: self.fail("no event expected")))
