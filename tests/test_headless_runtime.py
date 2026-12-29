@@ -722,6 +722,27 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIsInstance(sent[0][0], OutboundMessage)
         self.assertEqual(sent[0][0].message, "Hello Viewer, your roll is 7!")
 
+    def test_native_action_final_effect_interlock_keeps_chat_output_independent(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "action_execution_enabled": False,
+            "chat_output_enabled": True,
+            "offline_mode": False,
+            "send_platform": "twitch",
+        }
+        try:
+            self.assertTrue(runtime._native_action_final_effect_interlocks_allow(
+                lambda: True, chat_output=True, platform="twitch",
+                require_action_execution=False,
+            ))
+            self.assertFalse(runtime._native_action_final_effect_interlocks_allow(
+                lambda: True, chat_output=True, platform="twitch",
+                require_action_execution=True,
+            ))
+        finally:
+            runtime.native_action_service.shutdown()
+
+
     def test_command_redeem_chat_output_does_not_require_native_action_toggle(self):
         from provider_contracts import DeliveryResult, OutboundMessage
 
