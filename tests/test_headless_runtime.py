@@ -106,6 +106,43 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(call.kwargs["runtime_generation"], 3)
         runtime.native_action_service.shutdown()
 
+    def test_native_noncommand_chat_dispatches_native_actions_exactly_once(self):
+        runtime = self.make_runtime()
+        runtime.session_generation = 3
+        runtime._dispatch_native_action_event = Mock()
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
+            return_value=(False, "not_a_command")
+        )
+        event = {
+            "source": "Twitch", "type": "ChatMessage",
+            "timestamp": "2026-12-29T12:00:00Z", "delivery_id": "ordinary-chat-1",
+            "data": {
+                "message": {
+                    "text": "hello everyone",
+                    "message_id": "message-ordinary-1",
+                    "fragments": [{"type": "text", "text": "hello everyone"}],
+                    "bits": 0, "message_type": "text",
+                },
+                "user": {
+                    "userId": "viewer-1", "userLogin": "viewer",
+                    "userName": "Viewer", "roles": [], "badges": [],
+                },
+                "meta": {
+                    "provider": "twitch", "channel_id": "broadcaster-1",
+                    "account_id": "broadcaster-1", "delivery_id": "ordinary-chat-1",
+                },
+            },
+        }
+
+        runtime._handle_event(event, 3)
+
+        runtime._dispatch_native_action_event.assert_called_once()
+        normalized = runtime._dispatch_native_action_event.call_args.args[0]
+        self.assertEqual(normalized.event_type, "channel.chat.message")
+        self.assertEqual(normalized.delivery_id, "ordinary-chat-1")
+        self.assertEqual(normalized.data["text"], "hello everyone")
+        runtime.native_action_service.shutdown()
+
     def test_command_admission_settings_failure_never_falls_through_to_chat_reply(self):
         runtime = self.make_runtime()
         runtime.session_generation = 3
