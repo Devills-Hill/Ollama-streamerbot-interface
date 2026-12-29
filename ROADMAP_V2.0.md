@@ -8649,3 +8649,11 @@
 - Continued the dispatch lifecycle audit and found `diagnostics_snapshot()` caught `BaseException` around durable dedupe reads. This could swallow `SystemExit`/`KeyboardInterrupt` during dashboard/status collection, masking process shutdown or interrupts as ordinary persistence degradation. It now catches `Exception`, while still reporting normal storage errors as degraded.
 - Added a regression test that verifies process-control exceptions from the dedupe snapshot propagate.
 - Commits: `6d566be` (service), `0de59cc` (test). Tests not executed.
+
+
+### P1 Native Action focused regression fixture correction — December 29, 2026
+
+- The group-points implementation passes `group_names_by_member` and `reason` keyword arguments to the atomic points-store API; its test double accepted only four positional arguments and raised `TypeError`, which the executor correctly converted to a failed outcome. Updated the double to accept and verify the keyword contract.
+- Membership snapshots intentionally store member records in a mapping, including the empty `{}` state; corrected two remaining assertions that expected a list.
+- The claim-finalization test's empty EventSub payload did not satisfy the router's real follow-event matching contract, so its injected `commit_claim` failure was never reached. The test now isolates dispatch's post-admission boundary with a deterministic matched route and verifies a repeated match does not create a second scheduler job.
+- Changes: `c461bd1`, `900359e`. Host pytest rerun pending.
