@@ -1075,72 +1075,72 @@ class NativeDispatchService:
 
         def process(envelope: DispatchEnvelope) -> str:
             nonlocal result_event_id
-                result_event_id = envelope.provider_event_id
-                outcome["profile"] = {"kind": envelope.profile.get("kind"), "id": envelope.profile.get("id")}
-                # Retain bounded, validated event data for an operator-triggered
-                # one-shot retry. These copies are never exposed in diagnostics.
-                outcome["retry_profile"] = json.loads(json.dumps(envelope.profile, allow_nan=False))
-                outcome["retry_context"] = json.loads(json.dumps(envelope.context, allow_nan=False))
-                accepted, reason, reservation = self.gate.reserve(
-                    envelope.profile, envelope.context,
-                    permission_resolver=permission_resolver,
-                )
-                if not accepted:
-                    outcome["reason"] = reason
-                    return reason
-                try:
-                    if envelope.profile["random_values"]:
-                        if self.roll_store is None:
-                            outcome["reason"] = "rng_unavailable"
-                            return "rng_unavailable"
-                        try:
-                            # Ignore caller-supplied random_values: only this service
-                            # attaches authoritative, retry-stable rolls.
-                            envelope.context["random_values"] = self.roll_store.values_for_event(
-                                envelope.profile, envelope.provider_event_id
-                            )
-                        except Exception:
-                            outcome["reason"] = "rng_failed"
-                            return "rng_failed"
-                    else:
-                        envelope.context["random_values"] = {}
+            result_event_id = envelope.provider_event_id
+            outcome["profile"] = {"kind": envelope.profile.get("kind"), "id": envelope.profile.get("id")}
+            # Retain bounded, validated event data for an operator-triggered
+            # one-shot retry. These copies are never exposed in diagnostics.
+            outcome["retry_profile"] = json.loads(json.dumps(envelope.profile, allow_nan=False))
+            outcome["retry_context"] = json.loads(json.dumps(envelope.context, allow_nan=False))
+            accepted, reason, reservation = self.gate.reserve(
+                envelope.profile, envelope.context,
+                permission_resolver=permission_resolver,
+            )
+            if not accepted:
+                outcome["reason"] = reason
+                return reason
+            try:
+                if envelope.profile["random_values"]:
+                    if self.roll_store is None:
+                        outcome["reason"] = "rng_unavailable"
+                        return "rng_unavailable"
                     try:
-                        handler_result = handler(envelope)
+                        # Ignore caller-supplied random_values: only this service
+                        # attaches authoritative, retry-stable rolls.
+                        envelope.context["random_values"] = self.roll_store.values_for_event(
+                            envelope.profile, envelope.provider_event_id
+                        )
                     except Exception:
-                        # Ordinary handler failures may follow an external side effect;
-                        # report an ambiguous failure without replaying automatically.
+                        outcome["reason"] = "rng_failed"
+                        return "rng_failed"
+                else:
+                    envelope.context["random_values"] = {}
+                try:
+                    handler_result = handler(envelope)
+                except Exception:
+                    # Ordinary handler failures may follow an external side effect;
+                    # report an ambiguous failure without replaying automatically.
+                    outcome["reason"] = "handler_failed"
+                    return "handler_failed"
+                # Provider adapters return an explicit DeliveryResult.
+                # Never treat a non-empty result object as success merely because
+                # it is truthy: only a confirmed "sent" outcome commits cooldown.
+                if isinstance(handler_result, DeliveryResult):
+                    if handler_result.status == "unknown":
+                        # The provider may have accepted the request before the
+                        # connection failed. Preserve the dedupe claim and require
+                        # operator review; automatic replay could duplicate output.
                         outcome["reason"] = "handler_failed"
                         return "handler_failed"
-                    # Provider adapters return an explicit DeliveryResult.
-                    # Never treat a non-empty result object as success merely because
-                    # it is truthy: only a confirmed "sent" outcome commits cooldown.
-                    if isinstance(handler_result, DeliveryResult):
-                        if handler_result.status == "unknown":
-                            # The provider may have accepted the request before the
-                            # connection failed. Preserve the dedupe claim and require
-                            # operator review; automatic replay could duplicate output.
-                            outcome["reason"] = "handler_failed"
-                            return "handler_failed"
-                        if handler_result.status != "sent":
-                            # Retry delay is advisory only; retain dedupe until a durable scheduler exists.
-                            if handler_result.status == "retryable_failure":
-                                outcome["retry_after_seconds"] = handler_result.retry_after_seconds
-                            outcome["reason"] = "output_blocked"
-                            return "output_blocked"
-                    elif handler_result is False:
-                        # Preserve the established legacy contract: None means the
-                        # handler completed normally; only an explicit False declines.
+                    if handler_result.status != "sent":
+                        # Retry delay is advisory only; retain dedupe until a durable scheduler exists.
+                        if handler_result.status == "retryable_failure":
+                            outcome["retry_after_seconds"] = handler_result.retry_after_seconds
                         outcome["reason"] = "output_blocked"
                         return "output_blocked"
-                    if not self.gate.commit(reservation):
-                        outcome["reason"] = "reservation_lost"
-                        return "reservation_lost"
-                    outcome["reason"] = "dispatched_to_handler"
-                    return "dispatched_to_handler"
-                finally:
-                    # A committed token has already been removed; release is then a
-                    # harmless no-op. Every failure path restores its throttle budget.
-                    self.gate.release(reservation)
+                elif handler_result is False:
+                    # Preserve the established legacy contract: None means the
+                    # handler completed normally; only an explicit False declines.
+                    outcome["reason"] = "output_blocked"
+                    return "output_blocked"
+                if not self.gate.commit(reservation):
+                    outcome["reason"] = "reservation_lost"
+                    return "reservation_lost"
+                outcome["reason"] = "dispatched_to_handler"
+                return "dispatched_to_handler"
+            finally:
+                # A committed token has already been removed; release is then a
+                # harmless no-op. Every failure path restores its throttle budget.
+                self.gate.release(reservation)
     
         consumed, result = self.queue.process_one_available(
             process,
