@@ -2537,12 +2537,7 @@ class NativeActionTriggerRouter:
                     or len(event.data["id"]) > 256
                     or any(ord(char) < 32 or ord(char) == 127 for char in event.data["id"])):
                 return False
-            if "created_at" in event.data and (
-                    not isinstance(event.data["created_at"], str)
-                    or len(event.data["created_at"]) > 64
-                    or not re.fullmatch(
-                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
-                        event.data["created_at"], flags=re.ASCII)):
+            if "created_at" in event.data and not _is_rfc3339_timestamp(event.data["created_at"]):
                 return False
             if "user_id" in event.data and not _is_twitch_user_id(event.data["user_id"]):
                 return False
