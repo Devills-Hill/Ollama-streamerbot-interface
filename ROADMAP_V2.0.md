@@ -8216,3 +8216,9 @@
 ### Native Twitch exact mention boundary (2026-12-29)
 - Tightened bot mention recognition so a login must be preceded by a valid token boundary; malformed double-at and embedded email-style forms no longer trigger inference.
 - Added regression coverage for malformed and embedded mention forms while preserving normal punctuation-delimited mentions.
+
+### P1 Native Twitch lookup response validation — December 29, 2026
+
+- Added bounded structural validation for creator-goal collections (maximum 100 mapping records) and stream schedules (maximum 25 mapping segments, bounded pagination cursor).
+- Malformed or oversized provider results now fail the action instead of being copied into workflow variables and execution results.
+- Added focused regression tests for valid, malformed and oversized collections and schedule cursors. Tests have not been executed in this remote GitHub editing session.
