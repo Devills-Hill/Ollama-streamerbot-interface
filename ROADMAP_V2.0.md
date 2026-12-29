@@ -8222,3 +8222,8 @@
 - Added bounded structural validation for creator-goal collections (maximum 100 mapping records) and stream schedules (maximum 25 mapping segments, bounded pagination cursor).
 - Malformed or oversized provider results now fail the action instead of being copied into workflow variables and execution results.
 - Added focused regression tests for valid, malformed and oversized collections and schedule cursors. Tests have not been executed in this remote GitHub editing session.
+
+### P1 Native Twitch channel metadata validation — December 29, 2026
+
+- Channel-info actions now validate the returned broadcaster identity, bounded text fields, delay type/range, tag and classification-label collections, and branded-content boolean before publishing workflow variables.
+- Added regression coverage for identity mismatch, invalid booleans, oversized text and malformed tags. Tests have not been executed in this remote GitHub editing session.
