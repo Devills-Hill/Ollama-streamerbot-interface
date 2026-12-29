@@ -5331,3 +5331,9 @@ class NativeActionService:
 - The fail-fast runtime suite exposed an uncaught settings-provider exception at the top of `_handle_event`, before the existing command/redeem admission guard could record its retryable authorization diagnostic. For native Twitch chat, routing now uses the safe online classification only long enough to reach that guarded admission boundary; if settings remain unavailable, the command/redeem path records the failure and returns without dispatch or addressed-chat inference.
 - Other event classes are rejected when runtime settings cannot be read, because their online/offline route cannot be determined safely. Malformed/non-object settings are treated as unavailable. The exception detail is not exposed to the event payload or dashboard.
 - Production fix committed; rerun the focused command-admission regression and the full runtime suite on the development host. No live Twitch delivery is claimed.
+
+### Follow-up: settings failure must bypass duplicate-check lookup
+
+- A failing settings provider was still called a second time by the duplicate-event check after the initial native-chat routing fallback, allowing the exception to escape before command admission could report it.
+- Native Twitch chat now skips the settings-dependent duplicate check only when the initial routing-settings lookup has already failed. The native command/redeem admission boundary remains responsible for recording the retryable authorization diagnostic and rejecting the command; events whose routing settings cannot be classified still fail closed.
+- Regression verification: pending host run. This is code-side handling only; no live Twitch delivery is claimed.
