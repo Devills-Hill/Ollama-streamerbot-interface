@@ -3100,7 +3100,62 @@ class JournalReadStreamClosePrecedenceTests(unittest.TestCase):
             self.assertRegex(str(raised.exception.__cause__), "stream close failure")
 
 
+    def test_json_parse_error_is_not_masked_by_fatal_stream_close(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invocations.json"
+            journal = ActionInvocationJournal(path)
+            path.write_text("{", encoding="utf-8")
+            real_fdopen = os.fdopen
+
+            class FatalCloseStream:
+                def __init__(self, stream):
+                    self.stream = stream
+
+                def read(self, *args, **kwargs):
+                    return self.stream.read(*args, **kwargs)
+
+                def fileno(self):
+                    return self.stream.fileno()
+
+                def close(self):
+                    self.stream.close()
+                    raise SystemExit("fatal stream close failure")
+
+            with patch.object(journal_module.os, "fdopen",
+                              side_effect=lambda *a, **k: FatalCloseStream(real_fdopen(*a, **k))):
+                with self.assertRaises(json.JSONDecodeError) as raised:
+                    journal._read()
+            self.assertIsInstance(raised.exception.__cause__, SystemExit)
+
 class JournalRawDescriptorClosePrecedenceTests(unittest.TestCase):
+    def test_fdopen_error_is_not_masked_by_fatal_raw_descriptor_close(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invocations.json"
+            journal = ActionInvocationJournal(path)
+            path.write_text('{"schema_version":1,"revision":0,"records":[]}', encoding="utf-8")
+            real_open, real_close = os.open, os.close
+            journal_fd = None
+
+            def capture_open(target, flags, *args, **kwargs):
+                nonlocal journal_fd
+                fd = real_open(target, flags, *args, **kwargs)
+                if Path(target) == path:
+                    journal_fd = fd
+                return fd
+
+            def close_then_fail(fd):
+                if fd == journal_fd:
+                    real_close(fd)
+                    raise SystemExit("fatal raw descriptor close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_open):
+                with patch.object(journal_module.os, "fdopen", side_effect=ValueError("primary fdopen failure")):
+                    with patch.object(journal_module.os, "close", side_effect=close_then_fail):
+                        with self.assertRaisesRegex(ValueError, "primary fdopen failure") as raised:
+                            journal._read()
+            self.assertIsInstance(raised.exception.__cause__, SystemExit)
+
     def test_fdopen_error_is_not_masked_by_raw_descriptor_close_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "invocations.json"
