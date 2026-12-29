@@ -1,3 +1,7 @@
+### P1 Align Stream Marker timestamp routing with EventSub normalization
+- Native Stream Marker Action matching now uses the shared RFC3339 timestamp validator, accepting valid timezone offsets consistently with EventSub normalization.
+- Added timezone-offset regression coverage. Tests have not yet been executed.
+
 ### P1 Align moderation event timestamp routing with EventSub normalization
 - Ban/unban and Unban Request Action matching now uses the shared RFC3339 validator, accepting valid timezone offsets and rejecting invalid calendar/time values consistently with EventSub normalization.
 - Added timezone-offset regression cases. Tests have not yet been executed.
