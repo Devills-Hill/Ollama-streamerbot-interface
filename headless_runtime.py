@@ -112,6 +112,7 @@ from action_file_watcher_registry import FileWatcherRegistry
 from action_history import ActionExecutionHistoryStore
 from moderation_audit import ModerationAuditStore
 from action_service import NativeActionService
+from action_queue import QueueSchedulerError
 from membership_groups import MembershipGroupStore
 from sub_counter import SubCounterStore
 from action_global_variables import GlobalVariableStore
@@ -4634,9 +4635,25 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             if generation != self.session_generation or self.stop_event.is_set():
                 return []
-            job_ids = self.native_action_service.dispatch_event(
-                event, safety_check=safety_check,
-            )
+            try:
+                job_ids = self.native_action_service.dispatch_event(
+                    event, safety_check=safety_check,
+                )
+            except QueueSchedulerError as exc:
+                # Queue saturation/stoppage is an expected admission outcome,
+                # not an unhandled provider-event failure. Keep the operator
+                # signal bounded and never include event payloads or exception text.
+                event_type = event.event_type if isinstance(event.event_type, str) else "provider event"
+                self._record_activity(
+                    f"Native action event {event_type[:64]} was not queued "
+                    "(action queue unavailable or full).",
+                    category="action",
+                )
+                self._log(
+                    f"Native action event {event_type[:64]} admission failed "
+                    f"({type(exc).__name__})."
+                )
+                return []
         if job_ids:
             event_type = event.event_type if isinstance(event.event_type, str) else "provider event"
             self._record_activity(
