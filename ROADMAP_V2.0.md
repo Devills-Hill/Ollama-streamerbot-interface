@@ -1,3 +1,7 @@
+### P1 Align additional Twitch event timestamps with EventSub normalization
+- AutoMod hold, Shoutout, and reward-redemption Action routing now use the shared RFC3339 validator, accepting valid timezone offsets consistently with EventSub normalization.
+- Added focused regression cases for offset timestamps. Tests have not yet been executed.
+
 ### P1 Align Stream Marker timestamp routing with EventSub normalization
 - Native Stream Marker Action matching now uses the shared RFC3339 timestamp validator, accepting valid timezone offsets consistently with EventSub normalization.
 - Added timezone-offset regression coverage. Tests have not yet been executed.
