@@ -4333,6 +4333,66 @@ class TwitchEventSubWebSocketClient:
                         connection_duration["outage_duration_seconds"] = round(duration, 1)
             except (TypeError, ValueError, OverflowError):
                 pass
+        # Summarize only complete connected/outage intervals in the bounded
+        # transition window. Open intervals are reported separately by
+        # connection_duration above and are not mixed into historical averages.
+        completed_sessions = []
+        completed_outages = []
+        connected_since = None
+        outage_since = None
+        outage_states = {
+            "connecting", "awaiting_welcome", "subscribing", "reconnecting",
+            "authorization_revoked", "authorization_error", "unavailable",
+            "error", "failed", "connection_error",
+        }
+        terminal_states = {"stopping", "stopped"}
+        for transition in connection_history:
+            try:
+                transition_at = datetime.fromisoformat(transition.get("at"))
+                if transition_at.tzinfo is None:
+                    transition_at = transition_at.replace(tzinfo=timezone.utc)
+                transition_at = transition_at.astimezone(timezone.utc)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            previous_state = transition.get("from")
+            next_state = transition.get("to")
+            if next_state == "connected":
+                if outage_since is not None:
+                    elapsed = (transition_at - outage_since).total_seconds()
+                    if 0 <= elapsed <= 315360000:
+                        completed_outages.append(elapsed)
+                    outage_since = None
+                connected_since = transition_at
+            elif previous_state == "connected":
+                if connected_since is not None:
+                    elapsed = (transition_at - connected_since).total_seconds()
+                    if 0 <= elapsed <= 315360000:
+                        completed_sessions.append(elapsed)
+                connected_since = None
+                if next_state in outage_states:
+                    outage_since = transition_at
+            elif next_state in terminal_states:
+                outage_since = None
+            elif outage_since is None and next_state in outage_states and previous_state in {
+                "unknown", "stopped", "connecting",
+            }:
+                outage_since = transition_at
+        connection_reliability = {
+            "sample_sessions": len(completed_sessions),
+            "sample_outages": len(completed_outages),
+            "average_session_uptime_seconds": (
+                round(sum(completed_sessions) / len(completed_sessions), 1)
+                if completed_sessions else None
+            ),
+            "average_outage_seconds": (
+                round(sum(completed_outages) / len(completed_outages), 1)
+                if completed_outages else None
+            ),
+            "longest_outage_seconds": (
+                round(max(completed_outages), 1) if completed_outages else None
+            ),
+            "history_window": len(connection_history),
+        }
         subscription_inventory = {"desired": 1, "enabled": 0, "unavailable": 0, "unknown": 0}
         required_state = required_subscription_status.get("status")
         if required_state == "enabled":
@@ -4590,6 +4650,7 @@ class TwitchEventSubWebSocketClient:
             "connection_transition_count": self._connection_transition_count,
             "connection_history": [dict(item) for item in self._connection_history[-32:]],
             "connection_duration": connection_duration,
+            "connection_reliability": connection_reliability,
             "connection_history_storage": {
                 "status": self._connection_history_storage_status,
                 "error": self._connection_history_storage_error,
