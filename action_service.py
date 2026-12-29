@@ -2759,13 +2759,13 @@ class NativeActionService:
                 for member_platform, member_user_id in members:
                     group_names_by_member[(member_platform, member_user_id)] = [
                         candidate["name"]
-                        for candidate in membership_snapshot["groups"]
+                        for candidate in membership_snapshot["groups"].values()
                         if any(
                             stored.get("provider") == provider
                             and stored.get("platform") == platform
                             and stored.get("account_id") == account_id
                             and stored.get("user_id") == member_user_id
-                            for stored in candidate["members"]
+                            for stored in candidate["members"].values()
                         )
                     ]
                 awarded = self.points_store.award_many(
