@@ -5362,6 +5362,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         text, reply, chatter = parse_headless_chat_payload(data)
         if not isinstance(chatter, dict) or not text:
             return
+        # The normalized EventSub payload keeps message fragments and the
+        # incoming message ID in the provider's message object. Bind that
+        # object locally for both trigger parsing and threaded reply metadata.
+        message_data = data.get("message") if isinstance(data.get("message"), dict) else {}
         settings = self.settings_provider()
         with self._lock:
             if generation != self.session_generation:
