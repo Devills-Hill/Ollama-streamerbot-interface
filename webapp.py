@@ -1031,8 +1031,8 @@ def settings_inventory() -> list[dict]:
     return result
 
 
-def configuration_overview() -> dict:
-    """Summarise the saved profile, restart dependencies and effective model/hardware values."""
+def _build_configuration_overview() -> dict:
+    """Build the saved profile, restart dependencies and effective values."""
     # Capture all persisted configuration domains from one generation. Without
     # this lock, the overview could combine settings/profile metadata from before
     # an import or profile apply with hardware/model overrides from after it.
@@ -2339,6 +2339,99 @@ def dashboard_activity_snapshot() -> dict:
     return result
 
 
+_UPDATE_STATUS_CACHE_LOCK = threading.Lock()
+_UPDATE_STATUS_CACHE: dict = {}
+_UPDATE_STATUS_REFRESHING = False
+_UPDATE_STATUS_REFRESHED_AT = 0.0
+
+
+def _refresh_update_status_snapshot() -> None:
+    global _UPDATE_STATUS_CACHE, _UPDATE_STATUS_REFRESHING, _UPDATE_STATUS_REFRESHED_AT
+    try:
+        # Keep the generation lock around the complete inventory, but never
+        # make a WSGI request thread wait for backup/migration filesystem work.
+        with application_data_snapshot_lock():
+            result = update_status(DATA_DIR)
+        if isinstance(result, dict):
+            with _UPDATE_STATUS_CACHE_LOCK:
+                _UPDATE_STATUS_CACHE = result
+                _UPDATE_STATUS_REFRESHED_AT = time.monotonic()
+    except Exception:
+        LOG.warning("Background update-status refresh failed.", exc_info=True)
+    finally:
+        with _UPDATE_STATUS_CACHE_LOCK:
+            _UPDATE_STATUS_REFRESHING = False
+
+
+def update_status_snapshot() -> dict:
+    global _UPDATE_STATUS_REFRESHING
+    with _UPDATE_STATUS_CACHE_LOCK:
+        age = (
+            max(0.0, time.monotonic() - _UPDATE_STATUS_REFRESHED_AT)
+            if _UPDATE_STATUS_REFRESHED_AT else None
+        )
+        if not _UPDATE_STATUS_REFRESHING and (age is None or age >= 30.0):
+            _UPDATE_STATUS_REFRESHING = True
+            try:
+                threading.Thread(
+                    target=_refresh_update_status_snapshot,
+                    name="update-status-refresh",
+                    daemon=True,
+                ).start()
+            except RuntimeError:
+                _UPDATE_STATUS_REFRESHING = False
+        result = dict(_UPDATE_STATUS_CACHE)
+        result["refreshing"] = _UPDATE_STATUS_REFRESHING
+        result["snapshot_age_seconds"] = age
+        return result
+
+
+_CONFIGURATION_OVERVIEW_CACHE_LOCK = threading.Lock()
+_CONFIGURATION_OVERVIEW_CACHE: dict = {}
+_CONFIGURATION_OVERVIEW_REFRESHING = False
+_CONFIGURATION_OVERVIEW_REFRESHED_AT = 0.0
+
+
+def _refresh_configuration_overview() -> None:
+    global _CONFIGURATION_OVERVIEW_CACHE, _CONFIGURATION_OVERVIEW_REFRESHING
+    global _CONFIGURATION_OVERVIEW_REFRESHED_AT
+    try:
+        result = _build_configuration_overview()
+        if isinstance(result, dict):
+            with _CONFIGURATION_OVERVIEW_CACHE_LOCK:
+                _CONFIGURATION_OVERVIEW_CACHE = result
+                _CONFIGURATION_OVERVIEW_REFRESHED_AT = time.monotonic()
+    except Exception:
+        LOG.warning("Background configuration overview refresh failed.", exc_info=True)
+    finally:
+        with _CONFIGURATION_OVERVIEW_CACHE_LOCK:
+            _CONFIGURATION_OVERVIEW_REFRESHING = False
+
+
+def configuration_overview() -> dict:
+    """Return a cached overview and refresh persisted configuration off-request."""
+    global _CONFIGURATION_OVERVIEW_REFRESHING
+    with _CONFIGURATION_OVERVIEW_CACHE_LOCK:
+        age = (
+            max(0.0, time.monotonic() - _CONFIGURATION_OVERVIEW_REFRESHED_AT)
+            if _CONFIGURATION_OVERVIEW_REFRESHED_AT else None
+        )
+        if not _CONFIGURATION_OVERVIEW_REFRESHING and (age is None or age >= 30.0):
+            _CONFIGURATION_OVERVIEW_REFRESHING = True
+            try:
+                threading.Thread(
+                    target=_refresh_configuration_overview,
+                    name="configuration-overview-refresh",
+                    daemon=True,
+                ).start()
+            except RuntimeError:
+                _CONFIGURATION_OVERVIEW_REFRESHING = False
+        result = dict(_CONFIGURATION_OVERVIEW_CACHE)
+        result["refreshing"] = _CONFIGURATION_OVERVIEW_REFRESHING
+        result["snapshot_age_seconds"] = age
+        return result
+
+
 def read_viewer_memory() -> dict:
     retention_days = safe_settings().get("viewer_memory_retention_days", 0)
     try:
@@ -3379,11 +3472,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = migration_status(DATA_DIR)
             self.send_json(200, result)
         elif self.path == "/api/v1/update/status":
-            # Backup inventory and migration schema must describe the same
-            # application-data generation.
-            with application_data_snapshot_lock():
-                result = update_status(DATA_DIR)
-            self.send_json(200, result)
+            self.send_json(200, update_status_snapshot())
         elif self.path == "/api/v1/settings/inventory":
             self.send_json(200, {"settings": settings_inventory()})
         elif self.path == "/api/v1/configuration/overview":
