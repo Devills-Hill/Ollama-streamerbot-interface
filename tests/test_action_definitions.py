@@ -1489,6 +1489,19 @@ class PermanentBanTriggerScopeTests(unittest.TestCase):
                 with self.subTest(version=version), self.assertRaises(ValueError):
                     action_definitions._validated_action_store_backup(altered)
 
+    def test_store_read_rejects_duplicate_json_object_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "actions.json"
+            payloads = [
+                '{"schema_version":1,"schema_version":1,"revision":0,"actions":[]}',
+                '{"schema_version":1,"revision":0,"actions":[],"options":{"enabled":false,"enabled":true}}',
+            ]
+            for payload in payloads:
+                path.write_text(payload, encoding="utf-8")
+                with self.subTest(payload=payload):
+                    with self.assertRaisesRegex(ValueError, "unreadable"):
+                        ActionDefinitionStore(path).snapshot()
+
     def test_store_read_rejects_boolean_and_float_schema_versions(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "actions.json"
