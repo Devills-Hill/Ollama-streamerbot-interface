@@ -901,9 +901,14 @@ class NativeActionTriggerRouter:
                 return False
             text_message = event.data.get("message")
             text = text_message.get("text") if isinstance(text_message, Mapping) else None
-            if any(key in config for key in (
-                    "message_contains", "message_not_contains", "message_equals",
-                    "message_starts_with", "message_ends_with")):
+            message_filter_keys = (
+                "message_contains", "message_not_contains", "message_equals",
+                "message_starts_with", "message_ends_with")
+            if any(key in config for key in message_filter_keys):
+                if any(key in config and (
+                        not isinstance(config[key], str) or not config[key]
+                        or len(config[key]) > 500) for key in message_filter_keys):
+                    return False
                 if not isinstance(text, str):
                     return False
                 folded_text = text.casefold()
