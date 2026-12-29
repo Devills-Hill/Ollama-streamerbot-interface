@@ -2791,7 +2791,8 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             try:
                 event = NormalizedEvent(provider="twitch", platform="twitch",
                     event_type="stream.offline", channel_id="1001", account_id="1001", actor_id=None,
-                    occurred_at="2026-12-29T12:00:00Z", delivery_id="offline-snapshot-race", data={})
+                    occurred_at="2026-12-29T12:00:00Z", delivery_id="offline-snapshot-race",
+                    data={"broadcaster_user_id": "1001"})
                 jobs = service.dispatch_event(event, safety_check=lambda: True)
                 self.assertEqual(len(jobs), 1)
                 deadline = time.monotonic() + 2
@@ -2827,7 +2828,8 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
             try:
                 event = NormalizedEvent(provider="twitch", platform="twitch", event_type="stream.offline",
-                    channel_id="1001", account_id="1001", actor_id=None, occurred_at="2026-12-29T12:00:00Z", delivery_id="offline-1", data={})
+                    channel_id="1001", account_id="1001", actor_id=None, occurred_at="2026-12-29T12:00:00Z",
+                    delivery_id="offline-1", data={"broadcaster_user_id": "1001"})
                 jobs = service.dispatch_event(event, safety_check=lambda: True)
                 self.assertEqual(len(jobs), 1)
                 deadline = time.monotonic() + 2
@@ -5492,7 +5494,7 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                 store.save(item, 1)
                 service.membership_group_store.add_member(group["id"], {
                     "provider": "twitch", "platform": "twitch",
-                    "account_id": "broadcaster-1", "user_id": "viewer-7",
+                    "account_id": "1001", "user_id": "2002",
                 })
                 submitted = {}
                 def capture(action, *, safety_check, context, idempotency_key=None, source_event_type=None):
@@ -5504,7 +5506,16 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                     provider="twitch", platform="twitch", event_type="channel.follow",
                     channel_id="1001", account_id="1001",
                     actor_id="2002", occurred_at="2026-12-29T12:00:00Z",
-                    delivery_id="membership-identity-dispatch", data={},
+                    delivery_id="membership-identity-dispatch",
+                    data={
+                        "broadcaster_user_id": "1001",
+                        "broadcaster_user_login": "broadcaster",
+                        "broadcaster_user_name": "Broadcaster",
+                        "user_id": "2002",
+                        "user_login": "viewer",
+                        "user_name": "Viewer",
+                        "followed_at": "2026-12-29T12:00:00Z",
+                    },
                 )
                 self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), ["captured-job"])
                 self.assertEqual(submitted["source_event_type"], "channel.follow")
