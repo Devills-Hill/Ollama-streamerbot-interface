@@ -64,6 +64,7 @@ STREAM_MARKER_VERSION = "1"
 # Keep initial setup, revocation handling and in-session recovery on one
 # authoritative family inventory so capability health cannot drift by path.
 BROADCASTER_EVENTSUB_HEALTH_FAMILIES = (
+    "chat_notifications", "stream_lifecycle", "follows", "raids",
     "reward_redemptions", "channel_subscriptions", "channel_updates",
     "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips",
     "shield_mode", "suspicious_users", "unban_requests", "warnings",
