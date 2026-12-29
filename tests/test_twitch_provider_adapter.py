@@ -7784,6 +7784,30 @@ class NativeTwitchRecentFollowersAdapterTests(unittest.TestCase):
                 self.assertIsNone(adapter.get_latest_follower("channel-1"))
             response.close.assert_called_once()
 
+    def test_follow_info_rejects_control_characters_in_display_name(self):
+        for name in ("Viewer\\nAdmin", "Viewer\\x7f", "Viewer\\u0085", "Viewer\\ud800"):
+            payload = {"total": 1, "data": [
+                {"user_id": "123", "user_login": "viewer", "user_name": name,
+                 "followed_at": "2026-12-27T12:00:00Z"}]}
+            with self.subTest(name=repr(name)), tempfile.TemporaryDirectory() as root:
+                adapter = self.make_adapter(root)
+                with patch("twitch_provider_adapter.requests.get", return_value=self.response(payload)), \
+                     patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
+                    with self.assertRaisesRegex(RuntimeError, "record is invalid"):
+                        adapter.get_follow_info("channel-1", "123")
+
+    def test_follow_info_accepts_valid_filtered_follower_record(self):
+        payload = {"total": 42, "data": [
+            {"user_id": "123", "user_login": "viewer", "user_name": "Viewer",
+             "followed_at": "2026-12-27T12:00:00Z"}]}
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            with patch("twitch_provider_adapter.requests.get", return_value=self.response(payload)), \
+                 patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
+                result = adapter.get_follow_info("channel-1", "123")
+        self.assertEqual(result["user_id"], "123")
+        self.assertEqual(result["name"], "Viewer")
+
     def test_recent_followers_returns_minimized_page_and_cursor(self):
         payload = {
             "total": 42,
