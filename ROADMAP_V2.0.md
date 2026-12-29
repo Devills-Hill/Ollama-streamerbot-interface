@@ -568,3 +568,10 @@
 - The existing `test_native_chat_reuses_validated_settings_snapshot_through_routing` now exercises the complete ingress path, including analytics, and expects exactly the two intentional reads (routing and command admission).
 - Status: IMPLEMENTED — NOT VERIFIED. Requires the focused test and then the fail-fast headless runtime suite on the development host. No live Twitch delivery is claimed.
 - Commit: 48b650a (runtime).
+
+
+### Native addressed-chat authenticated bot identity regression fixture
+
+- The authenticated-bot-login regression was unintentionally exercising the real Commands/Redeems admission store before reaching the routing behavior it intends to test. Its minimal settings fixture does not configure command admission, so an unrelated admission outcome could prevent the chat-routing assertion from running.
+- The test now explicitly returns the command dispatcher’s ordinary-chat result (`not_a_command`), matching the focused native addressed-chat routing regressions. Production command admission behavior is unchanged.
+- Status: IMPLEMENTED — AWAITING HOST TEST. This isolates the bot-login fallback regression; it does not claim live Twitch verification.
