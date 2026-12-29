@@ -150,9 +150,10 @@ class TwitchOAuthTransactionStore:
         active = []
         now = int(self.clock())
         pattern = re.compile(re.escape(self.prefix) + r"[0-9a-f]{64}\.json")
+        wall_now = time.time()
         for claimed in self.data_dir.glob(self.prefix + "*.json.claimed-*"):
             try:
-                if now - int(claimed.stat().st_mtime) > 900:
+                if wall_now - claimed.stat().st_mtime > 900:
                     claimed.unlink(missing_ok=True)
             except OSError:
                 continue
