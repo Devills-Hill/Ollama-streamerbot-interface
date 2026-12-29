@@ -314,6 +314,20 @@ class TwitchChatSender:
             token = token_provider.get_valid_access_token()
             if not isinstance(token, str) or not token.strip():
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"Twitch {account_label} authorization returned an unusable access token.")
+            # OAuth refresh/reconnect can replace the persisted account while
+            # this send is preparing. Re-read the identity after token
+            # acquisition so sender_id can never be paired with a token from
+            # a different Twitch account (Helix rejects that with 401).
+            refreshed_status = token_provider.store.status()
+            if (not isinstance(refreshed_status, dict)
+                    or refreshed_status.get("connected") is not True
+                    or refreshed_status.get("user_id") != sender_user_id
+                    or not isinstance(refreshed_status.get("scopes"), (list, tuple))
+                    or "user:write:chat" not in refreshed_status.get("scopes", [])):
+                return DeliveryResult(
+                    "twitch", "twitch", "permanent_failure",
+                    detail=f"The selected Twitch {account_label} account changed during authorization; reconnect it before sending.",
+                )
         except TwitchUserOAuthTransientError:
             return DeliveryResult("twitch", "twitch", "retryable_failure", detail=f"Twitch {account_label} authorization is temporarily unavailable.")
         except TwitchUserOAuthError:
