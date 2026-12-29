@@ -2722,10 +2722,27 @@ class TwitchEventSubSubscriptionClient:
         self.session = session or requests.Session()
         self._monotonic = monotonic or time.monotonic
 
+    def _monotonic_now(self):
+        try:
+            now = self._monotonic()
+        except Exception:
+            raise TwitchEventSubTransientError(
+                "EventSub monotonic clock is temporarily unavailable."
+            ) from None
+        if (isinstance(now, bool) or not isinstance(now, (int, float))
+                or not math.isfinite(now)):
+            raise TwitchEventSubTransientError(
+                "EventSub monotonic clock returned an invalid value."
+            )
+        return float(now)
+
     def _remaining_timeout(self, deadline):
         if deadline is None:
             return _SUBSCRIPTION_TIMEOUT
-        remaining = deadline - self._monotonic()
+        if (isinstance(deadline, bool) or not isinstance(deadline, (int, float))
+                or not math.isfinite(deadline)):
+            raise TwitchEventSubError("EventSub reconciliation deadline is invalid.")
+        remaining = deadline - self._monotonic_now()
         if remaining <= 0:
             raise TwitchEventSubDeadlineError("EventSub reconciliation deadline exceeded.")
         return (max(0.001, min(_SUBSCRIPTION_TIMEOUT[0], remaining)),
@@ -2961,7 +2978,7 @@ class TwitchEventSubSubscriptionClient:
                 or not 1 <= timeout_seconds <= 180):
             raise ValueError("EventSub reconciliation timeout is invalid.")
         import json
-        deadline = self._monotonic() + float(timeout_seconds)
+        deadline = self._monotonic_now() + float(timeout_seconds)
         def check_shutdown():
             if should_stop is not None and should_stop():
                 raise TwitchEventSubShutdownError("EventSub reconciliation stopped during shutdown.")
