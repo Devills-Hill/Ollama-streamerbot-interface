@@ -159,7 +159,7 @@ class TwitchChatSenderTests(unittest.TestCase):
 
     def test_unexpected_metrics_persistence_error_cannot_override_confirmed_send(self):
         sender, session, _ = self.make_sender()
-        def fail_metrics():
+        def fail_metrics(status):
             raise RuntimeError("metrics adapter failed")
         sender._persist_delivery_metrics = fail_metrics
         result = sender.send_chat(OutboundMessage("twitch", "confirmed delivery"))
