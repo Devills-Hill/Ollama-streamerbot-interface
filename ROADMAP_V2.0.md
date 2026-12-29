@@ -7134,3 +7134,8 @@
 - Unknown/forward-compatible EventSub notification types were counted without checking the socket's expected session generation. A delayed frame from a retired socket could therefore pollute the active session's unsupported-event diagnostics after reconnect.
 - Added the same notification → status lock ownership fence used by supported notifications before updating unsupported counters/type metadata. Direct internal calls without a session token remain compatible; socket-reader calls must match the current generation and must not be stopping.
 - Added regression tests proving stale-session unknown events are ignored while current-session unknown events remain counted. Tests added, not executed.
+
+### EventSub socket ownership is bound to the generation that welcomed it
+- Found a handoff race: `_serve()` previously read the mutable current session ID/generation when it started. If ownership changed after welcome/reconciliation but before the call, an old socket could accidentally adopt the replacement session's generation and continue reading/scheduling against the new registries.
+- The production lifecycle now passes the exact session ID and generation returned by that socket's welcome/reconciliation path. `_serve()` rejects the socket immediately if that generation is no longer active. It also rechecks session ownership after recovery callbacks before publishing scheduler metrics, and the post-reconciliation handoff error clear is generation-fenced.
+- Kept the private helper's no-argument fallback for existing direct internal/test callers; production always supplies explicit ownership. Added a regression test that presents a retired socket with an already-replaced generation and verifies no read begins. Tests added, not executed.
