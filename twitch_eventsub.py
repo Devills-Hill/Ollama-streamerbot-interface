@@ -5566,6 +5566,7 @@ class TwitchEventSubWebSocketClient:
                                     and revocation.get("type") == event_type):
                                 revocation["resolved"] = True
                                 revocation["resolved_at"] = round(time.time(), 3)
+                                self._persist_connection_history()
                         existing_retry = self._optional_retry_state.get(key, {})
                         # The retry scheduler owns running claims until it has
                         # published the matching attempt's recovery record.
