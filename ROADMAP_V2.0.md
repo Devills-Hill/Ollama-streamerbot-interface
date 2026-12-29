@@ -7022,3 +7022,5 @@
 - All user-token operations now bound refresh-lock acquisition by the same HTTP timeout budget, including the default `get_valid_access_token()` path and explicit timeout calls. Previously only timeout-provider callers had bounded lock waits, so a stalled concurrent refresh/revoke could leave other runtime workers waiting indefinitely.
 - Lock contention now raises the existing sanitized `TwitchUserOAuthTransientError`, preserving safe retry semantics before any Helix request is sent.
 - Added regression coverage for explicit-timeout lock contention. Test added, not executed.
+
+- Follow-up: OAuth revocation now uses the same bounded lock guard as refresh, so disconnect/revoke cannot wait indefinitely behind a stalled token operation. Lock contention is a sanitized transient failure and leaves local credentials untouched; regression test added (not executed).
