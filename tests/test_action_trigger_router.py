@@ -10770,3 +10770,32 @@ class TwitchGuestStarEnvelopeIdentityTests(unittest.TestCase):
             "channel.guest_star_session.end", actor_id="999")))
         self.assertTrue(matches_trigger(trigger, self._event(
             "channel.guest_star_session.end", actor_id="200")))
+
+class TwitchModeratorVipEnvelopeIdentityTests(unittest.TestCase):
+    def _event(self, event_type="channel.moderator.add", *, account_id="100", actor_id=None):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="100", account_id=account_id, actor_id=actor_id,
+            occurred_at="2026-12-29T12:00:00Z",
+            delivery_id=f"membership-{event_type}-{account_id}-{actor_id}",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer"},
+        )
+
+    def test_moderator_and_vip_membership_events_require_broadcaster_account(self):
+        for event_type in ("channel.moderator.add", "channel.moderator.remove",
+                           "channel.vip.add", "channel.vip.remove"):
+            with self.subTest(event_type=event_type):
+                trigger = {"type": event_type, "config": {}}
+                self.assertTrue(matches_trigger(trigger, self._event(event_type)))
+                self.assertFalse(matches_trigger(
+                    trigger, self._event(event_type, account_id="999")))
+
+    def test_moderator_and_vip_membership_events_reject_unexpected_actor(self):
+        for event_type in ("channel.moderator.add", "channel.moderator.remove",
+                           "channel.vip.add", "channel.vip.remove"):
+            with self.subTest(event_type=event_type):
+                trigger = {"type": event_type, "config": {}}
+                self.assertTrue(matches_trigger(trigger, self._event(event_type)))
+                self.assertFalse(matches_trigger(
+                    trigger, self._event(event_type, actor_id="200")))
