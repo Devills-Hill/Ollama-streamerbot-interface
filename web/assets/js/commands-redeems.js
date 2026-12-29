@@ -401,7 +401,7 @@ async function selectItem(item,existing){
  const accountId=profile.account_id||(nativeBroadcasterId&&item.id.startsWith("twitch:"+nativeBroadcasterId+":")?nativeBroadcasterId:"");
  const provider=profile.identity_provider||(item.id.startsWith("twitch:")?"twitch":item.id.startsWith("streamerbot:")?"streamerbot":"legacy");
  const scope=profile.identity_scope||(accountId?"account_scoped":provider==="streamerbot"?"instance_scoped":"legacy_unscoped");
- identity.textContent="Identity · "+provider+" · "+(accountId?"account "+accountId:provider==="streamerbot"?"local Streamer.bot instance":"unscoped legacy identity")+" · "+scope;
+ identity.textContent="Identity · "+provider+" · "+(accountId?"account "+accountId:"unscoped legacy identity")+" · "+scope;
  identity.dataset.scope=scope;
  const readiness=profileReadiness.find(item=>item.kind===profile.kind&&item.profile_id===profile.id);
  if(readiness){
@@ -1081,7 +1081,7 @@ async function removeProfile(){
  const target={kind:selected.kind,id:selected.id};
  const profile=profiles.find(p=>p.kind===target.kind&&p.id.toLowerCase()===target.id.toLowerCase());
  if(!profile){status("This profile has not been saved yet.");return;}
- if(!confirm("Delete only this local response profile? The Streamer.bot command or reward will not be changed."))return;
+ if(!confirm("Delete only this local response profile? Twitch commands and rewards are managed separately."))return;
  const currentSelection=selectionToken;
  busy=true;
  try{
@@ -1175,7 +1175,7 @@ async function importProfileBackup(file){
   identities.add(identity);return false;
  });
  if(invalid){status("Import failed: profiles must have supported kinds, non-empty trimmed identities, display names and no duplicate identities.");return;}
- if(!confirm("Import "+drafts.length+" profile(s) as disabled drafts? Existing profiles with matching identities will be replaced. No Twitch rewards or Streamer.bot commands will be changed."))return;
+ if(!confirm("Import "+drafts.length+" profile(s) as disabled drafts? Existing profiles with matching identities will be replaced. Twitch rewards and chat commands are managed separately."))return;
  busy=true;const button=$("commands-redeems-import-profiles");if(button)button.disabled=true;
  try{
   const result=await api("/api/v1/commands-redeems/profile/import",{method:"POST",body:JSON.stringify({profiles:drafts.map(profile=>({...profile,enabled:false})),expected_revision:revision})});
@@ -1194,7 +1194,7 @@ function init(){
   if(busy)return;
   const enabledCount=profiles.filter(profile=>profile.enabled).length;
   if(!enabledCount){status("All local response profiles are already disabled.");return;}
-  if(!confirm("Disable all "+enabledCount+" enabled local response profile(s)? This stops their automated responses after subscription reconciliation. Native Twitch rewards and Streamer.bot commands are not changed."))return;
+  if(!confirm("Disable all "+enabledCount+" enabled local response profile(s)? This stops their automated responses after subscription reconciliation. Native Twitch rewards and chat commands are managed separately."))return;
   busy=true;$("commands-redeems-disable-all").disabled=true;
   try{
    const result=await api("/api/v1/commands-redeems/profile/disable-all",{method:"POST",body:JSON.stringify({expected_revision:revision})});
@@ -1211,7 +1211,7 @@ function init(){
  $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;
  $("commands-redeems-mode").addEventListener("change",()=>{$("commands-redeems-handler-wrap").hidden=$("commands-redeems-mode").value!=="built_in";});$("commands-redeems-delete").onclick=removeProfile;
  $("commands-redeems-rng-add").onclick=()=>addRandomSourceRow({name:"result",minimum:1,maximum:30,type:"integer"});
- $("commands-redeems-new-command").onclick=()=>{let name=prompt(nativeBroadcasterId?"Enter a native Twitch chat command (for example !hello):":"Enter the exact Streamer.bot command name/trigger:");if(!name?.trim())return;name=name.trim();if(nativeBroadcasterId){if(!name.startsWith("!"))name="!"+name;const slug=name.slice(1).toLowerCase();if(!/^[a-z0-9_-]{1,120}$/.test(slug)){status("Twitch command names may contain letters, numbers, underscores and hyphens.");return;}selectItem({kind:"command",id:"twitch:"+nativeBroadcasterId+":command:"+slug,name});}else selectItem({kind:"command",id:profileId({name}),name});};
+ $("commands-redeems-new-command").onclick=()=>{if(!nativeBroadcasterId){status("Connect the Twitch broadcaster account before creating a Twitch-scoped command profile.");return;}let name=prompt("Enter a native Twitch chat command (for example !hello):");if(!name?.trim())return;name=name.trim();if(!name.startsWith("!"))name="!"+name;const slug=name.slice(1).toLowerCase();if(!/^[a-z0-9_-]{1,120}$/.test(slug)){status("Twitch command names may contain letters, numbers, underscores and hyphens.");return;}selectItem({kind:"command",id:"twitch:"+nativeBroadcasterId+":command:"+slug,name});};
  load();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
