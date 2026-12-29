@@ -13,6 +13,42 @@ from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twit
 from twitch_user_oauth import TwitchUserOAuthTransientError
 
 
+class NativeTwitchCanonicalRuntimeActorTests(unittest.TestCase):
+    def test_runtime_boundary_enforces_normalized_actor_for_every_event_mapper(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.test",
+            channel_id="100", account_id="100", actor_id="canonical-actor",
+            occurred_at="2026-12-29T12:00:00Z", delivery_id="actor-boundary-1",
+            data={},
+        )
+        with patch(
+            "twitch_provider_adapter._normalized_twitch_event_to_runtime",
+            return_value={
+                "timestamp": event.occurred_at, "source": "Twitch",
+                "type": "Fixture", "data": {"actor_id": "untrusted-payload-actor"},
+            },
+        ):
+            mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["data"]["actor_id"], "canonical-actor")
+
+    def test_runtime_boundary_preserves_explicit_null_actor(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.test",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-29T12:00:00Z", delivery_id="actor-boundary-null",
+            data={},
+        )
+        with patch(
+            "twitch_provider_adapter._normalized_twitch_event_to_runtime",
+            return_value={
+                "timestamp": event.occurred_at, "source": "Twitch",
+                "type": "Fixture", "data": {"actor_id": "must-not-survive"},
+            },
+        ):
+            mapped = normalized_twitch_event_to_runtime(event)
+        self.assertIsNone(mapped["data"]["actor_id"])
+
+
 class FakeOAuth:
     def __init__(self, bot_id="bot-1"):
         self.store = Mock()
