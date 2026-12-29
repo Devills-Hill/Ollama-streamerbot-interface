@@ -3044,6 +3044,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
         class BrokenCapabilityAdapter:
             identity = ProviderIdentity("twitch", "twitch", "123456789")
+            def connect(self):
+                return None
+            def disconnect(self):
+                return None
+            def send_chat(self, message):
+                return None
             def capabilities(self):
                 raise SystemExit("sensitive adapter detail")
 
