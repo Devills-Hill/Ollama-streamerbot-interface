@@ -2578,6 +2578,44 @@ class NativeTwitchProviderAdapter:
                     "type": item.get("type", "")[:160],
                     "status": item.get("status", "")[:40],
                     "family": item.get("family", "")[:80],
+                    "recovery_action": (
+                        item.get("recovery_action")
+                        if item.get("recovery_action") in {
+                            "reauthorize_account", "restore_subscription_access",
+                            "restore_moderator_access", "update_subscription_version",
+                            "automatic_retry", "manual_review",
+                        } else "manual_review"
+                    ),
+                    "resolved": item.get("resolved") is True,
+                    "resolved_at": (
+                        item.get("resolved_at")
+                        if type(item.get("resolved_at")) in {int, float}
+                        and math.isfinite(item.get("resolved_at"))
+                        and item.get("resolved_at") >= 0 else None
+                    ),
+                    "retry": {
+                        "status": (
+                            (retry_details.get(f"{item.get('family')}:{item.get('type')}", {}).get("status")
+                             if isinstance(retry_details.get(f"{item.get('family')}:{item.get('type')}"), dict)
+                             else None)
+                            if item.get("family") != "required"
+                            else (
+                                snapshot.get("required_chat_retry_state", {}).get("status")
+                                if isinstance(snapshot.get("required_chat_retry_state"), dict) else None
+                            )
+                        ) or "unknown",
+                        "attempts": bounded_count(
+                            (
+                                retry_details.get(f"{item.get('family')}:{item.get('type')}", {}).get("attempts")
+                                if isinstance(retry_details.get(f"{item.get('family')}:{item.get('type')}"), dict)
+                                else 0
+                            ) if item.get("family") != "required" else (
+                                snapshot.get("required_chat_retry_state", {}).get("attempts", 0)
+                                if isinstance(snapshot.get("required_chat_retry_state"), dict) else 0
+                            ), 5
+                        ),
+                        "last": {"outcome": "none", "at": None, "duration_ms": None},
+                    },
                 }
                 for item in transport_diagnostics.get("subscription_revocations", [])[-16:]
                 if isinstance(item, dict)
