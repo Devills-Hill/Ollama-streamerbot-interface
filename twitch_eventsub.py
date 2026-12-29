@@ -5489,7 +5489,14 @@ class TwitchEventSubWebSocketClient:
                             self._remember_notification_delivery(delivery_key, delivery_fingerprint)
                         persist_admission = True
             if persist_admission:
-                self._persist_connection_history(force=True)
+                try:
+                    self._persist_connection_history(force=True)
+                except BaseException:
+                    if fatal_callback_error is None:
+                        raise
+                    # Keep the fatal consumer exception as the primary failure.
+                    # Persistence has already marked history storage degraded;
+                    # do not let a secondary checkpoint failure mask the cause.
             if fatal_callback_error is not None:
                 raise fatal_callback_error
             return
