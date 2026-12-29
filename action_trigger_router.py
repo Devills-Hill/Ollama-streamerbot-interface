@@ -220,12 +220,23 @@ def _is_twitch_user_id(value: Any) -> bool:
 
 
 def _twitch_chat_bits(data: Mapping[str, Any]) -> Any:
-    """Read cheer bits from native EventSub while retaining legacy flat payloads."""
+    """Read cheer bits across native EventSub and runtime chat envelopes."""
     bits = data.get("bits")
     if bits is not None:
         return bits
     cheer = data.get("cheer")
-    return cheer.get("bits") if isinstance(cheer, Mapping) else None
+    if isinstance(cheer, Mapping) and cheer.get("bits") is not None:
+        return cheer.get("bits")
+    # EventSub's ChatMessage adapter keeps the original message object under
+    # message_data while exposing its text as the runtime-facing "message".
+    # Read that nested bits field too, otherwise minimum/maximum cheer filters
+    # silently reject real Twitch chat events even though the provider supplied
+    # the cheer metadata.
+    for key in ("message_data", "message"):
+        nested = data.get(key)
+        if isinstance(nested, Mapping) and nested.get("bits") is not None:
+            return nested.get("bits")
+    return None
 
 
 def _matches_twitch_identity_filter(config: Mapping[str, Any], event: NormalizedEvent,
