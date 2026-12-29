@@ -426,6 +426,16 @@ class TwitchModerationAmbiguousServerFailureTests(unittest.TestCase):
         self.session.delete.return_value = FakeResponse(503)
         self.assertEqual(self.client.unban_user("3003").status, "unknown")
 
+    def test_timeout_and_too_early_mutation_responses_are_unknown(self):
+        for status in (408, 425):
+            with self.subTest(status=status):
+                self.session.post.return_value = FakeResponse(status)
+                self.assertEqual(self.client.ban_user("3003").status, "unknown")
+                self.session.post.reset_mock()
+                self.session.delete.return_value = FakeResponse(status)
+                self.assertEqual(self.client.unban_user("3003").status, "unknown")
+                self.session.delete.reset_mock()
+
     def test_explicit_rate_limit_remains_retryable(self):
         self.session.post.return_value = FakeResponse(429)
         self.assertEqual(self.client.ban_user("3003").status, "retryable_failure")
@@ -600,6 +610,15 @@ class TwitchShoutoutTransportTests(unittest.TestCase):
         self.oauth.store.status.return_value["scopes"].append("moderator:manage:shoutouts")
         self.assertEqual(self.client.create_shoutout("1001").status, "rejected")
         self.session.post.assert_not_called()
+
+    def test_shoutout_timeout_statuses_are_unknown_without_retry(self):
+        for status in (408, 425):
+            with self.subTest(status=status):
+                response = FakeResponse(status)
+                self.session.post.return_value = response
+                result = self.client.create_shoutout("3003")
+                self.assertEqual(result.status, "unknown")
+                self.assertTrue(response.closed)
 
     def test_shoutout_transport_timeout_is_unknown_without_retry(self):
         import requests
