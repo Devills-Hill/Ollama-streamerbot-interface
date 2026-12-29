@@ -379,6 +379,47 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertFalse(client._notification_retry_active)
         callback.assert_called_once()
 
+    def test_fatal_initial_callback_is_checkpointed_before_propagation(self):
+        import hashlib
+        from unittest.mock import patch
+        from provider_contracts import NormalizedEvent
+
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="123", account_id="456", actor_id="789",
+            occurred_at="2026-12-28T00:00:00Z", delivery_id="delivery-initial-fatal",
+            data={"user_name": "viewer"},
+        )
+        callback = Mock(side_effect=SystemExit("fatal consumer failure"))
+        client = self.make_client(callback)
+        client.broadcaster_user_id = "123"
+        client.bot_user_id = "456"
+        client._last_activity = 0.0
+        client._clock = lambda: 1.0
+        frame = {
+            "metadata": {
+                "message_type": "notification",
+                "subscription_type": "channel.follow",
+            },
+            "payload": {},
+        }
+        fingerprint = hashlib.sha256(
+            event.deduplication_key.encode("utf-8")
+        ).hexdigest()
+
+        with patch("twitch_eventsub.normalize_follow_notification", return_value=event):
+            with self.assertRaises(SystemExit):
+                client._handle_frame(frame)
+            self.assertIn(event.deduplication_key, client._notification_delivery_ids)
+            self.assertIn(fingerprint, client._notification_persisted_fingerprints)
+            client._handle_frame(frame)
+
+        callback.assert_called_once_with(event)
+        self.assertEqual(client._notification_callback_errors, 1)
+        self.assertEqual(client._notification_rejected, 1)
+        self.assertEqual(client._notification_duplicate_count, 1)
+        client._persist_connection_history.assert_called_once()
+
     def test_initial_callback_exception_is_terminal_and_duplicate_is_suppressed(self):
         import hashlib
         from unittest.mock import patch
