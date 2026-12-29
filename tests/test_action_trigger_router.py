@@ -10691,6 +10691,30 @@ class TwitchSubscriptionLifecycleWithoutTierTests(unittest.TestCase):
 
 
 
+class TwitchSubscriptionChatNoticeAliasTests(unittest.TestCase):
+    def test_chat_notification_triggers_match_subscription_and_resubscription_events(self):
+        cases = (
+            ("channel.subscribe", "shared_chat_sub"),
+            ("channel.subscription.message", "shared_chat_resub"),
+        )
+        for index, (event_type, notice_type) in enumerate(cases):
+            with self.subTest(event_type=event_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100", actor_id="300",
+                    occurred_at="2026-12-29T12:00:00Z",
+                    delivery_id=f"shared-chat-notice-{index}",
+                    data={"notice_type": notice_type, "notice_data": {},
+                          "chatter_is_anonymous": False,
+                          "chatter_user_id": "300"},
+                )
+                matches = NativeActionTriggerRouter().route(event, [
+                    action("shared-chat-notice", "channel.chat.notification",
+                           config={"notice_type": notice_type}),
+                ])
+                self.assertEqual(len(matches), 1)
+
+
 class TwitchGenericSubscriptionEnvelopeTests(unittest.TestCase):
     def _route(self, subtype, extra=None, delivery_id="generic-subscription"):
         data = {
