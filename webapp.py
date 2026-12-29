@@ -2773,6 +2773,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": "Core reference catalogue query is invalid."})
             except (OSError, UnicodeError, json.JSONDecodeError):
                 self.send_json(503, {"error": "Core reference catalogue is unavailable."})
+        elif urlsplit(self.path).path == "/api/v1/actions/capabilities":
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+            if runtime is None:
+                self.send_json(200, {
+                    "advertised_types": [], "registered_types": [],
+                    "unsupported_types": [], "unadvertised_registered_types": [],
+                    "advertised_count": 0, "registered_count": 0,
+                    "unsupported_count": 0, "runtime_available": False,
+                })
+            else:
+                self.send_json(200, {
+                    **runtime.native_action_service.executor_capabilities(),
+                    "runtime_available": True,
+                })
         elif self.path == "/api/v1/actions/health":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
