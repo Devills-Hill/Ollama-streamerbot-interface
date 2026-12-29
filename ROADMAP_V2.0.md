@@ -7836,3 +7836,8 @@
 ### Native Actions Switch branch name normalization parity
 - Runtime now rejects padded branch names instead of accepting values that the schema normalizes by trimming.
 - Added a regression test for whitespace-padded branch names. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions Switch input-name schema parity
+- Schema validation now rejects whitespace-padded Switch input names, matching the runtime's canonical-name requirement.
+- Added a schema regression test. Tests have not been executed in this remote GitHub editing session.
