@@ -2324,12 +2324,15 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             subscription_client=subscriptions, on_event=lambda event: True,
         )
         result = client._subscribe("fresh-session")
-        self.assertEqual(len(calls), 1)
+        self.assertGreaterEqual(len(calls), 1)
+        # Required chat is reconciled first; optional event families are
+        # independently reconciled afterward and must not be mistaken for
+        # duplicate required-chat requests.
         desired, reconciled_session = calls[0]
         self.assertEqual(reconciled_session, "fresh-session")
         self.assertEqual(desired, [{
             "type": "channel.chat.message", "version": "1",
-            "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+            "condition": {"broadcaster_user_id": "12345", "user_id": "67890"},
             "transport": {"method": "websocket", "session_id": "fresh-session"},
         }])
         self.assertEqual(result["subscription_id"], "already-enabled")
@@ -5353,7 +5356,13 @@ class TwitchEventSubStartStopLifecycleTests(unittest.TestCase):
 
         client._connect = lambda url: FakeSocket()
         client._welcome = lambda sock, **kwargs: ("session-restarted", 10)
-        client._subscribe = lambda session_id: {}
+        def ready_subscribe(session_id):
+            with client._status_lock:
+                client._session_id = session_id
+                client._session_generation += 1
+                client._session_ready = True
+            return {}
+        client._subscribe = ready_subscribe
         client._serve = lambda sock: client._stop.set()
         self.assertTrue(client.start())
         second_thread = client._thread
