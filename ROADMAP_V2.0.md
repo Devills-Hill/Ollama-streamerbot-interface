@@ -6980,3 +6980,8 @@
 ### Preserve ambiguous Twitch chat delivery outcomes
 - Native chat POST responses with HTTP 408 or 425 now produce an `unknown` delivery result instead of a permanent failure. Once a send has begun, neither response is treated as proof that Twitch did not accept the message; automatic retries could otherwise create duplicate chat messages.
 - Added regression coverage asserting the sender makes only one request and reports unknown for both statuses. Tests were added but not executed in this remote GitHub editing session.
+
+### Twitch OAuth token-validation resilience
+- The Twitch `/validate` call now distinguishes transient HTTP 408, 425, 429 and 5xx responses from permanent authorization rejection. This applies to both initial authorization-code exchange and post-refresh token validation.
+- When validation fails after Twitch has rotated a refresh token, the client deliberately clears the unvalidated replacement and refuses to reuse the stale previous refresh grant. This is safer than silently persisting an unverified identity or retrying an invalidated grant.
+- Added regression coverage for transient validation responses during initial connection and refresh rotation, including response cleanup and stale-token invalidation. Tests added, not executed.
