@@ -532,7 +532,7 @@ class TwitchUserOAuthClient:
                         raise TwitchUserOAuthError(
                             "Twitch rejected the refresh request; check application credentials."
                         )
-                    if response.status_code == 429 or response.status_code >= 500:
+                    if response.status_code in (408, 425, 429) or response.status_code >= 500:
                         raise TwitchUserOAuthTransientError(
                             "Twitch user token refresh is temporarily unavailable."
                         )
