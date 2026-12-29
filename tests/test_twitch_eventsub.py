@@ -8496,6 +8496,41 @@ class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
         self.assertEqual(reconciler.calls, 1)
         self.assertEqual(client._optional_subscription_specs, {})
 
+    def test_subscription_sequence_stops_between_optional_families_after_generation_replacement(self):
+        client = None
+        class ReplacingOptionalReconciler:
+            def __init__(self):
+                self.calls = []
+            def reconcile_subscriptions(self, specs, **kwargs):
+                event_type = specs[0]["type"]
+                self.calls.append(event_type)
+                if event_type == "channel.chat.notification":
+                    with client._status_lock:
+                        client._session_generation += 1
+                return {
+                    "matched": [{"subscription_id": f"sub-{event_type}"}],
+                    "created": [], "missing": [],
+                    "outcomes": [{"type": event_type, "status": "matched"}],
+                }
+
+        reconciler = ReplacingOptionalReconciler()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=reconciler, on_event=lambda event: True,
+        )
+        result = client._subscribe("session-1")
+        self.assertEqual(result["status"], "enabled")
+        self.assertEqual(reconciler.calls, [
+            CHAT_MESSAGE_TYPE, "channel.chat.notification",
+        ])
+        self.assertEqual(client._optional_subscription_specs, {
+            "chat_notifications": (reconciler, client._optional_subscription_specs["chat_notifications"][1]),
+        })
+        self.assertEqual(
+            [spec["type"] for spec in client._optional_subscription_specs["chat_notifications"][1]],
+            ["channel.chat.notification"],
+        )
+
     def test_stale_session_cannot_publish_broadcaster_aggregate_health(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
