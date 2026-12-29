@@ -1137,7 +1137,11 @@ class NativeDispatchService:
                         envelope.context["random_values"] = self.roll_store.values_for_event(
                             envelope.profile, envelope.provider_event_id
                         )
-                    except Exception:
+                    except BaseException:
+                        # The persistent roll store is an adapter boundary too.
+                        # A process-control exception must not terminate a
+                        # dispatch worker after the event has been safely
+                        # claimed but before the provider handler is invoked.
                         outcome["reason"] = "rng_failed"
                         return "rng_failed"
                 else:
