@@ -707,6 +707,42 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertEqual(self.session.post.call_args.kwargs["data"]["token"], "rotated-access")
         self.assertIsNone(self.client.store.read())
 
+    def test_token_validation_transient_http_statuses_are_retryable_and_closed(self):
+        for status in (408, 425, 429, 503):
+            with self.subTest(status=status):
+                self.session.post.return_value = FakeResponse(payload={
+                    "access_token": "access", "refresh_token": "refresh",
+                    "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+                })
+                validation_response = FakeResponse(status=status)
+                self.session.get.return_value = validation_response
+                with self.assertRaises(TwitchUserOAuthTransientError):
+                    self.client.exchange_code(
+                        code="code", redirect_uri="http://localhost/callback",
+                        verifier="v" * 64,
+                    )
+                self.assertTrue(validation_response.closed)
+                self.assertIsNone(self.client.store.read())
+
+    def test_refresh_validation_transient_http_status_clears_unvalidated_rotated_pair(self):
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "old-refresh",
+            "expires_at": 1000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "rotated-access", "refresh_token": "rotated-refresh",
+            "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        validation_response = FakeResponse(status=429)
+        self.session.get.return_value = validation_response
+        with self.assertRaises(TwitchUserOAuthTransientError):
+            self.client.get_valid_access_token()
+        self.assertTrue(validation_response.closed)
+        # Twitch already rotated the refresh grant, but the replacement token
+        # could not be validated. Never fall back to the now-stale old grant.
+        self.assertIsNone(self.client.store.read())
+
     def test_token_validation_rejects_malformed_validated_scope_entries(self):
         self.session.post.return_value = FakeResponse(payload={
             "access_token": "access", "refresh_token": "refresh",
