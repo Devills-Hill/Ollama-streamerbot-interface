@@ -1387,10 +1387,10 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 256:
                 raise ValueError("Normalized Twitch Guest Star session identity is invalid.")
         guest_id = data.get("guest_user_id")
-        if event.event_type == "channel.guest_star_guest.update" and (
+        if event.event_type == "channel.guest_star_guest.update" and guest_id is not None and (
                 not isinstance(guest_id, str) or not guest_id.isascii()
                 or not guest_id.isdigit() or len(guest_id) > 64):
-            raise ValueError("Normalized Twitch Guest Star guest identity is required and must be valid.")
+            raise ValueError("Normalized Twitch Guest Star guest identity is invalid.")
         if guest_id is not None and (not isinstance(guest_id, str) or not guest_id.isascii()
                                      or not guest_id.isdigit() or len(guest_id) > 64):
             raise ValueError("Normalized Twitch Guest Star guest identity is invalid.")
@@ -1413,7 +1413,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "channel.guest_star_settings.update": "GuestStarSettingsUpdated",
             }[event.event_type],
             "delivery_id": event.delivery_id,
-            "data": {**data,
+            "data": {**data, "actor_id": event.actor_id,
                 "broadcaster": {
                     "userId": event.channel_id,
                     "userLogin": data.get("broadcaster_user_login"),
