@@ -37,6 +37,13 @@ class CommandRedeemHistoryStore:
     def _guard(self):
         """Serialize history read/modify/write transactions across processes."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        parent_info = self.path.parent.lstat()
+        if stat.S_ISLNK(parent_info.st_mode) or not stat.S_ISDIR(parent_info.st_mode):
+            raise OSError("Unsafe command/redeem history directory.")
+        if os.name == "posix" and (
+            parent_info.st_uid != os.geteuid() or stat.S_IMODE(parent_info.st_mode) & 0o077
+        ):
+            raise OSError("Command/redeem history directory ownership or permissions are unsafe.")
         with self._lock:
             fd = os.open(
                 self.lock_path,
