@@ -315,7 +315,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Serialize queue admission, dequeue and lifecycle drains. Condition
         # waits release this lock so consumers can free primary-queue capacity
         # without allowing producers to overtake an existing overflow backlog.
-        self._event_admission_lock = threading.Condition(threading.Lock())
+        # EventSub admission validates the active adapter while holding this condition, then
+        # delegates to _queue_event(), which acquires it again. The condition must
+        # therefore use an RLock; a plain Lock deadlocks the socket callback and
+        # every dashboard/runtime snapshot waiting for queue diagnostics.
+        self._event_admission_lock = threading.Condition(threading.RLock())
         # A handler runs to completion before Stop publishes its terminal fence.
         self._event_execution_lock = threading.Lock()
         self._deferred_event_consumer_stop = False
