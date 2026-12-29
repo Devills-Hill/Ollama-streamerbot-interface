@@ -12054,7 +12054,7 @@ class TwitchRedemptionRecoveryInterruptionDiagnosticsTests(unittest.TestCase):
         from twitch_eventsub import TwitchEventSubWebSocketClient
 
         class FatalSerialization(dict):
-            def keys(self):
+            def items(self):
                 raise SystemExit("pending entry cannot be measured")
 
         client = TwitchEventSubWebSocketClient(
