@@ -273,6 +273,26 @@ class CommandRedeemProfileTests(unittest.TestCase):
             self.assertNotEqual(first, second)
             self.assertFalse((Path(directory) / "rolls.json").exists())
 
+    def test_profile_store_secures_parent_directory_and_rejects_symlink_parent(self):
+        import os
+        from command_redeem_profiles import ProfileStore
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory) / "profiles"
+            parent.mkdir(mode=0o755)
+            parent.chmod(0o755)
+            store = ProfileStore(parent / "profiles.json")
+            store.snapshot()
+            if os.name == "posix":
+                self.assertEqual(parent.stat().st_mode & 0o777, 0o700)
+
+            target = Path(directory) / "target"
+            target.mkdir()
+            link = Path(directory) / "linked"
+            link.symlink_to(target, target_is_directory=True)
+            unsafe = ProfileStore(link / "profiles.json")
+            with self.assertRaisesRegex(OSError, "Unsafe command/redeem profile directory"):
+                unsafe.snapshot()
+
     def test_profile_store_rejects_ambiguous_and_nonstandard_json(self):
         from command_redeem_profiles import ProfileStore
         with tempfile.TemporaryDirectory() as directory:
