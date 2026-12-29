@@ -2741,7 +2741,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return False
         return (
             isinstance(settings, dict)
-            and settings.get("action_execution_enabled") is True
+            and (not require_action_execution or settings.get("action_execution_enabled") is True)
             and settings.get("offline_mode") is not True
             and (not chat_output or settings.get("chat_output_enabled", True) is True)
             and (platform is None or str(settings.get("send_platform") or "twitch") == platform)
