@@ -6115,6 +6115,33 @@ class TwitchEventSubDeliveryIdentityAllNormalizersTests(unittest.TestCase):
 
 
 class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
+    def test_new_session_required_revocation_persists_after_status_lock_release(self):
+        class Reconciler:
+            def reconcile_subscriptions(self, desired, *, session_id, **kwargs):
+                return {
+                    "matched": [{"subscription_id": "chat-subscription"}],
+                    "created": [], "missing": [],
+                }
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=Reconciler(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._subscription_revocations = [{
+            "type": "channel.chat.message", "status": "user_removed",
+            "family": "required", "resolved": False,
+        }]
+        client._subscribe_optional = lambda *args, **kwargs: None
+        observations = []
+        client._persist_connection_history = lambda: observations.append(
+            client._status_lock._is_owned()
+        )
+        with patch("twitch_eventsub.time.time", return_value=1700000100.0):
+            client._subscribe("session-2")
+        self.assertEqual(observations, [False])
+        self.assertTrue(client._subscription_revocations[0]["resolved"])
+        self.assertEqual(client._subscription_revocations[0]["resolved_at"], 1700000100.0)
+
     def _client(self, outcome):
         class Reconciler:
             def reconcile_subscriptions(self, desired, *, session_id):
