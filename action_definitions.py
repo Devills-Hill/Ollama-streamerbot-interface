@@ -1349,8 +1349,21 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                     raise ValueError("Condition comparison value must be a JSON scalar.")
                 if operator in {"equals_ignore_case", "not_equals_ignore_case"} and not isinstance(comparison, str):
                     raise ValueError("Case-insensitive equality requires a text comparison value.")
-                if operator == "regex_match" and (not isinstance(comparison, str) or not comparison or len(comparison) > 256):
-                    raise ValueError("Regex Match requires a non-empty pattern of at most 256 characters.")
+                if operator == "regex_match":
+                    if not isinstance(comparison, str) or not comparison or len(comparison) > 256:
+                        raise ValueError("Regex Match requires a non-empty pattern of at most 256 characters.")
+                    if re.search(r"\\\\[1-9]|\\(\\?[=!<]|\\(\\?>|\\(\\?\\(", comparison):
+                        raise ValueError("Regex construct is outside the supported safe subset.")
+                    if re.search(r"\\)(?:[*+?]|\\{[0-9])", comparison):
+                        raise ValueError("Quantified regex groups are not supported.")
+                    pattern = re.sub(r"\\(\\?<([A-Za-z_][A-Za-z0-9_]*)>", r"(?P<\\1>", comparison)
+                    pattern = re.sub(r"\\(\\?'([A-Za-z_][A-Za-z0-9_]*)'", r"(?P<\\1>", pattern)
+                    try:
+                        compiled = re.compile(pattern)
+                    except re.error as exc:
+                        raise ValueError("Regex Match pattern is invalid.") from exc
+                    if compiled.groups > 32:
+                        raise ValueError("Regex Match supports at most 32 capture groups.")
                 if operator in {"contains_ignore_case", "starts_with_ignore_case", "ends_with_ignore_case"} and (not isinstance(comparison, str) or not comparison):
                     raise ValueError("Case-insensitive string conditions require a non-empty text value.")
             if "children" not in raw:
