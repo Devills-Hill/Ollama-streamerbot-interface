@@ -5051,11 +5051,6 @@ class TwitchEventSubWebSocketClient:
             return None
         except websocket.WebSocketConnectionClosedException:
             raise TwitchEventSubTransientError("Twitch EventSub WebSocket closed.") from None
-        except websocket.WebSocketTimeoutException:
-            # websocket-client uses its own timeout exception, which is not
-            # guaranteed to inherit from built-in TimeoutError. A read timeout
-            # is an idle poll, not a failed EventSub transport.
-            return None
         except TimeoutError:
             return None
 
