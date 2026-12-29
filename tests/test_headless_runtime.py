@@ -1584,7 +1584,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
             occurred_at="2026-12-23T12:00:00Z", delivery_id="delivery-1",
             data={"message": "hello", "user_id": "viewer-1", "user_login": "viewer"},
         )
