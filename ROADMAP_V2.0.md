@@ -5242,3 +5242,5 @@ class NativeActionService:
 - The focused runtime batch exposed one remaining fixture omission: the redemption lookup adapter had no broadcaster OAuth grant, while the production read path correctly requires a current, connected broadcaster grant with either `channel:read:redemptions` or `channel:manage:redemptions`.
 - Added a connected broadcaster grant carrying `channel:read:redemptions` to that test fixture. The runtime's scope and active-session checks were not weakened.
 - The focused batch then needs to be rerun on the development host; no live Twitch API request was made by this fixture correction.
+
+- Redemption lookup regression fixture: the cross-broadcaster rejection case now uses a syntactically valid numeric Twitch broadcaster ID, so it reaches the active-session identity fence and asserts the intended `PermissionError` rather than failing earlier input validation. This is a test-fixture correction; production validation remains strict.
