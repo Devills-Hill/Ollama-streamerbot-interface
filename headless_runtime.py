@@ -5106,10 +5106,40 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                  and isinstance(item, str)}
                                 if isinstance(value, dict) else value
                             )
-                    elif key in {"reply", "reply_data"} and isinstance(value, dict):
-                        normalized_data[key] = dict(value)
-                    elif key in {"badges", "roles"} and isinstance(value, list):
-                        normalized_data[key] = value[:100]
+                    elif key == "reply" and isinstance(value, dict):
+                        reply_fields = {
+                            "parentMessageId": 256, "parentUserId": 256,
+                            "parentUserLogin": 64, "parentUserName": 120,
+                            "parentMessageBody": 500, "threadMessageId": 256,
+                            "threadUserId": 256,
+                        }
+                        normalized_data[key] = {
+                            name: item for name, maximum in reply_fields.items()
+                            if isinstance((item := value.get(name)), str)
+                            and len(item) <= maximum
+                            and not any(ord(char) < 32 or ord(char) == 127
+                                        or 0xD800 <= ord(char) <= 0xDFFF for char in item)
+                        }
+                    elif key == "reply_data" and isinstance(value, dict):
+                        normalized_data[key] = {
+                            name: item for name in ("parent_message_id", "thread_message_id")
+                            if isinstance((item := value.get(name)), str)
+                            and len(item) <= 256
+                            and not any(ord(char) < 32 or ord(char) == 127
+                                        or 0xD800 <= ord(char) <= 0xDFFF for char in item)
+                        }
+                    elif key == "badges" and isinstance(value, list):
+                        normalized_data[key] = [
+                            {name: item for name in ("set_id", "id", "info")
+                             if isinstance((item := badge.get(name)), str) and len(item) <= 128}
+                            for badge in value[:100] if isinstance(badge, dict)
+                        ]
+                    elif key == "roles" and isinstance(value, list):
+                        normalized_data[key] = [
+                            item for item in value[:16]
+                            if isinstance(item, str) and len(item) <= 64
+                            and re.fullmatch(r"[a-z_]{1,64}", item)
+                        ]
                     elif key == "color" and isinstance(value, str) and len(value) <= 32:
                         normalized_data[key] = value
                     elif key == "first_message" and isinstance(value, bool):
