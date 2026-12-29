@@ -539,6 +539,21 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertTrue(self.client.store.status()["connected"])
         self.assertTrue(self.session.post.return_value.closed)
 
+    def test_twitch_refresh_timeout_and_too_early_are_transient_and_preserve_credentials(self):
+        for status in (408, 425):
+            with self.subTest(status=status):
+                self.client.store.save({
+                    "access_token": "old-access", "refresh_token": "retry-refresh",
+                    "expires_at": 1000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+                    "user_id": "123", "login": "botlogin",
+                })
+                response = FakeResponse(status=status)
+                self.session.post.return_value = response
+                with self.assertRaises(TwitchUserOAuthTransientError):
+                    self.client.get_valid_access_token()
+                self.assertEqual(self.client.store.read()["refresh_token"], "retry-refresh")
+                self.assertTrue(response.closed)
+
     def test_twitch_refresh_rate_limit_is_transient_and_preserves_credentials(self):
         self.client.store.save({
             "access_token": "old-access", "refresh_token": "retry-refresh",
