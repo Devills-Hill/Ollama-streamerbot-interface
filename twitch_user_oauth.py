@@ -150,6 +150,12 @@ class TwitchOAuthTransactionStore:
         active = []
         now = int(self.clock())
         pattern = re.compile(re.escape(self.prefix) + r"[0-9a-f]{64}\.json")
+        for claimed in self.data_dir.glob(self.prefix + "*.json.claimed-*"):
+            try:
+                if now - int(claimed.stat().st_mtime) > 900:
+                    claimed.unlink(missing_ok=True)
+            except OSError:
+                continue
         for path in self.data_dir.glob(self.prefix + "*.json"):
             if not pattern.fullmatch(path.name):
                 continue
@@ -207,9 +213,22 @@ class TwitchOAuthTransactionStore:
                     or expires_at <= int(self.clock()) or not valid_verifier):
                 path.unlink(missing_ok=True)
                 raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
-            # Remove only after state and session binding pass; callbacks are single-use.
-            path.unlink(missing_ok=True)
-            return verifier
+            # A process-local lock is insufficient when the web app runs with
+            # multiple workers. Atomically rename the transaction out of its
+            # public state path so only one worker can claim this callback.
+            claimed = path.with_name(
+                path.name + ".claimed-" + secrets.token_hex(8)
+            )
+            try:
+                os.rename(path, claimed)
+            except OSError:
+                raise TwitchUserOAuthError(
+                    "OAuth callback state is invalid or expired."
+                ) from None
+            try:
+                return verifier
+            finally:
+                claimed.unlink(missing_ok=True)
 
 
 class TwitchUserTokenStore:
