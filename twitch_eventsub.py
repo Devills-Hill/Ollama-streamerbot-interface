@@ -1882,7 +1882,9 @@ def normalize_prediction_notification(frame: dict[str, Any], *, broadcaster_user
             predictor = _object(predictor, "top predictor")
             user_id, login, name = predictor.get("user_id"), predictor.get("user_login"), predictor.get("user_name")
             used, won = predictor.get("channel_points_used"), predictor.get("channel_points_won")
-            if (not _safe_twitch_user_id(user_id) or not _safe_eventsub_text(login, maximum=64)
+            if (not _safe_twitch_user_id(user_id)
+                    or not isinstance(login, str)
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", login, flags=re.ASCII)
                     or not _safe_eventsub_text(name, maximum=128)
                     or isinstance(used, bool) or not isinstance(used, int) or not 0 <= used <= 1000000000000
                     or isinstance(won, bool) or not isinstance(won, int) or not 0 <= won <= 1000000000000):
