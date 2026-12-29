@@ -5292,3 +5292,11 @@ class NativeActionService:
 - The next fail-fast run passed the empty-model-response regression and exposed the same stale snapshot key in the adjacent inference-exception test. Its diagnostic assertion already confirms `retryable_failure / ollama_inference_failed`; only the activity assertion incorrectly reads `activity` instead of `recent_activity`.
 - Corrected the test fixture assertion only. Production inference error reporting was not changed.
 - Host rerun pending.
+
+
+### P1 Native Twitch chat reply tests honor the provider lifecycle contract — December 29, 2026
+
+- The next fail-fast runtime traceback found a generic `unittest.mock.Mock` being registered as a provider adapter. `ProviderRegistry.register()` intentionally requires the runtime-checkable `ProviderAdapter` lifecycle contract (identity, connect, disconnect, capabilities and send_chat); a generic mock does not satisfy that boundary.
+- Replaced the generic mocks in the reply-threading and rejected-delivery runtime tests with small concrete contract-conforming test adapters. Their `send_chat` methods remain observable mocks, preserving assertions about the outgoing reply-parent ID, channel ID and rejection diagnostics.
+- Production registry validation was not weakened. Host verification is pending; this does not establish live Twitch delivery.
+- Commit: 8d21bea (tests).
