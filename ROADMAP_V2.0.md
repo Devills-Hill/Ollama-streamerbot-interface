@@ -1,3 +1,9 @@
+### P1 Native Actions skipped-branch history budget accounting — December 30, 2026
+
+- Found that `record_skipped()` calculated its remaining output budget by subtracting both `counter[0]` and `len(records)`. Executed steps already contribute to both values, so every prior executed step was charged twice and valid skipped-branch history was truncated even when the overall result remained under `max_steps`.
+- Split the limits: traversal visits are bounded by remaining execution steps, while emitted skipped records are bounded by remaining result-record capacity. Added a regression with 20 preceding actions and 30 unselected Switch branches under a 64-step budget; all 30 skipped branches must appear in history.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_action_execution.SwitchSkippedBranchBudgetTests.test_prior_execution_does_not_double_charge_skipped_branch_record_budget`, followed by `python -m unittest tests.test_action_execution`.
+
 ### P0 Native Twitch EventSub rejected-notification payload isolation — December 30, 2026
 
 - Found that `_handle_frame` serialized a retry copy of each normalized event before calling the consumer, but `_serialize_pending_event` retained the original nested `event.data` object by reference. A consumer that mutated the event and then explicitly returned `False` could therefore corrupt the queued retry payload, despite the code's promise to preserve the original notification.
