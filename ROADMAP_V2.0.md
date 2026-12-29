@@ -329,3 +329,9 @@
 ### Regression verification — empty event envelope accounting (2026-12-29)
 - Missing `data` is a supported compatibility envelope and is normalized to an empty object. A structurally valid but unknown event is accepted and increments the handled-event counter; malformed non-object payloads remain rejected and increment the dropped-event counter.
 - Updated the regression assertion to verify this distinction rather than expecting an accepted event to be uncounted.
+
+
+### Regression verification — PP-check announcement trigger suppression (2026-12-29)
+- Suppressed the exact generated PP-check result announcement and expanded template forms before addressed-chat trigger evaluation. These are announcements, not viewer prompts, even when Twitch reply metadata points at the bot.
+- Preserved normal direct replies to the bot; the regression suite covers both announcement forms and ordinary reply triggering.
+- Host test execution pending; no live Twitch delivery is claimed.
