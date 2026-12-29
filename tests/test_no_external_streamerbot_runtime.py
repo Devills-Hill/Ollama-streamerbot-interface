@@ -41,6 +41,7 @@ class NoExternalStreamerbotRuntimeTests(unittest.TestCase):
                     if path.is_file() and path.suffix.casefold() in suffixes
                 )
         protected_paths.extend((
+            root / "README.md",
             root / "docker-compose.yml",
             root / "Dockerfile",
         ))
