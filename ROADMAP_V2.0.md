@@ -8076,3 +8076,7 @@
 - Moved configuration-overview construction and update/backup inventory refreshes to single-flight daemon workers with 30-second cached snapshots. These endpoints now return immediately instead of tying up Waitress workers while waiting on the application-data generation lock or filesystem inventory.
 - Update-status generation remains protected by the generation lock; only the request-thread wait was removed. Responses include refresh state and snapshot age so the UI/API can distinguish a cold cache from current data.
 - Focused tests and live Docker verification are pending.
+
+### P0 Connection workspace row layout (2026-12-29)
+- Scoped the Twitch/OBS connection workspace to a single-column layout for nested settings grids and full-width controls, keeping all existing actions and status elements intact.
+- Visual browser verification pending.
