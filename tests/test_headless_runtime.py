@@ -9174,6 +9174,25 @@ class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
         adapter.recover_overflowed_reward_redemptions.assert_called_once_with()
         runtime.native_action_service.shutdown()
 
+    def test_overflow_recovery_rejects_malformed_adapter_summary(self):
+        runtime = self.make_runtime()
+        adapter = Mock()
+        adapter.recover_overflowed_reward_redemptions.return_value = {
+            "checked": True, "recovered": 1, "reason": "completed",
+            "partial": False, "partial_reasons": [],
+            "private_payload": "must not escape",
+        }
+        runtime.native_twitch_adapter = adapter
+        runtime.native_twitch_state = "connected"
+
+        result = runtime.recover_native_twitch_overflowed_redemptions()
+
+        self.assertEqual(result, {
+            "checked": 0, "recovered": 0, "reason": "invalid_retry_state",
+        })
+        self.assertNotIn("private_payload", repr(result))
+        runtime.native_action_service.shutdown()
+
     def test_adapter_diagnostic_failure_is_reported_as_unavailable(self):
         runtime = self.make_runtime()
         adapter = Mock()
