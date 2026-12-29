@@ -2394,7 +2394,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 chain.append(item)
             revision = 0
             for item in chain:
-                revision = store.save(item, revision)
+                revision = store.save(item, revision)["revision"]
             service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
             try:
                 result = service.engine.execute(chain[0])
@@ -3542,8 +3542,8 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                 "id": "run-child", "type": "action.run", "enabled": True,
                 "name": "Run child", "config": {"action_id": "nested-child"},
             }]
-            revision = store.save(grandchild, 0)
-            revision = store.save(child, revision)
+            revision = store.save(grandchild, 0)["revision"]
+            revision = store.save(child, revision)["revision"]
             store.save(parent, revision)
             service = NativeActionService(
                 store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
