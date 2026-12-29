@@ -210,13 +210,16 @@ class DurableDispatchDedupeStore:
             return True
 
     def release(self, event_id: str) -> bool:
-        """Remove a claim only when queue admission failed before handler work."""
+        """Ensure a pre-handler claim is absent; repeated releases are idempotent."""
         fingerprint = self._fingerprint(event_id)
         with self._lock:
             document = self._read()
             records = document["fingerprints"]
             if fingerprint not in records:
-                return False
+                # A previous release may have committed its atomic rename but
+                # failed while syncing the directory. Treat absence as the
+                # desired state so callers can safely recover by retrying.
+                return True
             if document["revision"] >= MAX_REVISION:
                 raise OverflowError("Durable deduplication revision is exhausted.")
             document["fingerprints"] = [item for item in records if item != fingerprint]
