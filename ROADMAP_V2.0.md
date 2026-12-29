@@ -1,3 +1,7 @@
+### P1 Migrate legacy Poll tests to complete EventSub payload requirements
+- Removed outdated expectations that partial Poll begin notifications containing only totals or a single incomplete choice are routable. The EventSub normalizer always emits a complete poll identity, status, timestamps, voting configurations, 2–5 normalized choices and exact totals; these synthetic partial objects must therefore be rejected at the Native Action boundary. Canonical acceptance remains covered by the dedicated Poll EventSub parity tests.
+- Tests updated; execution remains pending.
+
 ### P1 Correct Poll terminal status parity with Twitch EventSub
 - A follow-up source-to-source comparison found the prior `TERMINATED` acceptance was incorrect: the active EventSub normalizer explicitly permits only `COMPLETED` and `ARCHIVED` for Poll end notifications. Reverted the unsupported status and changed the regression test to ensure it is rejected. This keeps the Native Action boundary aligned with the actual ingestion contract.
 
