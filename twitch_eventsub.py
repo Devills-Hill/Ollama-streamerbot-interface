@@ -6374,6 +6374,10 @@ class TwitchEventSubWebSocketClient:
                 raise TwitchEventSubShutdownError(
                     "EventSub required chat recovery stopped."
                 ) from exc
+            # Failed required-contract attempts are durable recovery history,
+            # just like successful attempts. Persist after releasing the status
+            # lock so diagnostics survive restart without holding lifecycle state.
+            self._persist_connection_history()
 
     @staticmethod
     def _validated_optional_recovery_outcomes(repaired, due_specs):
