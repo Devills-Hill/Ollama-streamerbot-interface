@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import unittest
 
-from action_trigger_router import EVENT_TRIGGER_TYPES, NativeActionTriggerRouter
+from action_trigger_router import (EVENT_TRIGGER_TYPES, TWITCH_NATIVE_TRIGGER_TYPES,
+                                    NativeActionTriggerRouter)
 import twitch_eventsub
 from provider_contracts import NormalizedEvent
 
@@ -97,6 +98,25 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 )
                 trigger = {"type": trigger_type, "enabled": True, "config": {}}
                 self.assertFalse(router._matches(trigger, event))
+
+    def test_every_twitch_native_trigger_rejects_foreign_provider_events(self):
+        router = NativeActionTriggerRouter()
+        for trigger_type in sorted(TWITCH_NATIVE_TRIGGER_TYPES):
+            event_type = next(
+                event_type for event_type, trigger_types in EVENT_TRIGGER_TYPES.items()
+                if trigger_type in trigger_types
+            )
+            data = {"text": "hello", "total": 2, "is_gift": True}
+            event = NormalizedEvent(
+                provider="other", platform="other", event_type=event_type,
+                channel_id="100", actor_id="actor-1",
+                occurred_at="2026-12-29T12:00:00Z",
+                delivery_id=f"foreign-{trigger_type}", data=data,
+            )
+            trigger = {"type": trigger_type, "enabled": True, "config": {}}
+            with self.subTest(trigger_type=trigger_type, event_type=event_type):
+                self.assertFalse(router._matches(trigger, event))
+
 
     def test_chat_message_trigger_matches_exact_viewer_identity(self):
         router = NativeActionTriggerRouter()
