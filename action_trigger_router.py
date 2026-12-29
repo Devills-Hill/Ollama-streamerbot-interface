@@ -1563,12 +1563,22 @@ class NativeActionTriggerRouter:
                 return False
         if trigger.get("type") in {"chat.message", "chat.command"}:
             if "required_roles" in config or "excluded_roles" in config:
-                supported_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
+                supported_roles = {
+                    "broadcaster", "moderator", "vip", "subscriber", "founder", "viewer",
+                }
                 actual_roles = event.data.get("roles")
                 if (not isinstance(actual_roles, list)
-                        or any(not isinstance(role, str) or role not in supported_roles
+                        or any(not isinstance(role, str) or role not in supported_roles - {"viewer"}
                                for role in actual_roles)):
                     return False
+                # Twitch founder badges identify founding subscribers. Streamer.bot
+                # treats them as subscribers for role gating. A valid chat event
+                # with no elevated role badges is an ordinary viewer.
+                effective_roles = set(actual_roles)
+                if "founder" in effective_roles:
+                    effective_roles.add("subscriber")
+                if not effective_roles:
+                    effective_roles.add("viewer")
                 for key in ("required_roles", "excluded_roles"):
                     if key not in config:
                         continue
@@ -1579,9 +1589,9 @@ class NativeActionTriggerRouter:
                                    for role in selected_roles)
                             or len(set(selected_roles)) != len(selected_roles)):
                         return False
-                    if key == "required_roles" and not set(selected_roles).issubset(set(actual_roles)):
+                    if key == "required_roles" and not set(selected_roles).issubset(effective_roles):
                         return False
-                    if key == "excluded_roles" and set(selected_roles).intersection(actual_roles):
+                    if key == "excluded_roles" and set(selected_roles).intersection(effective_roles):
                         return False
         if trigger.get("type") == "chat.message":
             if event.provider == "twitch":
@@ -3838,7 +3848,7 @@ class NativeActionTriggerRouter:
                         4 if "broadcaster" in chat_roles else (
                             3 if "moderator" in chat_roles else (
                                 2 if "vip" in chat_roles else (
-                                    1 if "subscriber" in chat_roles else 0
+                                    1 if {"subscriber", "founder"}.intersection(chat_roles) else 0
                                 )
                             )
                         )
