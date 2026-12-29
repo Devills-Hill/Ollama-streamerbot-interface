@@ -1,3 +1,9 @@
+### Retire legacy provider event and output fallback paths
+- Removed the compatibility event normalizer and compatibility event consumer from `headless_runtime.py`; the event worker now dispatches only through the runtime's native event handler.
+- Restricted active chat/output adapter selection to `NativeTwitchProviderAdapter`. A stale compatibility adapter can no longer become the selected outbound provider.
+- Native Actions and the shared runtime event queue remain intact.
+- Remaining legacy capability-discovery and shutdown state references are queued for the next cleanup pass. Tests not executed in this remote editing session.
+
 ### Remove unreachable legacy provider startup and correct Native Actions evidence
 - Deleted the unreachable Streamer.bot WebSocket startup implementation after the runtime's unconditional native Twitch startup return. The active start path now has no legacy host/port/password resolution or Streamer.bot handshake/subscription startup branch.
 - Corrected Native Actions capability evidence to the actual `action_service.py` implementation and `tests/test_action_execution.py` suite.
