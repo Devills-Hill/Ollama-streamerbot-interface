@@ -4195,7 +4195,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = runtime.retry_native_twitch_pending_eventsub_deliveries()
                 if result.get("reason") == "session_not_active":
                     self.send_json(409, {"error": "Native Twitch EventSub session is not active.", **result})
-                elif result.get("reason") == "recovery_unavailable":
+                elif result.get("reason") in {"recovery_unavailable", "recovery_failed"}:
                     self.send_json(503, {"error": "Pending-delivery recovery is unavailable.", **result})
                 else:
                     append_audit_event("twitch_eventsub_pending_deliveries_retried", {
@@ -4246,7 +4246,7 @@ class Handler(BaseHTTPRequestHandler):
                             **result,
                         })
                     elif result.get("reason") in {
-                        "recovery_unavailable", "clock_unavailable", "invalid_retry_state",
+                        "recovery_unavailable", "recovery_failed", "clock_unavailable", "invalid_retry_state",
                     }:
                         self.send_json(503, {"error": "Native Twitch EventSub recovery is unavailable.", **result})
                     else:
