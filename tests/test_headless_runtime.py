@@ -864,6 +864,45 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(acquired, "provider capability discovery held the runtime state lock")
         self.assertFalse(snapshot_thread.is_alive())
 
+    def test_concurrent_snapshots_do_not_block_on_provider_diagnostics_refresh(self):
+        runtime = self.make_runtime()
+        from provider_contracts import ProviderIdentity
+
+        entered = threading.Event()
+        release = threading.Event()
+
+        class Adapter:
+            identity = ProviderIdentity("native", "twitch", "snapshot-single-flight-test")
+
+            def connect(self):
+                return None
+
+            def disconnect(self):
+                return None
+
+            def capabilities(self):
+                entered.set()
+                release.wait(2)
+                return []
+
+            def diagnostics(self):
+                return {"transport": "eventsub", "state": "connected"}
+
+        runtime.provider_registry.register(Adapter())
+        first = threading.Thread(target=runtime.snapshot)
+        first.start()
+        self.assertTrue(entered.wait(1))
+        started = time.monotonic()
+        second_snapshot = runtime.snapshot()
+        elapsed = time.monotonic() - started
+        release.set()
+        first.join(2)
+        runtime.native_action_service.shutdown()
+
+        self.assertLess(elapsed, 0.25, "concurrent snapshot waited for provider-owned code")
+        self.assertEqual(second_snapshot["provider_registry"], [])
+        self.assertFalse(first.is_alive())
+
     def test_stop_invalidates_runtime_interlocks_before_scheduler_shutdown(self):
         import inspect
         source = inspect.getsource(HeadlessChatbotRuntime._stop_locked)
