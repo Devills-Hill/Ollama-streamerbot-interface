@@ -92,6 +92,34 @@ def _valid_twitch_schedule(result: Any) -> bool:
     )
 
 
+def _valid_twitch_channel_info(info: Any, broadcaster_id: str) -> bool:
+    """Validate public channel metadata before exposing it to action variables."""
+    if info is None or getattr(info, "broadcaster_id", None) != broadcaster_id:
+        return False
+    text_limits = {
+        "broadcaster_name": 120, "broadcaster_language": 32,
+        "game_id": 64, "game_name": 120, "title": 500,
+    }
+    for field, maximum in text_limits.items():
+        value = getattr(info, field, None)
+        if (not isinstance(value, str) or len(value) > maximum
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+            return False
+    delay = getattr(info, "delay", None)
+    if type(delay) is not int or not 0 <= delay <= 900:
+        return False
+    for field in ("tags", "content_classification_labels"):
+        values = getattr(info, field, None)
+        if (not isinstance(values, (list, tuple)) or len(values) > 100
+                or any(not isinstance(value, str) or len(value) > 64
+                       or any(ord(char) < 32 or ord(char) == 127
+                              or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+                       for value in values)):
+            return False
+    return type(getattr(info, "is_branded_content", None)) is bool
+
+
 def _twitch_delivery_confirmed(result: Any) -> bool:
     """Accept success only from the expected native Twitch transport."""
     return (
@@ -3379,6 +3407,8 @@ class NativeActionService:
                 info = self.twitch_channel_info_lookup(broadcaster_id)
                 if info is None:
                     raise LookupError("Twitch channel was not found.")
+                if not _valid_twitch_channel_info(info, broadcaster_id):
+                    raise ValueError("Twitch channel information response is invalid.")
                 values = {
                     "broadcasterId": info.broadcaster_id,
                     "broadcasterName": info.broadcaster_name,
