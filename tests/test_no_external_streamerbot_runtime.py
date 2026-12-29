@@ -10,11 +10,17 @@ class NoExternalStreamerbotRuntimeTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
         for line_number, line in enumerate(dockerfile.splitlines(), start=1):
-            if not line.startswith("COPY ") or not line.endswith(" /app/"):
+            if not line.startswith("COPY "):
                 continue
-            for source in line[5:-6].split():
+            # This project uses local-context COPY instructions (no --from or
+            # JSON form). Docker treats every token except the final destination
+            # as a source, including single-file destinations such as
+            # requirements.txt -> /app/requirements.txt.
+            fields = line.split()[1:]
+            self.assertGreaterEqual(len(fields), 2, f"Malformed COPY at line {line_number}")
+            for source in fields[:-1]:
                 with self.subTest(line=line_number, source=source):
-                    self.assertTrue((root / source).is_file(), f"Missing Docker build source: {source}")
+                    self.assertTrue((root / source).exists(), f"Missing Docker build source: {source}")
 
     def test_runtime_and_deployment_surfaces_do_not_reference_external_product(self):
         root = Path(__file__).resolve().parents[1]
