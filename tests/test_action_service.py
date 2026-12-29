@@ -1135,6 +1135,7 @@ class NativeActionServiceTests(unittest.TestCase):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "action-files"
+            root.mkdir()
             checks = {"count": 0}
             def safety_check():
                 checks["count"] += 1
@@ -1152,7 +1153,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 )
                 self.assertIsNotNone(outcome)
                 self.assertEqual(checks["count"], 2)
-                self.assertFalse(root.exists())
+                self.assertFalse((root / "nested").exists())
             finally:
                 service.shutdown()
 
@@ -1300,17 +1301,23 @@ class NativeActionServiceTests(unittest.TestCase):
             try:
                 context = ExecutionContext()
                 cancellation = threading.Event()
-                self.assertIsNone(service.executors.get("file.exists")(
+                exists = service.executors.get("file.exists")(
                     {"path": "present.txt"}, context, cancellation,
-                ))
+                )
+                self.assertTrue(exists.has_result)
+                self.assertTrue(exists.result["exists"])
                 self.assertIs(context.variables.lookup("fileExists").value, True)
-                self.assertIsNone(service.executors.get("folder.exists")(
+                folder = service.executors.get("folder.exists")(
                     {"path": "assets"}, context, cancellation,
-                ))
+                )
+                self.assertTrue(folder.has_result)
+                self.assertTrue(folder.result["exists"])
                 self.assertIs(context.variables.lookup("folderExists").value, True)
-                self.assertIsNone(service.executors.get("file.exists")(
+                missing = service.executors.get("file.exists")(
                     {"path": "missing.txt", "variable_name": "missingFile"}, context, cancellation,
-                ))
+                )
+                self.assertTrue(missing.has_result)
+                self.assertFalse(missing.result["exists"])
                 self.assertIs(context.variables.lookup("missingFile").value, False)
 
                 traversal = service.executors.get("file.exists")(
@@ -2626,7 +2633,8 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             def fail_second(action, *, safety_check, context=None, idempotency_key=None, source_event_type=None):
                 if action["id"] == "second-action":
                     raise QueueSchedulerError("temporarily unavailable")
-                return original_submit(action, safety_check=safety_check, context=context)
+                return original_submit(action, safety_check=safety_check, context=context,
+                                       idempotency_key=idempotency_key, source_event_type=source_event_type)
             service._submit_definition = fail_second
             try:
                 with self.assertRaises(QueueSchedulerError):
