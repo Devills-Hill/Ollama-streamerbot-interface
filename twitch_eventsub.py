@@ -7771,16 +7771,16 @@ class TwitchEventSubWebSocketClient:
                         candidate, expected_session_id=new_id,
                         expected_session_generation=expected_generation,
                     )
-                # A peer-initiated clean close can return normally rather than
-                # raising a transport exception. Treat a genuinely stable
-                # session the same as a stable session that later errors.
-                if session_started_at is not None:
-                    if self._clock() - session_started_at >= 30.0:
-                        backoff = 1.0
-                    elif not self._stop.is_set():
-                        self._set_state("reconnecting", "EventSub handoff session closed; reconnecting.")
-                        self._wait(min(30.0, backoff) + random.random() * 0.25)
-                        backoff = min(30.0, backoff * 2)
+                    # A peer-initiated clean close can return normally rather than
+                    # raising a transport exception. Treat a genuinely stable
+                    # session the same as a stable session that later errors.
+                    if session_started_at is not None:
+                        if self._clock() - session_started_at >= 30.0:
+                            backoff = 1.0
+                        elif not self._stop.is_set():
+                            self._set_state("reconnecting", "EventSub handoff session closed; reconnecting.")
+                            self._wait(min(30.0, backoff) + random.random() * 0.25)
+                            backoff = min(30.0, backoff * 2)
                 except _ReconnectRequested as reconnect_again:
                     # A replacement session can itself request another
                     # handoff. Carry its URL into the outer worker loop rather
