@@ -7877,6 +7877,10 @@
 - Added focused regression coverage for NaN, positive Infinity and negative Infinity at document and nested levels. Tests have not yet been executed in this remote editing session.
 
 
+### P1 Streamer.bot command timestamp fractional-second parsing
+- Fixed the Command.Triggered FirstMessageTimestamp RFC3339 expression to recognize a literal fractional-second decimal point. Previously the over-escaped dot rejected valid fractional timestamps and admitted a backslash-prefixed malformed form.
+- Added valid fractional UTC/offset cases and a malformed backslash regression. Tests have not yet been executed in this remote editing session.
+
 ### P1 Command/redeem profile persistence Windows compatibility
 - ProfileStore now fsyncs its parent directory only on POSIX, matching the existing EventRollStore behavior. Windows still flushes the temporary file and atomically replaces the destination without attempting an unsupported directory open.
 - Added a Windows-mode regression asserting that only the file descriptor is fsynced and the profile document is committed. Tests have not yet been executed in this remote editing session.
