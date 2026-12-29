@@ -1287,10 +1287,10 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                   "user_login": "viewer_login", "user_name": "Viewer",
                   "redemption_id": "redemption-123", "status": "unfulfilled",
                   "redeemed_at": "2026-12-23T12:20:00Z", "user_input": "Hello world",
-                  "reward": {"id": "reward-1", "title": "VIP", "prompt": "", "cost": 250}},
+                  "reward": {"id": "12345", "title": "VIP", "prompt": "", "cost": 250}},
         )
         definition = [action("match", "channel.reward_redemption", config={
-            "reward_id": "reward-1", "redemption_id": "redemption-123",
+            "reward_id": "12345", "redemption_id": "redemption-123",
             "reward_title": "VIP", "status": "unfulfilled", "user_name": "viewer",
             "minimum_cost": 100, "maximum_cost": 300, "user_input_contains": "HELLO",
             "user_input_starts_with": "HELLO", "user_input_ends_with": "WORLD",
@@ -1315,6 +1315,42 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             router = NativeActionTriggerRouter()
             self.assertEqual(router.route(event, [action("no-match", "channel.reward_redemption", config=config)]), [])
 
+    def test_reward_redemption_rejects_ids_and_input_outside_eventsub_bounds(self):
+        router = NativeActionTriggerRouter()
+        base = {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
+            "broadcaster_user_name": "Broadcaster", "user_id": "123456789",
+            "user_login": "viewer_login", "user_name": "Viewer",
+            "redemption_id": "redemption-123", "status": "unfulfilled",
+            "redeemed_at": "2026-12-23T12:20:00Z", "user_input": "x" * 500,
+            "reward": {"id": "12345", "title": "VIP", "prompt": "", "cost": 250},
+        }
+        valid = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="100", actor_id="123456789",
+            occurred_at="2026-12-23T12:20:00Z", delivery_id="reward-bounds-valid",
+            data=base,
+        )
+        self.assertEqual(len(router.route(valid, [action("valid", "channel.reward_redemption")])), 1)
+        invalid_cases = (
+            {"user_input": "x" * 501},
+            {"redemption_id": "r" * 65},
+            {"reward": {"id": "x123", "title": "VIP", "prompt": "", "cost": 250}},
+            {"reward": {"id": "1" * 65, "title": "VIP", "prompt": "", "cost": 250}},
+        )
+        for index, override in enumerate(invalid_cases):
+            data = {**base, **override}
+            if "reward" in override:
+                data["reward"] = override["reward"]
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+                channel_id="100", actor_id="123456789",
+                occurred_at="2026-12-23T12:20:00Z", delivery_id=f"reward-bounds-{index}",
+                data=data,
+            )
+            with self.subTest(override=override):
+                self.assertEqual(router.route(event, [action("invalid", "channel.reward_redemption")]), [])
+
     def test_reward_redemption_exact_id_filter_requires_matching_event_identity(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
@@ -1326,7 +1362,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                   "user_login": "viewer_login", "user_name": "Viewer",
                   "redemption_id": "redemption-123", "status": "unfulfilled",
                   "redeemed_at": "2026-12-23T12:20:00Z", "user_input": "",
-                  "reward": {"id": "reward-1", "title": "VIP", "prompt": "", "cost": 250}},
+                  "reward": {"id": "12345", "title": "VIP", "prompt": "", "cost": 250}},
         )
         self.assertEqual(len(router.route(event, [
             action("match", "channel.reward_redemption",
@@ -1341,7 +1377,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             channel_id="100", actor_id="actor-1",
             occurred_at="2026-12-27T12:20:00Z", delivery_id="reward-no-id",
             data={"status": "unfulfilled",
-                  "reward": {"id": "reward-1", "title": "VIP", "cost": 250}},
+                  "reward": {"id": "12345", "title": "VIP", "cost": 250}},
         )
         self.assertEqual(router.route(missing_identity, [
             action("missing", "channel.reward_redemption",
@@ -1359,7 +1395,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                   "user_login": "viewer_login", "user_name": "Viewer Display",
                   "redemption_id": "redemption-123", "status": "unfulfilled",
                   "redeemed_at": "2026-12-23T12:20:00Z", "user_input": "",
-                  "reward": {"id": "reward-1", "title": "VIP", "prompt": "", "cost": 250}},
+                  "reward": {"id": "12345", "title": "VIP", "prompt": "", "cost": 250}},
         )
         for field, value in (("user_id", "123456789"),
                              ("user_login", "viewer_login"),
@@ -1393,7 +1429,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 "user_id": "actor-1", "user_login": "viewer_login",
                 "user_name": "Viewer Display", "redemption_id": "redeem-1",
                 "status": "unfulfilled", "user_input": "hello",
-                "reward": {"id": "reward-1", "title": "VIP", "prompt": "Choose",
+                "reward": {"id": "12345", "title": "VIP", "prompt": "Choose",
                            "cost": 250},
             },
         )
@@ -1405,10 +1441,10 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(context.lookup("account_id").value, "123456")
         self.assertEqual(context.lookup("channel_id").value, "123456")
         expected = {
-            "rewardId": "reward-1", "rewardName": "VIP", "rewardTitle": "VIP",
+            "rewardId": "12345", "rewardName": "VIP", "rewardTitle": "VIP",
             "reward_title": "VIP", "rewardPrompt": "Choose", "reward_prompt": "Choose",
             "rewardCost": 250, "reward_cost": 250, "redemptionId": "redeem-1",
-            "reward_id": "reward-1", "twitchRewardId": "reward-1",
+            "reward_id": "12345", "twitchRewardId": "12345",
             "redemption_id": "redeem-1", "twitchRedemptionId": "redeem-1",
             "redemptionStatus": "unfulfilled", "redemption_status": "unfulfilled",
             "twitchRedemptionStatus": "unfulfilled",
@@ -1649,7 +1685,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                         occurred_at="2026-12-23T12:20:00Z",
                         delivery_id=f"invalid-string-filter-{index}",
                         data={"status": "unfulfilled", "user_input": "hello",
-                              "reward": {"id": "reward-1", "title": "VIP", "cost": 250}},
+                              "reward": {"id": "12345", "title": "VIP", "cost": 250}},
                     )
                 elif trigger_type == "channel.subscription":
                     candidate = NormalizedEvent(
@@ -1828,7 +1864,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-23T12:41:00Z", delivery_id="invalid-reward-range",
             data={"status": "unfulfilled", "user_input": "",
-                  "reward": {"id": "reward-1", "title": "VIP", "cost": 250}},
+                  "reward": {"id": "12345", "title": "VIP", "cost": 250}},
         )
         for config in (
             {"minimum_cost": "100"},
@@ -2196,7 +2232,7 @@ class StreamLifecycleTriggerRouterTests(unittest.TestCase):
                 data={"broadcaster_user_id": "100"},
             )
             for reward_filter in (
-                {"reward_id": "reward-1"},
+                {"reward_id": "12345"},
                 {"minimum_cost": 100},
                 {"user_input_contains": "hello"},
             ):
@@ -2677,7 +2713,7 @@ class TwitchSubscriptionAndRewardProviderBoundaryTests(unittest.TestCase):
                 event_type=event_type, channel_id="100", account_id="100",
                 actor_id="200", occurred_at="2026-12-27T12:00:00Z",
                 delivery_id="reward-provider-boundary-" + event_type.rsplit(".", 1)[-1],
-                data={"reward": {"id": "reward-1", "title": "Test", "cost": 100}})
+                data={"reward": {"id": "12345", "title": "Test", "cost": 100}})
             with self.subTest(event_type=event_type):
                 self.assertEqual(router.route(event, [action("reject", event_type)]), [])
 
@@ -3160,14 +3196,14 @@ class TwitchRewardRedemptionPayloadValidationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         invalid_rewards = (
             {"id": "", "title": "Reward", "cost": 1},
-            {"id": "reward-1", "title": "", "cost": 1},
-            {"id": "reward-1", "title": "Reward", "cost": -1},
-            {"id": "reward-1", "title": "Reward", "cost": True},
-            {"id": "reward-1", "title": "Reward", "cost": 1.5},
-            {"id": "reward-1", "title": "Reward", "cost": "100"},
+            {"id": "12345", "title": "", "cost": 1},
+            {"id": "12345", "title": "Reward", "cost": -1},
+            {"id": "12345", "title": "Reward", "cost": True},
+            {"id": "12345", "title": "Reward", "cost": 1.5},
+            {"id": "12345", "title": "Reward", "cost": "100"},
             {"title": "Reward", "cost": 1},
-            {"id": "reward-1", "cost": 1},
-            {"id": "reward-1", "title": "Reward"},
+            {"id": "12345", "cost": 1},
+            {"id": "12345", "title": "Reward"},
         )
         for index, reward in enumerate(invalid_rewards):
             event = NormalizedEvent(provider="twitch", platform="twitch",
@@ -3185,7 +3221,7 @@ class TwitchRewardRedemptionPayloadValidationTests(unittest.TestCase):
             event_type="channel.reward_redemption", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="reward-valid-payload",
-            data={"reward": {"id": "reward-1", "title": "Reward", "cost": 0},
+            data={"reward": {"id": "12345", "title": "Reward", "cost": 0},
                   "status": "UNFULFILLED"})
         self.assertEqual(len(router.route(event, [action("match",
             "channel.reward_redemption")])), 1)
@@ -3195,7 +3231,7 @@ class TwitchRewardRedemptionUpdateIdentityTests(unittest.TestCase):
     def test_status_update_requires_a_valid_redemption_id(self):
         router = NativeActionTriggerRouter()
         base = {
-            "reward": {"id": "reward-1", "title": "Reward", "cost": 100},
+            "reward": {"id": "12345", "title": "Reward", "cost": 100},
             "status": "fulfilled",
         }
         for index, redemption_id in enumerate((None, "", " " , "r" * 65, 123)):
@@ -3232,7 +3268,7 @@ class TwitchRewardRedemptionStatusAndInputValidationTests(unittest.TestCase):
                 event_type="channel.reward_redemption", channel_id="100",
                 account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
                 delivery_id=f"reward-invalid-status-{index}",
-                data={"reward": {"id": "reward-1", "title": "Reward", "cost": 1},
+                data={"reward": {"id": "12345", "title": "Reward", "cost": 1},
                       "status": status})
             with self.subTest(status=repr(status)):
                 self.assertEqual(router.route(event, [action("reject",
@@ -3241,7 +3277,7 @@ class TwitchRewardRedemptionStatusAndInputValidationTests(unittest.TestCase):
             event_type="channel.reward_redemption", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="reward-missing-status",
-            data={"reward": {"id": "reward-1", "title": "Reward", "cost": 1}})
+            data={"reward": {"id": "12345", "title": "Reward", "cost": 1}})
         self.assertEqual(router.route(missing, [action("reject",
             "channel.reward_redemption")]), [])
 
@@ -3253,7 +3289,7 @@ class TwitchRewardRedemptionStatusAndInputValidationTests(unittest.TestCase):
                 event_type="channel.reward_redemption", channel_id="100",
                 account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
                 delivery_id=f"reward-invalid-input-{index}",
-                data={"reward": {"id": "reward-1", "title": "Reward", "cost": 1},
+                data={"reward": {"id": "12345", "title": "Reward", "cost": 1},
                       "status": "unfulfilled", "user_input": user_input})
             with self.subTest(user_input=repr(user_input)[:40]):
                 self.assertEqual(router.route(event, [action("reject",
@@ -3265,7 +3301,7 @@ class TwitchRewardRedemptionStatusAndInputValidationTests(unittest.TestCase):
             event_type="channel.reward_redemption", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="reward-valid-status-input",
-            data={"reward": {"id": "reward-1", "title": "Reward", "cost": 0},
+            data={"reward": {"id": "12345", "title": "Reward", "cost": 0},
                   "status": "UNFULFILLED", "user_input": ""})
         self.assertEqual(len(router.route(event, [action("match",
             "channel.reward_redemption", config={"status": "unfulfilled"})])), 1)
@@ -3285,7 +3321,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                     account_id="100", actor_id="200", occurred_at=None,
                     delivery_id=f"reward-status-flags-{index}",
                     data={"broadcaster_user_id": "100", "user_id": "200",
-                          "reward": {"id": "reward-1", "title": "Reward", "cost": 1},
+                          "reward": {"id": "12345", "title": "Reward", "cost": 1},
                           "status": status},
                 )
                 args = NativeActionTriggerRouter().route(
@@ -3307,7 +3343,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                 delivery_id=f"redemption-status-alias-{status}",
                 data={"broadcaster_user_id": "100", "user_id": "200",
                       "redemption_id": "redemption-1", "status": status,
-                      "reward": {"id": "reward-1", "title": "Reward",
+                      "reward": {"id": "12345", "title": "Reward",
                                  "prompt": "", "cost": 250}},
             )
             args = NativeActionTriggerRouter().route(
@@ -3333,7 +3369,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                 data={"broadcaster_user_id": "100", "user_id": "200",
                       "redemption_id": "redemption-1", "status": "unfulfilled",
                       "user_input": user_input,
-                      "reward": {"id": "reward-1", "title": "Reward",
+                      "reward": {"id": "12345", "title": "Reward",
                                  "prompt": "Request", "cost": 250}},
             )
             args = NativeActionTriggerRouter().route(
@@ -3352,7 +3388,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "user_id": "200",
                   "redemption_id": "redemption-1", "status": "unfulfilled",
                   "user_input": ["invalid"],
-                  "reward": {"id": "reward-1", "title": "Reward",
+                  "reward": {"id": "12345", "title": "Reward",
                              "prompt": "Request", "cost": 250}},
         )
         args = NativeActionTriggerRouter().route(
@@ -3370,7 +3406,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
             delivery_id="reward-cost-aliases",
             data={"broadcaster_user_id": "100", "user_id": "200",
                   "redemption_id": "redemption-1", "status": "unfulfilled",
-                  "reward": {"id": "reward-1", "title": "Reward",
+                  "reward": {"id": "12345", "title": "Reward",
                              "prompt": "Choose", "cost": 250}},
         )
         args = NativeActionTriggerRouter().route(
@@ -3389,7 +3425,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                 delivery_id=f"reward-cost-invalid-{invalid_cost}",
                 data={"broadcaster_user_id": "100", "user_id": "200",
                       "redemption_id": "redemption-1", "status": "unfulfilled",
-                      "reward": {"id": "reward-1", "title": "Reward",
+                      "reward": {"id": "12345", "title": "Reward",
                                  "prompt": "Choose", "cost": invalid_cost}},
             )
             args = NativeActionTriggerRouter().route(
@@ -3410,7 +3446,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "user_id": "200",
                   "redemption_id": "redemption-1",
                   "redeemed_at": "2026-12-28T12:00:00Z",
-                  "reward": {"id": "reward-1", "title": "Reward", "cost": 100},
+                  "reward": {"id": "12345", "title": "Reward", "cost": 100},
                   "status": "unfulfilled"},
         )
         args = NativeActionTriggerRouter().route(
@@ -3432,7 +3468,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "user_id": "200",
                   "redemption_id": "redemption-1",
                   "redeemed_at": "2026-12-28T12:00:00Z",
-                  "reward": {"id": "reward-1", "title": "Reward", "cost": 100},
+                  "reward": {"id": "12345", "title": "Reward", "cost": 100},
                   "status": "fulfilled"},
         )
         args = NativeActionTriggerRouter().route(
@@ -3450,7 +3486,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
             delivery_id="reward-status-updated",
             data={"broadcaster_user_id": "100", "user_id": "200",
                   "redemption_id": "redemption-1",
-                  "reward": {"id": "reward-1", "title": "Reward", "cost": 1},
+                  "reward": {"id": "12345", "title": "Reward", "cost": 1},
                   "status": "fulfilled"},
         )
         args = NativeActionTriggerRouter().route(
@@ -3466,7 +3502,7 @@ class TwitchRewardRedemptionStringBoundaryTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         invalid_rewards = (
             {"id": "r" * 65, "title": "Reward", "cost": 1},
-            {"id": "reward-1", "title": "T" * 46, "cost": 1},
+            {"id": "12345", "title": "T" * 46, "cost": 1},
         )
         for index, reward in enumerate(invalid_rewards):
             event = NormalizedEvent(provider="twitch", platform="twitch",
@@ -3689,7 +3725,7 @@ class TriggerFilterLengthValidationTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
             channel_id="100", account_id="100", actor_id="viewer-1",
             occurred_at=None, delivery_id="oversized-trigger-filter",
-            data={"reward":{"id":"reward-1","title":"Reward","cost":10}, "user_input":"hello"},
+            data={"reward":{"id":"12345","title":"Reward","cost":10}, "user_input":"hello"},
         )
         cases = [
             {"channel_id": "c" * 257},
@@ -3736,10 +3772,10 @@ class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
             channel_id="100", account_id="100", actor_id="actor-1",
             occurred_at="2026-12-24T12:20:00Z", delivery_id="reward-update-delivery",
             data={"redemption_id":"redemption-1","user_id":"actor-1","status":"fulfilled",
-                  "user_input":"hello","reward":{"id":"reward-1","title":"VIP","cost":250}},
+                  "user_input":"hello","reward":{"id":"12345","title":"VIP","cost":250}},
         )
         definition = [action("updated", "channel.reward_redemption_update", config={
-            "channel_id":"100","actor_id":"actor-1","reward_id":"reward-1",
+            "channel_id":"100","actor_id":"actor-1","reward_id":"12345",
             "status":"fulfilled","minimum_cost":200,
         })]
         matches = NativeActionTriggerRouter().route(event, definition)
@@ -6202,7 +6238,7 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="reward-redemption-identity",
             data={"user_id": "200", "user_login": "SomeViewer", "user_name": "Some Viewer",
-                  "reward": {"id": "reward-1", "title": "Reward", "cost": 100},
+                  "reward": {"id": "12345", "title": "Reward", "cost": 100},
                   "status": "unfulfilled", "user_input": ""})
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event, [action("match",
@@ -8457,7 +8493,7 @@ class TwitchFollowRewardIdentityPayloadRegressionTests(unittest.TestCase):
             "broadcaster_user_name": "Streamer", "user_id": "200",
             "user_login": "redeemer", "user_name": "Redeemer",
             "redemption_id": "redemption-1", "redeemed_at": "2026-12-27T12:00:00Z",
-            "status": "unfulfilled", "reward": {"id": "reward-1",
+            "status": "unfulfilled", "reward": {"id": "12345",
                 "title": "Reward", "cost": 100}}
         if data:
             payload.update(data)
@@ -9374,7 +9410,7 @@ class TwitchRewardRedemptionPayloadValidationRegressionTests(unittest.TestCase):
         payload = {"broadcaster_user_id": "100", "user_id": "200",
             "user_login": "viewer", "user_name": "Viewer", "id": "redemption-1",
             "redemption_id": "redemption-1", "status": "unfulfilled", "user_input": "hello",
-            "reward": {"id": "reward-1", "title": "VIP", "cost": 1000, "prompt": "Say hello"}}
+            "reward": {"id": "12345", "title": "VIP", "cost": 1000, "prompt": "Say hello"}}
         if data:
             payload.update(data)
         return NormalizedEvent(provider="twitch", event_type=trigger_type,
@@ -9395,7 +9431,7 @@ class TwitchRewardRedemptionPayloadValidationRegressionTests(unittest.TestCase):
     def test_redemption_rejects_invalid_cost_and_status(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
         self.assertFalse(matches_trigger(trigger, self._event(data={
-            "reward": {"id": "reward-1", "title": "VIP", "cost": True},
+            "reward": {"id": "12345", "title": "VIP", "cost": True},
             "status": "pending"})))
 
     def test_redemption_update_requires_update_event_name(self):
@@ -11191,7 +11227,7 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.reward_redemption", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
             channel_id="123", data={"redeemed_at": "2026-12-27T13:00:00+01:00",
-                "broadcaster_user_id": "123", "reward": {"id": "reward-1",
+                "broadcaster_user_id": "123", "reward": {"id": "12345",
                     "title": "Reward", "cost": 100}, "status": "unfulfilled"})
         self.assertTrue(matches_trigger(trigger, event))
 
@@ -11215,7 +11251,7 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.reward_redemption", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
             data={"redeemed_at": "2026-12-27T13:00:00+01:00",
-                "reward": {"id": "reward-1", "cost": 100}})
+                "reward": {"id": "12345", "cost": 100}})
         self.assertTrue(matches_trigger(trigger, event))
 
 
@@ -11308,7 +11344,7 @@ class TwitchRewardRedemptionRequiredPayloadParityTests(unittest.TestCase):
             "user_id": "123456789", "user_login": "viewer_login",
             "user_name": "Viewer", "user_input": "", "status": "unfulfilled",
             "redeemed_at": "2026-12-23T12:20:00Z",
-            "reward": {"id": "reward-1", "title": "VIP", "prompt": "", "cost": 250},
+            "reward": {"id": "12345", "title": "VIP", "prompt": "", "cost": 250},
         }
 
     def test_reward_redemption_requires_every_normalized_top_level_field(self):
