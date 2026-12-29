@@ -7124,6 +7124,37 @@ class TwitchEventSubWebSocketClient:
                     }
                     for spec in due
                 }
+            except BaseException:
+                # The worker boundary contains fatal integration exceptions,
+                # so release this batch's claims before allowing one to escape.
+                # Otherwise the worker reconnects while these contracts remain
+                # permanently marked running and can never be retried.
+                with self._status_lock:
+                    if (session_id == self._session_id
+                            and session_generation == self._session_generation):
+                        for spec in due:
+                            key = (name, spec["type"])
+                            retry = self._optional_retry_state.get(key)
+                            claim = claimed_retries.get(key, {}).get("token")
+                            if (type(retry) is not dict or claim is None
+                                    or retry.get("_claim_token") is not claim):
+                                continue
+                            attempts = min(
+                                max_attempts,
+                                self._safe_retry_attempts(retry, max_attempts) + 1,
+                            )
+                            retry["attempts"] = attempts
+                            retry["status"] = (
+                                "stopped" if self._stop.is_set()
+                                else "exhausted" if attempts >= max_attempts
+                                else "scheduled"
+                            )
+                            retry["next_retry_at"] = (
+                                0.0 if retry["status"] in {"stopped", "exhausted"}
+                                else recovery_started_at + 30.0
+                            )
+                            retry.pop("_claim_token", None)
+                raise
             merged = dict(before)
             merged.update(self._validated_optional_recovery_outcomes(repaired, due))
             try:
