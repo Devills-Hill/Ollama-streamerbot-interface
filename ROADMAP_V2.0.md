@@ -8515,3 +8515,10 @@
 - Fixed a health-state bug in `NativeDispatchService.run_one`: any classified queue outcome, including a handler-blocked delivery, previously cleared `worker_health_degraded`. A later blocked/suppressed item is not evidence that an unexpected processor/worker failure recovered. Health now clears only after a confirmed `dispatched_to_handler` result; the last-success timestamp remains tied to that same confirmation.
 - Extended the recovery regression test to prove `output_blocked` does not clear degraded health and a later confirmed dispatch does.
 - Commits: `f0e557e` (service), `cb9d875` (test). Tests not executed.
+
+### P0 Command/redeem chat-output authorization independence — December 29, 2026
+
+- Fixed the final native-action chat delivery interlock to honor the caller's `require_action_execution` policy. Command/redeem responses may send when chat output is enabled even if the separate Native Actions execution toggle is disabled.
+- The final interlock continues to require current chat-output permission, correct Twitch destination, non-offline mode, the caller's live safety check, and an inactive emergency stop.
+- Added a regression test proving the action toggle is ignored only for the explicit command/redeem path and remains required for Native Actions.
+- Verification: code and regression test committed on `develop`; host pytest execution remains pending.
