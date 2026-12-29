@@ -1,3 +1,8 @@
+### P1 Centralize EventSub revocation routing
+- Replaced the inline revocation-family conditional chain with an explicit reverse index, preserving required-chat revocations on their dedicated path.
+- Added an exhaustive contract asserting every optional revocation type maps to the correct aggregate-health family and that the family set matches the authoritative health inventory.
+- Tests added; execution is pending.
+
 ### P1 Prevent EventSub aggregate-health inventory drift
 - Added an AST-backed contract test that extracts every optional family registered by the live `_subscribe` lifecycle and requires an exact match with the aggregate health inventory. This catches future subscription additions that would otherwise be invisible to aggregate health.
 - Test added; execution is pending.
