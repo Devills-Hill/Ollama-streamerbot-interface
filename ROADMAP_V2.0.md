@@ -8494,3 +8494,10 @@
 - Admission now validates a dictionary settings snapshot, normalizes the configured prefix, records an `authorization_blocked` diagnostic/activity on failure, and returns immediately so the message cannot fall through to AI chat. Raw exception details remain out of user-visible diagnostics.
 - Added regression coverage asserting no command dispatch and no chat reply on settings-provider failure.
 - Commits: `2ea4cdf` (admission validation), `d46ab2c` (prevent fallthrough), `1d8a967` (regression test). Tests not executed.
+
+
+### P1 Native dispatch admission visibility — December 29, 2026
+
+- Native Twitch command, reward-redemption, and redemption-status admission failures previously produced only runtime log lines (and command misses could be silent in the dashboard). Added a bounded `dispatch_admission_failed` output diagnostic plus recent-activity records for rejected command/redeem operations. Duplicate status updates remain quiet; ambiguous command/profile misses are now visible to the operator. This is admission visibility, not proof of provider delivery.
+- Added regression assertions for command admission rejection diagnostics and activity.
+- Commits: `2f86820` (runtime), `97d3fc1` (test). Tests not executed.
