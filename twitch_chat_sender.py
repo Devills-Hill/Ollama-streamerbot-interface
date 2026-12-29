@@ -218,11 +218,10 @@ class TwitchChatSender:
         # by the action executor. Never let a valid message ID be replayed
         # against a different channel or an unbound sender configuration.
         if message.reply_parent_message_id is not None:
-            if (message.reply_channel_id is not None
-                    and message.reply_channel_id != self.broadcaster_user_id):
+            if message.reply_channel_id != self.broadcaster_user_id:
                 return DeliveryResult(
                     "twitch", "twitch", "rejected",
-                    detail="Twitch reply context does not match the configured broadcaster channel.",
+                    detail="Twitch reply context must identify the configured broadcaster channel.",
                 )
         elif message.reply_channel_id is not None:
             return DeliveryResult(
