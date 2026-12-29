@@ -813,7 +813,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                            "provider_capability_exception", "provider_invalid_delivery_result",
                            "provider_changed_before_delivery", "provider_retryable_failure",
                            "provider_permanent_failure", "provider_unknown_outcome",
-                           "authorization_blocked", "provider_disconnected",
+                           "authorization_blocked", "dispatch_admission_failed", "provider_disconnected",
                            "provider_unsupported", "ollama_inference_failed",
                            "empty_model_response"}
         safe_reason = reason if reason in allowed_reasons else "provider_rejected"
@@ -4855,6 +4855,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         # conversational input, even when no enabled profile matches.
                         # Falling through here could send command text to Ollama
                         # (notably when the viewer also replied to the bot).
+                        self._record_output_diagnostic(
+                            "command_redeem", "twitch", "rejected", "dispatch_admission_failed",
+                        )
+                        self._record_activity(
+                            f"Native Twitch command was not admitted ({reason}); no command response was sent.",
+                            "command_redeem",
+                        )
                         self._log(f"Native Twitch command was not admitted ({reason}).")
                         return
                 except Exception as exc:
@@ -4910,6 +4917,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         self._log("Native Twitch reward redemption admitted to the command/redeem queue.")
                         return
                     elif reason not in {"unmatched_or_ambiguous"}:
+                        self._record_output_diagnostic(
+                            "command_redeem", "twitch", "rejected", "dispatch_admission_failed",
+                        )
+                        self._record_activity(
+                            f"Native Twitch reward redemption was not admitted ({reason}); no redeem response was sent.",
+                            "command_redeem",
+                        )
                         self._log(f"Native Twitch reward redemption was not admitted ({reason}).")
                 except Exception as exc:
                     self._log(f"Native Twitch reward admission unavailable ({type(exc).__name__}).")
@@ -4950,6 +4964,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             runtime_generation=generation,
                         )
                     if not accepted and reason != "duplicate":
+                        self._record_output_diagnostic(
+                            "command_redeem", "twitch", "rejected", "dispatch_admission_failed",
+                        )
+                        self._record_activity(
+                            f"Native Twitch redemption status update was not synchronized ({reason}).",
+                            "command_redeem",
+                        )
                         self._log(f"Native Twitch redemption status sync was not applied ({reason}).")
                 except Exception as exc:
                     self._log(f"Native Twitch redemption status sync unavailable ({type(exc).__name__}).")
