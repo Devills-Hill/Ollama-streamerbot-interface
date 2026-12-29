@@ -4474,8 +4474,7 @@ class NativeTwitchProviderAdapter:
                     or not isinstance(user_name, str) or len(user_name) > 80
                     or not isinstance(user_login, str) or len(user_login) > 80
                     or not isinstance(user_input, str) or len(user_input) > 500
-                    or any(ord(char) < 32 and char not in "\t
-\r" for char in user_input)
+                    or any(ord(char) < 32 and char not in "\t\r\n" for char in user_input)
                     or not isinstance(redeemed_at, str) or len(redeemed_at) > 64
                     or not valid_redeemed_at
                     or item.get("status") not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
