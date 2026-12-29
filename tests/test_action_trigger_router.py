@@ -80,6 +80,8 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             ("channel.chat.notification", "channel.chat.notification"),
             ("channel.chat_settings", "channel.chat_settings.update"),
             ("channel.shared_chat", "channel.shared_chat.begin"),
+            ("stream.online", "stream.online"),
+            ("stream.offline", "stream.offline"),
             ("channel.reward_redemption", "channel.reward_redemption"),
         )
         for trigger_type, event_type in twitch_only:
