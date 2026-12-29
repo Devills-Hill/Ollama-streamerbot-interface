@@ -1,3 +1,9 @@
+### P1 Retired-provider settings and integration-guard accuracy — December 29, 2026
+- Removed two unused external-provider global-action settings from the persisted Settings schema. Old JSON keys are ignored and are not written back.
+- Corrected the retired-integration regression guard: it now rejects actual connection/protocol imports, external provider classes, environment variables, host/port/password/url settings and command-client entrypoints, while allowing native compatibility semantics and disabled legacy profile identifiers that do not communicate with an external process.
+- Removed obsolete external-product wording from Native Actions comments without changing execution behaviour.
+- Added a focused settings regression. Tests have not been executed in this environment.
+
 ### P0 Documentation/runtime contract alignment — December 29, 2026
 - Updated the verification guide and native Twitch contract to reflect the current native-only runtime: provider registration, normalized event queueing and outbound safety interlocks are implemented in headless_runtime.py. External Streamer.bot runtime/command-bridge paths are retired.
 - Explicitly separated source-verified implementation from controlled live Twitch acceptance. Historical audit/test reports remain evidence for their recorded commits only; they are not current-branch test results.
