@@ -1,3 +1,7 @@
+### P1 Align Poll Native Action validation with real EventSub payloads
+- Poll trigger validation now requires the complete normalized EventSub schema: poll identity/title/status, start/deadline timestamps, both voting configurations, 2–5 unique choices with all normalized counters, and an exact total-vote sum. End events require `ended_at` and `winning_vote_id` (nullable), with winner IDs constrained to actual choices. Active events reject end-only fields. Counter bounds now match the normalizer.
+- Added canonical payload acceptance plus malformed/inconsistent payload and end-detail regression tests. Tests added; execution is pending.
+
 ### P1 Complete Prediction lifecycle and EventSub schema parity
 - Follow-up parity fix: Twitch's normalized end payload always contains `winning_outcome_id` (which may legitimately be `null`) and `top_predictors`; the router now accepts a null winner, validates predictor records and requires end-only details only on end events. Prediction point/user filter bounds now match the EventSub normalizer's distinct limits.
 - Added regression coverage for nullable winners and invalid winning IDs. Tests added; execution is pending.
