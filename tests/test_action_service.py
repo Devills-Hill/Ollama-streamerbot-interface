@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
-from action_service import NativeActionService, _twitch_delivery_confirmed, _valid_pinned_chat_read_result, _valid_twitch_record_list, _valid_twitch_schedule, _valid_twitch_channel_info
+from action_service import NativeActionService, _twitch_delivery_confirmed, _valid_pinned_chat_read_result, _valid_twitch_record_list, _valid_twitch_schedule, _valid_twitch_channel_info, _valid_twitch_follower_record
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 
 
@@ -72,6 +72,20 @@ class NativeActionServiceTests(unittest.TestCase):
         self.assertFalse(_valid_twitch_channel_info(
             SimpleNamespace(**{**vars(valid), "tags": ["x" * 65]}), "123"
         ))
+
+    def test_twitch_follower_record_requires_valid_identity_and_past_timestamp(self):
+        from datetime import datetime, timezone, timedelta
+
+        past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+        record = {"user_id": "123", "login": "viewer_1", "name": "Viewer", "followed_at": past}
+        self.assertEqual(_valid_twitch_follower_record(record)["userId"], "123")
+        self.assertIsNone(_valid_twitch_follower_record({**record, "user_id": 123}))
+        self.assertIsNone(_valid_twitch_follower_record({**record, "login": "invalid login"}))
+        self.assertIsNone(_valid_twitch_follower_record({**record, "name": "bad\\nname"}))
+        self.assertIsNone(_valid_twitch_follower_record({**record, "followed_at": "not-a-date"}))
+        self.assertIsNone(_valid_twitch_follower_record({**record, "followed_at": "2026-01-01T00:00:00"}))
+        future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+        self.assertIsNone(_valid_twitch_follower_record({**record, "followed_at": future}))
 
     def test_native_twitch_action_delivery_requires_twitch_provider_and_platform(self):
         from provider_contracts import DeliveryResult
