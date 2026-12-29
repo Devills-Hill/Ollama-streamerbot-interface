@@ -431,6 +431,16 @@ class TwitchUserTokenStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.save(bad)
 
+    def test_token_expiry_must_be_a_positive_bounded_unix_timestamp(self):
+        for expiry in (0, -1, 253402300800):
+            with self.subTest(expiry=expiry):
+                with self.assertRaises(ValueError):
+                    self.store.save(dict(self.record, expires_at=expiry))
+                invalid = dict(self.record, expires_at=expiry)
+                self.store.path.write_text(json.dumps(invalid), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    self.store.read()
+
     def test_read_rejects_oversized_or_control_character_tokens(self):
         invalid_records = (
             dict(self.record, access_token="a" * 8193),
