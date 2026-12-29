@@ -3355,7 +3355,7 @@ class ActionExecutionEngine:
 
                             if isinstance(expected, str):
                                 expected = expand_condition_tokens(expected)
-                            else:
+                            elif isinstance(expected, list):
                                 expected = [expand_condition_tokens(item) for item in expected]
                             if resolution_failed:
                                 outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison value contains a missing or unsupported reference."
