@@ -8265,3 +8265,10 @@
 - The inference entry boundary also logs stale-session and disconnected-provider exits.
 - This improves diagnosis of replies accepted by the queue but not processed. It does not imply Ollama inference or Twitch delivery succeeded.
 - Tests have not been executed in this remote editing session.
+
+### Ollama-to-Twitch reply failure visibility — December 29, 2026
+- Addressed-chat Ollama inference exceptions now produce a typed chat output diagnostic, a chat activity entry, and a bounded runtime log entry; failures no longer surface only as a generic worker exception.
+- Empty model responses are distinguished from transport/inference failures and explicitly reported as no-send outcomes.
+- The final per-chunk settings refresh is now guarded and validated before any Twitch side effect. A failed or malformed refresh records an authorization-blocked diagnostic and visible activity instead of escaping the worker without a stage-specific explanation.
+- No delivery retry was added: inference and provider outcomes remain non-retriable automatically to avoid duplicate public messages.
+- Tests have not been executed in this remote editing session.
