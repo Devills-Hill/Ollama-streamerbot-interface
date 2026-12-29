@@ -1684,6 +1684,28 @@ class ActionGroupImportPreviewTests(unittest.TestCase):
                                  separators=(",", ":"), allow_nan=False).encode("utf-8")
             self.assertEqual(backup["integrity"]["digest"], hashlib.sha256(encoded).hexdigest())
 
+    def test_import_package_validators_bound_recursion_errors(self):
+        nested = []
+        current = nested
+        for _ in range(10_000):
+            child = []
+            current.append(child)
+            current = child
+
+        group_package = {
+            "format": "native-action-group", "schema_version": 1,
+            "group": "Chat", "actions": [], "unexpected": nested,
+        }
+        backup_package = {
+            "format": "native-action-store-backup", "schema_version": 1,
+            "revision": 0, "actions": [], "unexpected": nested,
+            "integrity": {"algorithm": "sha256", "digest": "0" * 64},
+        }
+        with self.assertRaisesRegex(ValueError, "cannot be serialized"):
+            action_definitions._validated_group_package(group_package)
+        with self.assertRaisesRegex(ValueError, "cannot be serialized"):
+            action_definitions._validated_action_store_backup(backup_package)
+
     def test_preview_rejects_unknown_conflict_policy(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
