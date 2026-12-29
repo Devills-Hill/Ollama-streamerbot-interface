@@ -1127,8 +1127,11 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 or not isinstance(user_input, str) or len(user_input) > 500):
             raise ValueError("Normalized Twitch reward redemption lifecycle data is invalid.")
         reward_id = reward.get("id")
-        if (not isinstance(reward_id, str) or not reward_id.isascii()
-                or not reward_id.isdigit() or len(reward_id) > 64):
+        if (not isinstance(reward_id, str) or not (
+                re.fullmatch(r"[0-9]{1,64}", reward_id)
+                or re.fullmatch(
+                    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}",
+                    reward_id))):
             raise ValueError("Normalized Twitch reward redemption has an invalid reward identity.")
         return {
             "timestamp": event.occurred_at, "source": "Twitch", "type": "RewardRedemption",
