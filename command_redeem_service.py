@@ -26,6 +26,17 @@ from provider_contracts import DeliveryResult
 
 MAX_COMMAND_REDEEM_PROFILES = 2000
 
+def _valid_twitch_reward_id(value: Any) -> bool:
+    """Accept Twitch UUID reward IDs and pre-UUID numeric local IDs."""
+    return type(value) is str and (
+        re.fullmatch(r"[0-9]{1,64}", value) is not None
+        or re.fullmatch(
+            r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}",
+            value,
+        ) is not None
+    )
+
+
 def _valid_delivery_identity(value: Any) -> bool:
     """Accept only canonical, bounded UTF-8 provider delivery identities."""
     if (type(value) is not str or not value or value != value.strip()):
@@ -861,11 +872,7 @@ class NativeDispatchService:
         # Twitch custom reward IDs are UUIDs, not numeric counters. Keep the
         # historical numeric form readable for existing local profiles while
         # accepting canonical UUIDs from the real Helix/EventSub API.
-        if (type(reward_id) is not str
-                or not (re.fullmatch(r"[0-9]{1,64}", reward_id)
-                        or re.fullmatch(
-                            r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}",
-                            reward_id))):
+        if not _valid_twitch_reward_id(reward_id):
             return False, "reward_identity_missing"
         # This service is a domain boundary and must not rely solely on an
         # upstream adapter having validated the reward. Keep the reward fields
@@ -977,7 +984,7 @@ class NativeDispatchService:
         if type(reward) is not dict:
             return False, "invalid_reward"
         reward_id = reward.get("id")
-        if type(reward_id) is not str or not re.fullmatch(r"[0-9]{1,64}", reward_id):
+        if not _valid_twitch_reward_id(reward_id):
             return False, "reward_identity_missing"
         redemption_id = context.get("provider_redemption_id")
         status = context.get("status", context.get("reward_status"))
