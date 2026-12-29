@@ -138,6 +138,27 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         self.assertEqual(dispatch.dropped, 1)
         self.assertEqual(dispatch.size, 1)
 
+    def test_fatal_deepcopy_failure_is_rejected_before_queue_admission(self):
+        class FatalCopy:
+            def __deepcopy__(self, _memo):
+                raise SystemExit("fatal payload copy")
+
+        queue = BoundedDispatchQueue(maxsize=4)
+        accepted, reason = queue.submit(
+            "fatal-copy-delivery",
+            {"kind": "command", "id": "profile"},
+            {"kind": "command", "untrusted": FatalCopy()},
+        )
+        self.assertEqual((accepted, reason), (False, "invalid_envelope"))
+        self.assertEqual(queue.size, 0)
+        self.assertTrue(queue.release_event_id("fatal-copy-delivery"))
+        accepted, reason = queue.submit(
+            "fatal-copy-delivery",
+            {"kind": "command", "id": "profile"},
+            {"kind": "command", "text": "valid retry"},
+        )
+        self.assertEqual((accepted, reason), (True, "queued"))
+
     def test_release_event_id_is_idempotent_after_historical_eviction(self):
         dispatch = BoundedDispatchQueue(maxsize=4, dedupe_entries=1)
         self.assertEqual(dispatch.submit("completed", {}, {}), (True, "queued"))
