@@ -203,6 +203,9 @@ class NativeDispatchService:
         self._worker_last_error_at: float | None = None
         self._worker_last_success_at: float | None = None
         self._worker_health_degraded = False
+        # A successful event cannot mask a consumer that exited unexpectedly;
+        # clear this latch only when an operator starts a replacement pool.
+        self._worker_fatal_exit_latched = False
 
     def _record_diagnostic(self, profile: Any, outcome: str, *, retry_after_seconds: float | None = None) -> None:
         """Keep bounded, privacy-safe per-profile operational counters in memory."""
@@ -525,6 +528,9 @@ class NativeDispatchService:
                 started_workers = [item for item in starting_workers if item.is_alive()]
                 startup_failure = exc
             else:
+                with self._diagnostic_lock:
+                    self._worker_fatal_exit_latched = False
+                    self._worker_health_degraded = False
                 return len(starting_workers)
 
         deadline = time.monotonic() + 1.0
@@ -568,6 +574,7 @@ class NativeDispatchService:
                 self._worker_error_count += 1
                 self._worker_last_error_type = type(exc).__name__[:80]
                 self._worker_last_error_at = time.time()
+                self._worker_fatal_exit_latched = True
                 self._worker_health_degraded = True
             raise
 
@@ -1238,7 +1245,7 @@ class NativeDispatchService:
             # suppressed or failed item must not erase the degraded signal.
             with self._diagnostic_lock:
                 self._worker_last_success_at = time.time()
-                self._worker_health_degraded = False
+                self._worker_health_degraded = self._worker_fatal_exit_latched
         # Only failures before the handler boundary are safe to retry. Once a
         # handler is invoked, it may have performed an external side effect even
         # if it raises or the throttle reservation cannot be committed. Retain the
