@@ -3378,7 +3378,7 @@ class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
                     {**base, "event": {**base["event"], "broadcaster_user_id": "654321"}},
                     {**base, "event": {"broadcaster_user_id": "123456"}},
                     {**base, "channel_id": "not-a-twitch-id"},
-                    {**base, "event": {"message_id": "parent\\nforged", "broadcaster_user_id": "123456"}},
+                    {**base, "event": {"message_id": "parent\nforged", "broadcaster_user_id": "123456"}},
                     {**base, "event": {"message_id": "parent id", "broadcaster_user_id": "123456"}},
                 ]
                 for arguments in invalid_cases:
@@ -5015,7 +5015,7 @@ class TwitchPredictionActionRuntimeTests(unittest.TestCase):
                 ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
                 twitch_poll_create=lambda *args: {
-                    "poll_id": "poll\\n123", "broadcaster_id": "123",
+                    "poll_id": "poll\n123", "broadcaster_id": "123",
                     "title": "Choose", "status": "ACTIVE"},
                 twitch_prediction_create=lambda *args: {
                     "prediction_id": "prediction/123", "broadcaster_id": "123",
@@ -5052,7 +5052,7 @@ class TwitchPredictionActionRuntimeTests(unittest.TestCase):
                 poll = service.executors.get("twitch.poll.end")(
                     {"poll_id": "poll/123"}, context, threading.Event())
                 prediction = service.executors.get("twitch.prediction.resolve")(
-                    {"prediction_id": "prediction\\n123", "winning_outcome_id": "yes"},
+                    {"prediction_id": "prediction\n123", "winning_outcome_id": "yes"},
                     context, threading.Event())
                 self.assertFalse(poll.has_result)
                 self.assertFalse(prediction.has_result)
@@ -5495,7 +5495,7 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                 invalid = [
                     {**valid, "key": '["twitch","twitch","other-account","viewer-7"]'},
                     {**valid, "actor_id": "viewer-8"},
-                    {**valid, "provider": "twitch\\n"},
+                    {**valid, "provider": "twitch\n"},
                     {**valid, "actor_id": "x" * 257,
                      "key": json.dumps(["twitch", "twitch", "broadcaster-1", "x" * 257], separators=(",", ":"))},
                 ]
@@ -5802,7 +5802,7 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
             )
             try:
                 context = ExecutionContext(arguments={
-                    "channel_id": "123", "redemptionId": "bad\\nidentity",
+                    "channel_id": "123", "redemptionId": "bad\nidentity",
                 })
                 outcome = service.executors.get("twitch.channel_points.redemptions.get")(
                     {"reward_id": "reward-1", "redemption_id": "${redemptionId}"},
@@ -6489,10 +6489,10 @@ class TwitchRedemptionMutationIdentityValidationTests(unittest.TestCase):
         invalid = [
             {"bid": "1" * 33},
             {"reward_id": "reward id"},
-            {"reward_id": "reward\\nforged"},
+            {"reward_id": "reward\nforged"},
             {"reward_id": "réward"},
             {"redemption_id": "redemption id"},
-            {"redemption_id": "redemption\\tforged"},
+            {"redemption_id": "redemption\tforged"},
             {"redemption_id": "rédeem"},
             {"redemption_id": "x" * 129},
         ]
@@ -6610,7 +6610,7 @@ class TwitchRedemptionLookupCursorValidationTests(unittest.TestCase):
                 service.shutdown()
 
     def test_rejects_malformed_input_cursor_before_provider_call(self):
-        for cursor in ("bad cursor", "bad\\nvalue", "é", "x" * 513):
+        for cursor in ("bad cursor", "bad\nvalue", "é", "x" * 513):
             with self.subTest(cursor=cursor):
                 called = []
                 from action_execution import ExecutionContext
@@ -6633,7 +6633,7 @@ class TwitchRedemptionLookupCursorValidationTests(unittest.TestCase):
                         service.shutdown()
 
     def test_rejects_malformed_provider_next_cursor(self):
-        for cursor in ("", "bad cursor", "bad\\nvalue", "é", "x" * 513):
+        for cursor in ("", "bad cursor", "bad\nvalue", "é", "x" * 513):
             with self.subTest(cursor=cursor):
                 outcome = self._execute(next_cursor=cursor)
                 self.assertFalse(outcome.has_result)
@@ -6745,7 +6745,7 @@ class TwitchRedemptionExactRecoveryLookupTests(unittest.TestCase):
             try:
                 context = ExecutionContext(arguments={"broadcaster_id": "123"})
                 outcome = service.executors.get("twitch.channel_points.redemptions.get")(
-                    {"reward_id": "reward-1", "redemption_id": "bad\\nidentity"},
+                    {"reward_id": "reward-1", "redemption_id": "bad\nidentity"},
                     context, threading.Event(),
                 )
                 self.assertFalse(outcome.has_result)
