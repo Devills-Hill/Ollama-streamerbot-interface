@@ -3830,9 +3830,17 @@ class NativeActionTriggerRouter:
                         chat_roles.clear()
                     if "broadcaster" in chat_roles and actor_id != broadcaster_id:
                         chat_roles.discard("broadcaster")
+                    # Streamer.bot Twitch role levels: viewer=0,
+                    # subscriber=1, VIP=2, moderator=3, broadcaster=4.
+                    # A valid chatter without an elevated badge is an ordinary
+                    # viewer, not a subscriber.
                     role = (
                         4 if "broadcaster" in chat_roles else (
-                            3 if "moderator" in chat_roles else (2 if "vip" in chat_roles else 1)
+                            3 if "moderator" in chat_roles else (
+                                2 if "vip" in chat_roles else (
+                                    1 if "subscriber" in chat_roles else 0
+                                )
+                            )
                         )
                     ) if identity_valid else None
                     chat_identity = {
