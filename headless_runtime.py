@@ -1225,7 +1225,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             }
         # runtime_health includes the bounded connection-health summary,
         # notification metrics and subscription inventory expected by the UI.
-        return {"available": True, **snapshot, "detail": self.native_twitch_detail}
+        return {**snapshot, "available": True, "detail": self.native_twitch_detail}
 
     def recover_native_twitch_overflowed_redemptions(self) -> dict[str, Any]:
         """Reconcile reward-redemption EventSub overflow against Twitch Helix history."""
