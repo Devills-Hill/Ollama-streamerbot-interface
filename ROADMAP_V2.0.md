@@ -7073,3 +7073,8 @@
 - Added a dashboard contract regression test for the native account-scoped identity. Test added, not executed.
 
 - Follow-up P0 deployment audit: removed the three retired Streamer.bot WebSocket variables and their VM/password guidance from `.env.example`. Added a regression test covering the environment template as well as the existing Compose contract. Test added, not executed.
+
+### Native Twitch OAuth callback single-use across workers
+- Hardened `TwitchOAuthTransactionStore.consume()` for multi-worker web deployments. Its previous `threading.Lock` protected only one Python process, so two workers could both read a valid state/PKCE transaction before either unlinked it and both exchange the same callback code.
+- After validating the state and browser-session binding, a callback now atomically renames the transaction into a private, per-claim path. Only one worker can win the rename; claimed files are removed after consumption, and abandoned claims from crashed workers are pruned after 15 minutes. Wrong-session callbacks still cannot claim another browser's transaction.
+- Added a synchronized two-worker regression test that forces both consumers to read the same transaction before either attempts the atomic claim. Test added, not executed.
