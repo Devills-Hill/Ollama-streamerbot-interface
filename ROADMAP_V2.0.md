@@ -5227,3 +5227,11 @@ class NativeActionService:
 - Project-host regression execution is pending.
 
 - Twitch's current official API reference and scope table were checked for the moderation boundaries: announcements require `moderator:manage:announcements`, message deletion requires `moderator:manage:chat_messages`, and chat settings changes require `moderator:manage:chat_settings`. The affected regression fixtures now carry the matching grant; production checks are unchanged.
+
+
+### Compatibility and Twitch authorization test maintenance (2026-12-29)
+
+- Removed two compatibility-event admission tests that referenced a deleted helper class and a runtime admission method that no longer exists. These tests described a retired compatibility ingestion path, not the current native Twitch EventSub pipeline; they must not be used as evidence of a live admission regression.
+- Updated the remaining native Twitch authorization fixtures in `CompatibilityDeduplicationScopeTests` to use numeric broadcaster IDs, matching Twitch's user-ID contract and the runtime's identity validation.
+- Added the exact `moderator:manage:announcements` scope to the announcement test grant. Production authorization checks remain strict and unchanged.
+- These are test-maintenance changes only. They do not establish live EventSub delivery, Ollama inference, or bot-account chat delivery. Focused tests still need to be rerun on the development host.
