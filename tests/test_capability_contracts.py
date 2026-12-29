@@ -12,7 +12,9 @@ class CapabilityContractTests(unittest.TestCase):
         by_id = {item["id"]: item for item in manifests}
         self.assertIn("local-inference", by_id)
         self.assertIn("model-manager", by_id)
-        self.assertIn("streamerbot-actions", by_id)
+        self.assertIn("native-actions", by_id)
+        self.assertIn("native-twitch-connection", by_id)
+        self.assertFalse(any("streamerbot" in item["id"] for item in manifests))
         self.assertTrue(all(item["schema_version"] == 1 for item in manifests))
         self.assertTrue(all(item["compatibility"]["minimum_app_version"] == "1.0.0" for item in manifests))
         self.assertTrue(all(
