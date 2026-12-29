@@ -1012,15 +1012,7 @@ class NativeActionServiceTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
                 channel_id="channel", account_id="channel", actor_id="viewer", occurred_at=None,
-                delivery_id="ambiguous-action-id", data={
-                    "broadcaster_user_id": "52669597",
-                    "broadcaster_user_login": "devills_hill",
-                    "broadcaster_user_name": "Devills_Hill",
-                    "user_id": "1171297606",
-                    "user_login": "saint_prototype_nr5",
-                    "user_name": "Saint_Prototype_NR5",
-                    "followed_at": "2026-12-28T12:00:00Z",
-                },
+                delivery_id="ambiguous-action-id", data={},
             )
             try:
                 with patch.object(store, "snapshot", return_value={"actions": [first, second]}):
@@ -5424,15 +5416,7 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                         provider="twitch", platform="twitch", event_type="channel.follow",
                         channel_id="broadcaster-1", account_id=account_id,
                         actor_id="viewer-7", occurred_at=None,
-                        delivery_id="unbound-action-delivery", data={
-                    "broadcaster_user_id": "52669597",
-                    "broadcaster_user_login": "devills_hill",
-                    "broadcaster_user_name": "Devills_Hill",
-                    "user_id": "1171297606",
-                    "user_login": "saint_prototype_nr5",
-                    "user_name": "Saint_Prototype_NR5",
-                    "followed_at": "2026-12-28T12:00:00Z",
-                },
+                        delivery_id="unbound-action-delivery", data={},
                     )
                     with self.subTest(account_id=account_id):
                         with self.assertRaisesRegex(ValueError, "not bound to its broadcaster account"):
@@ -5481,15 +5465,7 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                     provider="twitch", platform="twitch", event_type="channel.follow",
                     channel_id="broadcaster-1", account_id="broadcaster-1",
                     actor_id="viewer-7", occurred_at=None,
-                    delivery_id="membership-identity-dispatch", data={
-                    "broadcaster_user_id": "52669597",
-                    "broadcaster_user_login": "devills_hill",
-                    "broadcaster_user_name": "Devills_Hill",
-                    "user_id": "1171297606",
-                    "user_login": "saint_prototype_nr5",
-                    "user_name": "Saint_Prototype_NR5",
-                    "followed_at": "2026-12-28T12:00:00Z",
-                },
+                    delivery_id="membership-identity-dispatch", data={},
                 )
                 self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), ["captured-job"])
                 self.assertEqual(submitted["source_event_type"], "channel.follow")
