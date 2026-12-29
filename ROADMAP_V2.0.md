@@ -1,3 +1,10 @@
+### Remove legacy Streamer.bot runtime execution and lifecycle
+- Deleted the obsolete Streamer.bot capability-discovery/retry path, connection lifecycle callback and allowlisted remote-action executor. Native Actions remain the supported action engine.
+- Removed legacy Streamer.bot connection/provider fields and shutdown handling from the runtime.
+- Replaced remaining outbound connection identity fences with the active native Twitch adapter identity.
+- Removed Streamer.bot-specific event deduplication scope; native Twitch events use the common bounded deduplication path.
+- Remote edits only; automated tests and Python compilation were not executed.
+
 ### Retire legacy provider event and output fallback paths
 - Removed the compatibility event normalizer and compatibility event consumer from `headless_runtime.py`; the event worker now dispatches only through the runtime's native event handler.
 - Restricted active chat/output adapter selection to `NativeTwitchProviderAdapter`. A stale compatibility adapter can no longer become the selected outbound provider.
