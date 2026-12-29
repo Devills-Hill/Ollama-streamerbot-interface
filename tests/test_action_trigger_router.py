@@ -11264,6 +11264,15 @@ class NativeTwitchEventSubToNativeActionPipelineTests(unittest.TestCase):
                 "message": {"text": "hello Kappa @viewer", "fragments": fragments},
                 "first_message": True, "badges": [],
                 "cheer": {"bits": 100},
+                "reply": {
+                    "parent_message_id": "parent-message-1",
+                    "parent_user_id": "300",
+                    "parent_user_login": "parent",
+                    "parent_user_name": "Parent",
+                    "parent_message_body": "original message",
+                    "thread_message_id": "thread-message-1",
+                    "thread_user_id": "300",
+                },
             }},
         }
         normalized = normalize_chat_notification(
@@ -11286,6 +11295,7 @@ class NativeTwitchEventSubToNativeActionPipelineTests(unittest.TestCase):
                 "badges": user["badges"],
                 "first_message": runtime_data["first_message"],
                 "message_type": message["message_type"],
+                "reply": runtime_data["reply"],
             },
         )
         matches = NativeActionTriggerRouter().route(action_event, [
@@ -11299,6 +11309,13 @@ class NativeTwitchEventSubToNativeActionPipelineTests(unittest.TestCase):
         self.assertEqual(arguments["bits"], 100)
         self.assertIs(arguments["firstMessage"], True)
         self.assertEqual(arguments["messageType"], "chat")
+        self.assertEqual(arguments["replyParentMessageId"], "parent-message-1")
+        self.assertEqual(arguments["replyParentUserId"], "300")
+        self.assertEqual(arguments["replyParentUserLogin"], "parent")
+        self.assertEqual(arguments["replyParentUserName"], "Parent")
+        self.assertEqual(arguments["replyParentMessageBody"], "original message")
+        self.assertEqual(arguments["replyThreadMessageId"], "thread-message-1")
+        self.assertEqual(arguments["replyThreadUserId"], "300")
 
 
 class NativeTwitchChatFragmentActionContextTests(unittest.TestCase):
