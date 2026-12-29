@@ -106,7 +106,7 @@ Write down:
 - What should happen instead.
 - The exact input and expected output/state.
 - What must not change.
-- Whether the behaviour is offline-testable or needs Docker, a model, Streamer.bot, Twitch or the Windows VM.
+- Whether the behaviour is offline-testable or needs Docker, a model, native Twitch OAuth/EventSub, or a controlled test channel.
 
 For a bug, reproduce it with the smallest safe input before editing. For a new setting, define its default, valid range, persistence behaviour and backwards-compatible behaviour for installations that do not yet have the setting.
 
@@ -125,20 +125,20 @@ Follow the data through all relevant layers. For a dashboard setting, for exampl
 
 For a chat reply, trace:
 
-1. Streamer.bot event or command arguments.
-2. Authentication and event validation.
+1. Native Twitch EventSub notification and subscription/session validation.
+2. Normalization, delivery-ID deduplication and bounded queue admission.
 3. Viewer identity and addressed-message detection.
 4. Prompt construction and memory isolation.
 5. llama.cpp request and response validation.
-6. Stale-response/cancellation handling.
-7. Streamer.bot send request and acknowledgement.
+6. Stale-response/cancellation handling and session-generation checks.
+7. Final outbound authorization interlocks, Helix send request and delivery acknowledgement.
 
 Avoid fixing only the visible symptom if the actual defect is earlier or later in the path.
 
 ### Step 5 — Implement the smallest complete change
 
 - Reuse existing validation and helper functions where appropriate.
-- Preserve current API contracts and existing Streamer.bot commands unless the task explicitly changes them.
+- Preserve current API contracts and native command/redeem behaviour unless the task explicitly changes them.
 - Keep secrets out of logs and audit events.
 - Use bounded inputs, explicit timeouts and safe file handling.
 - Fail closed for invalid persisted data rather than silently overwriting it.
@@ -329,7 +329,7 @@ This validates the rendered Compose configuration. It does not build images, sta
 | Character continuity | Relevant match, unrelated message, inactive card, invalid store, privacy boundaries |
 | Personality | Character/voice prompt contract, state changes, no accidental prompt regressions |
 | Runtime | Addressed-chat gating, offline chat, state reset, stale reply handling, memory isolation |
-| Streamer.bot | Authentication challenge, request correlation, timeout, disconnect/reconnect, subscription restoration |
+| Native Twitch | OAuth/token refresh, EventSub welcome/subscription, notification admission, reconnect/recovery and Helix delivery outcomes |
 | Model manager | GGUF-only filtering, path validation, symlink/traversal rejection, checksum, partial download/resume |
 | Web API | Authentication mode, validation, status codes, safe error responses, persistence |
 | Deployment scripts | Shell syntax and isolated tests for path/GPU/model selection logic where available |
@@ -384,7 +384,7 @@ Test the configured mode, not an assumed mode:
 - In `token` mode, requests must include the bearer token.
 - Verify that unauthenticated requests are rejected where required.
 - In LAN mode, verify same-origin dashboard mutations succeed but cross-site POST/DELETE requests are rejected, including bodyless runtime start/stop requests.
-- Verify JSON-body endpoints reject `text/plain` and other non-JSON media types; the Streamer.bot command bridge must continue to work as a non-browser client without an `Origin` header.
+- Verify JSON-body endpoints reject `text/plain` and other non-JSON media types; non-browser API clients must be tested against the same authentication and content-type requirements without relying on browser-only headers.
 - Never put a real token in a committed script, shell history that will be shared, issue report or screenshot.
 - Do not change firewall rules or publish the dashboard publicly to make a test easier.
 
@@ -584,84 +584,44 @@ Never send test messages to a public channel unless the owner explicitly intends
 
 ---
 
-## 7. Streamer.bot and Twitch end-to-end verification
+## 7. Native Twitch end-to-end verification
 
-Only do this after unit tests, API checks, Docker readiness and local inference are healthy.
+Only do this after unit tests, API checks, Docker readiness and local inference are healthy. Use a controlled test channel and an operator-approved, harmless message.
 
-### 7.1 Verify the connection
+### 7.1 Verify authorization and EventSub
 
-On the Windows VM, open Streamer.bot and confirm its WebSocket server is enabled and reachable from the Docker host/container. Check the configured host, port and authentication password.
-
-On the Linux host, verify the VM address and network route using the host's actual VM configuration. Do not assume an old VM address remains assigned.
-
-In the dashboard/runtime diagnostics, verify:
-
-1. Streamer.bot connection reaches Connected.
-2. Authentication succeeds when enabled.
-3. Event/capability discovery completes.
-4. Required subscriptions are acknowledged.
-5. The connection remains stable for several minutes.
-6. A controlled restart/disconnect restores the connection and subscriptions.
+1. Confirm the configured bot grant is connected and its stable Twitch user ID is the intended sender/reader identity.
+2. Confirm required chat scopes are present; do not infer scope validity from the account label alone.
+3. Confirm the configured broadcaster ID matches the intended channel.
+4. Start the runtime and verify the provider reaches Connected, not merely Registered or Connecting.
+5. Verify the required channel.chat.message subscription is enabled for the current EventSub WebSocket session.
+6. Confirm optional subscription failures do not mask the required chat subscription state.
+7. Restart the backend or interrupt the network in a controlled way; verify bounded reconnect and required-subscription restoration.
 
 Do not enable owner actions or broad event reactions as part of a connection smoke test.
 
-### 7.2 Safe chat test
+### 7.2 Verify addressed chat end to end
 
-Use a private test channel or a clearly announced low-risk test window. Start with a simple addressed message:
+1. Send one message that explicitly mentions the configured bot login in the controlled channel.
+2. Verify EventSub notification receipt and admission counters increase.
+3. Verify the normalized event reaches the runtime queue and is handled once.
+4. Verify addressed-message detection accepts the exact bot mention and does not accept a username-prefix lookalike.
+5. Verify one model generation is recorded and the response is bounded/validated.
+6. Verify the final outbound safety interlocks permit the intended destination.
+7. Verify Helix accepts exactly one response and the runtime records the delivery result.
+8. Send an unrelated message and verify it does not trigger a reply.
+9. Verify duplicate delivery IDs do not cause duplicate generation or chat output.
 
-- Mention the bot account directly.
-- Verify that the runtime counts the message.
-- Verify that a generation request occurs.
-- Verify that the generated reply is sent exactly once.
-- Verify that the message is not duplicated by both Python stdout and Streamer.bot.
-- Verify that an unrelated chat message does not trigger a reply.
+Addressed replies are not inherently dependent on the stream being live; proactive/event reactions remain subject to their own live-state and feature policies. Test offline addressed chat only when the configured runtime policy permits it.
 
-Addressed replies are intended to work while the channel is offline as long as Streamer.bot is connected. Optional proactive messages and event reactions are separately gated by live-stream status and their own settings.
+### 7.3 Verify Native Actions and Commands & Redeems
 
-Test offline addressed chat without enabling proactive output.
-
-### 7.3 Verify the existing Python command bridge
-
-The supported Streamer.bot command client is `streamerbot-command.py`. Keep the established argument contract unless the task explicitly calls for changing it. The known command shape is:
-
-```text
-streamerbot-command.py %rawInput%  their pp measures out at %randomNumber% cm long make a joke about it!
-```
-
-Streamer.bot expands `%rawInput%` to the invoking viewer name before the script runs; the client joins the supplied arguments and separates that first name token from the unchanged message text. Preserve the spacing and argument-expansion behaviour in the actual action.
-
-The Windows VM should point the script at the Linux host dashboard. In the existing network arrangement the host gateway has been `192.168.122.1`, but verify the address first. Example PowerShell environment setup for the current terminal:
-
-```powershell
-$env:LOCALCAST_API_URL = "http://192.168.122.1:8000"
-py .\streamerbot-command.py testusername "their pp measures out at 12 cm long make a joke about it!"
-```
-
-Use a safe test username and a known measurement for the manual test. Do not share a real API token. If token mode is enabled, configure the token privately in the VM's environment using the approved secret-handling method; never hardcode it in the script or commit it.
-
-Verify:
-
-1. Streamer.bot expands `%username%` and `%randomNumber%` as expected.
-2. The Python script receives the intended argument boundaries.
-3. The backend recognises the PP joke as a fictional RNG measurement gag, not a profile picture.
-4. The prompt receives the exact numeric measurement and viewer context where supported.
-5. A direct, cheeky joke is generated.
-6. The reply is sent once through Streamer.bot.
-7. The correct viewer identity is used for per-viewer memory, if identity resolution is supported by that invocation.
-
-Test the exact original action, not only a hand-typed approximation. A manual Python invocation proves the script/API path, but not Streamer.bot's placeholder expansion.
-
-### 7.4 Owner actions and event reactions
-
-Keep manual action execution disabled by default. Before any action test:
-
-- Use a harmless test action with no external side effects.
-- Confirm the exact discovered action ID.
-- Confirm the allowlist and fresh typed confirmation work.
-- Verify cooldown and audit behaviour.
+- Start with a harmless Native Action that has no external side effects; verify definition validation, trigger match, queue admission, permission checks, execution history and completion status.
+- Test one application-native command and one test-channel reward redemption. Verify identity mapping, profile selection, durable deduplication and exactly-once dispatch behaviour.
+- Exercise a retry/recovery path using a controlled transient failure and verify the dashboard reports pending/recovered/failed state accurately.
 - Do not test destructive, financial, moderation or public-facing actions casually.
 
-For event reactions, enable one low-risk category at a time. Verify subscription, category filtering, cooldown, hourly cap and that the reaction is suppressed when its prerequisites are not met. Disable it again after the test.
+For event reactions, enable one low-risk category at a time. Verify the required subscription, category filtering, cooldown, hourly cap and that the reaction is suppressed when prerequisites are not met. Disable it again after the test.
 
 ---
 
@@ -706,18 +666,14 @@ Retention applies to the whole viewer-memory store based on its file modificatio
 7. Verify stream-context reset clears only transient stream context; it must not erase the saved owner profile or persistent owner-authored details.
 8. Verify the assistant does not claim it researched, performed actions or made progress between streams unless that work actually occurred.
 
-### 8.4 Streamer.bot reconnect and subscriptions
+### 8.4 Native Twitch reconnect and subscriptions
 
-1. Start runtime with Streamer.bot available.
-2. Confirm authenticated connection and subscription acknowledgements.
-3. Stop/restart Streamer.bot.
-4. Confirm the runtime reconnects without manual dashboard restart.
-5. Confirm subscriptions are restored.
-6. Confirm pending requests time out/resolve safely and do not get misattributed to later requests.
-7. Confirm no duplicate chat replies are emitted after reconnect.
-8. Force a disconnect while a reply is queued or inference is in flight; verify the old session generation is invalidated and no stale reply is delivered after reconnect.
-9. Verify event reactions remain live-only and a reaction queued before disconnect is discarded rather than sent in the next session.
-10. Confirm shutdown exits cleanly.
+1. Start the runtime and confirm the provider is connected with the required chat subscription enabled.
+2. Interrupt the EventSub connection in a controlled test; confirm reconnect uses a fresh session and restores required subscriptions.
+3. Confirm notifications from a superseded session cannot enter the runtime queue.
+4. Confirm delivery deduplication prevents replayed EventSub notifications from producing duplicate work.
+5. Force a disconnect while a reply is queued or inference is in flight; verify the old session generation is invalidated and no stale reply is delivered after reconnect.
+6. Verify shutdown drains/invalidates event and reply work and leaves provider lifecycle state accurate.
 
 ### 8.5 Model Manager and downloads
 
