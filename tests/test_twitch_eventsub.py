@@ -9822,6 +9822,21 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
                 with self.assertRaises(TwitchEventSubError):
                     client._handle_frame(frame)
 
+    def test_handle_frame_rejects_normalizer_without_normalized_event(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        frame = {
+            "metadata": {
+                "message_type": "notification",
+                "subscription_type": "channel.chat.message",
+            },
+        }
+        with patch("twitch_eventsub.normalize_chat_notification", return_value=None):
+            with self.assertRaises(TwitchEventSubError):
+                client._handle_frame(frame)
+
     def test_handle_frame_rejects_malformed_notification_subscription_types(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
