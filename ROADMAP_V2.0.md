@@ -8439,3 +8439,10 @@
 - Event-reaction workers now verify the refreshed settings provider result before reading permissions or starting inference. A provider exception or non-dictionary result previously fell into the generic worker exception logger; it now fails closed with an `authorization_blocked` diagnostic and a concise activity entry. The in-flight reservation is still released by the worker's existing `finally` block.
 - Added an asynchronous regression test proving a settings failure after event admission prevents model generation, records the diagnostic and releases the reservation.
 - Commits: `5ff81c2` (runtime), `b53b5e8` (test). Tests not executed.
+
+
+### P1 Event-reaction final delivery authorization guard — December 29, 2026
+
+- Fixed the post-inference settings refresh in the event-reaction worker. If settings storage failed or returned a non-dictionary after generation, the worker previously fell into a generic exception path; it now records `authorization_blocked`, records a clear cancellation activity/log, and never reaches outbound delivery. The in-flight reservation remains released by `finally`.
+- Added an asynchronous regression test that allows event generation, then fails the final settings read and asserts no delivery occurs.
+- Commits: `7974308` (runtime), `4922e86` (test). Tests not executed.
