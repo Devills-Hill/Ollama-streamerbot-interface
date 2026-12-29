@@ -6412,6 +6412,10 @@ class TwitchEventSubWebSocketClient:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
                     return
+                current_retry = self._required_chat_retry_state
+                if (type(current_retry) is not dict
+                        or current_retry.get("_claim_token") is not retry_claim):
+                    return
             raise
         except TwitchEventSubShutdownError:
             # Only the session and opaque claim that initiated this operation
@@ -6813,6 +6817,15 @@ class TwitchEventSubWebSocketClient:
                 with self._status_lock:
                     if (session_id != self._session_id
                             or session_generation != self._session_generation):
+                        return
+                    still_owns_claim = any(
+                        type(self._optional_retry_state.get((name, spec["type"]), {})) is dict
+                        and claimed_retries.get((name, spec["type"]), {}).get("token") is not None
+                        and self._optional_retry_state[(name, spec["type"])].get("_claim_token")
+                            is claimed_retries[(name, spec["type"])]["token"]
+                        for spec in due
+                    )
+                    if not still_owns_claim:
                         return
                 raise
             except TwitchEventSubShutdownError:
