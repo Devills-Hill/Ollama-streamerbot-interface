@@ -3206,7 +3206,7 @@ class TwitchEventSubTerminalStateTests(unittest.TestCase):
                 return "session-1", 30
             def _subscribe(self, session_id):
                 return {}
-            def _serve(self, sock):
+            def _serve(self, sock, **_ownership):
                 self._set_state("authorization_revoked", "revoked")
                 self._stop.set()
         client = RevokedWorker(
@@ -3243,7 +3243,7 @@ class TwitchEventSubAdmissionRecoveryTests(unittest.TestCase):
             def _subscribe(self, session_id):
                 return {}
 
-            def _serve(self, sock):
+            def _serve(self, sock, **_ownership):
                 self.serve_count += 1
                 if self.serve_count == 1:
                     self._handle_frame({
@@ -3320,7 +3320,7 @@ class TwitchEventSubReconnectBackoffStabilityTests(unittest.TestCase):
             def _set_state(self, state, detail="", **kwargs):
                 return True
 
-            def _serve(self, sock):
+            def _serve(self, sock, **_ownership):
                 self.serve_count += 1
                 # The first established session flaps before the stability
                 # threshold; the next remains up long enough to earn a reset.
@@ -3366,7 +3366,7 @@ class TwitchEventSubCleanCloseBackoffTests(unittest.TestCase):
                 return True
             def _set_state(self, state, detail="", **kwargs):
                 return True
-            def _serve(self, sock):
+            def _serve(self, sock, **_ownership):
                 return None
 
         client = Worker()
@@ -3418,7 +3418,7 @@ class TwitchEventSubCleanCloseBackoffTests(unittest.TestCase):
             def _set_state(self, state, detail="", **kwargs):
                 return True
 
-            def _serve(self, sock):
+            def _serve(self, sock, **_ownership):
                 self.serve_count += 1
                 clock[0] += 31.0
                 # A normal return represents a clean peer close.
@@ -3463,7 +3463,7 @@ class TwitchEventSubChainedHandoffBackoffTests(unittest.TestCase):
             def _welcome(self, sock, **kwargs):
                 return ("session-" + str(len(attempted_urls)), 10)
 
-            def _serve(self, sock):
+            def _serve(self, sock, **_ownership):
                 self.serve_count += 1
                 if self.serve_count < 3:
                     raise _ReconnectRequested(reconnect_url)
@@ -3510,7 +3510,7 @@ class TwitchEventSubChainedHandoffBackoffTests(unittest.TestCase):
             def _welcome(self, sock, **kwargs):
                 return ("session-" + str(len(attempted_urls)), 10)
 
-            def _serve(self, sock):
+            def _serve(self, sock, **_ownership):
                 self.serve_count += 1
                 if self.serve_count < 3:
                     raise _ReconnectRequested(reconnect_url)
@@ -3560,7 +3560,7 @@ class TwitchEventSubExpiredReconnectUrlTests(unittest.TestCase):
             def _welcome(self, sock, **kwargs):
                 return ("session-" + str(len(attempted_urls)), 10)
 
-            def _serve(self, sock):
+            def _serve(self, sock, **_ownership):
                 self.serve_count += 1
                 if self.serve_count == 1:
                     raise _ReconnectRequested(first_url)
@@ -3638,7 +3638,7 @@ class TwitchEventSubReconnectReconciliationTests(unittest.TestCase):
                 return FakeSocket()
             def _welcome(self, sock, **kwargs):
                 return ("session-fresh-" + str(len(attempted_urls)), 10)
-            def _serve(self, sock):
+            def _serve(self, sock, **_ownership):
                 self.serve_count += 1
                 if self.serve_count == 1:
                     raise _ReconnectRequested(reconnect_url)
@@ -3744,7 +3744,7 @@ class TwitchEventSubRetiredSocketCleanupTests(unittest.TestCase):
                 return ("initial-session" if "old_socket" not in kwargs
                         else "handoff-session", 10)
 
-            def _serve(self, sock):
+            def _serve(self, sock, **_ownership):
                 self.serve_count += 1
                 if self.serve_count == 1:
                     raise _ReconnectRequested(reconnect_url)
@@ -4167,7 +4167,7 @@ class TwitchEventSubReconnectHandoffFailureTests(unittest.TestCase):
             def _subscribe(self, session_id):
                 return {}
 
-            def _serve(self, sock):
+            def _serve(self, sock, **_ownership):
                 self.serve_count += 1
                 if self.serve_count == 1:
                     raise _ReconnectRequested(reconnect_url)
