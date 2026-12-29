@@ -3843,11 +3843,34 @@ class NativeActionTriggerRouter:
                         ),
                         "bits": _twitch_chat_bits(event.data),
                     }
+                    # Chat EventSub fragments carry the emote, mention and
+                    # cheermote identities that are absent from plain message
+                    # text. Expose a bounded JSON value so Native Actions can
+                    # inspect them without trusting arbitrary nested payloads.
+                    message_data = event.data.get("message_data")
+                    if not isinstance(message_data, Mapping):
+                        message_data = {}
+                    fragments = message_data.get("fragments", [])
+                    if isinstance(fragments, list) and len(fragments) <= 100:
+                        try:
+                            encoded_fragments = json.dumps(
+                                fragments, ensure_ascii=False, allow_nan=False,
+                                separators=(",", ":"),
+                            )
+                            if len(encoded_fragments.encode("utf-8")) <= 16_384:
+                                chat_identity["messageFragments"] = encoded_fragments
+                                chat_identity["messageFragmentCount"] = len(fragments)
+                        except (TypeError, ValueError, UnicodeError):
+                            pass
+                    message_type = message_data.get("message_type")
+                    if isinstance(message_type, str) and message_type in {"chat", "whisper"}:
+                        chat_identity["messageType"] = message_type
                     action_arguments.update({
                         key: value for key, value in chat_identity.items()
                         if (isinstance(value, str) and value)
                         or (key in {"internal", "firstMessage"} and type(value) is bool)
-                        or (key in {"role", "bits"} and type(value) is int and value >= 0)
+                        or (key in {"role", "bits", "messageFragmentCount"}
+                            and type(value) is int and value >= 0)
                     })
                     # Expose parsed command fields only for matched command
                     # triggers and valid punctuation-prefixed tokens. Ordinary
