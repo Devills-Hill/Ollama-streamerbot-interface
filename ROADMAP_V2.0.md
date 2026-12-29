@@ -8596,3 +8596,10 @@
 - Corrected journal synchronization in the clear-pending test so only cancellation writes block; initial durable admission writes are allowed through.
 - Initialized the first job ID holder in the finalizing-concurrency regression test and included terminal jobs when checking pending cancellation after shutdown.
 - Commits: `aa96408`, `d84d7ff`, `cf04acc`, `495eff2`, `5bc0a86`. Host pytest rerun pending.
+
+
+### P1 Command/redeem history storage directory validation — December 29, 2026
+
+- Closed a filesystem trust-boundary gap in `CommandRedeemHistoryStore._guard`: the history lock file itself was checked, but its parent directory was not. The guard now rejects symlinked/non-directory parents and, on POSIX, requires the directory to be owned by the service user with no group/other permissions before opening the lock. This prevents the history lock and persisted file from being redirected through a substituted directory.
+- Added a regression test for symlinked storage directories (skips where directory symlinks are unavailable).
+- Commits: `070008f` (store), `38b4873` (test). Tests not executed.
