@@ -66,7 +66,7 @@ The compile command is a syntax check, not a substitute for tests. Review any ge
 
 ## Test boundaries
 
-- Unit tests should use deterministic fakes/mocks and must not require Twitch credentials, a running provider, a browser session, or Streamer.bot.
+- Unit tests should use deterministic fakes/mocks and must not require Twitch credentials, a running provider, or a browser session.
 - Live Twitch OAuth, EventSub, chat, rewards and moderation checks require a separately controlled test account and explicit acceptance evidence.
 - Browser/UI, clean container startup, migration, backup/restore and rollback checks are separate acceptance activities.
 - Never put credentials or private account data in fixtures, logs, test output or commits.
