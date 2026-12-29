@@ -141,6 +141,44 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["command_resource_id"], "twitch:12345:command:hello")
         self.assertEqual(received[0].context["message_id"], "chat-message-1")
 
+    def test_normalized_twitch_events_reject_actor_identity_mismatch(self):
+        service = NativeDispatchService()
+        command_profile = valid_profile(id="twitch:12345:command:hello")
+        redeem_profile = valid_profile(
+            kind="redeem", id="twitch:12345:redeem:42000",
+            display_name="Hydrate", template="Hydrate!",
+        )
+        chat_event = SimpleNamespace(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="12345", account_id="12345", actor_id="99999",
+            delivery_id="eventsub-chat-spoof",
+            data={
+                "broadcaster_user_id": "12345", "message": "!hello",
+                "user_id": "23456", "user_name": "Viewer",
+                "user_login": "viewer", "roles": [],
+            },
+        )
+        reward_event = SimpleNamespace(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="12345", account_id="12345", actor_id="99999",
+            delivery_id="eventsub-reward-spoof",
+            data={
+                "broadcaster_user_id": "12345", "redemption_id": "redemption-spoof",
+                "user_id": "23456", "user_login": "viewer", "user_name": "Viewer",
+                "user_input": "", "redeemed_at": "",
+                "reward": {"id": "42000", "title": "Hydrate", "cost": 100},
+            },
+        )
+        self.assertEqual(
+            service.submit_normalized_twitch_event(chat_event, [command_profile]),
+            (False, "actor_identity_mismatch"),
+        )
+        self.assertEqual(
+            service.submit_normalized_twitch_event(reward_event, [redeem_profile]),
+            (False, "actor_identity_mismatch"),
+        )
+        self.assertEqual(service.queue.size, 0)
+
     def test_normalized_twitch_chat_rejects_malformed_message_id_before_queueing(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello")
