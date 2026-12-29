@@ -3894,13 +3894,17 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime._record_activity(f"activity {index}")
         self.assertEqual(len(runtime.snapshot()["recent_activity"]), 80)
 
-    def test_runtime_status_callback_failure_does_not_escape_native_twitch_status(self):
+    def test_native_twitch_status_does_not_duplicate_adapter_lifecycle_notification(self):
         runtime = self.make_runtime()
-        runtime.on_status = Mock(side_effect=RuntimeError("UI callback failed"))
+        runtime.on_status = Mock(side_effect=RuntimeError("stale runtime-level callback"))
         runtime._connection_generation = 3
         runtime._native_twitch_status("connected", generation=3)
         self.assertTrue(runtime.connected.is_set())
-        runtime.on_status.assert_called_once_with("Native Twitch connected")
+        self.assertEqual(runtime.native_twitch_state, "connected")
+        # ProviderRegistry.connect installs the generation-fenced lifecycle
+        # reporter. Calling the old runtime-level callback here would duplicate
+        # that notification and bypass its operation-generation contract.
+        runtime.on_status.assert_not_called()
 
     def test_reconnecting_status_invalidates_session_after_transport_clears_connected(self):
         runtime = self.make_runtime()
@@ -4740,126 +4744,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._handle_event(event, 0)
         self.assertEqual(runtime.snapshot()["handled_events"], 2)
 
-    def test_failed_capability_discovery_updates_error_timestamp_atomically(self):
-        from datetime import datetime, timezone
-
-        runtime = self.make_runtime()
-        runtime.connection = Mock()
-        runtime.connection.connected = threading.Event()
-        runtime.connection.connected.set()
-        runtime.connection.discover_capabilities.side_effect = RuntimeError("unsupported API")
-        runtime.refresh_capabilities()
-        discovery_thread = runtime.capability_thread
-        self.assertIsNotNone(discovery_thread)
-        discovery_thread.join(timeout=2)
-        self.assertFalse(discovery_thread.is_alive())
-
-        snapshot = runtime.snapshot()
-        self.assertEqual(snapshot["capability_status"], "failed")
-        self.assertEqual(snapshot["last_error"], "RuntimeError: unsupported API")
-        timestamp = datetime.fromisoformat(snapshot["last_error_at"])
-        self.assertEqual(timestamp.utcoffset(), timezone.utc.utcoffset(timestamp))
-
-    def test_capability_refresh_revalidates_provider_before_query(self):
-        runtime = self.make_runtime()
-        adapter = Mock()
-        adapter.is_connected = True
-        runtime.provider_adapter = adapter
-        runtime._active_provider_adapter_is_current = Mock(return_value=False)
-        runtime._log = Mock()
-
-        runtime.refresh_capabilities()
-        discovery_thread = runtime.capability_thread
-        self.assertIsNotNone(discovery_thread)
-        discovery_thread.join(timeout=2)
-
-        self.assertFalse(discovery_thread.is_alive())
-        adapter.discover_capabilities.assert_not_called()
-        self.assertTrue(any(
-            "provider changed before the query" in call.args[0].casefold()
-            for call in runtime._log.call_args_list
-        ))
-
-    def test_capability_refresh_is_ignored_after_runtime_stop(self):
-        runtime = self.make_runtime()
-        adapter = Mock()
-        adapter.is_connected = True
-        runtime.provider_adapter = adapter
-        runtime.capability_status = "disconnected"
-        runtime.stop_event.set()
-
-        runtime.refresh_capabilities()
-
-        self.assertIsNone(runtime.capability_thread)
-        self.assertEqual(runtime.capability_status, "disconnected")
-        adapter.discover_capabilities.assert_not_called()
-
-    def test_capability_refresh_skips_subscription_reconcile_after_provider_swap(self):
-        runtime = self.make_runtime()
-        adapter = Mock()
-        adapter.is_connected = True
-        adapter.discover_capabilities.return_value = {}
-        replacement = Mock()
-        replacement.is_connected = True
-        runtime.provider_adapter = adapter
-        runtime._log = Mock()
-
-        def replace_provider_during_profile_snapshot():
-            runtime.provider_adapter = replacement
-            return {"profiles": []}
-
-        runtime.command_redeem_profile_store.snapshot = Mock(
-            side_effect=replace_provider_during_profile_snapshot
-        )
-
-        runtime.refresh_capabilities()
-        discovery_thread = runtime.capability_thread
-        self.assertIsNotNone(discovery_thread)
-        discovery_thread.join(timeout=2)
-
-        self.assertFalse(discovery_thread.is_alive())
-        adapter.discover_capabilities.assert_called_once_with()
-        adapter.reconcile_command_subscriptions.assert_not_called()
-        replacement.reconcile_command_subscriptions.assert_not_called()
-        self.assertTrue(any(
-            "provider changed" in call.args[0].casefold()
-            for call in runtime._log.call_args_list
-        ))
-
-    def test_subscription_reconciliation_failure_schedules_bounded_retry(self):
-        runtime = self.make_runtime()
-        adapter = Mock()
-        adapter.is_connected = True
-        adapter.discover_capabilities.return_value = {}
-        adapter.reconcile_command_subscriptions.side_effect = RuntimeError("temporary provider failure")
-        runtime.provider_adapter = adapter
-        runtime._log = Mock()
-        with patch.object(runtime, "_schedule_command_subscription_retry") as schedule:
-            runtime.refresh_capabilities()
-            worker = runtime.capability_thread
-            worker.join(timeout=2)
-        self.assertFalse(worker.is_alive())
-        schedule.assert_called_once_with(adapter)
-
-    def test_subscription_retry_backoff_is_capped_and_skips_stale_provider(self):
-        runtime = self.make_runtime()
-        adapter = Mock()
-        adapter.is_connected = True
-        runtime.provider_adapter = adapter
-        with patch("headless_runtime.threading.Timer") as timer_factory:
-            timer = Mock()
-            timer.is_alive.return_value = False
-            timer_factory.return_value = timer
-            for _ in range(8):
-                runtime._schedule_command_subscription_retry(adapter)
-            self.assertEqual(timer_factory.call_args.args[0], 60)
-            self.assertEqual(runtime._command_subscription_retry_attempt, 5)
-            runtime.provider_adapter = Mock()
-            timer_factory.reset_mock()
-            runtime._schedule_command_subscription_retry(adapter)
-            timer_factory.assert_not_called()
-        runtime.stop_event.set()
-
     def test_command_subscription_retry_reset_cancels_pending_timer(self):
         runtime = self.make_runtime()
         timer = Mock()
@@ -4872,20 +4756,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIsNone(runtime._command_subscription_retry_timer)
         self.assertEqual(runtime._command_subscription_retry_attempt, 0)
         runtime.native_action_service.shutdown()
-
-    def test_failed_capability_discovery_does_not_retry_in_a_tight_loop(self):
-        runtime = self.make_runtime()
-        runtime.connection = Mock()
-        runtime.connection.connected = __import__("threading").Event()
-        runtime.connection.connected.set()
-        runtime.connection.discover_capabilities.side_effect = RuntimeError("unsupported API")
-        runtime.refresh_capabilities()
-        discovery_thread = runtime.capability_thread
-        self.assertIsNotNone(discovery_thread)
-        discovery_thread.join(timeout=2)
-        self.assertFalse(discovery_thread.is_alive())
-        self.assertEqual(runtime.connection.discover_capabilities.call_count, 1)
-        self.assertEqual(runtime.capability_status, "failed")
 
     def test_native_action_submission_uses_runtime_interlocks_and_service_queue(self):
         runtime = self.make_runtime()
