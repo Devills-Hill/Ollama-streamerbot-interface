@@ -5348,3 +5348,7 @@ class NativeActionService:
 - The stream-history test relied on the retired `runtime.connection` mock to imply a working outbound transport. The runtime now requires its native Twitch adapter and a confirmed delivery result before treating a reply as publicly sent.
 - The test's subject is history continuity, not transport delivery, so it now enables Offline Test Mode and verifies generated assistant turns remain in transient in-memory context without attempting a public send. Outbound authorization behavior is unchanged.
 - Host verification pending; no live Twitch delivery is claimed.
+
+
+### Regression-test correction — Twitch reward redemption validation
+- Corrected the invalid-page-arguments test so an empty `reward_id` is passed as the actual positional argument, rather than duplicated in `kwargs` (which raised Python `TypeError` before reaching runtime validation). The production validation remains unchanged.
