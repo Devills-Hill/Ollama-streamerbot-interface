@@ -61,6 +61,9 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
             "2026-12-26T21:15:30+01:00",
             "2026-12-26T20:15:30.5Z",
             "2026-12-26T20:15:30.123456+01:00",
+            "2026-12-26t20:15:30z",
+            "2026-12-26t20:15:30.5z",
+            "2026-12-26T20:15:30.5z",
         ):
             with self.subTest(value=value):
                 self.assertEqual(
