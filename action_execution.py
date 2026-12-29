@@ -3397,12 +3397,12 @@ class ActionExecutionEngine:
                                 if len(actual) > 4096 or len(expected) > 256:
                                     raise ValueError("Regex Match input exceeds its safety limit.")
                                 # Restrict constructs that can trigger unbounded backtracking.
-                                if re.search(r"\\\\[1-9]|\\(\\?[=!<]|\\(\\?>|\\(\\?\\(", expected):
+                                if re.search(r"\\[1-9]|\(\?[=!<]|\(\?>|\(\?\(", expected):
                                     raise ValueError("Regex construct is outside the supported safe subset.")
-                                if re.search(r"\\)(?:[*+?]|\\{[0-9])", expected):
+                                if re.search(r"\)(?:[*+?]|\{[0-9])", expected):
                                     raise ValueError("Quantified regex groups are not supported.")
-                                pattern = re.sub(r"\\(\\?<([A-Za-z_][A-Za-z0-9_]*)>", r"(?P<\\1>", expected)
-                                pattern = re.sub(r"\\(\\?'([A-Za-z_][A-Za-z0-9_]*)'", r"(?P<\\1>", pattern)
+                                pattern = re.sub(r"\(\?<([A-Za-z_][A-Za-z0-9_]*)>", r"(?P<\1>", expected)
+                                pattern = re.sub(r"\(\?<([A-Za-z_][A-Za-z0-9_]*)>", r"(?P<\1>", comparison)
                                 compiled = re.compile(pattern)
                                 if compiled.groups > 32:
                                     raise ValueError("Regex Match supports at most 32 capture groups.")
