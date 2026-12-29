@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 import time
 from dataclasses import dataclass, field
 from enum import Enum
+from itertools import islice
 from typing import Any, Callable, Mapping
 
 from execution_variables import ExecutionArgumentStack, ExecutionVariableScope, VariableLookup, resolve_value
@@ -2987,7 +2988,7 @@ class ActionExecutionEngine:
         def record_skipped(items: Any, start_index: int = 0) -> None:
             # Iterator frames avoid copying abandoned branches. A separate visit
             # budget also bounds comment-only or malformed cyclic structures.
-            pending = [iter(items)]
+            pending = [iter(islice(items, start_index, None))]
             visited = 0
             recorded = 0
             remaining = max(0, self.max_steps - counter[0] - len(records))
@@ -3021,7 +3022,7 @@ class ActionExecutionEngine:
                 return ActionExecutionStatus.COMPLETED, None
             loop_frames = context.metadata.get("_native_action_loop_frames")
             if isinstance(loop_frames, list) and loop_frames and loop_frames[-1].get("signal") in {"break", "continue"}:
-                record_skipped(steps[step_index:])
+                record_skipped(steps, step_index)
                 return ActionExecutionStatus.COMPLETED, None
             if cancellation.is_set():
                 return ActionExecutionStatus.CANCELLED, "Execution was cancelled."
