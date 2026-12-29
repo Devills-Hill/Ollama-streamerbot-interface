@@ -367,14 +367,14 @@ class NativeActionServiceTests(unittest.TestCase):
                     {"group_id": group_id}, context, threading.Event(),
                 )
                 self.assertEqual(added.result, {
-                    "groupId": group_id, "operation": "add", "changed": True,
+                    "groupId": group_id, "operation": "add", "changed": "added",
                 })
-                self.assertEqual(len(service.membership_group_store.snapshot()["groups"][0]["members"]), 1)
+                self.assertEqual(len(next(iter(service.membership_group_store.snapshot()["groups"].values()))["members"]), 1)
                 removed = service.executors.get("membership.group.remove_member")(
                     {"group_id": group_id}, context, threading.Event(),
                 )
                 self.assertEqual(removed.result, {
-                    "groupId": group_id, "operation": "remove", "changed": True,
+                    "groupId": group_id, "operation": "remove", "changed": "removed",
                 })
                 self.assertEqual(service.membership_group_store.snapshot()["groups"][0]["members"], [])
             finally:
@@ -428,7 +428,7 @@ class NativeActionServiceTests(unittest.TestCase):
                     {"group_id": created["id"]}, context, threading.Event(),
                 )
                 self.assertFalse(outcome.has_result)
-                self.assertIn("verified", outcome.message)
+                self.assertIn("verified", outcome.error or "")
                 self.assertEqual(service.membership_group_store.snapshot()["groups"][0]["members"], [])
             finally:
                 service.shutdown()
@@ -860,7 +860,7 @@ class NativeActionServiceTests(unittest.TestCase):
             store.save(item, 0)
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
-                account_id="account", channel_id="channel", actor_id="viewer",
+                account_id="channel", channel_id="channel", actor_id="viewer",
                 occurred_at=None, delivery_id="durable-delivery-id", data={},
             )
             expected = hashlib.sha256(json.dumps(
