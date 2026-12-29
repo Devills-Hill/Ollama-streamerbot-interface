@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 from twitch_credentials import save_twitch_credentials
 from twitch_user_oauth import (
     OPTIONAL_MODERATOR_SCOPES, OPTIONAL_BROADCASTER_SCOPES, REQUIRED_BROADCASTER_SCOPES, REQUIRED_CHAT_SCOPES, REQUESTED_BROADCASTER_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient,
-    TwitchUserOAuthError, TwitchUserOAuthTransientError, TwitchUserTokenStore, TOKEN_URL, VALIDATE_URL,\n    _atomic_private_json, _read_private_json,
+    TwitchUserOAuthError, TwitchUserOAuthTransientError, TwitchUserTokenStore, TOKEN_URL, VALIDATE_URL,\n    _atomic_private_json, _read_private_json, _exclusive_oauth_store_lock,
 )
 
 
@@ -450,6 +450,34 @@ class TwitchUserTokenStoreTests(unittest.TestCase):
         self.store.path.write_text(json.dumps(record), encoding="utf-8")
         with self.assertRaises(ValueError):
             self.store.read()
+
+
+    def test_direct_clear_waits_for_cross_worker_refresh_lock(self):
+        self.store.save(self.record)
+        lock_path = self.store.path.with_name(self.store.path.name + ".lock")
+        started = threading.Event()
+        completed = threading.Event()
+        errors = []
+
+        def clear():
+            started.set()
+            try:
+                self.store.clear()
+            except Exception as exc:
+                errors.append(exc)
+            finally:
+                completed.set()
+
+        with _exclusive_oauth_store_lock(lock_path):
+            worker = threading.Thread(target=clear)
+            worker.start()
+            self.assertTrue(started.wait(timeout=1))
+            self.assertFalse(completed.wait(timeout=0.15))
+        worker.join(timeout=3)
+        self.assertFalse(worker.is_alive())
+        self.assertTrue(completed.is_set())
+        self.assertEqual(errors, [])
+        self.assertIsNone(self.store.read())
 
 
     def test_read_rejects_boolean_expiry_metadata(self):
