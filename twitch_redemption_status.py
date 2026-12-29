@@ -5,6 +5,7 @@ import json
 import os
 import re
 import tempfile
+from decimal import Decimal
 import threading
 from datetime import datetime
 import stat
@@ -67,16 +68,20 @@ class TwitchRedemptionStatusStore:
                 or not incoming or not previous):
             return None
         try:
-            incoming_value = (incoming[:-1] + "+00:00"
-                              if incoming.endswith("Z") else incoming)
-            previous_value = (previous[:-1] + "+00:00"
-                              if previous.endswith("Z") else previous)
-            incoming_time = datetime.fromisoformat(incoming_value)
-            previous_time = datetime.fromisoformat(previous_value)
-            if (incoming_time.tzinfo is None or incoming_time.utcoffset() is None
-                    or previous_time.tzinfo is None or previous_time.utcoffset() is None):
-                return None
-            return (incoming_time > previous_time) - (incoming_time < previous_time)
+            def precise_value(value: str) -> tuple[datetime, Decimal]:
+                fraction = re.search(r"\\.([0-9]+)(?=(?:Z|[+-]))", value)
+                fractional_seconds = Decimal("0." + fraction.group(1)) if fraction else Decimal(0)
+                whole_value = re.sub(r"\\.[0-9]+(?=(?:Z|[+-]))", "", value)
+                normalized = (whole_value[:-1] + "+00:00"
+                              if whole_value.endswith("Z") else whole_value)
+                parsed = datetime.fromisoformat(normalized)
+                if parsed.tzinfo is None or parsed.utcoffset() is None:
+                    raise ValueError("Timezone-aware timestamp required.")
+                return parsed, fractional_seconds
+
+            incoming_value = precise_value(incoming)
+            previous_value = precise_value(previous)
+            return (incoming_value > previous_value) - (incoming_value < previous_value)
         except (TypeError, ValueError, OverflowError):
             return None
 
