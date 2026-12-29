@@ -1457,11 +1457,13 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(health["pending"], 1)
             self.assertEqual(health["failed"], 1)
             self.assertEqual(health["failure_types"], {"ValueError": 1})
+            self.assertEqual(health["last_error"], "ValueError")
             self.assertNotIn("conflicting-pending", str(health))
             store.clear_pending_delivery("conflicting-pending")
             retry = adapter.retry_pending_redemption_recovery()
             self.assertEqual(retry["pending"], 0)
             self.assertEqual(retry["failed"], 0)
+            self.assertIsNone(retry["last_error"])
             self.assertIsNotNone(retry["last_attempt_at"])
 
     def test_redemption_recovery_health_counts_successful_journal_replay(self):
