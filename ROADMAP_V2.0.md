@@ -1,3 +1,6 @@
+### P0 external integration guard coverage expansion
+- Extended the retired-integration regression test to scan environment templates, dependency manifests, Compose variants, and additional deployment configuration formats, in addition to active Python, browser, and deployment sources. This closes gaps where stale endpoint variables or optional client dependencies could re-enter a fresh install unnoticed. Focused test execution remains pending.
+
 ### P1 Native Action switch skipped-branch budget
 - Switch now traverses all unselected branches in one skipped-history pass, sharing a single visit/record budget instead of resetting the limit for every branch.
 - Added a 5,000-case switch regression with bounded history assertions. Tests have not yet been executed.
