@@ -1155,7 +1155,7 @@ class NativeDispatchService:
                         with self._diagnostic_lock:
                             now = time.monotonic()
                             for expired_id in [key for key, grant in self._safe_retry_grants.items()
-                                               if grant[2] <= now]:
+                                               if grant[2] <= now and key not in self._safe_retry_inflight]:
                                 self._safe_retry_grants.pop(expired_id, None)
                                 self._safe_retry_expired_count += 1
                             if len(self._safe_retry_grants) >= 512:
