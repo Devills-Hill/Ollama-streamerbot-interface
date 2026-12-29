@@ -213,7 +213,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.data["reply"]["parentMessageId"], "parent-1")
         self.assertEqual(normalized.data["message_data"]["fragments"][0]["text"], "hello")
         self.assertEqual(normalized.data["message_data"]["bits"], 42)
-        self.assertEqual(normalized.data["message_type"], "text")
+        self.assertEqual(normalized.data["message_data"]["message_type"], "text")
         self.assertTrue(normalized.data["shared_chat"])
         self.assertEqual(normalized.data["user"]["userLogin"], "viewer")
         self.assertNotIn("meta", normalized.data)
