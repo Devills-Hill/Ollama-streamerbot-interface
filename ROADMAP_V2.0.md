@@ -7816,3 +7816,8 @@
 ### Native Actions Switch case scalar validation parity
 - Runtime now rejects mapping/list case values and non-finite floating-point values, matching the schema's JSON-scalar validation and finite JSON-number contract. Invalid cases fail the Switch before branch dispatch.
 - Added regression coverage for arrays, objects, NaN and infinity. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions Switch branch field validation parity
+- Runtime Switch validation now rejects unsupported branch fields, including `else_children`, rather than silently ignoring schema-invalid branch structure.
+- Added regression coverage for forbidden else-children and unknown branch fields. Tests have not been executed in this remote GitHub editing session.
