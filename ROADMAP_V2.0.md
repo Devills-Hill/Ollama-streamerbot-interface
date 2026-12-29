@@ -5300,3 +5300,11 @@ class NativeActionService:
 - Replaced the generic mocks in the reply-threading and rejected-delivery runtime tests with small concrete contract-conforming test adapters. Their `send_chat` methods remain observable mocks, preserving assertions about the outgoing reply-parent ID, channel ID and rejection diagnostics.
 - Production registry validation was not weakened. Host verification is pending; this does not establish live Twitch delivery.
 - Commit: 8d21bea (tests).
+
+
+### P1 Superseded native Twitch connection callback regression uses current lifecycle API — December 29, 2026
+
+- The next fail-fast runtime run found a stale test still invoking the removed Streamer.bot-era `_connection_status` callback. The runtime now fences native Twitch adapter lifecycle callbacks through `_native_twitch_status(..., generation=...)` and queue admission through the matching connection generation.
+- Reworked the regression to deliver both stale `stopped` and `connected` callbacks plus a stale event from generation 1 while generation 2 is active, then verify the current connection/session is unchanged and generation-2 event admission still works.
+- This is a test-contract correction; host verification is pending and no live Twitch connection is claimed.
+- Commit: 02acc2f (tests).
