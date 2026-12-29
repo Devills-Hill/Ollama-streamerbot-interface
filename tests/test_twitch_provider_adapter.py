@@ -4211,7 +4211,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
     def test_normalized_chat_event_normalizes_recursive_fragment_metadata(self):
         nested = {}
         cursor = nested
-        for _ in range(1200):
+        for _ in range(1500):
             child = {}
             cursor["child"] = child
             cursor = child
