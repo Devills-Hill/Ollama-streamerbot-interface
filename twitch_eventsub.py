@@ -2521,7 +2521,12 @@ def normalize_chat_notification(frame: dict[str, Any], *,
                               or (color and (len(color) != 7 or not color.startswith("#")
                                              or any(c not in "0123456789abcdefABCDEF" for c in color[1:])))):
         raise TwitchEventSubError("EventSub chat color is invalid.")
-    first_message = event.get("first_message")
+    # Twitch channel.chat.message names this field
+    # chatter_is_first_time. Keep first_message as a compatibility alias for
+    # older normalized producers, but prefer the documented EventSub field.
+    first_message = event.get("chatter_is_first_time")
+    if first_message is None:
+        first_message = event.get("first_message")
     if first_message is not None and not isinstance(first_message, bool):
         raise TwitchEventSubError("EventSub first-message flag is invalid.")
     cheer = event.get("cheer")
