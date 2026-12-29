@@ -2066,6 +2066,27 @@ class NativeTwitchProviderAdapter:
                     value = raw_connection_duration.get(field)
                     if value is None or (type(value) in (int, float) and 0 <= value <= 315360000 and math.isfinite(value)):
                         connection_duration[field] = round(float(value), 1) if value is not None else None
+        raw_connection_reliability = snapshot.get("connection_reliability")
+        connection_reliability = {}
+        if isinstance(raw_connection_reliability, dict):
+            reliability_valid = True
+            for field in ("sample_sessions", "sample_outages", "history_window"):
+                value = raw_connection_reliability.get(field)
+                if type(value) is not int or not 0 <= value <= 64:
+                    reliability_valid = False
+                    break
+                connection_reliability[field] = value
+            for field in ("average_session_uptime_seconds", "average_outage_seconds", "longest_outage_seconds"):
+                value = raw_connection_reliability.get(field)
+                if value is None:
+                    connection_reliability[field] = None
+                elif type(value) in (int, float) and 0 <= value <= 315360000 and math.isfinite(value):
+                    connection_reliability[field] = round(float(value), 1)
+                else:
+                    reliability_valid = False
+                    break
+            if not reliability_valid:
+                connection_reliability = {}
         connection_storage = snapshot.get("connection_history_storage")
         if not isinstance(connection_storage, dict):
             connection_storage = {}
@@ -2078,6 +2099,7 @@ class NativeTwitchProviderAdapter:
         return {
             "connection_history": connection_history,
             "connection_duration": connection_duration,
+            "connection_reliability": connection_reliability,
             "connection_transition_count": (
                 snapshot.get("connection_transition_count")
                 if type(snapshot.get("connection_transition_count")) is int
