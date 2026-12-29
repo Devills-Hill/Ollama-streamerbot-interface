@@ -6942,3 +6942,11 @@
 - Replaced `streamerbot-actions` with `native-actions`, describing the first-party Actions/Triggers/Sub-Actions engine. OBS event capability is now described as a direct optional OBS WebSocket integration.
 - Updated capability evidence and regression tests to assert that built-in capability IDs contain no external Streamer.bot capability. Native Actions remain represented as a first-party capability.
 - Tests added/updated but not executed in this remote GitHub editing session.
+
+
+## 2026-12-29 — Remove retired external action API and repair native profile reconciliation status
+- Deleted the obsolete external action execution endpoint and retired Streamer.bot capability endpoints. The supported native Action execution API remains intact.
+- Reclassified action allowlist/cooldown settings as native Action safety controls and moved event settings ownership to Native Twitch.
+- Removed the dead capability-refresh call from command/redeem profile mutation handling; it now reports live native-session availability and defers disconnected-session changes to the next native Twitch connection.
+- Removed the Streamer.bot command-name fallback from new command profile creation: Twitch broadcaster identity is required before a provider-scoped command can be created.
+- Focused tests were not executed; edits were made through the remote GitHub connector.
