@@ -8227,3 +8227,9 @@
 
 - Channel-info actions now validate the returned broadcaster identity, bounded text fields, delay type/range, tag and classification-label collections, and branded-content boolean before publishing workflow variables.
 - Added regression coverage for identity mismatch, invalid booleans, oversized text and malformed tags. Tests have not been executed in this remote GitHub editing session.
+
+### P1 Native Twitch follower identity validation — December 29, 2026
+
+- Latest-follower results now use the same strict record validation as paginated follower results; malformed mappings no longer trigger unsafe key access or leak unvalidated fields.
+- Follower records require valid numeric IDs, Twitch login syntax, bounded safe display names, timezone-aware timestamps, and timestamps that are not in the future.
+- Added regression coverage for malformed identities, unsafe names, missing timezone and future timestamps. Tests have not been executed in this remote GitHub editing session.
