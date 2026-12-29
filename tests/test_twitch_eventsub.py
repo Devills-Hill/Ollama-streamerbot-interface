@@ -5242,6 +5242,33 @@ class TwitchEventSubShutdownTimeoutTests(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertEqual(client.state, "stopped")
 
+    def test_reentrant_stop_from_optional_recovery_reaches_stopped(self):
+        completed = threading.Event()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+        )
+        with client._status_lock:
+            client._session_id = "session-1"
+            client._session_generation = 1
+
+        def stop_from_recovery(**_kwargs):
+            self.assertFalse(client.stop(timeout=0.01))
+            self.assertEqual(client.state, "stopping")
+
+        client._retry_unavailable_optional_subscriptions = stop_from_recovery
+        self.assertTrue(client._schedule_optional_subscription_recovery(
+            session_id="session-1", session_generation=1,
+        ))
+        worker = client._optional_recovery_thread
+        worker.join(timeout=1)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(client.state, "stopped")
+        completed.set()
+        self.assertTrue(completed.is_set())
+
     def test_stop_waits_for_optional_recovery_worker(self):
         entered = threading.Event()
         release = threading.Event()
