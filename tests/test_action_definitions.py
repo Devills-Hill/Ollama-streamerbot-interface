@@ -1703,6 +1703,35 @@ class ConditionalCaseInsensitiveOperatorSchemaTests(unittest.TestCase):
                         validate_action_definition(definition)
 
 
+class ConditionalRegexSchemaTests(unittest.TestCase):
+    def _definition(self, pattern):
+        definition = sample_action()
+        definition["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "name": "Regex condition",
+            "config": {"source": "variable", "name": "message",
+                       "operator": "regex_match", "value": pattern},
+            "children": [],
+        }]
+        return definition
+
+    def test_regex_schema_accepts_safe_pattern(self):
+        validated = validate_action_definition(self._definition(r"(?P<word>[a-z]+)"))
+        self.assertEqual(validated["subactions"][0]["config"]["value"], r"(?P<word>[a-z]+)")
+
+    def test_regex_schema_rejects_unsafe_or_invalid_patterns(self):
+        patterns = (r"(a)\\1", r"(?=a)", r"(a)+", r"(", r"(?<word>a)(?'other'b)")
+        for pattern in patterns:
+            with self.subTest(pattern=pattern):
+                with self.assertRaises(ValueError):
+                    validate_action_definition(self._definition(pattern))
+
+    def test_regex_schema_rejects_more_than_32_capture_groups(self):
+        pattern = "".join("(a)" for _ in range(33))
+        with self.assertRaises(ValueError):
+            validate_action_definition(self._definition(pattern))
+
+
 class ConditionalStringOperatorSchemaTests(unittest.TestCase):
     def test_starts_with_and_ends_with_are_valid_condition_operators(self):
         for operator in ("starts_with", "ends_with"):
