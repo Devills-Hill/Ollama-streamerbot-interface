@@ -739,7 +739,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             }
         return {"timestamp": event.occurred_at, "source": "Twitch",
             "type": "ChannelWarningSent" if is_send else "ChannelWarningAcknowledged", "delivery_id": event.delivery_id,
-            "data": {"event_type": event.event_type.rsplit(".", 1)[-1], "actor_id": event.actor_id, **data,
+            "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data, "actor_id": event.actor_id,
                 **participants,
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in UNBAN_REQUEST_EVENT_TYPES:
