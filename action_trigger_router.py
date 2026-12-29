@@ -3597,6 +3597,9 @@ class NativeActionTriggerRouter:
         # at the top level of the execution context. Never trust a payload copy
         # of actor_id: it may be absent, stale, or provider-supplied.
         event_payload["actor_id"] = event.actor_id
+        event_payload["broadcaster_id"] = (
+            event.channel_id if event.provider == "twitch" else None
+        )
         existing_meta = event_payload.get("meta")
         event_meta = dict(existing_meta) if isinstance(existing_meta, Mapping) else {}
         event_meta.update({
@@ -3606,6 +3609,10 @@ class NativeActionTriggerRouter:
             "delivery_id": event.delivery_id,
             "channel_id": event.channel_id,
             "account_id": event.account_id,
+            "actor_id": event.actor_id,
+            "broadcaster_id": (
+                event.channel_id if event.provider == "twitch" else None
+            ),
         })
         event_payload["meta"] = event_meta
         arguments = {
