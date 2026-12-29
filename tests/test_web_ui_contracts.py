@@ -29,6 +29,16 @@ class WebUIContractTests(unittest.TestCase):
         raw_index = (root / "web/index.html").read_text(encoding="utf-8")
         self.assertIn("native-twitch-health.js?v=20261229-recovery-worker-health-1", raw_index)
 
+    def test_native_twitch_reconciliation_active_states_are_accepted(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "web/assets/js/native-twitch-health.js").read_text(encoding="utf-8")
+        self.assertIn('"healthy", "degraded", "waiting", "syncing", "stopping", "stopped", "unavailable"', source)
+        adapter = (root / "twitch_provider_adapter.py").read_text(encoding="utf-8")
+        self.assertIn('state="waiting"', adapter)
+        self.assertIn('state="syncing"', adapter)
+        raw_index = (root / "web/index.html").read_text(encoding="utf-8")
+        self.assertIn("native-twitch-health.js?v=20261229-reconciliation-states-2", raw_index)
+
     def test_twitch_reconciliation_dashboard_ignores_malformed_nested_records(self):
         source = (Path(__file__).resolve().parents[1] / "web/assets/js/commands-redeems.js").read_text(encoding="utf-8")
         self.assertIn('const isRecord=value=>value!==null&&typeof value==="object"&&!Array.isArray(value)', source)
