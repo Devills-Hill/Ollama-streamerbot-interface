@@ -1046,7 +1046,8 @@ class NativeActionTriggerRouter:
                     or not isinstance(message, Mapping)
                     or not isinstance(message.get("text"), str)
                     or len(message["text"]) > 5000
-                    or any(ord(char) < 32 and char not in "\\t\\n\\r" for char in message["text"])):
+                    or any((ord(char) < 32 and char not in "\\t\\n\\r")
+                           or 0xD800 <= ord(char) <= 0xDFFF for char in message["text"])):
                 return False
             if event.event_type == "automod.message.hold":
                 level = event.data.get("level")
@@ -1059,7 +1060,7 @@ class NativeActionTriggerRouter:
             else:
                 status = event.data.get("status")
                 if (any(key in event.data for key in ("held_at", "level", "category"))
-                        or status not in {"approved", "denied"}):
+                        or not isinstance(status, str) or status not in {"approved", "denied"}):
                     return False
             if "status" in config and event.data.get("status") != config["status"]:
                 return False
