@@ -1219,7 +1219,7 @@ class NativeActionServiceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "action-files"
             root.mkdir()
-            (root / "values.txt").write_text("%viewer%\\n42", encoding="utf-8")
+            (root / "values.txt").write_text("%viewer%\n42", encoding="utf-8")
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
