@@ -706,12 +706,12 @@ Keep these evidence levels separate.
 | Built | Docker image builds successfully | Build output and image identity |
 | Deployed | Target host is running the intended commit/image | Git commit, image/container inspection |
 | Integration-tested | Components communicate correctly | Real API/DB/socket/model result |
-| Live-verified | Actual target Streamer.bot/Twitch workflow works | Observed event, generation and delivery |
+| Live-verified | Actual target native Twitch workflow works | Observed EventSub notification, generation and Helix delivery |
 | Complete | All acceptance criteria for that roadmap item are satisfied | Evidence for every required level |
 
 A roadmap item that says “rebuild and verify on the target host” must not be checked merely because its source code and unit tests are complete. Keep it open until the target-host verification is performed.
 
-When recording a test, include the date, commit, exact command, environment (local/host/container/Windows VM), result and any limitations. Redact secrets and personal viewer information.
+When recording a test, include the date, commit, exact command, environment (local/host/container/test channel), result and any limitations. Redact secrets and personal viewer information.
 
 ---
 
@@ -745,27 +745,27 @@ docker compose exec -T backend python -c 'from pathlib import Path; from hardwar
 
 Redact private configuration before sharing. Compare the inventory with the saved dashboard selection; redact host details before sharing diagnostic output.
 
-### Streamer.bot connection problem
+### Native Twitch connection problem
 
 Collect:
 
-- Runtime connection status and recent sanitized log lines.
-- Streamer.bot WebSocket enabled/port status.
-- Whether authentication is enabled (not the password).
-- VM IP and host reachability result.
-- Whether the event catalog and subscriptions were acknowledged.
+- Provider lifecycle state and recent sanitized runtime diagnostics.
+- Bot and broadcaster account connection states, stable user IDs and granted scope names (never tokens).
+- Required chat subscription state and the safe EventSub diagnostic category.
+- Whether the EventSub WebSocket received a welcome and whether subscription reconciliation completed.
+- Backend health/readiness and container logs around the failure.
 
-Never paste the WebSocket password.
+Never paste OAuth tokens, callback codes, client secrets or raw provider response bodies.
 
-### Command bridge problem
+### Addressed chat problem
 
 Collect:
 
-- Exact Streamer.bot action/command text with secrets removed.
-- How placeholders expanded (replace real usernames with a test name).
-- Python exit code and sanitized backend response.
-- Whether the script reached the correct host URL.
-- Whether the backend generated a reply and whether Streamer.bot acknowledged sending it.
+- Whether a chat notification was received and admitted.
+- Whether the runtime counted the chat event and identified the configured/authenticated bot login.
+- Whether addressed-message detection queued a reply or recorded a no-reply decision.
+- Whether a model generation started/completed and whether outbound delivery was attempted/acknowledged.
+- Sanitized delivery status and safe failure category; do not share raw chat payloads or private viewer data.
 
 ### Deployment problem
 
@@ -841,8 +841,8 @@ Docker build:
 Target deployment:
 API/dashboard:
 Model/GPU:
-Streamer.bot:
-Twitch/Windows command:
+Native Twitch:
+Native Actions / Commands & Redeems:
 Persistence/restart:
 Security/privacy checks:
 
@@ -912,8 +912,8 @@ Offline fixtures prove protocol and application behaviour, not live Twitch autho
 Build and maintain automation in these layers, keeping offline and live acceptance separate:
 
 1. **Python domain and API regression:** all existing unittest modules; validation, persistence, authorization, privacy, concurrency, error paths and API contracts.
-2. **Event-driven workflow tests:** replay sanitized Streamer.bot envelopes through transport and runtime entry points; assert expected state changes, inference decisions, response routing, cooldowns, deduplication and prohibited side effects.
-3. **External-service simulators:** deterministic test doubles for Streamer.bot request/event traffic, llama.cpp OpenAI-compatible responses, OBS connection/status, filesystem failures and host telemetry. No public Twitch posting or destructive action in ordinary tests.
+2. **Event-driven workflow tests:** replay sanitized native Twitch EventSub fixtures through adapter and runtime entry points; assert expected state changes, inference decisions, response routing, cooldowns, deduplication and prohibited side effects.
+3. **External-service simulators:** deterministic test doubles for Twitch HTTP/WebSocket traffic, llama.cpp OpenAI-compatible responses, OBS connection/status, filesystem failures and host telemetry. No public Twitch posting or destructive action in ordinary tests.
 4. **Frontend browser automation:** use Playwright against an isolated disposable application instance to cover every workspace, primary editor save/refresh/reset, dirty-state navigation, dialogs, keyboard flows, responsive breakpoints, loading/empty/error states and API failure recovery. Add axe-core scans and computed contrast/touch-target checks where the rendered page permits reliable measurement.
 5. **API-to-browser integration:** exercise the actual local backend with disposable data and mocked external dependencies; verify browser request, backend validation, persistence/read-back and rendered state as one workflow.
 6. **Live integration acceptance:** a separately enabled, explicitly configured Twitch test channel verifies OAuth identity/scopes, EventSub subscription acknowledgement, actual chat notification receipt, reconnect and one harmless chat send. OBS scene changes, hardware/GPU inference and deployment remain opt-in acceptance, never implicit side effects of the default suite.
@@ -935,7 +935,7 @@ Do not equate transport receipt with successful end-to-end response. Record sepa
 
 ### 15.4 Safety and execution boundaries
 
-The default automated suite must be offline and side-effect-contained. It must not contact Twitch, send public chat messages, trigger real Streamer.bot actions, change OBS scenes, download models, alter GPU assignments, access production data volumes or deploy containers. Live tests require a dedicated test profile, explicit endpoint configuration, harmless allowlisted actions and an operator-initiated command. Secrets must be injected through the local environment and redacted from all reports.
+The default automated suite must be offline and side-effect-contained. It must not contact Twitch, send public chat messages, perform real moderation/reward mutations, change OBS scenes, download models, alter GPU assignments, access production data volumes or deploy containers. Live tests require a dedicated test profile, explicit endpoint configuration, harmless allowlisted actions and an operator-initiated command. Secrets must be injected through the local environment and redacted from all reports.
 
 No GitHub Actions or other hosted CI workflow is used. Developers run the checks locally and record the results against the exact commit. The runner is source-added but must not be described as passing until it is executed in a suitable developer environment.
 
@@ -962,4 +962,4 @@ The runner:
 - Keeps the existing detailed report directory and ZIP archive, and additionally combines the summary, environment, static checks, complete Python output, coverage, Node output and failure tracebacks into one file under `test-results/full-diagnostic-*.txt`.
 - Redacts the one-time first-run dashboard token from captured test output. Review the report for other sensitive information before uploading it.
 
-Upload only the generated `full-diagnostic-*.txt` file for a consolidated review. A non-zero exit means one or more required checks failed; a missing Node.js installation is reported as a skip, not a pass. This is an offline automated test run: it does not prove live Twitch OAuth/EventSub delivery, a real Streamer.bot/OBS connection, GPU inference, or Windows VM connectivity.
+Upload only the generated `full-diagnostic-*.txt` file for a consolidated review. A non-zero exit means one or more required checks failed; a missing Node.js installation is reported as a skip, not a pass. This is an offline automated test run: it does not prove live Twitch OAuth/EventSub delivery, a real OBS connection, GPU inference or target-host deployment.
