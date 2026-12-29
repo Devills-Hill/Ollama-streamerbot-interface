@@ -3255,6 +3255,64 @@ class TwitchEventSubReconnectBackoffStabilityTests(unittest.TestCase):
         self.assertEqual(client.serve_count, 2)
 
 
+class TwitchEventSubCleanCloseBackoffTests(unittest.TestCase):
+    def test_stable_session_clean_close_resets_reconnect_backoff(self):
+        delays = []
+        clock = [0.0]
+
+        class Worker(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                self.connect_count = 0
+                self.serve_count = 0
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=FakeSubscriptionClient(),
+                    on_event=lambda event: True,
+                    websocket_factory=lambda *args, **kwargs: FakeSocket(),
+                    clock=lambda: clock[0],
+                    sleeper=self._sleep,
+                )
+
+            def _sleep(self, delay):
+                delays.append(delay)
+                if len(delays) >= 2:
+                    self._stop.set()
+
+            def _connect(self, url):
+                self.connect_count += 1
+                if self.connect_count in (1, 3):
+                    raise TwitchEventSubTransientError("transport unavailable")
+                return FakeSocket()
+
+            def _welcome(self, sock, **kwargs):
+                return ("stable-session", 10)
+
+            def _subscribe(self, session_id):
+                with self._status_lock:
+                    self._session_id = session_id
+                    self._session_generation += 1
+                    self._session_ready = True
+
+            def _session_is_ready(self, session_id, generation):
+                return True
+
+            def _set_state(self, state, detail="", **kwargs):
+                return True
+
+            def _serve(self, sock):
+                self.serve_count += 1
+                clock[0] += 31.0
+                # A normal return represents a clean peer close.
+
+        client = Worker()
+        with patch("twitch_eventsub.random.random", return_value=0.0):
+            client._run()
+
+        self.assertEqual(client.connect_count, 3)
+        self.assertEqual(client.serve_count, 1)
+        self.assertEqual(delays, [1.0, 1.0])
+
+
 class TwitchEventSubChainedHandoffBackoffTests(unittest.TestCase):
     def test_repeated_reconnect_handoffs_use_exponential_backoff(self):
         reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
