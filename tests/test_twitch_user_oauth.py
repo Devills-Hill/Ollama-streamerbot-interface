@@ -36,6 +36,38 @@ class FakeResponse:
 
 
 class TwitchOAuthTransactionTests(unittest.TestCase):
+    def test_pending_transaction_capacity_is_shared_across_store_instances(self):
+        stores = [
+            TwitchOAuthTransactionStore(self.root, clock=self.clock),
+            TwitchOAuthTransactionStore(self.root, clock=self.clock),
+        ]
+        binding = "b" * 48
+        successes = []
+        failures = []
+        result_lock = threading.Lock()
+        barrier = threading.Barrier(20)
+
+        def create(index):
+            barrier.wait()
+            try:
+                transaction = stores[index % 2].create(session_binding=binding)
+                with result_lock:
+                    successes.append(transaction["state"])
+            except TwitchUserOAuthError:
+                with result_lock:
+                    failures.append(index)
+
+        workers = [threading.Thread(target=create, args=(index,)) for index in range(20)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(timeout=8)
+        self.assertTrue(all(not worker.is_alive() for worker in workers))
+        self.assertEqual(len(successes), 16)
+        self.assertEqual(len(failures), 4)
+        self.assertEqual(len(set(successes)), 16)
+
+
     def test_broadcaster_authorization_omits_unsupported_stream_schedule_scope(self):
         from urllib.parse import parse_qs, urlsplit
         self.assertNotIn("channel:read:stream_schedule", OPTIONAL_BROADCASTER_SCOPES)
