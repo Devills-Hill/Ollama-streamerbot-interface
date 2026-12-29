@@ -254,9 +254,12 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             fallback = config.get("allow_sender_fallback", False)
             if not isinstance(bot, bool) or not isinstance(fallback, bool):
                 raise ValueError("Chat sender and fallback selections must be booleans.")
-            config.update({"bot": bot, "allow_sender_fallback": fallback})
-            if set(config) - {"message", "bot", "allow_sender_fallback"}:
-                unsupported = sorted(set(config) - {"message", "bot", "allow_sender_fallback"})
+            platform = config.get("platform", "twitch")
+            if not isinstance(platform, str) or platform.casefold() != "twitch":
+                raise ValueError("Native threaded replies are currently supported only on Twitch.")
+            config.update({"platform": "twitch", "bot": bot, "allow_sender_fallback": fallback})
+            unsupported = sorted(set(config) - {"message", "platform", "bot", "allow_sender_fallback"})
+            if unsupported:
                 raise ValueError(f"Chat reply contains unsupported configuration fields: {unsupported!r}.")
         if kind == "moderation.ban":
             reason = config.get("reason", "")
