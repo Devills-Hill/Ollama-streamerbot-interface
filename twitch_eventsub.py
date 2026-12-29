@@ -6951,13 +6951,16 @@ class TwitchEventSubWebSocketClient:
                 )
                 self._optional_recovery_thread = worker
                 worker.start()
-            except Exception:
+            except BaseException as exc:
                 # Construction/start failures never enter the worker's finally
-                # block. Roll back publication so future scheduling and health
-                # diagnostics cannot mistake a nonexistent worker for active work.
+                # block. Roll back publication even for process-level interrupts.
                 if (worker is not None
                         and self._optional_recovery_thread is worker):
                     self._optional_recovery_thread = None
+                # Ordinary startup failures are recoverable. Do not suppress
+                # KeyboardInterrupt/SystemExit or other process-level signals.
+                if not isinstance(exc, Exception):
+                    raise
                 return False
             self._retry_scheduler_metrics["optional_runs"] += 1
             self._retry_scheduler_metrics["last_queue"] = "optional"
