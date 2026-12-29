@@ -3326,7 +3326,34 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     # Event reactions can wait behind a chat inference. Refresh
                     # their next-inference controls only after acquiring the lock,
                     # then honour current permissions before spending model time.
-                    current_settings = self.settings_provider()
+                    try:
+                        current_settings = self.settings_provider()
+                    except Exception as exc:
+                        self._record_output_diagnostic(
+                            "event", "twitch", "permanent_failure", "authorization_blocked",
+                        )
+                        self._record_activity(
+                            f"Event reaction blocked for {source}.{event_type}: current settings could not be verified.",
+                            "event",
+                        )
+                        self._log(
+                            f"Event reaction blocked before inference for {source}.{event_type}: "
+                            f"settings refresh failed ({type(exc).__name__})."
+                        )
+                        return
+                    if not isinstance(current_settings, dict):
+                        self._record_output_diagnostic(
+                            "event", "twitch", "permanent_failure", "authorization_blocked",
+                        )
+                        self._record_activity(
+                            f"Event reaction blocked for {source}.{event_type}: current settings are invalid.",
+                            "event",
+                        )
+                        self._log(
+                            f"Event reaction blocked before inference for {source}.{event_type}: "
+                            "settings refresh returned invalid data."
+                        )
+                        return
                     current_offline_mode = current_settings.get("offline_mode") is True
                     with self._lock:
                         if generation != self.session_generation or not self.connected.is_set():
