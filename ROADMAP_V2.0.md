@@ -7282,3 +7282,8 @@
 ### Remove the last retired Streamer.bot workspace tab identity
 - The visible workspace was already labelled `Stream`, but its DOM id and the Commands/Redeems panel's accessibility reference still used `tab-streamerbot`. Renamed the tab identity to `tab-stream` without changing the native Twitch workspace route or persisted workspace migration aliases.
 - Added a dashboard contract test requiring the native tab id/ARIA reference and rejecting the retired tab identity. Test added, not executed.
+
+
+### Validate configured Twitch OAuth scope sets
+- `TwitchUserTokenStore` and `TwitchUserOAuthClient` now reject malformed scope names, oversized individual scope strings, and authorization/required scope sets above the supported 64-entry storage bound at construction time. This prevents invalid configuration from generating malformed consent URLs or failing later during token persistence.
+- Added constructor regressions for invalid characters, whitespace, overlong scopes and excessive scope counts. Tests have not been executed in this remote editing session.
