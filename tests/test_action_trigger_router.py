@@ -343,6 +343,12 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             "config": {"recipient_user_id": "recipient-1", "tier": "1000"},
         }
         self.assertTrue(router._matches(gift_subscription, gifted_recipient))
+        for event_types in (["channel.subscription.gift"], "channel.subscribe", []):
+            with self.subTest(gift_subscription_event_types=event_types):
+                self.assertFalse(router._matches({
+                    **gift_subscription,
+                    "config": {"event_types": event_types},
+                }, gifted_recipient))
         self.assertFalse(router._matches({
             **gift_subscription, "config": {"recipient_user_id": "other-user"},
         }, gifted_recipient))
@@ -370,6 +376,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                        "maximum_gifts": 8, "tier": "2000"},
         }
         self.assertTrue(router._matches(gift_bomb, gift_bomb_event))
+        for event_types in (["channel.subscribe"], "channel.subscription.gift", []):
+            with self.subTest(gift_bomb_event_types=event_types):
+                self.assertFalse(router._matches({
+                    **gift_bomb, "config": {"event_types": event_types},
+                }, gift_bomb_event))
         self.assertFalse(router._matches({
             **gift_bomb, "config": {"minimum_gifts": 6},
         }, gift_bomb_event))
