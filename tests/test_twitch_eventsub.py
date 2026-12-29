@@ -278,7 +278,7 @@ class TwitchEventSubInventoryDiagnosticTests(unittest.TestCase):
         cases = (
             ({"id": "sub-1", "status": "enabled", "type": "x", "version": "1",
               "condition": {},}, "inventory_record_transport"),
-            ({**valid, "condition": {"broadcaster_user_id": "not-an-id"}}, "inventory_record_condition"),
+            ({**valid, "condition": {"broadcaster_user_id": "not-an-id"}}, "inventory_condition_user_id_format"),
             ({**valid, "id": "bad\n-id"}, "inventory_record_metadata"),
             ({**valid, "transport": {"method": "unknown", "session_id": None}}, "inventory_record_method"),
             ({**valid, "transport": {"method": "websocket", "session_id": "bad\n-session"}}, "inventory_record_session"),
@@ -295,6 +295,24 @@ class TwitchEventSubInventoryDiagnosticTests(unittest.TestCase):
                     client.list_subscriptions()
                 self.assertEqual(caught.exception.safe_diagnostic, expected)
                 self.assertNotIn("bad", str(caught.exception))
+
+    def test_inventory_condition_rejects_non_string_user_ids_with_safe_stage(self):
+        item = {
+            "id": "sub-1", "status": "enabled", "type": "channel.chat.message",
+            "version": "1",
+            "condition": {"broadcaster_user_id": "52669597", "user_id": 52669597},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }
+        class InventorySession:
+            def get(self, url, **kwargs):
+                return FakeResponse(status=200, payload={"data": [item], "pagination": {}})
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=InventorySession(),
+        )
+        with self.assertRaises(TwitchEventSubError) as caught:
+            client.list_subscriptions()
+        self.assertEqual(caught.exception.safe_diagnostic, "inventory_condition_user_id_type")
+        self.assertNotIn("52669597", str(caught.exception))
 
     def test_inventory_auth_failure_exposes_only_safe_http_code(self):
         class InventorySession:
