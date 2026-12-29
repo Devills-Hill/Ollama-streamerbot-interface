@@ -1729,6 +1729,10 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         "account_id": event.account_id,
     })
     data["meta"] = meta
+    # The normalized event envelope is the single source of truth for actor
+    # attribution. Apply it after every specialized mapper so no event family
+    # can omit the actor or let provider payload fields spoof it.
+    data["actor_id"] = event.actor_id
     return runtime
 
 
