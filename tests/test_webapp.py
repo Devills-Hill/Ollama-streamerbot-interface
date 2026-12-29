@@ -947,6 +947,15 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
         self.assertEqual(json.loads(body), {"status": "ok"})
         self.assertEqual(captured["headers"]["Content-Type"], "application/json; charset=utf-8")
 
+
+    def test_standalone_health_does_not_probe_legacy_streamerbot_host(self):
+        with patch.object(webapp, "tcp_check", side_effect=AssertionError("legacy host probe")):
+            captured, body = self._request("/api/health")
+        self.assertTrue(captured["status"].startswith("200 "), body.decode())
+        payload = json.loads(body)
+        self.assertEqual(payload["streamerbot"]["status"], "inactive")
+        self.assertFalse(payload["streamerbot"]["connected"])
+
     def test_api_authentication_is_preserved_in_wsgi_adapter(self):
         with patch.object(webapp, "WEB_AUTH_MODE", "token"):
             captured, body = self._request("/api/health")
