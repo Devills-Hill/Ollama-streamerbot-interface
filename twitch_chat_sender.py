@@ -63,6 +63,11 @@ class TwitchChatSender:
         self._cooldown_lock = threading.Lock()
         self._cooldown_until = 0.0
         self._fallback_rate_limit_delay = 1.0
+        self._delivery_metrics_lock = threading.Lock()
+        self._delivery_metrics = {
+            "attempts": 0, "sent": 0, "rejected": 0,
+            "retryable_failure": 0, "permanent_failure": 0, "unknown": 0,
+        }
         # Serialize the cooldown check and provider request as one operation.
         # Otherwise concurrent callers can all pass the check before one
         # receives a 429 and establishes the shared cooldown.
@@ -79,9 +84,20 @@ class TwitchChatSender:
             "remaining_seconds": max(0.1, round(remaining, 1)) if remaining > 0 else 0.0,
         }
 
+    def delivery_health(self) -> dict[str, int]:
+        """Return aggregate delivery counters without message or account data."""
+        with self._delivery_metrics_lock:
+            return dict(self._delivery_metrics)
+
     def send_chat(self, message: OutboundMessage) -> DeliveryResult:
         with self._send_lock:
-            return self._send_chat_serialized(message)
+            result = self._send_chat_serialized(message)
+            if isinstance(result, DeliveryResult):
+                with self._delivery_metrics_lock:
+                    self._delivery_metrics["attempts"] += 1
+                    if result.status in self._delivery_metrics:
+                        self._delivery_metrics[result.status] += 1
+            return result
 
     def _send_chat_serialized(self, message: OutboundMessage) -> DeliveryResult:
         if not isinstance(message, OutboundMessage):
