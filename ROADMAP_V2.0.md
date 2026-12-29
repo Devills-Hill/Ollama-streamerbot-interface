@@ -8391,3 +8391,10 @@
 - Strengthened the authenticated-bot-login runtime test so the message body is deliberately `hello there` (no `@login` text) while the Twitch mention fragment carries `user_id` and `user_login`.
 - The test now proves the runtime sanitizer preserves fragment identity and the addressed-chat trigger actually queues the reply based on the typed mention, not the text fallback. This exercises the previously untested integration boundary.
 - Commit: 2a55ba4. Tests not executed.
+
+
+### P1 Queued addressed-chat settings refresh failure handling — December 29, 2026
+
+- Fixed `_generate_and_send` so a settings-provider exception or non-mapping result no longer escapes the reply worker before inference with only a generic worker-level failure. The runtime now fails closed, records `authorization_blocked`, records delivery-failure usage, and exposes a concise activity/log reason.
+- Added a focused regression test covering both thrown and invalid settings results; it asserts inference is never invoked and the runtime generation flag remains clear.
+- Commits: `113ebbb` (runtime), `ab65784` (test). Tests not executed.
