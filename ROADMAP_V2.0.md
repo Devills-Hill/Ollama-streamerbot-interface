@@ -1,3 +1,8 @@
+### P0 Documentation/runtime contract alignment — December 29, 2026
+- Updated the verification guide and native Twitch contract to reflect the current native-only runtime: provider registration, normalized event queueing and outbound safety interlocks are implemented in headless_runtime.py. External Streamer.bot runtime/command-bridge paths are retired.
+- Explicitly separated source-verified implementation from controlled live Twitch acceptance. Historical audit/test reports remain evidence for their recorded commits only; they are not current-branch test results.
+- Verification status: documentation/source inspection only in this pass. No tests, Docker build or live Twitch checks were executed.
+
 ### P0 Native Twitch EventSub failure diagnostics
 - EventSub inventory and subscription creation now attach bounded, non-sensitive failure categories for HTTP rejection, authentication, malformed inventory stages, and response-contract mismatches. Provider response bodies, headers, tokens, and raw URLs remain excluded.
 - Added focused regression coverage for HTTP 401 and malformed inventory payloads. Tests have not yet been executed; use the new dashboard diagnostic after refreshing runtime status to identify and correct the underlying Twitch API rejection.
