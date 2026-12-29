@@ -4969,6 +4969,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 },
                                 "text": message.get("text") if isinstance(message.get("text"), str) else "",
                                 "message": message.get("text") if isinstance(message.get("text"), str) else "",
+                                # Keep the canonical message type available at
+                                # the normalized event's top level as well as
+                                # in the preserved provider message_data.
+                                "message_type": message.get("message_type") if isinstance(message.get("message_type"), str) else None,
                                 "message_data": _strip_sensitive_provider_fields(message),
                                 "message_id": message.get("message_id") if isinstance(message.get("message_id"), str) else None,
                                 "user_id": actor_id,
