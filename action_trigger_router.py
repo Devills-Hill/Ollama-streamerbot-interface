@@ -3615,6 +3615,23 @@ class NativeActionTriggerRouter:
             "platform": event.platform,
             "provider": event.provider,
             "channel_id": event.channel_id,
+            # Twitch channel_id is the authoritative broadcaster scope. Names
+            # are exposed only when the payload's broadcaster ID agrees with
+            # that scope; this prevents unrelated payload fields from
+            # impersonating the channel owner.
+            "broadcaster_id": event.channel_id if event.provider == "twitch" else None,
+            "broadcaster_login": (
+                event.data.get("broadcaster_user_login")
+                if event.provider == "twitch"
+                and event.data.get("broadcaster_user_id") == event.channel_id
+                else None
+            ),
+            "broadcaster_name": (
+                event.data.get("broadcaster_user_name")
+                if event.provider == "twitch"
+                and event.data.get("broadcaster_user_id") == event.channel_id
+                else None
+            ),
             # Preserve the Twitch legacy envelope contract: older EventSub
             # fixtures may carry broadcaster scope only in channel_id. Never
             # infer account identity for other providers.
