@@ -190,7 +190,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 config.pop("choices", None)
         if kind == "logic.switch":
             source, name = config.get("source"), config.get("name")
-            if source not in {"variable", "argument"} or not isinstance(name, str) or not name.strip() or len(name) > 64:
+            if (not isinstance(source, str) or source not in {"variable", "argument"}
+                    or not isinstance(name, str) or not name.strip() or len(name) > 64):
                 raise ValueError("Switch requires a variable or argument name.")
             if set(config) != {"source", "name"}:
                 raise ValueError("Switch contains unsupported configuration fields.")
