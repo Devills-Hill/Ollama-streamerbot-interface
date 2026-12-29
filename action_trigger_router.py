@@ -2757,19 +2757,19 @@ class NativeActionTriggerRouter:
                 if amount_key in event.data:
                     amount_value = event.data[amount_key]
                     if (isinstance(amount_value, bool) or not isinstance(amount_value, int)
-                            or not 0 <= amount_value <= 10_000_000_000
+                            or not 0 <= amount_value <= 1_000_000_000
                             or (amount_key == "target_amount" and amount_value == 0)):
                         return False
             if "type" in event.data and (
                     not isinstance(event.data["type"], str) or not event.data["type"]
-                    or len(event.data["type"]) > 64
+                    or len(event.data["type"]) > 128
                     or any(ord(char) < 33 or ord(char) == 127 for char in event.data["type"])):
                 return False
             if "goal_type" in config:
                 goal_type = config["goal_type"]
                 actual_goal_type = event.data.get("type")
                 if (not isinstance(goal_type, str) or not goal_type
-                        or len(goal_type) > 64
+                        or len(goal_type) > 128
                         or any(ord(char) < 33 or ord(char) == 127 for char in goal_type)
                         or not isinstance(actual_goal_type, str)
                         or actual_goal_type != goal_type):
@@ -2777,7 +2777,7 @@ class NativeActionTriggerRouter:
             for key in ("minimum_amount", "maximum_amount"):
                 value = config.get(key)
                 if key in config and (isinstance(value, bool) or not isinstance(value, int)
-                        or not 0 <= value <= 10_000_000_000):
+                        or not 0 <= value <= 1_000_000_000):
                     return False
             if ("minimum_amount" in config and "maximum_amount" in config
                     and config["minimum_amount"] > config["maximum_amount"]):
@@ -2785,7 +2785,7 @@ class NativeActionTriggerRouter:
             if "minimum_amount" in config or "maximum_amount" in config:
                 current = event.data.get("current_amount")
                 if (isinstance(current, bool) or not isinstance(current, int)
-                        or not 0 <= current <= 10_000_000_000
+                        or not 0 <= current <= 1_000_000_000
                         or ("minimum_amount" in config and current < config["minimum_amount"])
                         or ("maximum_amount" in config and current > config["maximum_amount"])):
                     return False
@@ -3088,7 +3088,7 @@ class NativeActionTriggerRouter:
             for key in ("minimum_votes", "maximum_votes"):
                 value = config.get(key)
                 if key in config and (isinstance(value, bool) or not isinstance(value, int)
-                        or not 0 <= value <= 10_000_000_000):
+                        or not 0 <= value <= 500_000_000):
                     return False
             if ("minimum_votes" in config and "maximum_votes" in config
                     and config["minimum_votes"] > config["maximum_votes"]):
@@ -3096,7 +3096,7 @@ class NativeActionTriggerRouter:
             if "minimum_votes" in config or "maximum_votes" in config:
                 total = event.data.get("total_votes")
                 if (isinstance(total, bool) or not isinstance(total, int)
-                        or not 0 <= total <= 10_000_000_000
+                        or not 0 <= total <= 500_000_000
                         or ("minimum_votes" in config and total < config["minimum_votes"])
                         or ("maximum_votes" in config and total > config["maximum_votes"])):
                     return False
@@ -3120,7 +3120,7 @@ class NativeActionTriggerRouter:
                 for key, value in (("minimum_choice_votes", minimum_choice_votes),
                                    ("maximum_choice_votes", maximum_choice_votes)):
                     if key in config and (isinstance(value, bool) or not isinstance(value, int)
-                            or not 0 <= value <= 10_000_000_000):
+                            or not 0 <= value <= 100_000_000):
                         return False
                 if ("minimum_choice_votes" in config and "maximum_choice_votes" in config
                         and minimum_choice_votes > maximum_choice_votes):
