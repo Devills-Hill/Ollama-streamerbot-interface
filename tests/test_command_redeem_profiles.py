@@ -273,6 +273,26 @@ class CommandRedeemProfileTests(unittest.TestCase):
             self.assertNotEqual(first, second)
             self.assertFalse((Path(directory) / "rolls.json").exists())
 
+    def test_profile_store_rejects_ambiguous_and_nonstandard_json(self):
+        from command_redeem_profiles import ProfileStore
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profiles.json"
+            store = ProfileStore(path)
+            documents = (
+                '{"schema_version":1,"schema_version":1,"revision":0,"profiles":[]}',
+                '{"schema_version":1,"revision":0,"profiles":[{"id":"twitch:1:command:a","id":"twitch:1:command:b","kind":"command","display_name":"!a"}]}',
+                '{"schema_version":true,"revision":0,"profiles":[]}',
+                '{"schema_version":1.0,"revision":0,"profiles":[]}',
+                '{"schema_version":1,"revision":0,"profiles":[],"ignored":NaN}',
+                '{"schema_version":1,"revision":0,"profiles":[],"ignored":Infinity}',
+                '{"schema_version":1,"revision":0,"profiles":[],"ignored":-Infinity}',
+            )
+            for document in documents:
+                path.write_text(document, encoding="utf-8")
+                path.chmod(0o600)
+                with self.subTest(document=document), self.assertRaisesRegex(ValueError, "unreadable"):
+                    store.snapshot()
+
     def test_profile_store_rejects_oversized_document_before_json_parse(self):
         from command_redeem_profiles import MAX_PROFILE_DOCUMENT_BYTES, ProfileStore
         with tempfile.TemporaryDirectory() as directory:
