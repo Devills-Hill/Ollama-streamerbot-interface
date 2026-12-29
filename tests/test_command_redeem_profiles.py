@@ -208,14 +208,15 @@ class CommandRedeemProfileTests(unittest.TestCase):
                 "precision": 0,
             }],
         }
-        store = EventRandomRollStore(self.path / "rolls.json")
-        for event_id in ("event\nforged", "event\x7f", "event\ud800", " event ", ""):
-            with self.subTest(event_id=repr(event_id)):
-                with self.assertRaisesRegex(ValueError, "provider event id"):
-                    store.values_for_event(profile, event_id)
-        # Rejected identities must not poison the cache or prevent later valid retries.
-        first = store.values_for_event(profile, "event-valid")
-        self.assertEqual(store.values_for_event(profile, "event-valid"), first)
+        with tempfile.TemporaryDirectory() as directory:
+            store = EventRollStore(Path(directory) / "rolls.json")
+            for event_id in ("event\nforged", "event\x7f", "event\ud800", " event ", ""):
+                with self.subTest(event_id=repr(event_id)):
+                    with self.assertRaisesRegex(ValueError, "provider event id"):
+                        store.values_for_event(profile, event_id)
+            # Rejected identities must not poison the cache or prevent later valid retries.
+            first = store.values_for_event(profile, "event-valid")
+            self.assertEqual(store.values_for_event(profile, "event-valid"), first)
 
     def test_retry_reuses_persisted_value_for_same_event(self):
         profile = self.profile()
