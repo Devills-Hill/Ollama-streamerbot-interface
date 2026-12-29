@@ -1247,6 +1247,22 @@ class ActionDefinitionTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+    def test_subaction_ids_must_be_unique_across_nested_branches(self):
+        definition = sample_action()
+        definition["subactions"] = [
+            {"id": "group", "type": "group", "enabled": True, "name": "Group",
+             "config": {}, "weight": 1, "children": [
+                 {"id": "duplicate", "type": "comment", "enabled": True,
+                  "name": "Nested", "config": {"text": "inside"}, "weight": 1,
+                  "children": []}
+             ]},
+            {"id": "duplicate", "type": "comment", "enabled": True,
+             "name": "Sibling", "config": {"text": "outside"}, "weight": 1,
+             "children": []},
+        ]
+        with self.assertRaisesRegex(ValueError, "unique"):
+            validate_action_definition(definition)
+
     def test_switch_rejects_padded_input_name(self):
         definition = sample_action()
         definition["subactions"] = [{
