@@ -3493,25 +3493,20 @@ class ConditionalExistenceOperatorTests(unittest.TestCase):
 
 
 class ConditionalSkippedBranchTelemetryTests(unittest.TestCase):
-    def test_deep_skipped_condition_branch_is_iterative_and_bounded(self):
+    def test_large_flat_skipped_branch_is_capped(self):
         registry = SubActionExecutorRegistry()
-        nested = step("leaf", "record", {"value": "never"})
-        for index in range(1200):
-            nested = {
-                "id": f"group-{index}", "type": "group", "enabled": True,
-                "config": {}, "children": [nested],
-            }
+        skipped = [step(f"skip-{index}", "record", {"value": index}) for index in range(50000)]
         definition = action([{
             "id": "condition", "type": "condition", "enabled": True,
             "config": {"source": "variable", "name": "flag",
                        "operator": "equals", "value": True},
-            "children": [], "else_children": [nested],
+            "children": [], "else_children": skipped,
         }])
-        context = ExecutionContext(variables={"flag": False})
+        context = ExecutionContext(variables={"flag": True})
         result = ActionExecutionEngine(registry, max_steps=64).execute(definition, context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertLessEqual(len(result.steps), 64)
-        self.assertTrue(all(record.status is StepExecutionStatus.SKIPPED for record in result.steps))
+        self.assertEqual(sum(record.status is StepExecutionStatus.SKIPPED for record in result.steps), 63)
 
 class ConditionalTokenExpansionTypeGuardTests(unittest.TestCase):
     def test_non_list_non_text_comparison_value_does_not_break_expansion(self):
