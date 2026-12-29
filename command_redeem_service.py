@@ -177,6 +177,9 @@ class NativeDispatchService:
         self.history_store = history_store
         self.dedupe_store = dedupe_store
         self._history_error = False
+        # Serialize optional history writes with their health-state updates so
+        # an older slow success cannot erase a newer concurrent failure.
+        self._history_status_lock = threading.RLock()
         self._dedupe_error = False
         # Serialize store operations with health-state updates. Without this,
         # one worker's successful claim can erase another worker's failure.
@@ -406,6 +409,9 @@ class NativeDispatchService:
         with self._worker_lock:
             worker_count = sum(worker.is_alive() for worker in self._workers)
             worker_draining = self._worker_draining
+        with self._history_status_lock:
+            history_status = ("degraded" if self._history_error else
+                              "enabled" if self.history_store else "disabled")
         with self._diagnostic_lock:
             retry_now = time.monotonic()
             expired_retry_ids = [
@@ -436,7 +442,7 @@ class NativeDispatchService:
                       "safe_retry_next_expiry_seconds": (round(min(retry_expiries), 1) if retry_expiries else None),
                       "safe_retry_expired_total": self._safe_retry_expired_count,
                       "safe_retry_evicted_total": self._safe_retry_evicted_count,
-                      "history_status": "degraded" if self._history_error else ("enabled" if self.history_store else "disabled"),
+                      "history_status": history_status,
                       "dedupe_status": dedupe_status}
             if isinstance(dedupe_snapshot, dict):
                 for key in ("revision", "retained", "retention_limit"):
@@ -697,17 +703,18 @@ class NativeDispatchService:
         outcome = "admitted" if accepted else (reason if reason in {"queue_full", "duplicate", "invalid_profile"} else "suppressed")
         self._record_diagnostic(profile, outcome)
         if self.history_store is not None:
-            try:
-                self.history_store.append(profile, provider_event_id, outcome)
-                self._history_error = False
-            except BaseException:
-                # History is an optional post-admission adapter. Once the
-                # queue accepted an event, even a process-control exception
-                # from history persistence must not make submit() appear to
-                # have failed: callers could otherwise retry an event that is
-                # already queued. Record degraded history health and preserve
-                # the authoritative admission result.
-                self._history_error = True
+            with self._history_status_lock:
+                try:
+                    self.history_store.append(profile, provider_event_id, outcome)
+                    self._history_error = False
+                except BaseException:
+                    # History is an optional post-admission adapter. Once the
+                    # queue accepted an event, even a process-control exception
+                    # from history persistence must not make submit() appear to
+                    # have failed: callers could otherwise retry an event that
+                    # is already queued. Record degraded health and preserve the
+                    # authoritative admission result.
+                    self._history_error = True
         return accepted, reason
 
     def submit_command_event(self, provider_delivery_id: str, raw_event: Any,
