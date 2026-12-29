@@ -1,3 +1,21 @@
+### P0 V2.0 critical-path source audit continuation — December 29, 2026
+
+- Re-read the current native-only runtime path and checked the relevant Twitch protocol requirements against the official Twitch developer documentation.
+- Implementation map from the current source:
+  - EventSub WebSocket protocol, subscription reconciliation, notification validation, reconnect/session fencing and delivery retry state: `twitch_eventsub.py`.
+  - Native Twitch provider lifecycle, broadcaster/account ownership, normalized callback admission, durable redemption-delivery recovery and Helix chat sender composition: `twitch_provider_adapter.py`.
+  - Runtime startup/rollback, bounded event queue and FIFO overflow, runtime-generation fencing, event routing, addressed-chat inference/reply workers, outbound safety gates and Native Action trigger dispatch: `headless_runtime.py`.
+  - Bot OAuth transactions, token validation/refresh and chat scope enforcement: `twitch_user_oauth.py`; chat send contract and ambiguous-delivery handling: `twitch_chat_sender.py`.
+  - Commands/Redeems normalized account validation, canonical command identity, broadcaster-scoped redemption identity, durable dedupe, bounded dispatch queue and worker lifecycle: `command_redeem_service.py`, `command_redeem_queue.py`, `command_redeem_dedupe.py`, and `command_redeem_runtime.py`.
+  - Native Action definition/execution/trigger/capability implementation: `action_definitions.py`, `action_execution.py`, `action_service.py`, `action_trigger_router.py`, and the capability API in `webapp.py`; dashboard implementation is under `web/`.
+  - Container source inclusion and runtime packaging: `Dockerfile`; operator setup and supported native-Twitch architecture: `README.md` and the deployment scripts.
+- Source review confirmed the implemented chat subscription contract (`channel.chat.message` v1 with broadcaster and bot IDs), the bot-user `user:read:chat` / `user:write:chat` grant, and the Helix `POST /helix/chat/messages` sender identity/body contract against Twitch's current documentation:
+  - https://dev.twitch.tv/docs/eventsub/reference/chat/
+  - https://dev.twitch.tv/docs/api/reference/chat/
+  - https://dev.twitch.tv/docs/chat/authenticating/
+- The inspected runtime preserves bounded FIFO admission, rejects stale connection generations, suppresses the bot's own chat echoes, and separates command/redeem dispatch from addressed-chat inference. Reward execution is keyed by broadcaster plus redemption ID, not the EventSub transport delivery ID. Ambiguous outbound send outcomes are not automatically retried.
+- This is a source/documentation audit only. No local checkout or executable project test environment was available in this pass; no tests, browser workflows, Docker build, installation, or live Twitch account/message were exercised. Do not treat this entry as runtime acceptance or completion of the definition of done. Continue with executable regression suites and live acceptance on the operator's configured server.
+
 ### P0 Native Twitch EventSub inventory continuity
 - The Connections page now caches the last successfully received individual subscription inventory and keeps those event rows visible during temporary runtime snapshot gaps or reconnects. Cached rows are explicitly marked stale and retry controls remain unavailable until a live connected session returns.
 - When no prior inventory exists, the page explains that live subscription details have not yet arrived instead of implying the event catalogue was removed.
