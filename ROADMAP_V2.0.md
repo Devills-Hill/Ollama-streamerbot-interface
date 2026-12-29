@@ -7877,6 +7877,10 @@
 - Added focused regression coverage for NaN, positive Infinity and negative Infinity at document and nested levels. Tests have not yet been executed in this remote editing session.
 
 
+### P1 Command/redeem profile storage directory protection
+- ProfileStore now creates private parent directories with mode 0700, verifies the resolved parent is a real directory owned by the service account, and rejects symlink parents before opening its cross-process lock. POSIX directories are normalized to private permissions.
+- Added regression coverage for permission normalization and symlink-parent rejection. Tests have not yet been executed in this remote editing session.
+
 ### P1 Command/redeem profile-store JSON integrity
 - Profile persistence now rejects duplicate keys at every JSON nesting level, non-standard NaN/Infinity constants and non-integer schema versions. Malformed files fail with a stable unreadable-store error rather than accepting ambiguous configuration.
 - Added regression coverage for duplicate top-level/nested keys, boolean/float schema versions and all non-standard numeric constants. Tests have not yet been executed in this remote editing session.
