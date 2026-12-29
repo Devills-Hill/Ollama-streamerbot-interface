@@ -392,7 +392,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "message": {
                     "text": "hello", "message_id": "message-1",
                     "fragments": [
-                        {"type": "text", "text": "hello"},
+                        {"type": "text", "text": "hello", "access_token": "fragment-secret"},
                         {"type": "mention", "text": "@LocalCastBot",
                          "user_id": "bot-123", "user_login": "LocalCastBot"},
                     ],
@@ -444,6 +444,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(normalized.data["shared_chat"])
         self.assertEqual(normalized.data["user"]["userLogin"], "viewer")
         self.assertNotIn("access_token", normalized.data["user"])
+        self.assertNotIn("access_token", normalized.data["message_data"]["fragments"][0])
         self.assertNotIn("meta", normalized.data)
         self.assertEqual(normalized.data["reply_data"]["parent_message_id"], "parent-1")
         self.assertEqual(normalized.data["badges"], [{"set_id": "vip", "id": "1"}])
