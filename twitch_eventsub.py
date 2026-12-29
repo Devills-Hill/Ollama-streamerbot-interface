@@ -4894,9 +4894,21 @@ class TwitchEventSubWebSocketClient:
         # Twitch EventSub does not require a custom Origin header, and this
         # optional keyword is forwarded through connect() by create_connection.
         sock = factory(url, timeout=EVENTSUB_CONNECT_TIMEOUT_SECONDS)
-        set_timeout = getattr(sock, "settimeout", None)
-        if callable(set_timeout):
-            set_timeout(EVENTSUB_READ_TIMEOUT_SECONDS)
+        try:
+            set_timeout = getattr(sock, "settimeout", None)
+            if callable(set_timeout):
+                set_timeout(EVENTSUB_READ_TIMEOUT_SECONDS)
+        except BaseException:
+            # The socket is not published to the lifecycle registry until
+            # _connect returns. If timeout configuration fails here, close
+            # the otherwise-unowned transport before propagating the error.
+            close = getattr(sock, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except BaseException:
+                    pass
+            raise
         return sock
 
     @staticmethod
