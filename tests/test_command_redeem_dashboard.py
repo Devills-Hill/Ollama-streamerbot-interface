@@ -24,6 +24,16 @@ class CommandRedeemDashboardTests(unittest.TestCase):
         )
         self.assertNotIn('return "streamerbot:command-name:', self.source)
 
+    def test_history_safe_retry_matches_case_insensitive_profile_identity(self):
+        self.assertIn(
+            'const sameProfileIdentity=(left,right)=>typeof left==="string"&&typeof right==="string"&&left.toLowerCase()===right.toLowerCase();',
+            self.source,
+        )
+        self.assertIn(
+            'entry&&entry.event_fingerprint===item.event_fingerprint&&sameProfileIdentity(entry.profile_id,profileId)',
+            self.source,
+        )
+
     def test_profile_rows_render_retry_safety_classification(self):
         self.assertIn('safe_after_repair:"safe to retry after repair"', self.source)
         self.assertIn('manual_review:"manual review before retry"', self.source)
