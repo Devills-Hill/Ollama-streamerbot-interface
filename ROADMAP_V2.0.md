@@ -7124,3 +7124,8 @@
 - Added a restart-recovery test for explicitly backpressured notifications: the first client persists the pending delivery, the next client restores it and retries successfully in FIFO order, and a third client suppresses a provider redelivery using the durable fingerprint.
 - Updated older persistence assertions to the current history schema version 9. These assertions had lagged behind the revocation-audit schema migration and would otherwise fail despite correct current output.
 - Tests added/updated, not executed.
+
+### EventSub pending-delivery retries now checkpoint each terminal result
+- Refactored pending notification retries to release `_notification_lock` between terminal outcomes and durable history writes. Each successful or ambiguous callback result is now checkpointed before the next queued callback begins, rather than persisting only once after the whole batch. This narrows the restart replay window and prevents a later slow/failing callback from leaving earlier completed deliveries uncheckpointed.
+- The retry-active guard remains held across the batch, preserving FIFO ordering and preventing concurrent retry workers. Session ownership is rechecked before each callback. Explicit backpressure leaves the oldest delivery pending and stops the batch.
+- Preserved partial-state durability if internal deduplication/accounting raises after a pending entry has been removed. Added regression coverage asserting each terminal result is persisted before the next callback; existing partial-mutation regression remains applicable. Tests added, not executed.
