@@ -353,9 +353,19 @@ class EventRollStore:
             raise ValueError("A valid provider event id is required to generate retry-safe random values.")
         if preview:
             return generate_random_values(validated["random_values"])
-        key = validated["kind"] + ":" + validated["id"] + ":" + event_id
+        # Profile identities are case-insensitive throughout the profile
+        # store. Use the same canonical identity for event rolls so an
+        # operator changing display casing cannot generate a second roll for
+        # an already admitted provider delivery.
+        key = validated["kind"] + ":" + validated["id"].casefold() + ":" + event_id
+        legacy_key = validated["kind"] + ":" + validated["id"] + ":" + event_id
         with self._guard():
             cache = self._read()
+            if key not in cache and legacy_key in cache:
+                # Preserve retry stability for cache entries written before
+                # profile IDs were canonicalized.
+                cache[key] = cache.pop(legacy_key)
+                self._write(cache)
             if key in cache:
                 existing = cache[key]
                 expected = {source["name"]: source for source in validated["random_values"]}
