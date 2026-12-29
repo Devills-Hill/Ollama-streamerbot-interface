@@ -3746,6 +3746,22 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with self.assertRaises(LookupError):
             runtime.resolve_twitch_user_id("Shared")
 
+    def test_model_discovery_validates_and_normalizes_the_llama_endpoint(self):
+        runtime = self.make_runtime()
+        runtime.llama_url = "http://llama:8080/v1/"
+        response = Mock()
+        response.json.return_value = {"data": [{"id": "loaded-model"}]}
+        with patch("headless_runtime.requests.get", return_value=response) as get:
+            self.assertEqual(runtime._model_id({}), "loaded-model")
+        get.assert_called_once_with("http://llama:8080/v1/models", timeout=5)
+
+        runtime.llama_url = "http://untrusted-host/v1"
+        with patch("headless_runtime.requests.get") as get:
+            with self.assertRaises(ValueError):
+                runtime._model_id({})
+        get.assert_not_called()
+        runtime.native_action_service.shutdown()
+
     def test_model_discovery_failure_uses_chat_inference_diagnostic(self):
         runtime = self.make_runtime()
         runtime.connected.set()
