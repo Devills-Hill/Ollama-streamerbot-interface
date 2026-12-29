@@ -4403,6 +4403,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "community_sub_gift": "channel.subscription.community_gift",
                     "gift_paid_upgrade": "channel.subscription.gift_upgrade",
                     "prime_paid_upgrade": "channel.subscription.prime_upgrade",
+                    "shared_chat_sub": "channel.subscribe",
+                    "shared_chat_resub": "channel.subscription.message",
+                    "shared_chat_sub_gift": "channel.subscription.gift",
+                    "shared_chat_community_sub_gift": "channel.subscription.community_gift",
+                    "shared_chat_gift_paid_upgrade": "channel.subscription.gift_upgrade",
+                    "shared_chat_prime_paid_upgrade": "channel.subscription.prime_upgrade",
                 }
                 if isinstance(notice_type, str):
                     native_twitch_action_event_type = subscription_notice_types.get(
@@ -4841,8 +4847,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                  "target_user_id", "targetUserId", "banned_user_id",
                  "requester_user_id", "requestor_user_id", "requestorId", "userId", "userID")
                 if moderator_is_actor else
-                ("user_id", "actor_id", "target_user_id", "targetUserId",
-                 "banned_user_id", "moderator_user_id", "requester_user_id",
+                ("user_id", "actor_id", "chatter_user_id", "chatterId",
+                 "target_user_id", "targetUserId", "banned_user_id", "moderator_user_id", "requester_user_id",
                  "requestor_user_id", "requestorId", "userId", "userID", "moderatorId")
             )
             actor_id = next((
