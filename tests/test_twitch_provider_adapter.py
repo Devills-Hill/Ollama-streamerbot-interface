@@ -7629,6 +7629,35 @@ class NativeTwitchActorPropagationMappingTests(unittest.TestCase):
                 mapped = normalized_twitch_event_to_runtime(event)
                 self.assertEqual(mapped["data"].get("actor_id"), "300")
 
+    def test_normalized_actor_overrides_payload_actor_and_charity_preserves_it(self):
+        cases = [
+            ("channel.warning.acknowledge", {
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "200",
+                "user_login": "viewer", "user_name": "Viewer", "actor_id": "spoofed",
+            }),
+            ("channel.shared_chat.end", {
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "host_broadcaster_user_id": "100",
+                "host_broadcaster_user_login": "channel", "host_broadcaster_user_name": "Channel",
+                "session_id": "session-1", "actor_id": "spoofed",
+            }),
+            ("channel.charity_campaign.donate", {
+                "broadcaster_user_id": "100", "id": "donation-1",
+                "user_id": "200", "actor_id": "spoofed",
+            }),
+        ]
+        for index, (event_type, data) in enumerate(cases):
+            with self.subTest(event_type=event_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100", actor_id="200",
+                    occurred_at="2026-12-27T12:00:00Z",
+                    delivery_id=f"actor-precedence-{index}", data=data,
+                )
+                mapped = normalized_twitch_event_to_runtime(event)
+                self.assertEqual(mapped["data"].get("actor_id"), "200")
+
 
 class NativeTwitchChannelLifecycleMappingTests(unittest.TestCase):
     def _event(self, event_type, data):
