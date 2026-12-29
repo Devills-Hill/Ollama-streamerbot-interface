@@ -6808,6 +6808,12 @@ class TwitchEventSubTimestampFormatTests(unittest.TestCase):
         value = "2026-12-24t12:00:00+00:00"
         self.assertEqual(_validated_eventsub_timestamp(value, "test"), value)
 
+    def test_shared_timestamp_validator_rejects_non_ascii_digits(self):
+        from twitch_eventsub import _validated_eventsub_timestamp
+        for value in ("٢٠٢٦-12-24T12:00:00Z", "2026-12-٢٤T12:00:00Z"):
+            with self.subTest(value=value), self.assertRaises(TwitchEventSubError):
+                _validated_eventsub_timestamp(value, "test")
+
 
 class TwitchFollowDeliveryIdentityBoundaryTests(unittest.TestCase):
     def test_follow_notification_rejects_control_characters_in_delivery_identity(self):
