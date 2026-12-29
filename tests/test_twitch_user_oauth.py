@@ -489,6 +489,21 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         finally:
             client._refresh_lock.release()
 
+    def test_lock_descriptor_close_failure_does_not_mask_token_operation(self):
+        import twitch_user_oauth
+        real_close = os.close
+        closed = []
+        def close_then_raise(fd):
+            real_close(fd)
+            closed.append(fd)
+            raise OSError("descriptor cleanup failed")
+        with patch("twitch_user_oauth.os.close", side_effect=close_then_raise):
+            with self.client._refresh_guard((0.2, 0.2), None):
+                pass
+        self.assertEqual(len(closed), 1)
+        self.assertFalse(self.client._refresh_lock.locked())
+
+
     def test_explicit_timeout_bounds_wait_for_refresh_lock(self):
         client = self.client
         client._refresh_lock.acquire()
