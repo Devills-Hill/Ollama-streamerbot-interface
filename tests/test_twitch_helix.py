@@ -137,6 +137,14 @@ class TwitchHelixTests(unittest.TestCase):
                 self.client.get_charity_campaign("123", "broadcaster-token")
             self.assertTrue(self.session.response.closed)
 
+    def test_get_charity_campaign_treats_timeout_statuses_as_transient(self):
+        for status in (408, 425):
+            with self.subTest(status=status):
+                self.session.response = FakeResponse(status=status)
+                with self.assertRaises(TwitchHelixTransientError):
+                    self.client.get_charity_campaign("123", "broadcaster-token")
+                self.assertTrue(self.session.response.closed)
+
     def test_get_charity_campaign_validates_identity_and_token_before_request(self):
         before = len(self.session.calls)
         for broadcaster_id, token in (("bad-id", "token"), ("123", ""), ("123", "bad\\ntoken")):
@@ -1671,6 +1679,19 @@ class TwitchUserIdentityParserValidationTests(unittest.TestCase):
             with self.subTest(reward=reward), self.assertRaises(ValueError):
                 self.client.create_custom_reward("123", "token", reward)
         self.assertEqual(self.session.calls, [])
+
+    def test_create_custom_reward_timeout_statuses_are_ambiguous(self):
+        for status in (408, 425):
+            with self.subTest(status=status):
+                self.response = FakeResponse(status=status)
+                self.session.response = self.response
+                with self.assertRaises(TwitchHelixMutationUnknownError):
+                    self.client.create_custom_reward(
+                        "123", "token", {"title": "New", "cost": 10},
+                    )
+                self.assertTrue(self.response.closed)
+                self.assertEqual(len(self.session.calls), 1)
+                self.session.calls.clear()
 
     def test_create_custom_reward_does_not_retry_ambiguous_server_outcome(self):
         self.response.status_code = 503
