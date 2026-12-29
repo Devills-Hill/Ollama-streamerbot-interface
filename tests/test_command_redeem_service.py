@@ -1746,6 +1746,24 @@ class NativeDispatchServiceTests(unittest.TestCase):
             (False, "unmatched_or_ambiguous"))
         self.assertEqual(service.queue.size, 0)
 
+    def test_fatal_history_store_failure_does_not_hide_accepted_admission(self):
+        class FatalHistoryStore:
+            def append(self, *_args):
+                raise SystemExit("history adapter failure")
+
+        service = NativeDispatchService(history_store=FatalHistoryStore())
+        profile = valid_profile()
+        self.assertEqual(service.submit(
+            "history-fatal-admission", profile, {"kind": "command"}),
+            (True, "queued"))
+        reached = []
+        self.assertEqual(service.run_one(reached.append),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(len(reached), 1)
+        self.assertEqual(service.submit(
+            "history-fatal-admission", profile, {"kind": "command"}),
+            (False, "duplicate"))
+
     def test_valid_event_reaches_handler_with_normalized_profile(self):
         service = NativeDispatchService()
         ok, reason = service.submit("delivery-1", valid_profile(),
