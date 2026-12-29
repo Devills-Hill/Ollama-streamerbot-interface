@@ -809,6 +809,18 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertEqual(result.status, "permanent_failure")
 
 
+    def test_broadcaster_401_reports_selected_account_not_bot(self):
+        broadcaster = FakeTokens("broadcaster-token")
+        broadcaster.store.value["user_id"] = "channel-1"
+        sender = TwitchChatSender(
+            "client-1", FakeTokens(), "channel-1",
+            broadcaster_token_provider=broadcaster,
+            session=FakeSession(FakeResponse(status=401)),
+        )
+        result = sender.send_chat(OutboundMessage("twitch", "hello", bot=False))
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertEqual(result.detail, "Twitch rejected the selected broadcaster account authorization.")
+
     def test_authentication_and_policy_failures_are_not_retryable(self):
         for status, expected in ((401, "permanent_failure"), (403, "permanent_failure"), (400, "rejected"), (422, "rejected")):
             with self.subTest(status=status):
