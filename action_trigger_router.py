@@ -3857,10 +3857,10 @@ class NativeActionTriggerRouter:
                         "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
                         "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
                         "broadcastUserId": broadcaster_id if broadcaster_valid else None,
-                        "user": event.data.get("user_name") if actor_identity_valid and broadcaster_valid else None,
-                        "userName": event.data.get("user_login") if actor_identity_valid and broadcaster_valid else None,
-                        "userId": actor_id if actor_identity_valid and broadcaster_valid else None,
-                        "userType": "twitch" if actor_identity_valid and broadcaster_valid else None,
+                        "user": event.data.get("user_name") if actor_valid and broadcaster_valid else None,
+                        "userName": event.data.get("user_login") if actor_valid and broadcaster_valid else None,
+                        "userId": actor_id if actor_valid and broadcaster_valid else None,
+                        "userType": "twitch" if actor_valid and broadcaster_valid else None,
                     }
                     action_arguments.update({
                         key: value for key, value in follow_identity.items()
