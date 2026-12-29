@@ -260,6 +260,24 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
         self.assertEqual(received[0].context["user"], "[email]")
 
+    def test_twitch_reward_resolution_accepts_real_uuid_reward_ids(self):
+        service = NativeDispatchService()
+        reward_id = "7f8a1b2c-3d4e-4f50-8a9b-0c1d2e3f4a5b"
+        profile = valid_profile(
+            kind="redeem", id=f"twitch:12345:redeem:{reward_id}",
+            display_name="Hydrate", template="Hydrate!",
+        )
+        self.assertEqual(service.submit_twitch_reward_event(
+            "uuid-reward-delivery",
+            {"id": reward_id, "title": "Hydrate", "cost": 100},
+            {"channel": "12345", "provider_redemption_id": "opaque-redemption-uuid",
+             "redeemer_user_id": "23456"},
+            [profile],
+        ), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].context["reward_resource_id"], reward_id)
+
     def test_normalized_twitch_reward_event_uses_redemption_identity(self):
         service = NativeDispatchService()
         profile = valid_profile(kind="redeem", id="twitch:12345:redeem:42000",
