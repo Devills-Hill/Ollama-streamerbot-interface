@@ -803,6 +803,16 @@ class NativeDispatchServiceTests(unittest.TestCase):
             (False, "unmatched_or_ambiguous"))
         self.assertEqual(service.queue.size, 0)
 
+    def test_worker_does_not_swallow_process_control_exceptions(self):
+        service = NativeDispatchService()
+        service._worker_handler = lambda *_: None
+        worker = threading.Thread(target=service._worker_loop)
+        with patch.object(service, "run_one", side_effect=SystemExit("stop worker")):
+            worker.start()
+            worker.join(timeout=1.0)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(service.diagnostics_snapshot()["worker_error_count"], 0)
+
     def test_managed_workers_dispatch_admitted_events_and_stop_cleanly(self):
         service = NativeDispatchService()
         received = []
