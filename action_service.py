@@ -4052,13 +4052,13 @@ class NativeActionService:
                         or not after.isascii()
                         or any(ord(char) < 33 or ord(char) > 126 for char in after)))
                     or not isinstance(base, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", base)
-                    or (config.get("redemption_id") is not None and (
-                        not isinstance(config.get("redemption_id"), str)
-                        or not config["redemption_id"].strip()
-                        or len(config["redemption_id"]) > 256
-                        or not config["redemption_id"].isascii()
+                    or (redemption_id is not None and (
+                        not isinstance(redemption_id, str)
+                        or not redemption_id.strip()
+                        or len(redemption_id) > 256
+                        or not redemption_id.isascii()
                         or any(ord(char) < 33 or ord(char) > 126
-                               for char in config["redemption_id"])))
+                               for char in redemption_id)))
                     or set(config) - {"reward_id", "redemption_id", "status", "first", "after", "variable_name"}):
                 return StepExecutionOutcome("Redemption lookup configuration is invalid.")
             if cancellation.is_set():
