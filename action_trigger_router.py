@@ -2816,10 +2816,36 @@ class NativeActionTriggerRouter:
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id):
                 return False
-            for timestamp_field in ("started_at", "locks_at", "locked_at", "ended_at"):
-                timestamp_value = event.data.get(timestamp_field)
-                if timestamp_value is not None and not _is_rfc3339_timestamp(timestamp_value):
+            prediction_id, prediction_title = event.data.get("id"), event.data.get("title")
+            if (not isinstance(prediction_id, str) or not prediction_id or len(prediction_id) > 256
+                    or any(ord(char) < 32 or ord(char) == 127 for char in prediction_id)
+                    or not isinstance(prediction_title, str) or not prediction_title
+                    or len(prediction_title) > 500
+                    or any(ord(char) < 32 or ord(char) == 127 for char in prediction_title)):
+                return False
+            if (not _is_rfc3339_timestamp(event.data.get("started_at"))
+                    or not _is_rfc3339_timestamp(event.data.get("locks_at"))):
+                return False
+            started = datetime.fromisoformat(event.data["started_at"].replace("Z", "+00:00"))
+            locks = datetime.fromisoformat(event.data["locks_at"].replace("Z", "+00:00"))
+            if locks < started:
+                return False
+            if kind in {"lock", "end"}:
+                if not _is_rfc3339_timestamp(event.data.get("locked_at")):
                     return False
+                locked = datetime.fromisoformat(event.data["locked_at"].replace("Z", "+00:00"))
+                if locked < locks:
+                    return False
+            elif "locked_at" in event.data:
+                return False
+            if kind == "end":
+                if not _is_rfc3339_timestamp(event.data.get("ended_at")):
+                    return False
+                ended = datetime.fromisoformat(event.data["ended_at"].replace("Z", "+00:00"))
+                if ended < locked:
+                    return False
+            elif any(field in event.data for field in ("ended_at", "winning_outcome_id", "top_predictors")):
+                return False
             if not _matches_twitch_identity_filter(
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
                     "broadcaster_user_name"):
@@ -2832,7 +2858,7 @@ class NativeActionTriggerRouter:
                 return False
             outcomes_payload = event.data.get("outcomes")
             if (not isinstance(outcomes_payload, list)
-                    or not 2 <= len(outcomes_payload) <= 100):
+                    or not 2 <= len(outcomes_payload) <= 10):
                 return False
             outcome_ids = set()
             for outcome_payload in outcomes_payload:
@@ -2850,13 +2876,15 @@ class NativeActionTriggerRouter:
                         or len(outcome_title) > 100
                         or any(ord(char) < 32 or ord(char) == 127 for char in outcome_title)):
                     return False
-                for counter_field in ("channel_points", "users"):
-                    counter_value = outcome_payload.get(counter_field)
-                    if (isinstance(counter_value, bool)
-                            or not isinstance(counter_value, int)
-                            or not 0 <= counter_value <= 10_000_000_000):
-                        return False
-                if set(outcome_payload) != {"id", "title", "channel_points", "users"}:
+                if outcome_payload.get("color") not in {"BLUE", "PINK"}:
+                    return False
+                points, users = outcome_payload.get("channel_points"), outcome_payload.get("users")
+                if (isinstance(points, bool) or not isinstance(points, int)
+                        or not 0 <= points <= 1_000_000_000_000
+                        or isinstance(users, bool) or not isinstance(users, int)
+                        or not 0 <= users <= 100_000_000 or points < users):
+                    return False
+                if set(outcome_payload) != {"id", "title", "color", "channel_points", "users"}:
                     return False
             if "winning_outcome_id" in event.data:
                 winning_payload_id = event.data["winning_outcome_id"]
