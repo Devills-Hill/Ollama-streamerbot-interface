@@ -8453,3 +8453,10 @@
 - Hardened both proactive-worker settings reads. A transient failure or invalid value during the five-second polling loop now skips that poll instead of terminating the background worker. If the post-inference authorization refresh fails, the generated message is cancelled with an `authorization_blocked` diagnostic and activity record before delivery.
 - Added regression coverage for polling survival and final-delivery cancellation.
 - Commits: `099f5e5` (runtime), `63a3a6e` (test). Tests not executed.
+
+
+### P1 AI command/redeem inference settings guard — December 29, 2026
+
+- Fixed the `ai_prompt` command/redeem path to fail closed when the settings provider raises or returns a non-dictionary, recording `authorization_blocked` and activity rather than letting the dispatch worker handle an opaque exception. Moved numeric option/timeout parsing and model discovery inside the inference failure boundary, and bounded `num_predict` to 1–160 so malformed values cannot escape before the handler.
+- Added regression coverage proving a settings-store exception blocks inference and is visible in diagnostics.
+- Commits: `533b35d` (runtime), `4f0ecb8` (test). Tests not executed.
