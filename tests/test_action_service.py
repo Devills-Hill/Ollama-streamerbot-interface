@@ -774,14 +774,14 @@ class NativeActionServiceTests(unittest.TestCase):
                 outcome = service.executors.get("sub_counter.increment")(
                     {"amount": 3, "rollover_at": 5}, context, threading.Event(),
                 )
-                self.assertIsNone(outcome)
+                self.assertTrue(outcome.has_result)
                 self.assertEqual(service.sub_counter_store.get("channel-123"),
                                  {"count": 3, "rollover": 3, "rollover_count": 0})
                 self.assertEqual(context.variables.lookup("subCounter.count").value, 3)
                 outcome = service.executors.get("sub_counter.increment")(
                     {"amount": 4, "rollover_at": 5}, context, threading.Event(),
                 )
-                self.assertIsNone(outcome)
+                self.assertTrue(outcome.has_result)
                 self.assertEqual(service.sub_counter_store.get("channel-123"),
                                  {"count": 2, "rollover": 2, "rollover_count": 1})
                 self.assertEqual(context.variables.lookup("subCounter.rolloverCount").value, 1)
