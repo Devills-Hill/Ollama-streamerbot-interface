@@ -3320,7 +3320,7 @@ class ActionExecutionEngine:
                         expected = config.get("value")
                         # Parse embedded argument/variable and persisted-global tokens.
                         # This deliberately does not evaluate Streamer.bot inline functions.
-                        if isinstance(expected, str) and ("%" in expected or "~" in expected):
+                        if isinstance(expected, (str, list)):
                             token_pattern = re.compile(r"%([A-Za-z0-9_.\[\]-]{1,64})%|~([A-Za-z0-9_.\[\]-]{1,64})~")
                             resolution_failed = False
                             def replace_condition_token(token_match: re.Match[str]) -> str:
@@ -3347,7 +3347,16 @@ class ActionExecutionEngine:
                                     return str(value)
                                 resolution_failed = True
                                 return ""
-                            expected = token_pattern.sub(replace_condition_token, expected)
+
+                            def expand_condition_tokens(value: Any) -> Any:
+                                if not isinstance(value, str) or ("%" not in value and "~" not in value):
+                                    return value
+                                return token_pattern.sub(replace_condition_token, value)
+
+                            if isinstance(expected, str):
+                                expected = expand_condition_tokens(expected)
+                            else:
+                                expected = [expand_condition_tokens(item) for item in expected]
                             if resolution_failed:
                                 outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison value contains a missing or unsupported reference."
                         matched = False
