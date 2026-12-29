@@ -1931,7 +1931,7 @@ class NativeActionTriggerRouter:
                     return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (
+            if "event_types" in config and (
                     not _valid_unique_string_options(kinds, {"create", "resolve"})
                     or kind not in kinds):
                 return False
@@ -2017,7 +2017,7 @@ class NativeActionTriggerRouter:
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (
+            if "event_types" in config and (
                     not _valid_unique_string_options(kinds, {"message", "update"})
                     or kind not in kinds):
                 return False
@@ -2303,7 +2303,7 @@ class NativeActionTriggerRouter:
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (
+            if "event_types" in config and (
                     not _valid_unique_string_options(kinds, {"begin", "update", "end"})
                     or kind not in kinds):
                 return False
@@ -2387,7 +2387,7 @@ class NativeActionTriggerRouter:
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (
+            if "event_types" in config and (
                     not _valid_unique_string_options(kinds, {"create", "receive"})
                     or kind not in kinds):
                 return False
@@ -2763,7 +2763,7 @@ class NativeActionTriggerRouter:
                         or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
                     return False
             kinds = config.get("event_types")
-            if kinds is not None and (
+            if "event_types" in config and (
                 not _valid_unique_string_options(kinds, {"start", "progress", "stop", "donate"})
                 or kind not in kinds
             ):
@@ -2858,7 +2858,7 @@ class NativeActionTriggerRouter:
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (
+            if "event_types" in config and (
                 not _valid_unique_string_options(kinds, {"begin", "progress", "end"})
                 or kind not in kinds
             ):
@@ -2987,7 +2987,7 @@ class NativeActionTriggerRouter:
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (
+            if "event_types" in config and (
                     not _valid_unique_string_options(kinds, {"begin", "progress", "lock", "end"})
                     or kind not in kinds):
                 return False
