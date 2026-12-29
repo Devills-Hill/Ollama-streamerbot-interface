@@ -6,6 +6,16 @@ import unittest
 
 
 class NoExternalStreamerbotRuntimeTests(unittest.TestCase):
+    def test_dockerfile_copy_sources_exist(self):
+        root = Path(__file__).resolve().parents[1]
+        dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+        for line_number, line in enumerate(dockerfile.splitlines(), start=1):
+            if not line.startswith("COPY ") or not line.endswith(" /app/"):
+                continue
+            for source in line[5:-6].split():
+                with self.subTest(line=line_number, source=source):
+                    self.assertTrue((root / source).is_file(), f"Missing Docker build source: {source}")
+
     def test_runtime_and_deployment_surfaces_do_not_reference_external_product(self):
         root = Path(__file__).resolve().parents[1]
         # Audit every active top-level Python/runtime and deployment script,
