@@ -3035,6 +3035,24 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(retry["next_retry_at"], 0.0)
         self.assertEqual(retry["attempts"], 2)
 
+    def test_duplicate_beta_revocation_does_not_resample_retry_clock(self):
+        clock_calls = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            clock=lambda: clock_calls.append(1) or 100.0,
+        )
+        frame = {
+            "metadata": {"message_id": "duplicate-beta-revocation", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": FOLLOW_EVENT_TYPE, "status": "beta_maintenance",
+            }},
+        }
+        client._handle_frame(frame)
+        client._handle_frame(frame)
+        self.assertEqual(len(clock_calls), 1)
+        self.assertEqual(len(client._subscription_revocations), 1)
+
     def test_beta_maintenance_revocation_replaces_blocked_retry_with_schedule(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
