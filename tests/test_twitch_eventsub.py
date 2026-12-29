@@ -5880,12 +5880,38 @@ class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
             original_fsync = os.fsync
             lock_observations = []
             def observe_fsync(descriptor):
-                lock_observations.append(client._status_lock._is_owned())
+                lock_observations.append((
+                    client._notification_lock._is_owned(),
+                    client._status_lock._is_owned(),
+                ))
                 return original_fsync(descriptor)
             with patch("twitch_eventsub.os.fsync", side_effect=observe_fsync):
                 client._persist_connection_history(force=True)
-            self.assertEqual(lock_observations, [False, False])
+            self.assertEqual(lock_observations, [(False, False), (False, False)])
             self.assertEqual(client._connection_history_storage_status, "healthy")
+
+    def test_history_snapshot_is_encoded_under_notification_then_status_locks(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            )
+            client._connection_history_path = Path(directory) / "history.json"
+            original_dumps = json.dumps
+            observations = []
+            def observe_snapshot(document, *args, **kwargs):
+                observations.append((
+                    client._notification_lock._is_owned(),
+                    client._status_lock._is_owned(),
+                ))
+                return original_dumps(document, *args, **kwargs)
+            with patch("twitch_eventsub.json.dumps", side_effect=observe_snapshot):
+                client._persist_connection_history(force=True)
+            self.assertEqual(observations, [(True, True)])
 
     def test_history_persistence_clock_failure_does_not_escape_or_block_recovery(self):
         import tempfile
