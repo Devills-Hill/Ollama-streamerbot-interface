@@ -137,6 +137,28 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         self.assertIsNone(resolve_command_profile(
             self.event(id="unknown", command="!hello"), [profile]))
 
+    def test_profile_resolution_ignores_malformed_stored_identity_fields(self):
+        valid = {"kind": "command", "id": "streamerbot:command:42",
+                 "display_name": "!hello"}
+        malformed_ids = [
+            {"kind": "command", "id": " streamerbot:command:42", "display_name": "!hello"},
+            {"kind": "command", "id": "streamerbot:command:42 ", "display_name": "!hello"},
+            {"kind": "command", "id": "x" * 257, "display_name": "!hello"},
+            {"kind": "command", "id": "streamerbot:command:42\\ud800", "display_name": "!hello"},
+        ]
+        self.assertIs(resolve_command_profile(
+            self.event(id="42"), malformed_ids + [valid]), valid)
+        malformed_labels = [
+            {"kind": "command", "id": "bad-1", "display_name": " !hello"},
+            {"kind": "command", "id": "bad-2", "display_name": "!hello "},
+            {"kind": "command", "id": "bad-3", "display_name": "!hello\\x7f"},
+            {"kind": "command", "id": "bad-4", "display_name": "x" * 161},
+        ]
+        self.assertIs(resolve_command_profile(
+            self.event(id=None), malformed_labels + [valid]), valid)
+        self.assertIsNone(resolve_command_profile(
+            self.event(id="42"), malformed_ids))
+
     def test_rejects_whitespace_in_opaque_provider_and_viewer_ids(self):
         for value in (" resource-id", "resource-id ", "resource id", "\tresource-id"):
             with self.subTest(root_id=value), self.assertRaises(ValueError):
