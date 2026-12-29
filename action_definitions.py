@@ -2403,17 +2403,6 @@ def validate_action_definition(value: Any) -> dict[str, Any]:
         active_triggers = [trigger for trigger in normalized_triggers if trigger["enabled"]]
         if (not active_triggers or any(trigger["type"] != "chat.command" for trigger in active_triggers)):
             raise ValueError("Permanent ban actions require explicit chat-command triggers only; broad event triggers are not allowed.")
-    all_ids: list[str] = []
-    def collect(items: list[dict[str, Any]]) -> None:
-        for item in items:
-            all_ids.append(item["id"])
-            for branch in ("children", "else_children"):
-                nested = item.get(branch)
-                if isinstance(nested, list):
-                    collect(nested)
-    collect(steps)
-    if len({item.casefold() for item in all_ids}) != len(all_ids):
-        raise ValueError("Sub-action ids must be unique within an action.")
     return {"schema_version": 1, "id": action_id, "name": name, "group": group,
             "description": description, "enabled": enabled, "options": normalized_options,
             "triggers": normalized_triggers, "subactions": steps}
