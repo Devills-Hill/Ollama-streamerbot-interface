@@ -8190,3 +8190,8 @@
 - All native Twitch outbound chat boundaries now require both a valid DeliveryResult and the expected Twitch provider identity, in addition to matching the destination platform.
 - Foreign-provider results are classified as unknown, never counted as confirmed sends, and are not automatically retried because the transport outcome may be ambiguous.
 - Extended reply-path regression coverage with a mismatched provider result. Tests not executed in this remote editing session.
+
+
+### Native Twitch exact mention boundary (2026-12-29)
+- Tightened bot mention recognition so a login must be preceded by a valid token boundary; malformed double-at and embedded email-style forms no longer trigger inference.
+- Added regression coverage for malformed and embedded mention forms while preserving normal punctuation-delimited mentions.
