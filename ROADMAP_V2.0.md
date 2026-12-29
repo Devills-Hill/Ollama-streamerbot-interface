@@ -2,7 +2,7 @@
 
 - Found that `_handle_frame` serialized a retry copy of each normalized event before calling the consumer, but `_serialize_pending_event` retained the original nested `event.data` object by reference. A consumer that mutated the event and then explicitly returned `False` could therefore corrupt the queued retry payload, despite the code's promise to preserve the original notification.
 - The retry envelope now deep-copies normalized event data before consumer invocation. Added a regression where the first callback mutates nested event data and rejects admission, then the retry verifies it receives the untouched original payload.
-- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_twitch_eventsub.TwitchEventSubWebSocketClientTests.test_rejected_normalized_event_retry_keeps_original_nested_payload` (adjust class path if the host test module names the class differently), followed by `python -m unittest tests.test_twitch_eventsub`.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_twitch_eventsub.TwitchEventSubConnectionHealthDiagnosticsTests.test_rejected_normalized_event_retry_keeps_original_nested_payload`, followed by `python -m unittest tests.test_twitch_eventsub`.
 
 ### P1 Membership group store malformed JSON nesting — December 30, 2026
 
