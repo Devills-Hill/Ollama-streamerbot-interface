@@ -21,6 +21,7 @@ class FakeResponse:
         self.payload = payload or {}
         self.chunks = chunks
         self.closed = False
+        self.close_error = False
 
     def iter_content(self, chunk_size=4096):
         if self.chunks is not None:
@@ -30,6 +31,8 @@ class FakeResponse:
 
     def close(self):
         self.closed = True
+        if self.close_error:
+            raise OSError("response cleanup failed")
 
 
 class TwitchOAuthTransactionTests(unittest.TestCase):
@@ -658,6 +661,28 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertTrue(self.session.get.call_args.kwargs["stream"])
         self.assertTrue(self.session.post.return_value.closed)
         self.assertTrue(self.session.get.return_value.closed)
+
+    def test_refresh_keeps_rotated_pair_when_response_cleanup_fails_after_body_read(self):
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "old-refresh",
+            "expires_at": 1050, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        refresh_response = FakeResponse(payload={
+            "access_token": "new-access", "refresh_token": "new-refresh",
+            "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        validation_response = FakeResponse(payload=self.validated)
+        refresh_response.close_error = True
+        validation_response.close_error = True
+        self.session.post.return_value = refresh_response
+        self.session.get.return_value = validation_response
+        self.assertEqual(self.client.get_valid_access_token(), "new-access")
+        stored = self.client.store.read()
+        self.assertEqual(stored["access_token"], "new-access")
+        self.assertEqual(stored["refresh_token"], "new-refresh")
+        self.assertTrue(refresh_response.closed)
+        self.assertTrue(validation_response.closed)
 
     def test_refresh_rejects_changed_identity_before_persisting_rotated_pair(self):
         self.client.store.save({
