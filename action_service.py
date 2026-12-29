@@ -2344,7 +2344,7 @@ class NativeActionService:
             try:
                 snapshot = self.membership_group_store.snapshot()
                 groups = [
-                    {"groupId": group["id"], "name": group["name"], "memberCount": len(group["members"])}
+                    {"groupId": group["id"], "name": group["name"], "memberCount": group["member_count"]}
                     for group in snapshot["groups"]
                 ]
             except (KeyError, TypeError, ValueError, OSError):
@@ -2367,7 +2367,7 @@ class NativeActionService:
             if cancellation.is_set() or not execution_safety_check(context, cancellation, safety_check)():
                 return StepExecutionOutcome("Membership group was created but its result could not be published because execution was cancelled or safety changed.")
             return StepExecutionOutcome(result={
-                "groupId": group["id"], "name": group["name"], "memberCount": len(group["members"]),
+                "groupId": group["id"], "name": group["name"], "memberCount": group["member_count"],
             }, has_result=True)
 
         def membership_group_rename(config, context, cancellation):
@@ -2383,7 +2383,7 @@ class NativeActionService:
             if cancellation.is_set() or not execution_safety_check(context, cancellation, safety_check)():
                 return StepExecutionOutcome("Membership group was renamed but its result could not be published because execution was cancelled or safety changed.")
             return StepExecutionOutcome(result={
-                "groupId": group["id"], "name": group["name"], "memberCount": len(group["members"]),
+                "groupId": group["id"], "name": group["name"], "memberCount": group["member_count"],
             }, has_result=True)
 
         def membership_group_delete(config, context, cancellation):
