@@ -2920,12 +2920,20 @@ class TwitchEventSubSubscriptionClient:
                             or not isinstance(pagination, dict)
                             or set(pagination) - {"cursor"}):
                         raise ValueError
-                    diagnostic_stage = "inventory_record"
                     for item in page:
+                        diagnostic_stage = "inventory_record_shape"
                         if not isinstance(item, dict):
                             raise ValueError
+                        diagnostic_stage = "inventory_record_transport"
                         transport = item["transport"]
+                        if not isinstance(transport, dict):
+                            raise ValueError
+                        diagnostic_stage = "inventory_record_condition"
                         condition = item["condition"]
+                        if (not isinstance(condition, dict)
+                                or not _validate_eventsub_condition_account_ids(condition)):
+                            raise ValueError
+                        diagnostic_stage = "inventory_record_metadata"
                         record = {
                             "id": item["id"], "type": item["type"],
                             "version": item["version"], "status": item["status"],
@@ -2939,19 +2947,21 @@ class TwitchEventSubSubscriptionClient:
                                 or record["id"] in seen_record_ids
                                 or not _safe_eventsub_text(record["type"], maximum=128)
                                 or not _safe_eventsub_text(record["version"], maximum=32)
-                                or not _safe_eventsub_text(record["status"], maximum=64)
-                                or not isinstance(condition, dict)
-                                or not _validate_eventsub_condition_account_ids(condition)
-                                or record["transport"]["method"] not in {"websocket", "webhook", "conduit"}):
+                                or not _safe_eventsub_text(record["status"], maximum=64)):
+                            raise ValueError
+                        diagnostic_stage = "inventory_record_method"
+                        method = record["transport"]["method"]
+                        if not isinstance(method, str) or method not in {"websocket", "webhook", "conduit"}:
+                            raise ValueError
+                        diagnostic_stage = "inventory_record_session"
+                        session = record["transport"]["session_id"]
+                        if session is not None and not _safe_eventsub_text(session, maximum=256):
+                            raise ValueError
+                        if method == "websocket" and not session:
+                            raise ValueError
+                        if method != "websocket" and session is not None:
                             raise ValueError
                         seen_record_ids.add(record["id"])
-                        if (record["transport"]["session_id"] is not None
-                                and not _safe_eventsub_text(record["transport"]["session_id"], maximum=256)):
-                            raise ValueError
-                        if record["transport"]["method"] == "websocket" and not record["transport"]["session_id"]:
-                            raise ValueError
-                        if record["transport"]["method"] != "websocket" and record["transport"]["session_id"] is not None:
-                            raise ValueError
                         records.append(record)
                     diagnostic_stage = "inventory_cursor"
                     next_cursor = pagination.get("cursor")
