@@ -145,9 +145,11 @@ class TwitchChatSender:
                 os.fsync(handle.fileno())
             os.replace(temporary, path)
             temporary = None
-        except OSError:
-            # Telemetry persistence must never turn a provider response into a
-            # failed chat send. In-memory counters remain available.
+        except Exception:
+            # Telemetry persistence is strictly best-effort. Filesystem
+            # wrappers, serializers and platform adapters may raise beyond
+            # OSError; none may replace an already determined delivery result.
+            # In-memory counters remain available.
             pass
         finally:
             if temporary is not None:
