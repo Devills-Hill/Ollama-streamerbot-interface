@@ -4808,6 +4808,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "message_data": dict(message),
                                 "message_id": message.get("message_id") if isinstance(message.get("message_id"), str) else None,
                                 "user_id": actor_id,
+                                # The broadcaster scope is carried by the
+                                # adapter envelope metadata, not duplicated in
+                                # the chat payload. Native Actions requires it
+                                # to validate channel identity before exposing
+                                # broadcaster/user roles and Twitch arguments.
+                                "broadcaster_user_id": (
+                                    meta.get("channel_id")
+                                    if isinstance(meta.get("channel_id"), str) else None
+                                ),
                                 "user_login": user.get("userLogin") if isinstance(user.get("userLogin"), str) else None,
                                 "user_name": user.get("userName") if isinstance(user.get("userName"), str) else None,
                                 "user": dict(user),
