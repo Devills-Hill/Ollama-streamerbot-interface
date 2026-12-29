@@ -3966,7 +3966,7 @@ class TwitchEventSubWebSocketClient:
         with self._history_persistence_lock:
             path = self._connection_history_path
             if path is None:
-                return
+                return False
             temporary = None
             temporary_descriptor = None
             try:
@@ -3978,7 +3978,7 @@ class TwitchEventSubWebSocketClient:
                         if self._connection_history_storage_dirty and not force:
                             retry_clock = time.monotonic()
                             if retry_clock < self._next_history_storage_retry:
-                                return
+                                return False
                         document = {
                             "schema_version": 9,
                             "transition_count": self._connection_transition_count,
@@ -4041,6 +4041,7 @@ class TwitchEventSubWebSocketClient:
                     self._connection_history_storage_error = ""
                     self._connection_history_storage_dirty = False
                     self._next_history_storage_retry = 0.0
+                return True
             except (OSError, ValueError, TypeError, RecursionError) as exc:
                 with self._status_lock:
                     self._connection_history_storage_status = "degraded"
@@ -4052,6 +4053,7 @@ class TwitchEventSubWebSocketClient:
                         str(exc) if str(exc) in {"unsafe_file", "file_too_large"}
                         else type(exc).__name__
                     )
+                return False
             finally:
                 if temporary_descriptor is not None:
                     try:
