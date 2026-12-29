@@ -1876,7 +1876,7 @@ class NativeTwitchProviderAdapter:
                 recovery = self._redemption_status_store.recover_pending_deliveries(limit=1024)
                 recovered = sum(
                     outcome not in {"missing", "duplicate", "error"}
-                    for outcome in recovery["results"].values()
+                    for outcome in recovery["results"]
                 )
                 self._redemption_recovery_health.update({
                     "last_attempt_at": attempted_at,
