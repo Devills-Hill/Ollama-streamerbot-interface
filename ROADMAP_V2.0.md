@@ -1,3 +1,11 @@
+### P0 Native Twitch addressed-chat reply routing — December 29, 2026
+
+- Fixed an unbound local in the ordinary chat path: the handler used `message_data` for fragments and the incoming message ID without first binding it from the EventSub payload.
+- A valid non-command Twitch chat message could therefore raise before trigger evaluation, preventing addressed messages from entering the reply queue and preventing non-addressed messages from completing normal transcript/activity handling.
+- The handler now binds the validated message object once and uses its fragments/message ID for trigger detection and threaded reply admission.
+- Added a regression test that routes an addressed native Twitch message through the event handler and verifies viewer identity and the incoming message ID reach the reply queue.
+- Focused test execution is pending.
+
 ### P1 Native Action membership conditions — December 29, 2026
 
 - Fixed a valid-condition execution path that read the condition outcome before initialization. This raised `UnboundLocalError` before recording the first step, so membership-group conditions (including verified Twitch actor membership) failed with only the generic action error.
