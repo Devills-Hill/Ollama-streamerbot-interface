@@ -4778,8 +4778,8 @@ class NativeActionService:
             raise ValueError("Shutdown timeout must be a finite non-negative number.")
         if isinstance(timeout, float) and not math.isfinite(timeout):
             raise ValueError("Shutdown timeout must be a finite non-negative number.")
-        if timeout < 0:
-            raise ValueError("Shutdown timeout must be a finite non-negative number.")
+        if timeout < 0 or timeout > threading.TIMEOUT_MAX:
+            raise ValueError("Shutdown timeout must be a finite non-negative number within the platform thread timeout limit.")
         with self._lifecycle_lock:
             self.timer_scheduler.stop(timeout=min(timeout, 2.0))
             self.file_tail_scheduler.stop(timeout=min(timeout, 2.0))
