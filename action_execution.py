@@ -3433,6 +3433,8 @@ class ActionExecutionEngine:
                                 if operator == "contains_ignore_case":
                                     if not isinstance(actual, str) or not isinstance(expected, str):
                                         raise TypeError("Case-insensitive Contains requires text values.")
+                                    if not expected:
+                                        raise ValueError("Case-insensitive Contains requires a non-empty search value.")
                                     matched = casefold_text_match(actual, expected, "contains")
                                 else:
                                     matched = ((isinstance(actual, str) and isinstance(expected, str)
@@ -3442,6 +3444,8 @@ class ActionExecutionEngine:
                                 if not isinstance(actual, str) or not isinstance(expected, str):
                                     raise TypeError("String condition requires text values.")
                                 if operator.endswith("_ignore_case"):
+                                    if not expected:
+                                        raise ValueError("Case-insensitive string conditions require a non-empty search value.")
                                     mode = "starts" if operator.startswith("starts") else "ends"
                                     matched = casefold_text_match(actual, expected, mode)
                                 else:
