@@ -966,6 +966,15 @@ function renderProviderRegistryHealth(runtime){
   if(cooldown&&typeof cooldown.active==="boolean"&&typeof cooldown.remaining_seconds==="number"&&Number.isFinite(cooldown.remaining_seconds)&&cooldown.remaining_seconds>=0&&cooldown.remaining_seconds<=86400){
    chatCooldown="\n  Twitch chat delivery: "+(cooldown.active&&cooldown.remaining_seconds>0?"rate limited · retry in "+cooldown.remaining_seconds.toFixed(1)+"s":"ready");
   }
+  const metrics=adapterDiagnostics&&adapterDiagnostics.chat_delivery_metrics&&typeof adapterDiagnostics.chat_delivery_metrics==="object"?adapterDiagnostics.chat_delivery_metrics:null;
+  let chatMetrics="";
+  if(metrics){
+   const names=["attempts","sent","rejected","retryable_failure","permanent_failure","unknown"];
+   const valid=names.every(name=>Number.isSafeInteger(metrics[name])&&metrics[name]>=0&&metrics[name]<=2147483647);
+   if(valid&&metrics.attempts===metrics.sent+metrics.rejected+metrics.retryable_failure+metrics.permanent_failure+metrics.unknown){
+    chatMetrics="\\n  Chat sends: "+metrics.sent+" sent · "+metrics.rejected+" rejected · "+metrics.retryable_failure+" retryable · "+metrics.permanent_failure+" failed · "+metrics.unknown+" unknown";
+   }
+  }
   const reconciliation=item.redemption_reconciliation&&typeof item.redemption_reconciliation==="object"?item.redemption_reconciliation:null;
   let redemption="";
   if(reconciliation&&["stopped","waiting","syncing","healthy","degraded"].includes(reconciliation.state)){
@@ -980,7 +989,7 @@ function renderProviderRegistryHealth(runtime){
      "checked "+result.checked+", reconciled "+result.reconciled+", unchanged "+result.unchanged+", stale ignored "+result.stale_ignored+", not in status filter "+result.not_in_status_filter:"no result yet";
    redemption="\n  Twitch redemption reconciliation: "+reconciliation.state+" · "+outcome+lastRun+lastSuccess+nextRun+runs+failures;
   }
-  return identity+" · "+state+" · last operation: "+operation+error+diagnostic+transportDetail+chatCooldown+redemption;
+  return identity+" · "+state+" · last operation: "+operation+error+diagnostic+transportDetail+chatCooldown+chatMetrics+redemption;
  }).join("\n");
 }
 function renderProviderCapabilities(runtime){
