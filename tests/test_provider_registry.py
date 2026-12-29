@@ -1364,12 +1364,19 @@ class ProviderRegistryCloseDiagnosticSchemaTests(unittest.TestCase):
         adapter.diagnostics.return_value = self.make_diagnostics(
             connection_history=history,
             connection_transition_count=42,
+            connection_duration={
+                "state": "connected", "state_since": "2026-12-29T00:15:00+00:00",
+                "state_duration_seconds": 20.0, "session_uptime_seconds": 20.0,
+                "outage_duration_seconds": None,
+            },
             connection_history_storage={"status": "healthy", "failures": 0, "dirty": False},
         )
         registry.register(adapter)
         detail = registry.health_snapshot()[0]["adapter_diagnostics"]
         self.assertEqual(detail["connection_history"], history)
         self.assertEqual(detail["connection_transition_count"], 42)
+        self.assertEqual(detail["connection_duration"]["session_uptime_seconds"], 20.0)
+        self.assertIsNone(detail["connection_duration"]["outage_duration_seconds"])
         self.assertEqual(detail["connection_history_storage"], {
             "status": "healthy", "failures": 0, "dirty": False,
         })
