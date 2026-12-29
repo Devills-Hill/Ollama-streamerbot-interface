@@ -4624,6 +4624,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if source.casefold() == "command" and event_type.casefold() == "triggered":
             self._observe_native_command_event(data)
             return
+        routing_settings_available = True
         try:
             runtime_settings = self.settings_provider()
             if not isinstance(runtime_settings, dict):
@@ -4644,6 +4645,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if not native_chat:
                 self._log(f"Runtime event routing unavailable ({type(exc).__name__}); event rejected.")
                 return
+            # The command-admission boundary below owns the retryable diagnostic.
+            # Do not call settings_provider again from deduplication: that would
+            # escape before the command can be classified and rejected safely.
+            routing_settings_available = False
             offline_mode = False
         if data.get("isTest") is True and not offline_mode:
             # Test events are ignored in normal operation. Offline test mode is
@@ -4799,7 +4804,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # resurrect an old stream state or mutate the new session's context.
             if generation != self.session_generation:
                 return
-        if self._is_duplicate_event(source, event_type, data, event.get("timestamp")):
+        if routing_settings_available and self._is_duplicate_event(
+            source, event_type, data, event.get("timestamp"),
+        ):
             self._log(f"Duplicate Twitch event suppressed: {source}.{event_type}.")
             return
         if native_reward_event or native_reward_update_event:
