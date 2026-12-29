@@ -2729,6 +2729,8 @@ class NativeActionService:
                 if not all(isinstance(value, str) and value.strip() for value in (provider, platform, account_id)):
                     raise ValueError("A verified provider, platform and account identity are required.")
                 resolver = context.metadata.get("_native_action_membership_group_members")
+                if resolver is None:
+                    resolver = self.membership_group_members
                 if not callable(resolver):
                     raise ValueError("Membership group inventory is unavailable.")
                 group = resolver(config["group_id"])
@@ -4439,22 +4441,22 @@ class NativeActionService:
         snapshot = self.membership_group_store.snapshot()
         return [
             group["name"]
-            for group in snapshot["groups"]
+            for group in snapshot["groups"].values()
             if any(
                 member.get("provider") == provider
                 and member.get("platform") == platform
                 and member.get("account_id") == account_id
                 and member.get("user_id") == user_id
-                for member in group["members"]
+                for member in group["members"].values()
             )
         ]
 
     def _resolve_membership_group_members(self, group_id: str) -> list[dict[str, Any]]:
         """Return a detached, bounded inventory from the application-owned group store."""
         snapshot = self.membership_group_store.snapshot()
-        for group in snapshot["groups"]:
-            if group["id"] == group_id:
-                return group["members"]
+        group = snapshot["groups"].get(group_id)
+        if group is not None:
+            return list(group["members"].values())
         raise KeyError("Membership group was not found.")
 
     def _resolve_membership_group_condition(
