@@ -1109,7 +1109,10 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="viewer-role-filter",
-            data={"text": "hello", "roles": []},
+            data={
+                "text": "hello", "roles": [], "user_id": "200",
+                "broadcaster_user_id": "100",
+            },
         )
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event, [
@@ -1118,6 +1121,32 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(router.route(event, [
             action("not-viewer", "chat.message", config={"excluded_roles": ["viewer"]}),
         ]), [])
+
+    def test_missing_twitch_identity_is_not_inferred_as_viewer(self):
+        for data, channel_id in (
+            ({"text": "hello", "roles": []}, "100"),
+            ({"text": "hello", "roles": [], "user_id": "200",
+              "broadcaster_user_id": "999"}, "100"),
+            ({"text": "hello", "roles": [], "user_id": "invalid",
+              "broadcaster_user_id": "100"}, "100"),
+        ):
+            with self.subTest(data=data):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.chat.message",
+                    channel_id=channel_id, actor_id="200",
+                    occurred_at="2026-12-26T12:00:00Z",
+                    delivery_id=f"unknown-viewer-{len(str(data))}",
+                    data=data,
+                )
+                router = NativeActionTriggerRouter()
+                self.assertEqual(router.route(event, [
+                    action("requires-viewer", "chat.message",
+                           config={"required_roles": ["viewer"]}),
+                ]), [])
+                self.assertEqual(router.route(event, [
+                    action("excludes-viewer", "chat.message",
+                           config={"excluded_roles": ["viewer"]}),
+                ]), [])
 
     def test_chat_command_required_roles_use_authoritative_twitch_roles(self):
         router = NativeActionTriggerRouter()
