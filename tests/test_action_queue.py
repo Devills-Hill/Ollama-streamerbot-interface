@@ -1161,7 +1161,7 @@ class QueueShutdownLifecycleDiagnosticsTests(unittest.TestCase):
             scheduler.pause("paused")
             pending_id = scheduler.submit("pending", lambda cancel: None, queue_id="paused")
             scheduler.shutdown(cancel_pending=True, wait=True, timeout=0.01)
-            jobs = {item["id"]: item for item in scheduler.snapshot()["jobs"]}
+            jobs = {item["id"]: item for item in scheduler.snapshot(include_completed=True)["jobs"]}
             self.assertEqual(jobs[running_id]["status"], "running")
             self.assertEqual(jobs[pending_id]["status"], "cancelled")
             self.assertEqual(scheduler.lifecycle_snapshot()["pending_jobs"], 0)
@@ -1897,6 +1897,7 @@ class QueueFinalizingConcurrencyTests(unittest.TestCase):
         )
         first_ran = threading.Event()
         second_ran = threading.Event()
+        first_id = [None]
         try:
             first_id[0] = scheduler.submit(
                 "shared-action", lambda _cancel: first_ran.set(), allow_concurrent=True,
@@ -2044,7 +2045,9 @@ class ClearPendingJournalResponsivenessTests(unittest.TestCase):
             def __init__(self):
                 self.entered = threading.Event()
                 self.release = threading.Event()
-            def record(self, *args, **kwargs):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
+                if status != "cancelled":
+                    return
                 self.entered.set()
                 if not self.release.wait(2):
                     raise TimeoutError("journal test synchronization timed out")
