@@ -8800,9 +8800,16 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime = self.make_runtime()
         page = {"redemptions": [{"id": "redemption-1"}], "next_cursor": "cursor-next"}
         lookup = Mock(return_value=page)
+        oauth = SimpleNamespace(
+            store=SimpleNamespace(status=lambda: {
+                "connected": True, "user_id": "123456789",
+                "scopes": ["channel:read:redemptions"],
+            }),
+            get_valid_access_token=lambda: "broadcaster-token",
+        )
         adapter = SimpleNamespace(
             identity=ProviderIdentity("twitch", "twitch", "123456789"),
-            broadcaster_user_id="123456789",
+            broadcaster_user_id="123456789", broadcaster_oauth=oauth,
             list_custom_reward_redemptions_page=lookup,
         )
         runtime.native_twitch_adapter = adapter
