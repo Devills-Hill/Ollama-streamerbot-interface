@@ -8352,3 +8352,12 @@
 - Added the missing standard-library import in twitch_provider_adapter.py; retained strict event identity and payload validation.
 - Regression coverage is the existing test_normalized_native_twitch_event_enters_bounded_runtime_queue, which exercises conversion and queue admission. Awaiting the focused rerun and then the full runtime test module.
 - This is code-side validation only; it does not establish live Twitch EventSub delivery or bot reply.
+
+
+### P1 Twitch chat token/account race protection — December 29, 2026
+
+- Found a time-of-check/time-of-use gap in native chat sending: sender identity and scopes were read before token acquisition, but OAuth refresh/reconnect can replace the persisted account while the token is being acquired.
+- The sender now re-reads authorization metadata after token acquisition and refuses the HTTP request if the connected identity or chat-send scope changed. This prevents pairing a sender_id from one account with another account's token.
+- Added a regression test that simulates account replacement during token acquisition and asserts no Helix request is made.
+- Commits: 05f0f3c (runtime guard), 9fe628b (regression test).
+- Tests have not been executed in this remote editing session.
