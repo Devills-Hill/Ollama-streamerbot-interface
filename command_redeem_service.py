@@ -26,6 +26,15 @@ from provider_contracts import DeliveryResult
 
 MAX_COMMAND_REDEEM_PROFILES = 2000
 
+
+def normalize_twitch_command_prefix(value: Any) -> str:
+    """Return one prefix accepted by both Twitch command admission and chat suppression."""
+    if (type(value) is not str or not 1 <= len(value) <= 8
+            or any(not 33 <= ord(char) <= 126 or char.isalnum()
+                   for char in value)):
+        return "!"
+    return value
+
 def _valid_twitch_reward_id(value: Any) -> bool:
     """Accept Twitch UUID reward IDs and pre-UUID numeric local IDs."""
     return type(value) is str and (
