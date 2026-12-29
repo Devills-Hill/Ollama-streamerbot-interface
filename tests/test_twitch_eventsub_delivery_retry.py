@@ -375,7 +375,7 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertIn("d" * 64, client._notification_persisted_fingerprints)
         self.assertEqual(client._notification_callback_errors, 1)
         self.assertEqual(client._notification_rejected, 1)
-        client._persist_connection_history.assert_called_once()
+        client._persist_connection_history.assert_called_once_with(force=True)
         self.assertFalse(client._notification_retry_active)
         callback.assert_called_once()
 
@@ -418,7 +418,7 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertEqual(client._notification_callback_errors, 1)
         self.assertEqual(client._notification_rejected, 1)
         self.assertEqual(client._notification_duplicate_count, 1)
-        client._persist_connection_history.assert_called_once()
+        client._persist_connection_history.assert_called_once_with(force=True)
 
     def test_initial_callback_exception_is_terminal_and_duplicate_is_suppressed(self):
         import hashlib
