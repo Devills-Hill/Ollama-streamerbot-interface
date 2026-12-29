@@ -6407,6 +6407,7 @@ class TwitchEventSubRetryDashboardTests(unittest.TestCase):
         script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn("adapterDiagnostics.chat_delivery_cooldown", script)
         self.assertIn("adapterDiagnostics.chat_delivery_metrics", script)
+        self.assertIn('chatMetrics="\\n  Chat sends: "', script)
         self.assertIn('metrics.attempts===metrics.sent+metrics.rejected+metrics.retryable_failure+metrics.permanent_failure+metrics.unknown', script)
         self.assertIn('"Chat sends: "+metrics.sent+" sent · "+metrics.rejected+" rejected · "+metrics.retryable_failure+" retryable · "+metrics.permanent_failure+" failed · "+metrics.unknown+" unknown', script)
         self.assertIn('cooldown.active&&cooldown.remaining_seconds>0?"rate limited · retry in "', script)
