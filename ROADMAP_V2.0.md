@@ -1,3 +1,9 @@
+### P1 Subscription optional metadata parity
+- Aligned Native Action validation with EventSub for optional subscription booleans (`is_free_trial`, `is_prime`, `gifter_is_sub_tenure`).
+- Optional gifter identity is now validated as a complete ID/login/display-name tuple; subscriber tenure cannot be true without that identity.
+- Corrected resubscription `streak_months` to the normalizer's positive range (1 through cumulative months), rejecting zero and booleans.
+- Added regression coverage for malformed optional flags, partial gifter identity, tenure dependency and streak boundaries. Tests have not yet been executed.
+
 ### P1 Twitch subscription normalized-payload parity
 - Native Action subscription routing now binds broadcaster identity to the envelope account and requires complete broadcaster login/display-name fields.
 - Subscriber lifecycle events require a complete user identity matching the envelope actor; anonymous gift events must have no actor, while named gifts require a complete gifter identity.
