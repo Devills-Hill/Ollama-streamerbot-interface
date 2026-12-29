@@ -5033,9 +5033,29 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return
             self.last_chat_activity = time.monotonic()
         self._remember_stream_context(text, expected_generation=generation)
-        # The native adapter's primary OAuth identity is the broadcaster, not necessarily
-        # the chat bot. Use the explicitly configured bot login for @mention routing.
-        bot_login = resolve_bot_login(settings.get("bot_login"))
+        # The native adapter's primary identity is the broadcaster, which may differ
+        # from the chat bot. Prefer the configured login, but fall back to the login
+        # authenticated by the dedicated bot OAuth grant when the setting is blank.
+        authenticated_bot_login = None
+        if isinstance(meta, dict) and meta.get("provider") == "twitch":
+            with self._lock:
+                bot_adapter = self.native_twitch_adapter
+            oauth_store = getattr(getattr(bot_adapter, "oauth", None), "store", None)
+            status_reader = getattr(oauth_store, "status", None)
+            if callable(status_reader):
+                try:
+                    bot_status = status_reader()
+                    adapter_bot_id = getattr(bot_adapter, "bot_user_id", None)
+                    if (isinstance(bot_status, dict)
+                            and bot_status.get("connected") is True
+                            and isinstance(adapter_bot_id, str)
+                            and bot_status.get("user_id") == adapter_bot_id):
+                        authenticated_bot_login = bot_status.get("login")
+                except Exception:
+                    # An explicitly configured login remains usable if the token
+                    # store is temporarily unreadable; never guess from broadcaster identity.
+                    authenticated_bot_login = None
+        bot_login = resolve_bot_login(settings.get("bot_login"), authenticated_bot_login)
         login, display = normalize_chat_identity(chatter, data)
         if not bot_login or login == bot_login:
             return
