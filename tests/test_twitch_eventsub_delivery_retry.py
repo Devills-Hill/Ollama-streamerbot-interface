@@ -189,6 +189,7 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertIn("a" * 64, client._notification_persisted_fingerprints)
         self.assertEqual(client._notification_admitted, 1)
         self.assertEqual(attempts, [event, event])
+        client._persist_connection_history.assert_called_once_with(force=True)
 
     def test_redemption_recovery_cursor_is_validated_bounded_and_persisted(self):
         import threading
