@@ -5490,8 +5490,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with patch("headless_runtime.NativeTwitchProviderAdapter", FakeNativeAdapter):
             runtime.start()
             self.assertIsNotNone(runtime.native_twitch_adapter)
-            # Legacy URL settings must not construct the retired compatibility transport.
-            self.assertIsNone(runtime.connection)
+            self.assertTrue(runtime.connected.is_set())
+            # Legacy URL settings must not construct or select a compatibility transport.
+            self.assertFalse(hasattr(runtime, "connection"))
             runtime.stop()
 
     def test_setup_event_preview_forces_offline_and_never_dispatches_external_effects(self):
