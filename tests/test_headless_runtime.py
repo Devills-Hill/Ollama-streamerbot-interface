@@ -3771,6 +3771,48 @@ class HeadlessRuntimeTests(unittest.TestCase):
             )
         self.assertEqual(infer.call_args.kwargs["timeout"], 90)
 
+    def test_addressed_chat_inference_exception_is_visible_and_typed(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        with patch.object(runtime, "_llama_inference", side_effect=RuntimeError("private model detail")):
+            reply = runtime._generate_and_send_inner(
+                "Viewer", "@localcastbot hello", {}, runtime.session_generation,
+                send_to_chat=True,
+            )
+        self.assertEqual(reply, "")
+        diagnostic = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual(
+            (diagnostic["kind"], diagnostic["status"], diagnostic["reason"]),
+            ("chat", "retryable_failure", "ollama_inference_failed"),
+        )
+        self.assertTrue(any(
+            "AI model" in item["message"]
+            for item in runtime.snapshot()["activity"]
+        ))
+        self.assertNotIn("private model detail", repr(runtime.snapshot()))
+        runtime.native_action_service.shutdown()
+
+    def test_addressed_chat_empty_model_response_is_distinct_from_inference_failure(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        with patch.object(runtime, "_llama_inference", return_value={"response": "empty"}), \\
+             patch("headless_runtime.llama_response_text", return_value=""):
+            reply = runtime._generate_and_send_inner(
+                "Viewer", "@localcastbot hello", {}, runtime.session_generation,
+                send_to_chat=True,
+            )
+        self.assertEqual(reply, "")
+        diagnostic = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual(
+            (diagnostic["kind"], diagnostic["status"], diagnostic["reason"]),
+            ("chat", "permanent_failure", "empty_model_response"),
+        )
+        self.assertTrue(any(
+            "empty reply" in item["message"]
+            for item in runtime.snapshot()["activity"]
+        ))
+        runtime.native_action_service.shutdown()
+
     def test_addressed_reply_prompt_identifies_current_speaker_and_turn_taking_rules(self):
         runtime = self.make_runtime()
         runtime.connected.set()
