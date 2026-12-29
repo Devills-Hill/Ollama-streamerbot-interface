@@ -12,12 +12,12 @@ The help metadata is grouped by privacy, safety/output, event handling, inferenc
 
 | Setting key | Category | Type | Dashboard control / behaviour |
 |---|---|---:|---|
-| `bot_login` | Streamer.bot | text | Stream → Connections; read from saved settings when the next matching event is processed |
+| `bot_login` | Native Twitch identity | text | Legacy bot identity field; Twitch broadcaster identity is resolved from the connected OAuth account |
 | `obs_websocket_host` | OBS connection | text | Stream → Connections; blank disables OBS reconciliation unless an environment fallback is configured |
 | `obs_websocket_port` | OBS connection | integer | Stream → Connections; 1–65535, default 4455 |
-| `stream_url` | Streamer.bot | text | Stream → Connections; validated URL; chatbot runtime reconnect required |
-| `stream_events_json` | Streamer.bot events | JSON string | Read-only in advanced inventory; managed by event subscription selectors |
-| `event_response_events_json` | Streamer.bot events | JSON string | Read-only in advanced inventory; managed by event reaction selectors |
+| `stream_url` | Retired connection field | text | Legacy field; native Twitch connectivity is managed through Twitch OAuth and EventSub |
+| `stream_events_json` | Native Twitch events | JSON string | Read-only in advanced inventory; managed by native Twitch event subscription selectors |
+| `event_response_events_json` | Native Twitch events | JSON string | Read-only in advanced inventory; managed by native Twitch event reaction selectors |
 | `event_reaction_guidance_json` | Event reaction guidance | JSON string | Read-only in advanced inventory; managed by Stream → Events & reactions selectors and guidance editor |
 | `event_reaction_cooldowns_json` | Event reaction cooldowns | JSON string | Read-only in advanced inventory; managed by Stream → Events & reactions per-event cooldown editor |
 | `send_platform` | Chat output | enum | Stream → Connections; Twitch, YouTube or Kick |
@@ -45,7 +45,7 @@ The help metadata is grouped by privacy, safety/output, event handling, inferenc
 | `num_predict` | Global response generation | integer | Companion → Personality & response defaults (global reply-token default); 1–8192. Per-model value is a separate optional override. |
 | `context_messages` | Conversation context | integer | Companion → Personality & response defaults; 0–200 recent messages included in response context |
 | `max_pending_replies` | Queue | integer | Companion → Personality & response defaults; 1–1000 queued replies |
-| `deduplicate_events` | Streamer.bot events | boolean | Stream → Events & reactions; repeated-event filtering |
+| `deduplicate_events` | Native Twitch events | boolean | Stream → Events & reactions; repeated-event filtering |
 | `event_dedup_window_seconds` | Event deduplication | integer | Stream → Events & reactions; 1–3600. |
 | `stream_memory_enabled` | Stream memory permission | boolean | Safety & permissions → Central permissions; master permission for temporary stream memory |
 | `stream_memory_max_topics` | Stream memory | integer | Stream → Events & reactions; 1–50 temporary topic summaries for the current stream. |
@@ -106,14 +106,14 @@ The following deployment inputs were reconciled against `.env.example`, `docker-
 
 | Variable / input | Classification | Owner-facing treatment |
 |---|---|---|
-| `STREAMERBOT_PASSWORD` | Secret | Keep in the private deployment environment; never return it through the API or expose it in browser settings. |
+| Retired external Streamer.bot credentials | Removed integration | No external Streamer.bot credential is consumed by the supported application. Remove obsolete values from private deployment environments. |
 | `OBS_WEBSOCKET_HOST`, `OBS_WEBSOCKET_PORT`, `OBS_WEBSOCKET_PASSWORD` | Optional legacy/deployment fallback | Normal configuration belongs in Stream → Connections. Dashboard host/port values and the separately stored OBS password take precedence; environment values remain available for existing deployments and emergency operator overrides. |
 | `WEB_UI_TOKEN` | Secret | Environment-managed token is rotated at its deployment secret source; otherwise the dashboard manages its protected token file. |
 | `NVIDIA_GPU_UUID` | Host hardware binding | Required host-side GPU selection; startup preflight verifies the configured RTX 2070 SUPER. Not a dashboard-editable setting. |
 | `NVIDIA_GPU_NAME`, `NVIDIA_GPU_MEMORY_MB` | Derived/read-only | Populated by host preflight and consumed for hardware reporting/recommendations. |
 | `MODEL_FILE`, `LLAMA_MODEL` | Startup compatibility/fallback | Used by host startup to recover/select a model when no dashboard selection exists. Normal model selection belongs in Model Manager. |
 | `LLAMA_CONTEXT_SIZE`, `LLAMA_THREADS`, `LLAMA_GPU_LAYERS`, `LLAMA_PARALLEL` | Startup/apply inputs | Consumed by the Compose llama.cpp command; dashboard hardware settings are persisted in `/data` and the controlled host helper translates them into these runtime inputs. |
-| `STREAMERBOT_HOST`, `STREAMERBOT_PORT` | Deployment endpoint | Configure the backend-to-Streamer.bot network route. The dashboard exposes the WebSocket URL for the Streamer.bot client connection separately; these container routing values remain deployment-managed. |
+| Retired external Streamer.bot host/port | Removed integration | No backend-to-external Streamer.bot network route or WebSocket client connection is supported. Remove obsolete values from deployment environments. |
 | `WEB_PORT`, `WEB_HOST` | Host/container network binding | Host-published dashboard port and process bind address; require an operator-controlled deployment change. |
 | `WEB_AUTH_MODE` | Deployment security policy | Selects LAN or token authentication policy at process startup; the active mode is shown read-only in the dashboard. Changing it requires a private deployment-environment update and backend recreation; it is not dynamically editable. |
 | `CHAT_HISTORY_MAX_BYTES`, `CHAT_HISTORY_RETENTION_DAYS` | Deployment transcript policy | Documented in the deployment guide and passed by Compose; changes require container recreation. Not generic browser-editable settings. |
@@ -131,7 +131,7 @@ Legacy values in `.env` may remain for compatibility, but a value is not a suppo
 The following must not be exposed as ordinary editable settings or included in configuration exports:
 
 - `WEB_UI_TOKEN` when supplied through the environment; otherwise the owner-only `/data/web-ui-token` file is used. The dashboard can rotate the file-backed token; environment-managed tokens must be rotated through the deployment secret source.
-- Streamer.bot WebSocket password/authentication material and any private Twitch/platform credentials. These remain server-side environment/deployment secrets.
+- Private Twitch OAuth credentials and other platform credentials remain server-side secrets. No external Streamer.bot authentication material is used.
 - API bearer tokens, authorization headers and other secret-bearing URL/query parameters.
 
 ## Deployment environment variables
@@ -150,14 +150,14 @@ The repository's `.env.example`, Compose file and startup helpers use these depl
 | `WEB_PORT` | Network deployment | Host port mapping; change through deployment/Compose, not the dashboard |
 | `WEB_AUTH_MODE` | Authentication deployment | Selects token or LAN auth mode; deployment-managed |
 | `WEB_UI_TOKEN` | Secret | Environment-managed bearer token; rotate at the secret source, not through the dashboard |
-| `STREAMERBOT_HOST`, `STREAMERBOT_PORT` | Integration routing | Server-side connection target; URL is shown/managed through the Streamer.bot UI where supported |
-| `STREAMERBOT_PASSWORD` | Secret | Server-side only; never returned or exported |
+| Retired external Streamer.bot host/port | Removed integration | No integration routing values are supported. |
+| Retired external Streamer.bot password | Removed integration | No external Streamer.bot password is read, stored, or exported by the supported runtime. |
 | `DATA_DIR`, `MODEL_DIR` | Persistent storage paths | Fixed container mounts; never changed by the dashboard |
 | `APP_VERSION`, `APP_BRANCH`, `APP_COMMIT` | Build metadata | Injected by the host update/startup process; read-only in Update Manager |
 
 ## Derived/read-only status
 
-CPU/GPU/RAM/VRAM detection, model GGUF metadata and declared context limits, model readiness, inference service health, Streamer.bot reachability/capability discovery, runtime connection state, current resource use, backup integrity, update build metadata and migration status are displayed as derived/read-only status. They are not editable configuration values.
+CPU/GPU/RAM/VRAM detection, model GGUF metadata and declared context limits, model readiness, inference service health, native Twitch provider health and capability discovery, runtime connection state, current resource use, backup integrity, update build metadata and migration status are displayed as derived/read-only status. They are not editable configuration values.
 
 ## Host/container infrastructure — intentionally outside the dashboard
 
@@ -225,7 +225,7 @@ Safety & permissions → Central permissions and outbound controls is the sole e
 
 ### V1.2 OBS connection editor state
 
-Stream → Connection settings → OBS WebSocket connection is the canonical editor for OBS host, port and dashboard-stored password. Host/port and password are saved through separate backend operations; the editor reports partial progress honestly if a later credential or reconciliation step fails. A blank password preserves the existing credential. After host/port or credential saves, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected; while disconnected, the saved settings are consumed on the next Streamer.bot connection or reconnection. Refresh confirms before discarding dirty host/port/password input and retains editor contents if loading fails. Test connection uses the current editor values without saving them. The OBS connection test is diagnostic only and does not change OBS or stream state.
+Stream → Connection settings → OBS WebSocket connection is the canonical editor for OBS host, port and dashboard-stored password. Host/port and password are saved through separate backend operations; the editor reports partial progress honestly if a later credential or reconciliation step fails. A blank password preserves the existing credential. After host/port or credential saves, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected; while disconnected, the saved settings are consumed on the next native Twitch connection or reconnection. Refresh confirms before discarding dirty host/port/password input and retains editor contents if loading fails. Test connection uses the current editor values without saving them. The OBS connection test is diagnostic only and does not change OBS or stream state.
 
 
 ### V1.2 active character editor save state
@@ -291,19 +291,19 @@ Stream → Events & reactions has two independent save scopes. **Save event subs
 The event subscriptions/reactions and stream safeguards/proactive settings each track an independent saved baseline. Save is disabled when the editor is clean; edits update an accessible unsaved status; failed saves leave the editor dirty; and a successful in-flight save accepts only the submitted snapshot, so edits made while the request is pending remain unsaved. Event catalog controls notify the event editor when On, React, reaction guidance or per-event cooldown changes. Stream behaviour values are validated against their UI bounds before persistence. Functional validation remains deferred.
 
 
-### V1.2 guarded Streamer.bot action editor save state
+### V1.2 guarded external Streamer.bot action editor save state
 
-Stream → Guarded Streamer.bot actions is the sole editor for the exact action-ID allowlist and per-action cooldown. The editor distinguishes saved from unsaved changes, disables unchanged saves, validates non-empty IDs and the 1–3600 second cooldown range, and retains edits across in-flight saves and failures. The global permission to execute external actions remains separately owned by Safety & permissions; saving an allowlist does not enable execution.
+Stream → native Actions is the sole editor for the exact action-ID allowlist and per-action cooldown. The editor distinguishes saved from unsaved changes, disables unchanged saves, validates non-empty IDs and the 1–3600 second cooldown range, and retains edits across in-flight saves and failures. The global permission to execute external actions remains separately owned by Safety & permissions; saving an allowlist does not enable execution.
 
 
 ### V1.2 Companion response-default save ownership
-The Personality & response defaults editor is the canonical save path for the consent-prompt preference, personality traits, global response-generation defaults (`temperature`, `top_p`, `top_k`, `repeat_penalty`, `num_ctx` legacy model-suitability target and `num_predict`), conversation context and pending-reply queue limits. Its saved baseline covers every editor control; dirty-state feedback disables no-op saves, numeric values are range/integer validated, and saves submit an optimistic expected-values snapshot. A confirmed response advances only the submitted snapshot, leaving newer in-flight edits unsaved. A stale `409` or uncertain submitted outcome performs canonical settings read-back without replacing the live draft; an unavailable read-back marks the baseline unknown and blocks another save until refresh. Personality preview is a separate, unsaved operation and is mutually exclusive with saving. The Stream → Connections save path is restricted to bot identity, Streamer.bot WebSocket URL and chat output platform; it no longer submits global response-generation values. Per-model overrides remain in their separate editor. The legacy model identifier is saved separately in Models & hardware → Downloaded models; the selected GGUF remains controlled by the model-library Set as active model operation. The global inference request timeout is saved separately in Models & hardware → Hardware & inference settings.
+The Personality & response defaults editor is the canonical save path for the consent-prompt preference, personality traits, global response-generation defaults (`temperature`, `top_p`, `top_k`, `repeat_penalty`, `num_ctx` legacy model-suitability target and `num_predict`), conversation context and pending-reply queue limits. Its saved baseline covers every editor control; dirty-state feedback disables no-op saves, numeric values are range/integer validated, and saves submit an optimistic expected-values snapshot. A confirmed response advances only the submitted snapshot, leaving newer in-flight edits unsaved. A stale `409` or uncertain submitted outcome performs canonical settings read-back without replacing the live draft; an unavailable read-back marks the baseline unknown and blocks another save until refresh. Personality preview is a separate, unsaved operation and is mutually exclusive with saving. The Stream → Connections save path is restricted to bot identity, native Twitch connection and chat output platform; it no longer submits global response-generation values. Per-model overrides remain in their separate editor. The legacy model identifier is saved separately in Models & hardware → Downloaded models; the selected GGUF remains controlled by the model-library Set as active model operation. The global inference request timeout is saved separately in Models & hardware → Hardware & inference settings.
 
-The obsolete broad runtime-save button has been removed; Stream → Connections is the sole save location for bot login, Streamer.bot WebSocket URL and chat output platform.\n
+The obsolete broad runtime-save button has been removed; Stream → Connections is the sole save location for bot login, native Twitch connection and chat output platform.\n
 
 ### V1.2 legacy cross-workspace defaults reset removal
 
-Removed the old Streamer.bot “Restore defaults” action because its single bulk request reset values owned by multiple workspaces: Companion response defaults, inference timeout and conversation/queue controls, and Stream safeguards. It could bypass each editor’s saved baseline and report a reset without updating those editors’ state. Defaults must instead be restored through the canonical owner for each setting. The ownership audit remains open for other legacy controls; model identifier, inference timeout, conversation context and pending-reply queue now have explicit owners. Do not reintroduce a combined reset action. Static source review only; functional validation remains deferred.
+Removed the old external Streamer.bot “Restore defaults” action because its single bulk request reset values owned by multiple workspaces: Companion response defaults, inference timeout and conversation/queue controls, and Stream safeguards. It could bypass each editor’s saved baseline and report a reset without updating those editors’ state. Defaults must instead be restored through the canonical owner for each setting. The ownership audit remains open for other legacy controls; model identifier, inference timeout, conversation context and pending-reply queue now have explicit owners. Do not reintroduce a combined reset action. Static source review only; functional validation remains deferred.
 
 
 ### V1.2 Companion conversation and queue defaults
@@ -329,8 +329,8 @@ System → Advanced settings is the fallback editor only for settings without a 
 
 ### V1.2 expanded Advanced workspace curation
 
-Advanced mode also contains specialist per-model inference overrides, guarded Streamer.bot actions, read-only capability discovery, the capability manager, and long-term viewer digests/timeline. Basic mode retains downloaded-model selection, core event subscriptions, everyday character controls, central permissions and emergency stop. The mode changes visibility only; it does not change permissions, persisted values or data ownership.
+Advanced mode also contains specialist per-model inference overrides, native Actions, read-only capability discovery, the capability manager, and long-term viewer digests/timeline. Basic mode retains downloaded-model selection, core event subscriptions, everyday character controls, central permissions and emergency stop. The mode changes visibility only; it does not change permissions, persisted values or data ownership.
 
 ### V1.2 Basic-mode curation
 
-The default Basic presentation retains everyday personality/response controls, event subscriptions, downloaded-model management, central permissions and emergency stop. Advanced response sampling, model-suitability context and reply-queue tuning; Stream safeguards/proactive limits; manual CPU/GPU-layer/context/parallel-slot tuning; specialist per-model inference overrides; guarded Streamer.bot actions; read-only capability discovery; the capability manager; and long-term viewer digests/timeline are hidden until Advanced mode. Selecting Manual hardware tuning reveals Advanced mode. Global settings search still indexes these advanced controls and reveals Advanced when a result is selected. Actual llama.cpp context capacity remains owned by Models & hardware → Hardware & inference. This is presentation-only; setting keys and canonical save owners are unchanged.
+The default Basic presentation retains everyday personality/response controls, event subscriptions, downloaded-model management, central permissions and emergency stop. Advanced response sampling, model-suitability context and reply-queue tuning; Stream safeguards/proactive limits; manual CPU/GPU-layer/context/parallel-slot tuning; specialist per-model inference overrides; native Actions; read-only capability discovery; the capability manager; and long-term viewer digests/timeline are hidden until Advanced mode. Selecting Manual hardware tuning reveals Advanced mode. Global settings search still indexes these advanced controls and reveals Advanced when a result is selected. Actual llama.cpp context capacity remains owned by Models & hardware → Hardware & inference. This is presentation-only; setting keys and canonical save owners are unchanged.
