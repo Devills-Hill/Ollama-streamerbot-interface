@@ -1,3 +1,7 @@
+### P1 Avoid host callbacks for stale EventSub revocations
+- Added a preflight check for duplicate delivery IDs and retired session generations before sampling the injected retry clock. A final locked check remains after the callback to protect against concurrent reconnects/replays.
+- Duplicate beta-maintenance deliveries no longer invoke host clock code or repeat retry scheduling; regression added. Test added; execution is pending.
+
 ### P1 Cover required-chat retry revocation
 - Added a focused regression proving user removal for required chat blocks an older scheduled retry while preserving its attempt count. This complements optional-family retry coverage and protects the required chat path from stale automatic retries.
 - Test added; execution is pending.
