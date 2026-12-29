@@ -385,3 +385,6 @@
 ### Regression fixture correction — native adapter dependency injection (2026-12-29)
 - Updated the legacy-configuration runtime test double to accept the broadcaster and moderation OAuth client dependencies injected by the current native adapter constructor. The test remains focused on confirming legacy Streamer.bot URL settings are ignored; it does not pretend to exercise OAuth behavior.
 - Host execution pending; no live Twitch connection or chat delivery is claimed.
+
+### Native runtime regression fixture follow-up
+- Updated the legacy Streamer.bot URL compatibility test to assert successful native Twitch adapter startup and the absence of the retired runtime `connection` attribute, rather than dereferencing that removed compatibility surface. This remains a code-side regression test; it does not represent a live Twitch connection check.
