@@ -13,6 +13,7 @@ import os
 import re
 import stat
 import tempfile
+import unicodedata
 from pathlib import Path
 from collections import OrderedDict
 from datetime import datetime, timezone
@@ -499,7 +500,11 @@ def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id:
               (user_id, 256), (login, 256), (display, 256), (followed_at, 80))
     if (not _safe_twitch_user_id(user_id)
             or not all(isinstance(value, str) and value.strip() and len(value) <= limit
-                       and not any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+                       and not any(
+            unicodedata.category(char) == "Cc"
+            or 0xD800 <= ord(char) <= 0xDFFF
+            for char in value
+        )
                        for value, limit in values if value is not user_id)):
         raise TwitchEventSubError("EventSub follow broadcaster, follower identity or timestamp is invalid.")
     # Apply the shared strict RFC3339 contract before exposing event time.
