@@ -2873,6 +2873,40 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertNotIn("private", repr(result))
         runtime.native_action_service.shutdown()
 
+    def test_optional_eventsub_retry_rejects_malformed_adapter_result(self):
+        runtime = self.make_runtime()
+        class MalformedAdapter:
+            def retry_optional_subscriptions(self, **_kwargs):
+                return {
+                    "scheduled": "one", "reason": "", "event_types": [],
+                    "private_payload": "must not escape",
+                }
+        runtime.native_twitch_adapter = MalformedAdapter()
+        runtime.native_twitch_state = "connected"
+
+        result = runtime.retry_native_twitch_optional_subscriptions(family="channel")
+        self.assertEqual(result, {"scheduled": 0, "reason": "invalid_retry_state"})
+        self.assertNotIn("private_payload", repr(result))
+        runtime.native_action_service.shutdown()
+
+    def test_pending_eventsub_retry_rejects_malformed_adapter_counters(self):
+        runtime = self.make_runtime()
+        class MalformedAdapter:
+            def retry_pending_eventsub_deliveries(self):
+                return {
+                    "retried": 1, "pending": float("nan"), "reason": "completed",
+                    "private_payload": "must not escape",
+                }
+        runtime.native_twitch_adapter = MalformedAdapter()
+        runtime.native_twitch_state = "connected"
+
+        result = runtime.retry_native_twitch_pending_eventsub_deliveries()
+        self.assertEqual(result, {
+            "retried": 0, "pending": 0, "reason": "invalid_retry_state",
+        })
+        self.assertNotIn("private_payload", repr(result))
+        runtime.native_action_service.shutdown()
+
     def test_native_eventsub_diagnostics_failure_is_sanitized_in_runtime_snapshot(self):
         class BrokenDiagnosticAdapter:
             def runtime_health(self):
