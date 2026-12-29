@@ -1272,9 +1272,41 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # Provider failures can contain transport or credential details;
             # keep the dashboard/API contract stable and avoid leaking them.
             return {"checked": 0, "recovered": 0, "reason": "recovery_failed"}
-        return result if isinstance(result, dict) else {
-            "checked": 0, "recovered": 0, "reason": "recovery_unavailable",
+        if type(result) is not dict:
+            return {"checked": 0, "recovered": 0, "reason": "recovery_unavailable"}
+        count_fields = {
+            "checked": 5000,
+            "recovered": 5000,
+            "outside_recovery_window": 5000,
+            "rewards_available": 10000,
+            "rewards_scanned": 50,
+            "pages_scanned": 250,
+            "overflow_observed": 2147483647,
         }
+        normalized = {}
+        for field, maximum in count_fields.items():
+            value = result.get(field, 0)
+            if type(value) is not int or not 0 <= value <= maximum:
+                return {"checked": 0, "recovered": 0, "reason": "invalid_retry_state"}
+            normalized[field] = value
+        reason = result.get("reason")
+        partial = result.get("partial", False)
+        partial_reasons = result.get("partial_reasons", [])
+        if (reason not in {"completed", "partial", "no_recoverable_overflow",
+                           "recovery_window_unavailable", "diagnostics_unavailable"}
+                or type(partial) is not bool
+                or type(partial_reasons) is not list or len(partial_reasons) > 16
+                or any(type(item) is not str or not item or len(item) > 80
+                       for item in partial_reasons)):
+            return {"checked": 0, "recovered": 0, "reason": "invalid_retry_state"}
+        if partial != (reason == "partial") or (partial and not partial_reasons):
+            return {"checked": 0, "recovered": 0, "reason": "invalid_retry_state"}
+        normalized.update({
+            "reason": reason,
+            "partial": partial,
+            "partial_reasons": partial_reasons,
+        })
+        return normalized
 
     def _native_twitch_status(self, state: str, detail: str = "", generation: int | None = None) -> None:
         normalized = state.casefold() if isinstance(state, str) else "unknown"
