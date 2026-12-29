@@ -1,3 +1,7 @@
+### P1 Enforce complete Goal lifecycle payloads at the Native Action boundary
+- Goal trigger matching now requires the normalized identity, type, description, amounts and start timestamp. End events must carry an end timestamp that does not precede the start; active events cannot carry an end timestamp. This prevents partial or internally inconsistent goal events from bypassing EventSub normalization.
+- Updated legacy synthetic goal fixtures and added completeness and lifecycle chronology regression coverage. Tests added; execution is pending.
+
 ### P1 Enforce complete Prediction outcome contracts at the Native Action boundary
 - Prediction trigger matching now requires the EventSub outcome list, at least two outcomes, unique non-empty IDs, valid titles, both numeric counters (`channel_points`, `users`) and the exact normalized outcome field set. Previously, missing fields or duplicate IDs could pass the router when no outcome-specific filters were configured.
 - Added regression coverage for valid payloads, missing/empty/single outcomes, duplicate IDs, missing counters, boolean counters and unexpected fields. Tests added; execution is pending.
