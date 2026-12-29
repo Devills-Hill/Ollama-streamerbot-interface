@@ -6948,9 +6948,17 @@ class TwitchEventSubWebSocketClient:
                 daemon=True,
             )
             self._optional_recovery_thread = worker
+            try:
+                worker.start()
+            except BaseException:
+                # A failed Thread.start() never enters the worker's finally
+                # block. Roll back its publication so diagnostics and future
+                # scheduling do not mistake an unstarted thread for active work.
+                if self._optional_recovery_thread is worker:
+                    self._optional_recovery_thread = None
+                return False
             self._retry_scheduler_metrics["optional_runs"] += 1
             self._retry_scheduler_metrics["last_queue"] = "optional"
-            worker.start()
             return True
 
     def _retry_unavailable_optional_subscriptions(
