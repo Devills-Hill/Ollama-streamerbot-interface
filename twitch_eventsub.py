@@ -567,7 +567,7 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
     # This catches mixed/incorrect envelopes instead of silently publishing
     # them as a different subscription event.
     event_fields = {
-        "channel.subscribe": {"is_gift"},
+        "channel.subscribe": {"is_gift", "is_prime", "is_free_trial"},
         "channel.subscription.end": {"is_gift"},
         "channel.subscription.gift": {"is_anonymous", "total", "cumulative_total"},
         "channel.subscription.message": {
