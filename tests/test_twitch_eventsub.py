@@ -4027,6 +4027,7 @@ class TwitchEventSubCleanCloseBackoffTests(unittest.TestCase):
 
     def test_stable_session_clean_close_resets_reconnect_backoff(self):
         delays = []
+        states = []
         clock = [0.0]
 
         class Worker(TwitchEventSubWebSocketClient):
@@ -4066,6 +4067,7 @@ class TwitchEventSubCleanCloseBackoffTests(unittest.TestCase):
                 return True
 
             def _set_state(self, state, detail="", **kwargs):
+                states.append(state)
                 return True
 
             def _serve(self, sock, **_ownership):
@@ -4080,6 +4082,7 @@ class TwitchEventSubCleanCloseBackoffTests(unittest.TestCase):
         self.assertEqual(client.connect_count, 3)
         self.assertEqual(client.serve_count, 1)
         self.assertEqual(delays, [1.0, 1.0])
+        self.assertIn("reconnecting", states)
 
 
 class TwitchEventSubChainedHandoffBackoffTests(unittest.TestCase):
