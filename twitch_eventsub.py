@@ -5378,7 +5378,9 @@ class TwitchEventSubWebSocketClient:
             with self._status_lock:
                 if (self._stop.is_set()
                         or (expected_session_generation is not None
-                            and expected_session_generation != self._session_generation)):
+                            and expected_session_generation != self._session_generation)
+                        or (expected_session_id is not None
+                            and expected_session_id != self._session_id)):
                     return
                 # Recovery passes only currently due contracts. Merge those
                 # replacements into the session's full family registry rather
