@@ -436,7 +436,7 @@
 - Updated secret guidance to cover Twitch OAuth credentials only; removed instructions to configure or retain Streamer.bot authentication and routing.
 - Documentation-only P0 cleanup. Runtime tests were not applicable and were not run.
 
-### Finish native Twitch runtime terminology and command routing
+### Require canonical saved labels during native Twitch command resolution\n- Command dispatch now rejects padded, empty, overlong and control-character saved labels instead of silently trimming malformed profile data into a valid command match. Added focused regression coverage. Tests were not executed in this remote editing session.\n\n### Finish native Twitch runtime terminology and command routing
 - Replaced remaining runtime connection diagnostics and lifecycle wording with native Twitch terminology.
 - Native chat command messages are excluded from LLM mention/reply routing and remain owned by the Commands & Redeems dispatcher.
 - Removed the Streamer.bot-specific PP-check echo detector; retained the structured PP RNG command response path used by the local runtime API.
