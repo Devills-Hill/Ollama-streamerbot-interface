@@ -3380,7 +3380,10 @@ class ActionExecutionEngine:
                                 expected = auto_type(expected)
                             else:
                                 actual = actual if isinstance(actual, str) else str(actual)
-                                expected = expected if isinstance(expected, str) else str(expected)
+                                if operator in {"one_of", "not_one_of"} and isinstance(expected, list):
+                                    expected = [item if isinstance(item, str) else str(item) for item in expected]
+                                else:
+                                    expected = expected if isinstance(expected, str) else str(expected)
                             if operator == "is_member":
                                 if source != "membership_group" or type(actual) is not bool:
                                     raise TypeError("Membership group condition is invalid.")
