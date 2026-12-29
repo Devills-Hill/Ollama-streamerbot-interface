@@ -6472,8 +6472,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             answer = self._pp_rng_joke_reply(command_context["measurement"])
             self._log("Generated a deterministic fictional PP-check joke; model inference was bypassed.")
         else:
-            model_id = self._model_id(settings)
             try:
+                # Model discovery is part of inference startup. Keep it inside
+                # the same failure boundary so an unavailable /models endpoint
+                # produces the same actionable chat diagnostic as completion errors.
+                model_id = self._model_id(settings)
                 response = self._llama_inference(
                     self.llama_url,
                     model_id,
