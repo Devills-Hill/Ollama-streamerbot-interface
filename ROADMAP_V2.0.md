@@ -8280,3 +8280,9 @@
 - Verified the runtime snapshot exposes both the bounded output diagnostics and recent activity consumed by the dashboard API.
 - Tests were added but not executed; repository changes were made through the remote GitHub connector without a local checkout.
 - Dashboard follow-through: the outbound diagnostics panel now translates the new inference and empty-response reason codes, plus common provider/permission failures, into readable operator-facing explanations while retaining the existing timestamp, operation, platform and status.
+
+### Native Twitch typed mention routing — December 29, 2026
+- Connected the normalized EventSub `message_fragments` field to addressed-chat trigger evaluation.
+- Added exact, case-insensitive matching for Twitch fragments with `type="mention"`, preferring the structured `user_login` identity and using the typed fragment's visible token only as a compatibility fallback.
+- Added focused tests for structured mention success, other-user non-matches and rejection of ordinary text fragments.
+- Tests have not yet been executed; remote GitHub edits only.
