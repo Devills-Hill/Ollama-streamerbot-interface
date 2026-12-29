@@ -907,7 +907,8 @@ async function load(forceRewardRefresh=false){
   const exportButton=$("commands-redeems-export-profiles"),importButton=$("commands-redeems-import-profiles"),importFile=$("commands-redeems-import-file");
  if(exportButton)exportButton.onclick=exportProfileBackup;
  if(importButton&&importFile){importButton.onclick=()=>importFile.click();importFile.onchange=()=>{const file=importFile.files?.[0];importFile.value="";if(file)importProfileBackup(file);};}
- for(const [state,id] of [["all","commands-redeems-state-all"],["enabled","commands-redeems-state-enabled"],["disabled","commands-redeems-state-disabled"]]){const button=$(id);if(button)button.addEventListener("click",()=>{activeState=state;renderList();});}
+ const stateControls=$("commands-redeems-state-all")?.parentElement;
+ if(stateControls&&!stateControls.dataset.stateControlsBound){stateControls.dataset.stateControlsBound="true";for(const [state,id] of [["all","commands-redeems-state-all"],["enabled","commands-redeems-state-enabled"],["disabled","commands-redeems-state-disabled"]]){const button=$(id);if(button)button.addEventListener("click",()=>{activeState=state;renderList();});}}
  initNativeRewardEditor();
   const manager=$("commands-redeems-reward-manager");if(manager){manager.hidden=!nativeBroadcasterId;manager._setReward(null);}
   renderDispatchHealth(dispatchHealth);renderSafeRetryCandidates(dispatchHealth?.safe_retry_candidates);renderRedemptionReconciliationHealth(data.redemption_reconciliation);renderList();await loadMigrationInventory();
