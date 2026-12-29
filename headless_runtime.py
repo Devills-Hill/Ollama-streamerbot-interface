@@ -4832,7 +4832,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     if not isinstance(admission_settings, dict):
                         raise ValueError("invalid runtime settings")
                     command_prefix = admission_settings.get("twitch_command_prefix", "!")
-                    if not isinstance(command_prefix, str) or not command_prefix or len(command_prefix) > 8:
+                    if (not isinstance(command_prefix, str) or not 1 <= len(command_prefix) <= 8
+                            or any(not 33 <= ord(char) <= 126 or char.isalnum()
+                                   for char in command_prefix)):
+                        # Match the dispatch service's prefix contract here so a
+                        # stale/invalid setting cannot disable every chat command.
                         command_prefix = "!"
                     profiles = self.command_redeem_profile_store.snapshot()["profiles"]
                     # Serialize the final dispatch admission with lifecycle generation
