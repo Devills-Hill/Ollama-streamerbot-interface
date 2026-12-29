@@ -161,17 +161,19 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         self.assertEqual(len(received), 1)
         dispatch._queue.join()
 
-    def test_fatal_processor_failure_completes_task_and_allows_next_event(self):
+    def test_fatal_processor_exception_propagates_after_queue_cleanup(self):
         dispatch = BoundedDispatchQueue()
         dispatch.submit("fatal-processor", {}, {})
-        self.assertEqual(dispatch.process_one(
-            lambda _: (_ for _ in ()).throw(SystemExit("sensitive payload"))),
-            (True, None))
+        with self.assertRaises(SystemExit):
+            dispatch.process_one(
+                lambda _: (_ for _ in ()).throw(SystemExit("process shutdown")))
+        # The task is acknowledged, but its event remains deduplicated because
+        # the processor may have crossed an external side-effect boundary.
+        self.assertEqual(dispatch.submit("fatal-processor", {}, {}), (False, "duplicate"))
         dispatch.submit("next-event", {}, {})
         received = []
         self.assertEqual(dispatch.process_one(received.append), (True, None))
-        # The callback returned the append result (None), and both tasks were
-        # acknowledged; a later event remains processable.
+        self.assertEqual(len(received), 1)
         self.assertEqual(dispatch.size, 0)
         dispatch._queue.join()
 
