@@ -6585,6 +6585,44 @@ class TwitchSubscriptionDetailVariableTests(unittest.TestCase):
 
 
 class TwitchChatNotificationActionVariableTests(unittest.TestCase):
+    def test_pay_it_forward_notice_exposes_specific_native_action_flags(self):
+        cases = (
+            ("pay_it_forward", {"isPayItForward": True}),
+            ("community_pay_it_forward", {
+                "isPayItForward": True, "isCommunityPayItForward": True,
+            }),
+            ("shared_chat_pay_it_forward", {
+                "isPayItForward": True, "isSharedChatPayItForward": True,
+            }),
+        )
+        for notice_type, expected in cases:
+            with self.subTest(notice_type=notice_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.chat.notification", channel_id="100",
+                    account_id="100", actor_id="200",
+                    occurred_at="2026-12-29T12:00:00Z",
+                    delivery_id="pay-forward-" + notice_type,
+                    data={
+                        "broadcaster_user_id": "100",
+                        "broadcaster_user_login": "channel",
+                        "broadcaster_user_name": "Channel",
+                        "chatter_user_id": "200", "chatter_user_login": "gifter",
+                        "chatter_user_name": "Gifter", "chatter_is_anonymous": False,
+                        "notice_type": notice_type, "system_message": "Pay it forward!",
+                        "notice_data": {},
+                    },
+                )
+                matches = NativeActionTriggerRouter().route(
+                    event, [action("pay-forward-flags", "channel.chat.notification")])
+                self.assertEqual(len(matches), 1)
+                args = matches[0][1].arguments
+                for key, value in expected.items():
+                    self.assertIs(args[key], value)
+                for key in {"isPayItForward", "isCommunityPayItForward",
+                            "isSharedChatPayItForward"} - set(expected):
+                    self.assertNotIn(key, args)
+
     def test_notification_exposes_broadcaster_chatter_and_message_context(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
