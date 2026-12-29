@@ -7119,3 +7119,8 @@
 - The durable history writer now takes notification-owned state under `_notification_lock`, then lifecycle-owned state under `_status_lock`, matching the established notification → status lock order. JSON encoding remains inside that short snapshot section so nested mutable recovery records cannot change mid-serialization; all filesystem I/O remains outside both locks.
 - Refactored notification admission so duplicate, callback-error, explicit-backpressure, and successful delivery outcomes release `_notification_lock` before requesting persistence. This prevents a slow disk write from blocking the EventSub reader's next notification while preserving the generation fence and exactly-once terminal dedupe behavior.
 - Expanded regression coverage: snapshot serialization must own both locks, while both file and directory `fsync` must own neither. Tests added, not executed.
+
+### EventSub durable notification recovery regression coverage refreshed
+- Added a restart-recovery test for explicitly backpressured notifications: the first client persists the pending delivery, the next client restores it and retries successfully in FIFO order, and a third client suppresses a provider redelivery using the durable fingerprint.
+- Updated older persistence assertions to the current history schema version 9. These assertions had lagged behind the revocation-audit schema migration and would otherwise fail despite correct current output.
+- Tests added/updated, not executed.
