@@ -1022,6 +1022,12 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.worker_count, 0)
         self.assertFalse(service._worker_draining)
 
+        # A successful one-off dispatch cannot clear a failed pool generation;
+        # only an explicit replacement-pool startup is recovery.
+        service.submit("after-partial-start", valid_profile(), {"kind": "command"})
+        self.assertEqual(service.run_one(lambda _envelope: None), (True, "dispatched_to_handler"))
+        self.assertEqual(service.diagnostics_snapshot()["worker_health"], "degraded")
+
     def test_managed_workers_dispatch_admitted_events_and_stop_cleanly(self):
         service = NativeDispatchService()
         received = []
