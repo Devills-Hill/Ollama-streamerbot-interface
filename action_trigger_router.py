@@ -321,6 +321,7 @@ class NativeActionTriggerRouter:
             "channel.moderator", "channel.vip", "channel.shield_mode",
             "channel.chat_settings", "channel.shared_chat", "channel.shoutout", "channel.guest_star",
             "channel.cheer", "channel.hype_train", "channel.poll",
+            "stream.online", "stream.offline",
             "channel.prediction", "channel.goal", "channel.charity",
             "channel.update", "channel.stream_marker", "channel.ad_break.begin",
             "channel.reward_redemption", "channel.reward_redemption_update",
