@@ -59,7 +59,7 @@ class ActionQueueSchedulerTests(unittest.TestCase):
                 break
             time.sleep(0.01)
         self.assertEqual(side_effects, ["external-effect-committed"])
-        self.assertEqual(status, "completed")
+        self.assertEqual(status, "cancelled")
 
 
     def test_completion_outcome_is_fenced_before_cancel_can_be_accepted(self):
@@ -67,7 +67,7 @@ class ActionQueueSchedulerTests(unittest.TestCase):
             def __init__(self):
                 self.terminal_entered = threading.Event()
                 self.release_terminal = threading.Event()
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 if status == "completed":
                     self.terminal_entered.set()
                     if not self.release_terminal.wait(2):
@@ -116,7 +116,7 @@ class ActionQueueSchedulerTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.scheduler.submit("invalid-key", lambda _cancel: None,
                                           idempotency_key=key)
-        self.assertEqual(self.scheduler.snapshot()["pending_jobs"], 0)
+        self.assertEqual(self.scheduler.lifecycle_snapshot()["pending_jobs"], 0)
 
     def test_idempotency_key_accepts_bounded_unicode_and_preserves_exact_value(self):
         key = "twitch:delivery:é-東京"
@@ -128,15 +128,15 @@ class ActionQueueSchedulerTests(unittest.TestCase):
                                   idempotency_key=key),
             job_id,
         )
-        self.assertEqual(self.scheduler.snapshot()["pending_jobs"], 1)
+        self.assertEqual(self.scheduler.lifecycle_snapshot()["pending_jobs"], 1)
 
     def test_queue_admission_rejects_non_finite_and_unrepresentable_timeouts(self):
         for timeout in (float("nan"), float("inf"), float("-inf"), -0.1, 30.1, True, "1", 10 ** 10000):
-            with self.subTest(timeout=repr(timeout)[:40]):
+            with self.subTest(timeout_type=type(timeout).__name__):
                 with self.assertRaises(ValueError):
                     self.scheduler.submit("invalid-timeout", lambda _cancel: None,
                                           block=True, timeout=timeout)
-        self.assertEqual(self.scheduler.snapshot()["pending_jobs"], 0)
+        self.assertEqual(self.scheduler.lifecycle_snapshot()["pending_jobs"], 0)
 
     def test_huge_integer_shutdown_timeout_is_rejected_before_stopping(self):
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
@@ -147,7 +147,7 @@ class ActionQueueSchedulerTests(unittest.TestCase):
             deadline = time.monotonic() + 1
             job = None
             while time.monotonic() < deadline:
-                job = next((item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id), None)
+                job = next((item for item in scheduler.snapshot(include_completed=True)["jobs"] if item["id"] == job_id), None)
                 if job and job["status"] in {"completed", "failed", "cancelled"}:
                     break
                 time.sleep(0.01)
@@ -535,7 +535,7 @@ class ActionQueueSchedulerTests(unittest.TestCase):
             self.scheduler.submit("action-b", lambda cancel: None, queue_id="slow", block=True, timeout=0.01)
 
     def test_concurrent_queue_respects_worker_limit(self):
-        self.scheduler.configure("parallel", capacity=8, workers=2)
+        self.scheduler.configure("parallel", capacity=8, workers=2, action_worker_percent=100)
         gate = threading.Event()
         two_started = threading.Event()
         lock = threading.Lock()
@@ -553,7 +553,7 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         gate.set()
 
     def test_same_action_is_serialized_unless_concurrent_is_enabled(self):
-        self.scheduler.configure("parallel", capacity=8, workers=2)
+        self.scheduler.configure("parallel", capacity=8, workers=2, action_worker_percent=100)
         gate = threading.Event()
         started = []
         both_started = threading.Event()
@@ -575,7 +575,7 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         self.assertEqual(len(started), 2)
 
     def test_concurrent_action_flag_allows_same_action_to_overlap(self):
-        self.scheduler.configure("parallel", capacity=8, workers=2)
+        self.scheduler.configure("parallel", capacity=8, workers=2, action_worker_percent=100)
         gate = threading.Event()
         both_started = threading.Event()
         count = [0]
@@ -596,7 +596,7 @@ class ActionQueueSchedulerTests(unittest.TestCase):
             def __init__(self):
                 self.entered = threading.Event()
                 self.release = threading.Event()
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 if status == "cancelled":
                     self.entered.set()
                     if not self.release.wait(2):
@@ -726,7 +726,7 @@ class ActiveActionLookupTests(unittest.TestCase):
             def __init__(self):
                 self.cancel_entered = threading.Event()
                 self.release_cancel = threading.Event()
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 if status == "cancelled":
                     self.cancel_entered.set()
                     if not self.release_cancel.wait(2):
@@ -764,7 +764,7 @@ class ActiveActionLookupTests(unittest.TestCase):
             def __init__(self):
                 self.cancel_entered = threading.Event()
                 self.release_cancel = threading.Event()
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 if status == "cancelled":
                     self.cancel_entered.set()
                     if not self.release_cancel.wait(2):
@@ -811,7 +811,7 @@ class ActiveActionLookupTests(unittest.TestCase):
                 self.start_entered = threading.Event()
                 self.release_start = threading.Event()
                 self.states = []
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 self.states.append(status)
                 if status == "running":
                     self.start_entered.set()
@@ -990,7 +990,7 @@ class ActiveActionLookupTests(unittest.TestCase):
 
     def test_terminal_journal_failure_blocks_subsequent_admissions(self):
         class TerminalWriteFailureJournal:
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 if status == "completed":
                     raise OSError("terminal persistence failed")
         scheduler = ActionQueueScheduler(invocation_journal=TerminalWriteFailureJournal())
@@ -1517,7 +1517,7 @@ class DurableInvocationSchedulerIntegrationTests(unittest.TestCase):
 
     def test_journal_start_failure_prevents_runner_side_effect(self):
         class BrokenJournal:
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 if status == "pending":
                     return
                 if status == "running":
@@ -1607,7 +1607,7 @@ class JournalRecoveryRestartDiagnosticsTests(unittest.TestCase):
                 self.records = []
                 self.failed_cancellations = []
 
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 self.records.append((job_id, action_id, queue_id, status))
                 if status == "cancelled":
                     self.failed_cancellations.append(job_id)
@@ -1669,7 +1669,7 @@ class JournalRecoveryRestartDiagnosticsTests(unittest.TestCase):
                 self.records = []
                 self.pending_cancel_attempted = threading.Event()
 
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 self.records.append((job_id, action_id, queue_id, status))
                 if status == "cancelled":
                     self.pending_cancel_attempted.set()
@@ -1723,7 +1723,7 @@ class JournalRecoveryRestartDiagnosticsTests(unittest.TestCase):
                 self.records = []
                 self.terminal_attempted = threading.Event()
 
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 self.records.append((job_id, action_id, queue_id, status))
                 if status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
                     self.terminal_attempted.set()
@@ -1778,7 +1778,7 @@ class JournalRecoveryRestartDiagnosticsTests(unittest.TestCase):
     def test_journal_recovery_restart_flag_is_sticky_after_write_failure(self):
         class FailingJournal:
             unavailable = False
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 raise OSError("write failed")
         scheduler = ActionQueueScheduler(invocation_journal=FailingJournal())
         try:
@@ -1797,7 +1797,7 @@ class ShutdownCancellationJournalBoundaryTests(unittest.TestCase):
                 self.entered = threading.Event()
                 self.release = threading.Event()
                 self.lock_was_free = False
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 if status == "cancelled":
                     self.lock_was_free = scheduler._condition.acquire(blocking=False)
                     if self.lock_was_free:
@@ -1838,7 +1838,7 @@ class PendingCancellationJournalBoundaryTests(unittest.TestCase):
             def __init__(self):
                 self.entered = threading.Event()
                 self.release = threading.Event()
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 if status == "cancelled":
                     self.entered.set()
                     self.release.wait(2)
@@ -1884,7 +1884,7 @@ class QueueFinalizingConcurrencyTests(unittest.TestCase):
                 self.first_terminal = threading.Event()
                 self.release_first = threading.Event()
                 self.blocked_first_completion = False
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 if status == "completed" and not self.blocked_first_completion:
                     self.blocked_first_completion = True
                     self.first_terminal.set()
@@ -1930,7 +1930,7 @@ class QueueTerminalJournalBoundaryTests(unittest.TestCase):
             def __init__(self):
                 self.entered = threading.Event()
                 self.release = threading.Event()
-            def record(self, job_id, action_id, queue_id, status):
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
                 if status == "completed":
                     self.entered.set()
                     self.release.wait(2)
