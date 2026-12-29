@@ -5123,7 +5123,14 @@ class TwitchEventSubWebSocketClient:
         raise TwitchEventSubTransientError("Twitch EventSub welcome deadline expired.")
 
     def _handle_frame(self, frame, *, update_activity=True, expected_session_id=None, expected_session_generation=None):
-        kind = frame["metadata"]["message_type"]
+        # Validate the outer envelope before indexing it. Malformed provider
+        # frames are rejected as notification errors so the serving loop can
+        # discard them without tearing down an otherwise healthy socket.
+        if type(frame) is not dict or type(frame.get("metadata")) is not dict:
+            raise TwitchEventSubError("EventSub frame envelope is invalid.")
+        kind = frame["metadata"].get("message_type")
+        if not isinstance(kind, str) or not _safe_eventsub_text(kind, maximum=128):
+            raise TwitchEventSubError("EventSub frame message type is invalid.")
         if kind == "session_keepalive":
             if update_activity:
                 # The injected clock is host code. Sample it before taking
