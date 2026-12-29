@@ -8133,3 +8133,5 @@
 - Added a regression test that resolves, queues and dispatches a reward using a Twitch-shaped UUID.
 - Tests have not been executed in this remote GitHub editing session.
 - Commits: `64c639a6d61bc9e0830039c0f145d4570cd5a655` (service), `d51fc84509e77d83f2e6dbe0e02e091a895a30d8` (test).
+
+- Follow-up: reused the same Twitch reward-ID validator in redemption status synchronization, so fulfilled/canceled updates accept UUID reward IDs as well. Added a focused status-store regression test. Commits: `347e5f9dd49a04f1b9e4fa1bab5d63a59bf24342`, `a5350a78ce65c35c91ed36c72abb7f9029bf161e`.
