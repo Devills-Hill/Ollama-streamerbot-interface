@@ -232,6 +232,25 @@ class FakeSession:
         return self.response
 
 
+class TwitchEventSubInventoryDiagnosticTests(unittest.TestCase):
+    def test_non_success_inventory_status_exposes_only_safe_http_code(self):
+        class InventorySession:
+            def __init__(self):
+                self.response = FakeResponse(status=403, payload={"message": "private"})
+            def get(self, url, **kwargs):
+                return self.response
+
+        session = InventorySession()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=session,
+        )
+        with self.assertRaises(TwitchEventSubError) as caught:
+            client.list_subscriptions()
+        self.assertEqual(caught.exception.safe_diagnostic, "http_403")
+        self.assertNotIn("private", str(caught.exception))
+        self.assertTrue(session.response.closed)
+
+
 class TwitchEventSubReconciliationShutdownTests(unittest.TestCase):
     def test_inventory_pagination_stops_before_requesting_next_page(self):
         stop = {"value": False}
