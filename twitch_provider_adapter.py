@@ -2010,6 +2010,7 @@ class NativeTwitchProviderAdapter:
             # durable journal may have completed it in this pass. Remove that
             # in-memory copy once the delivery is durable.
             memory_failures = {}
+            durable_pending_ids = set(self._redemption_status_store.pending_deliveries())
             with self._event_delivery_lock:
                 for delivery_id in list(islice(
                         self._pending_redemption_deliveries, 1024)):
@@ -2021,11 +2022,13 @@ class NativeTwitchProviderAdapter:
                         continue
                     if committed:
                         self._pending_redemption_deliveries.pop(delivery_id, None)
-                    else:
+                    elif delivery_id not in durable_pending_ids:
+                        # If the durable journal still owns this delivery,
+                        # recover_pending_deliveries already accounts for its
+                        # failed commit. Do not count the same failure twice.
                         memory_failures["PersistenceError"] = (
                             memory_failures.get("PersistenceError", 0) + 1
                         )
-                pending_memory = len(self._pending_redemption_deliveries)
 
             recovered = memory_recovered + sum(
                 outcome not in {"missing", "duplicate", "error"}
