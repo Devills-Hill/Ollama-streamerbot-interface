@@ -1,3 +1,8 @@
+### P1 Reward Redemption normalized payload parity
+- Native Action routing now requires the complete EventSub-normalized redemption identity, broadcaster/redeemer identity, user input, status, timestamp, and reward definition (including prompt).
+- Aligned accepted text bounds and reward cost lower bound with the EventSub normalizer; update notifications retain their supported terminal statuses.
+- Updated legacy minimal test fixtures and added missing-field coverage for all top-level and nested reward fields. Tests have not yet been executed.
+
 ### P1 Shoutout direction-specific payload parity
 - Native Action routing now requires all normalized fields for sent and received shoutouts, including participant logins/display names and `started_at`.
 - Rejects fields that EventSub normalization forbids for the opposite shoutout direction (sent-only moderator/target/cooldown data on received events, and received-only sender data on sent events).
