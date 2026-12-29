@@ -5131,3 +5131,10 @@ class NativeActionService:
 - Reject shutdown timeouts larger than the platform's `threading.TIMEOUT_MAX` before lifecycle state or schedulers are changed.
 - Python thread joins can raise `OverflowError` for out-of-range timeouts; validating only finiteness and non-negativity could leave the service marked stopped after an invalid request.
 - Existing regression coverage checks that an oversized timeout is rejected without stopping the service; execution on the user's host is pending.
+
+
+### P1 Twitch acknowledgement stream interruption handling — December 29, 2026
+
+- Fixed four Twitch action paths (slow mode, chat color, chat mode, and unban) that failed to classify requests.RequestException raised while reading a successful HTTP acknowledgement. These paths now return an ambiguous unknown delivery result instead of leaking a transport exception after the action may already have succeeded.
+- Added a regression for an interrupted unban response stream and verified the response cleanup expectation in the test.
+- Commits: 2b5e004 (runtime), a6b2fcc (test). Tests not executed in this environment.
