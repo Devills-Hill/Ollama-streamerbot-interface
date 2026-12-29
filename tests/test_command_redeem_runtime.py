@@ -59,6 +59,20 @@ class DispatchGateTests(unittest.TestCase):
                          (True, "dispatched", "recovered"))
 
 
+    def test_fatal_handler_error_releases_reservation_before_propagating(self):
+        gate = DispatchGate()
+        p = profile(cooldown_seconds=10, rate_limit_per_minute=1)
+
+        def fatal(_):
+            raise SystemExit("provider worker terminated")
+
+        with self.assertRaisesRegex(SystemExit, "provider worker terminated"):
+            gate.dispatch(p, {}, fatal, now=100)
+        self.assertEqual(
+            gate.dispatch(p, {}, lambda _: "recovered", now=101),
+            (True, "dispatched", "recovered"),
+        )
+
     def test_permission_resolver_cannot_mutate_dispatch_identity_or_context(self):
         gate = DispatchGate()
         p = profile(permission="moderator", per_user_cooldown_seconds=10)
