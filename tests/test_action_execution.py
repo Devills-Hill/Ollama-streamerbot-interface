@@ -2499,6 +2499,27 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
             self.assertEqual(context.lookup("result").value, expected)
 
+    def test_core_text_replace_case_insensitive_uses_unicode_casefold_boundaries(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "Straße STRASSE ß"})
+        base = {"source_name": "source", "target_name": "result", "search": "STRASSE",
+                "replacement": "stream", "case_sensitive": False}
+        result = ActionExecutionEngine(registry).execute(action([
+            step("replace", "core.text.replace", {**base, "replace_all": True}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("result").value, "stream stream ß")
+        # A match must not replace only half of a case-fold expansion.
+        context.variables.set("source", "ß")
+        result = ActionExecutionEngine(registry).execute(action([
+            step("replace", "core.text.replace", {
+                **base, "search": "s", "replace_all": True,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("result").value, "ß")
+
     def test_core_text_replace_rejects_empty_search_and_oversized_output_without_mutation(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
