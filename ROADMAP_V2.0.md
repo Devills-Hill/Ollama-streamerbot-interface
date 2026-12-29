@@ -1,3 +1,10 @@
+### Finish native Twitch runtime terminology and command routing
+- Replaced remaining runtime connection diagnostics and lifecycle wording with native Twitch terminology.
+- Native chat command messages are excluded from LLM mention/reply routing and remain owned by the Commands & Redeems dispatcher.
+- Removed the Streamer.bot-specific PP-check echo detector; retained the structured PP RNG command response path used by the local runtime API.
+- Updated the focused runtime test assertion to expect the native Twitch disconnect diagnostic.
+- Automated tests and Python compilation were not executed in this remote editing session.
+
 ### Remove legacy Streamer.bot runtime execution and lifecycle
 - Deleted the obsolete Streamer.bot capability-discovery/retry path, connection lifecycle callback and allowlisted remote-action executor. Native Actions remain the supported action engine.
 - Removed legacy Streamer.bot connection/provider fields and shutdown handling from the runtime.
