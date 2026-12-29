@@ -1,3 +1,8 @@
+### P1 Native Action lowercase RFC3339 chronology parity
+- Added a shared parser for validated RFC3339 timestamps and applied it to remaining poll, prediction, and goal chronology comparisons.
+- These routes previously accepted lowercase `t`/`z` in validation but parsed only uppercase `Z`, causing valid EventSub events to be rejected at runtime.
+- Added focused parser regression coverage for lowercase UTC markers and numeric offsets. Tests have not yet been executed.
+
 ### P1 Ad Break lowercase RFC3339 timestamp parity
 - Fixed chronology parsing after RFC3339 validation so lowercase `t`/`z` timestamps are accepted consistently for `started_at` and both cooldown fields.
 - Added an end-to-end Native Action routing regression covering lowercase markers across all three timestamps. Tests have not yet been executed.
