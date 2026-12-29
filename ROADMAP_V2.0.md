@@ -7144,3 +7144,8 @@
 - Follow-up audit found the normal fresh-session path passed the reconciled session ID/generation into `_serve()`, but the Twitch-provided reconnect-URL handoff path still called `_serve(candidate)` without ownership. That left a gap where a handoff socket could infer mutable current-session state rather than prove it was the socket that had just been reconciled.
 - Reconnect handoffs now validate ownership after retirement/state publication, fence handoff-error clearing, sample session start, recheck ownership, and pass the exact new session ID/generation into `_serve()`. Updated the successful-handoff test to assert both initial and replacement socket serving carry their matching reconciled generation.
 - Tests updated, not executed.
+
+### EventSub recovery schedulers are now bound to the serving socket generation
+- Found a race after the existing `_serve()` loop ownership check: a retired reader could be preempted, a replacement session could publish, and then the old reader could enter a recovery method that independently captured the *new* current session. That could let old-socket work reconcile subscriptions against the replacement session.
+- Required-chat and optional-subscription recovery methods now accept the requesting socket's expected session ID/generation and reject mismatches before reading retry registries or invoking provider clients. `_serve()` passes its immutable ownership tokens on every recovery path. Direct internal calls remain compatible when no expected token is supplied.
+- Added regression coverage proving a retired generation cannot trigger either required-chat or optional-subscription reconciliation and does not consume the pending required-chat retry. Tests added, not executed.
