@@ -56,6 +56,21 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp())
         self.clock = Mock(return_value=1000)
 
+    def test_atomic_oauth_json_survives_directory_descriptor_close_error(self):
+        target = self.root / "oauth-state.json"
+        real_close = os.close
+        close_calls = []
+        def close_then_raise(fd):
+            real_close(fd)
+            close_calls.append(fd)
+            raise OSError("directory descriptor cleanup failed")
+        with patch("twitch_user_oauth.os.close", side_effect=close_then_raise):
+            _atomic_private_json(target, {"state": "opaque"}, 4096)
+        self.assertEqual(len(close_calls), 1)
+        self.assertEqual(json.loads(target.read_text(encoding="utf-8")), {"state": "opaque"})
+        self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+
+
     def test_atomic_oauth_json_fsyncs_file_and_parent_directory(self):
         target = self.root / "oauth-state.json"
         real_fsync = os.fsync
