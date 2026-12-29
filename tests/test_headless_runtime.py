@@ -1812,7 +1812,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                         {"moderator": {"userId": "moderator-1"}}
                         if runtime_type in {"ShieldModeBegin", "ShieldModeEnd"}
                         else {payload_key: item_id if payload_key in {
-                            "user_id", "moderator_user_id", "requester_user_id",
+                            "user_id", "moderator_user_id", "requester_user_id", "guest_user_id",
                         } else []}
                     ),
                     **({"moderator_user_id": "moderator-actor"}
@@ -1836,6 +1836,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 self.assertEqual(normalized.actor_id, "moderator-1")
             if runtime_type == "ChatNotification":
                 self.assertEqual(normalized.actor_id, "notice-chatter")
+            if runtime_type == "GuestStarGuestUpdated":
+                self.assertEqual(normalized.actor_id, item_id)
             if runtime_type in {"ChannelWarningSent", "ChannelWarningAcknowledged", "UnbanRequestResolved", "SuspiciousUserUpdate"}:
                 self.assertEqual(normalized.actor_id, "moderator-actor")
                 if runtime_type == "SuspiciousUserUpdate":
