@@ -1,3 +1,7 @@
+### P1 Verify EventSub revocation deduplication across restarts
+- Extended the durable audit-history round-trip test to replay the same Twitch message ID after client recreation and assert it remains a single audit record. This verifies duplicate suppression is backed by persisted identity, not only in-memory state.
+- Test added; execution is pending.
+
 ### P1 Persist EventSub revocation delivery identity
 - Extended the durable revocation-history round-trip regression to assert Twitch message IDs survive process recreation and resolution updates. This locks down the identity required for duplicate-delivery suppression across restarts.
 - Test added; execution is pending.
