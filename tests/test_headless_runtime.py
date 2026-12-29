@@ -1821,6 +1821,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                        if runtime_type == "ChatNotification" else {}),
                     **({"event_type": event_kind} if event_kind is not None else {}),
                     **({"host_user_id": "host-1"} if runtime_type in {"GuestStarSessionStarted", "GuestStarSessionEnded"} else {}),
+                    **({"actor_id": None} if runtime_type == "GuestStarGuestUpdated" else {}),
                     "meta": {"provider": "twitch", "channel_id": "channel-1",
                              "account_id": "channel-1", "delivery_id": f"{runtime_type.lower()}-delivery"},
                 },
@@ -1838,7 +1839,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             if runtime_type == "ChatNotification":
                 self.assertEqual(normalized.actor_id, "notice-chatter")
             if runtime_type == "GuestStarGuestUpdated":
-                self.assertEqual(normalized.actor_id, item_id)
+                self.assertIsNone(normalized.actor_id)
             if runtime_type == "GuestStarSessionStarted":
                 self.assertIsNone(normalized.actor_id)
             if runtime_type == "GuestStarSessionEnded":
