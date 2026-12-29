@@ -93,6 +93,42 @@ AUTOMOD_MESSAGE_UPDATE_VERSION = "2"
 AUTOMOD_MESSAGE_EVENT_TYPES = {AUTOMOD_MESSAGE_HOLD_TYPE, AUTOMOD_MESSAGE_UPDATE_TYPE}
 
 
+# Explicit reverse index for EventSub revocations. Required chat is intentionally
+# absent: its revocation is handled by the required-subscription recovery path.
+EVENTSUB_REVOCATION_FAMILY_BY_TYPE = {
+    CHAT_NOTIFICATION_TYPE: "chat_notifications",
+    FOLLOW_EVENT_TYPE: "follows",
+    RAID_EVENT_TYPE: "raids",
+    **{event_type: "stream_lifecycle" for event_type in STREAM_EVENT_TYPES},
+    REWARD_REDEMPTION_TYPE: "reward_redemptions",
+    REWARD_REDEMPTION_UPDATE_TYPE: "reward_redemptions",
+    **{event_type: "channel_subscriptions" for event_type in SUBSCRIPTION_EVENT_TYPES},
+    **{event_type: "automod_messages" for event_type in AUTOMOD_MESSAGE_EVENT_TYPES},
+    **{event_type: "moderation" for event_type in BAN_EVENT_TYPES},
+    AD_BREAK_BEGIN_TYPE: "ad_breaks",
+    **{event_type: "moderator_roles" for event_type in MODERATOR_ROLE_EVENT_TYPES},
+    **{event_type: "vips" for event_type in VIP_EVENT_TYPES},
+    **{event_type: "shield_mode" for event_type in SHIELD_MODE_EVENT_TYPES},
+    **{event_type: "suspicious_users" for event_type in SUSPICIOUS_USER_EVENT_TYPES},
+    **{event_type: "unban_requests" for event_type in UNBAN_REQUEST_EVENT_TYPES},
+    **{event_type: "warnings" for event_type in WARNING_EVENT_TYPES},
+    **{event_type: "chat_clears" for event_type in CHAT_CLEAR_EVENT_TYPES},
+    CHAT_MESSAGE_DELETE_TYPE: "chat_message_delete",
+    **{event_type: "chat_message_moderation" for event_type in CHAT_MESSAGE_MODERATION_EVENT_TYPES},
+    CHAT_SETTINGS_UPDATE_TYPE: "chat_settings",
+    **{event_type: "shared_chat" for event_type in SHARED_CHAT_EVENT_TYPES},
+    **{event_type: "guest_star" for event_type in GUEST_STAR_EVENT_TYPES},
+    **{event_type: "shoutouts" for event_type in SHOUTOUT_EVENT_TYPES},
+    STREAM_MARKER_TYPE: "stream_markers",
+    CHANNEL_UPDATE_TYPE: "channel_updates",
+    **{event_type: "charity" for event_type in CHARITY_EVENT_TYPES},
+    **{event_type: "goals" for event_type in GOAL_EVENT_TYPES},
+    **{event_type: "predictions" for event_type in PREDICTION_EVENT_TYPES},
+    **{event_type: "polls" for event_type in POLL_EVENT_TYPES},
+    CHEER_EVENT_TYPE: "cheers",
+    **{event_type: "hype_train" for event_type in HYPE_TRAIN_EVENT_TYPES},
+}
+
 def _serialize_pending_event(event: Any) -> dict[str, Any]:
     """Convert provider events to an unambiguous JSON-safe retry envelope."""
     if isinstance(event, NormalizedEvent):
@@ -5207,38 +5243,7 @@ class TwitchEventSubWebSocketClient:
                 "moderator_removed", "beta_maintenance",
             }
             status = raw_status if isinstance(raw_status, str) and raw_status in known_statuses else "unknown"
-            family = (
-                "chat_notifications" if revoked_type == CHAT_NOTIFICATION_TYPE else
-                "follows" if revoked_type == FOLLOW_EVENT_TYPE else
-                "raids" if revoked_type == RAID_EVENT_TYPE else
-                "stream_lifecycle" if revoked_type in STREAM_EVENT_TYPES else
-                "reward_redemptions" if revoked_type in {REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE} else
-                "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else
-                "automod_messages" if revoked_type in AUTOMOD_MESSAGE_EVENT_TYPES else
-                "moderation" if revoked_type in BAN_EVENT_TYPES else
-                "ad_breaks" if revoked_type == AD_BREAK_BEGIN_TYPE else
-                "moderator_roles" if revoked_type in MODERATOR_ROLE_EVENT_TYPES else
-                "vips" if revoked_type in VIP_EVENT_TYPES else
-                "shield_mode" if revoked_type in SHIELD_MODE_EVENT_TYPES else
-                "suspicious_users" if revoked_type in SUSPICIOUS_USER_EVENT_TYPES else
-                "unban_requests" if revoked_type in UNBAN_REQUEST_EVENT_TYPES else
-                "warnings" if revoked_type in WARNING_EVENT_TYPES else
-                "chat_clears" if revoked_type in CHAT_CLEAR_EVENT_TYPES else
-                "chat_message_delete" if revoked_type == CHAT_MESSAGE_DELETE_TYPE else
-                "chat_message_moderation" if revoked_type in CHAT_MESSAGE_MODERATION_EVENT_TYPES else
-                "chat_settings" if revoked_type == CHAT_SETTINGS_UPDATE_TYPE else
-                "shared_chat" if revoked_type in SHARED_CHAT_EVENT_TYPES else
-                "guest_star" if revoked_type in GUEST_STAR_EVENT_TYPES else
-                "shoutouts" if revoked_type in SHOUTOUT_EVENT_TYPES else
-                "stream_markers" if revoked_type == STREAM_MARKER_TYPE else
-                "channel_updates" if revoked_type == CHANNEL_UPDATE_TYPE else
-                "charity" if revoked_type in CHARITY_EVENT_TYPES else
-                "goals" if revoked_type in GOAL_EVENT_TYPES else
-                "predictions" if revoked_type in PREDICTION_EVENT_TYPES else
-                "polls" if revoked_type in POLL_EVENT_TYPES else
-                "cheers" if revoked_type == CHEER_EVENT_TYPE else
-                "hype_train" if revoked_type in HYPE_TRAIN_EVENT_TYPES else None
-            )
+            family = EVENTSUB_REVOCATION_FAMILY_BY_TYPE.get(revoked_type)
             reason = "subscription_" + status
             retry_deadline = None
             if status == "beta_maintenance":
