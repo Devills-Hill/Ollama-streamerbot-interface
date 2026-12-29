@@ -8098,3 +8098,10 @@
 - The runtime now records the provider's rejection once, counts the failed delivery, logs a bounded status, and stops without retrying an ambiguous send.
 - Added a focused regression test asserting one rejected diagnostic is retained. Tests have not been executed in this remote GitHub editing session.
 - Commits: `052947bcdac9f0efb14b2a77e0e43191110116ba` (runtime), `a475cb823d217c4867ac8f7f3d64597c49cbc157` (test).
+
+
+### Native Twitch chat event fidelity (2026-12-29)
+- Native `channel.chat.message` events now retain an allowlisted subset of Twitch's structured message payload for Native Actions: bits, message fragments, message ID/type, and shared-chat source identifiers.
+- Fragment arrays and string fields are bounded; malformed fragments and unexpected top-level transport metadata are excluded.
+- Existing regression coverage in `tests/test_headless_runtime.py` already asserts bits, fragment types, message type, shared-chat provenance, and exclusion of transport metadata. Tests have not been executed in this remote editing session.
+- Commit: `c17d7532e7b992f1e30e2175df8a67a40d233d78`.
