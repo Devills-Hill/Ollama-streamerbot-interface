@@ -222,6 +222,25 @@ class CommandRedeemProfileTests(unittest.TestCase):
                 with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                     store.values_for_event(profile, "provider-event")
 
+    def test_event_roll_store_rejects_duplicate_keys_and_nonstandard_numbers(self):
+        profile = self.profile()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "rolls.json"
+            store = EventRollStore(path)
+            key = "command:" + profile["id"] + ":provider-event"
+            invalid_documents = (
+                '{"' + key + '":{"length":1},"' + key + '":{"length":2}}',
+                '{"' + key + '":{"length":1,"length":2}}',
+                '{"' + key + '":{"length":NaN}}',
+                '{"' + key + '":{"length":Infinity}}',
+                '{"' + key + '":{"length":-Infinity}}',
+            )
+            for document in invalid_documents:
+                path.write_text(document, encoding="utf-8")
+                path.chmod(0o600)
+                with self.subTest(document=document), self.assertRaisesRegex(ValueError, "corrupt"):
+                    store.values_for_event(profile, "provider-event")
+
     def test_retry_rejects_cached_values_with_wrong_decimal_precision(self):
         profile = self.profile(random_values=[{
             "name": "score", "minimum": 1.0, "maximum": 2.0,
