@@ -1502,6 +1502,21 @@ class PermanentBanTriggerScopeTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "unreadable"):
                         ActionDefinitionStore(path).snapshot()
 
+    def test_store_read_rejects_nonstandard_json_numeric_constants(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "actions.json"
+            payloads = [
+                '{"schema_version":1,"revision":0,"actions":[],"extra":NaN}',
+                '{"schema_version":1,"revision":0,"actions":[],"extra":Infinity}',
+                '{"schema_version":1,"revision":0,"actions":[],"extra":-Infinity}',
+                '{"schema_version":1,"revision":0,"actions":[{"config":{"value":NaN}}]}',
+            ]
+            for payload in payloads:
+                path.write_text(payload, encoding="utf-8")
+                with self.subTest(payload=payload):
+                    with self.assertRaisesRegex(ValueError, "unreadable"):
+                        ActionDefinitionStore(path).snapshot()
+
     def test_store_read_rejects_boolean_and_float_schema_versions(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "actions.json"
