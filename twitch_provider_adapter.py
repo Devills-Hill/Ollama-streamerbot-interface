@@ -1629,7 +1629,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     twitch_message_type = data.get("twitch_message_type")
     if twitch_message_type is not None and twitch_message_type not in {
         "text", "channel_points_highlighted", "channel_points_sub_only",
-        "power_ups_message_effect",
+        "power_ups_message_effect", "power_ups_gigantified_emote",
     }:
         raise ValueError("Normalized Twitch chat message type is invalid.")
     first_message = data.get("chatter_is_first_time")
