@@ -4158,7 +4158,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
         self.assertTrue(any(
             "empty reply" in item["message"]
-            for item in runtime.snapshot()["activity"]
+            for item in runtime.snapshot()["recent_activity"]
         ))
         runtime.native_action_service.shutdown()
 
