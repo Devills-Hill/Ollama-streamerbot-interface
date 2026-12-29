@@ -1582,9 +1582,9 @@ class NativeActionTriggerRouter:
                 }
                 actual_roles = event.data.get("roles")
                 if (not isinstance(actual_roles, list) or len(actual_roles) > 16
-                        or len(set(actual_roles)) != len(actual_roles)
                         or any(not isinstance(role, str) or role not in supported_roles - {"viewer"}
-                               for role in actual_roles)):
+                               for role in actual_roles)
+                        or len(set(actual_roles)) != len(actual_roles)):
                     return False
                 # Role badges are only authoritative when the event is
                 # bound to the broadcaster/channel identity. Never let a
@@ -3849,9 +3849,9 @@ class NativeActionTriggerRouter:
                     chat_roles_valid = (
                         isinstance(raw_chat_roles, list)
                         and len(raw_chat_roles) <= 16
-                        and len(raw_chat_roles) == len(set(raw_chat_roles))
                         and all(isinstance(item, str) and item in allowed_chat_roles
                                 for item in raw_chat_roles)
+                        and len(raw_chat_roles) == len(set(raw_chat_roles))
                     )
                     chat_roles = set(raw_chat_roles) if chat_roles_valid else set()
                     actor_id = event.data.get("user_id")
