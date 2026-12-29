@@ -2217,6 +2217,32 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "width": width, "side": side, "length": len(result)}, has_result=True)
 
+    def casefold_text_match(source: str, search: str, mode: str) -> bool:
+        folded_parts = []
+        boundaries = {0}
+        folded_length = 0
+        for character in source:
+            folded_character = character.casefold()
+            folded_parts.append(folded_character)
+            folded_length += len(folded_character)
+            boundaries.add(folded_length)
+        folded_source = "".join(folded_parts)
+        folded_search = search.casefold()
+        if mode == "starts":
+            return folded_source.startswith(folded_search) and len(folded_search) in boundaries
+        if mode == "ends":
+            start = len(folded_source) - len(folded_search)
+            return start in boundaries and folded_source.endswith(folded_search)
+        cursor = 0
+        while cursor <= len(folded_source) - len(folded_search):
+            position = folded_source.find(folded_search, cursor)
+            if position < 0:
+                return False
+            end = position + len(folded_search)
+            if position in boundaries and end in boundaries:
+                return True
+            cursor = position + 1
+        return False
     def ends_with_text(config: Mapping[str, Any], context: ExecutionContext,
                        cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -2241,7 +2267,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                 return StepExecutionOutcome("Source text exceeds the supported size.")
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution was cancelled.")
-            matched = source.value.endswith(suffix) if case_sensitive else source.value.casefold().endswith(suffix.casefold())
+            matched = source.value.endswith(suffix) if case_sensitive else casefold_text_match(source.value, suffix, "ends")
             context.variables.set(target_name, matched)
         except (TypeError, ValueError, UnicodeError):
             return StepExecutionOutcome("Text Ends With could not update the destination.")
@@ -2272,7 +2298,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                 return StepExecutionOutcome("Source text exceeds the supported size.")
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution was cancelled.")
-            matched = source.value.startswith(prefix) if case_sensitive else source.value.casefold().startswith(prefix.casefold())
+            matched = source.value.startswith(prefix) if case_sensitive else casefold_text_match(source.value, prefix, "starts")
             context.variables.set(target_name, matched)
         except (TypeError, ValueError, UnicodeError):
             return StepExecutionOutcome("Text Starts With could not update the destination.")
@@ -2364,7 +2390,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                 return StepExecutionOutcome("Source text exceeds the supported size.")
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution was cancelled.")
-            found = search in source.value if case_sensitive else search.casefold() in source.value.casefold()
+            found = search in source.value if case_sensitive else casefold_text_match(source.value, search, "contains")
             context.variables.set(target_name, found)
         except (TypeError, ValueError, UnicodeError):
             return StepExecutionOutcome("Text Contains could not update the destination.")
