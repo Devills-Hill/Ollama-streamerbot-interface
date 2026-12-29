@@ -5,6 +5,7 @@ import tempfile
 import time
 import threading
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from pathlib import Path
 
