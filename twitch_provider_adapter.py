@@ -1997,55 +1997,63 @@ class NativeTwitchProviderAdapter:
                     continue
                 self._pending_redemption_deliveries.pop(delivery_id, None)
 
-        with self._redemption_recovery_lock:
-            try:
+        try:
+            # Do not nest the recovery lock with the event-delivery lock:
+            # _receive_normalized_event may call this method re-entrantly while
+            # holding the event lock, so a reverse lock order would deadlock.
+            with self._redemption_recovery_lock:
                 recovery = self._redemption_status_store.recover_pending_deliveries(limit=1024)
-                # If a memory retry staged successfully but its commit failed,
-                # the durable journal may have completed it in this pass.
-                # Remove that in-memory copy once the delivery is durable.
-                memory_failures = {}
-                with self._event_delivery_lock:
-                    for delivery_id in list(islice(
-                            self._pending_redemption_deliveries, 1024)):
-                        try:
-                            committed = self._redemption_status_store.has_delivery(delivery_id)
-                        except Exception as exc:
-                            memory_failures[type(exc).__name__[:64]] = (
-                                memory_failures.get(type(exc).__name__[:64], 0) + 1
-                            )
-                            continue
-                        if committed:
-                            self._pending_redemption_deliveries.pop(delivery_id, None)
-                        else:
-                            memory_failures["PersistenceError"] = (
-                                memory_failures.get("PersistenceError", 0) + 1
-                            )
-                recovered = sum(
-                    outcome not in {"missing", "duplicate", "error"}
-                    for outcome in recovery["results"]
-                )
-                failed = recovery["failed"] + sum(memory_failures.values())
-                failure_types = dict(recovery["failure_types"])
-                for name, count in memory_failures.items():
-                    failure_types[name] = failure_types.get(name, 0) + count
+
+            # If a memory retry staged successfully but its commit failed, the
+            # durable journal may have completed it in this pass. Remove that
+            # in-memory copy once the delivery is durable.
+            memory_failures = {}
+            with self._event_delivery_lock:
+                for delivery_id in list(islice(
+                        self._pending_redemption_deliveries, 1024)):
+                    try:
+                        committed = self._redemption_status_store.has_delivery(delivery_id)
+                    except Exception as exc:
+                        name = type(exc).__name__[:64]
+                        memory_failures[name] = memory_failures.get(name, 0) + 1
+                        continue
+                    if committed:
+                        self._pending_redemption_deliveries.pop(delivery_id, None)
+                    else:
+                        memory_failures["PersistenceError"] = (
+                            memory_failures.get("PersistenceError", 0) + 1
+                        )
+                pending_memory = len(self._pending_redemption_deliveries)
+
+            recovered = sum(
+                outcome not in {"missing", "duplicate", "error"}
+                for outcome in recovery["results"]
+            )
+            failed = recovery["failed"] + sum(memory_failures.values())
+            failure_types = dict(recovery["failure_types"])
+            for name, count in memory_failures.items():
+                failure_types[name] = failure_types.get(name, 0) + count
+            with self._redemption_recovery_lock:
                 self._redemption_recovery_health.update({
                     "last_attempt_at": attempted_at,
                     "last_success_at": (datetime.now().astimezone().isoformat()
                                         if failed == 0 else
                                         self._redemption_recovery_health["last_success_at"]),
-                    "pending": recovery["remaining"] + len(self._pending_redemption_deliveries),
+                    "pending": recovery["remaining"] + pending_memory,
                     "recovered": recovered,
                     "failed": failed,
                     "failure_types": failure_types,
                     "last_error": next(iter(failure_types), None) if failed else None,
                 })
-                return recovered
-            except Exception as exc:
-                try:
-                    pending = len(self._redemption_status_store.pending_deliveries())
-                except Exception:
-                    pending = None
+            return recovered
+        except Exception as exc:
+            try:
+                pending = len(self._redemption_status_store.pending_deliveries())
+            except Exception:
+                pending = None
+            with self._event_delivery_lock:
                 pending_memory = len(self._pending_redemption_deliveries)
+            with self._redemption_recovery_lock:
                 self._redemption_recovery_health.update({
                     "last_attempt_at": attempted_at,
                     "pending": (pending + pending_memory
@@ -2054,7 +2062,7 @@ class NativeTwitchProviderAdapter:
                     "failure_types": {type(exc).__name__[:64]: 1},
                     "last_error": type(exc).__name__[:64],
                 })
-                return 0
+            return 0
 
     def redemption_delivery_recovery_health(self) -> dict:
         """Return a detached, identity-free recovery diagnostic snapshot."""
