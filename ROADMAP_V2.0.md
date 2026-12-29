@@ -6966,3 +6966,5 @@
 - Removed inactive external-provider status from dashboard activity and health responses; setup preflight, capability-manifest inputs and diagnostics no longer accept or report an external Streamer.bot connection. Native provider health and capability summaries remain.
 - Renamed runtime lifecycle timestamp fields to native Twitch, removed old provider arguments from setup/capability/diagnostic builders, and updated focused tests for the new native-only contracts.
 - Tests were updated but not executed; repository edits were made remotely through GitHub.
+
+- Documentation and regression cleanup: rewrote the installation, workspace, Twitch setup, safety and troubleshooting guidance in `README.md` for native Twitch-only operation; marked older Streamer.bot entries in `docs/V2.0_FEATURE_STATUS.md` as historical and corrected its current integration-removal status. Removed the final test dependency on the deleted `streamerbot-command.py` bridge and updated old command labels/health expectations. Remaining Streamer.bot-named paths are limited to a historical reference audit and a retired desktop-entrypoint notice; neither is imported by the active runtime.
