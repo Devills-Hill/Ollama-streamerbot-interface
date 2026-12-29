@@ -2132,24 +2132,36 @@ def _safe_twitch_user_id(value: Any) -> bool:
     return isinstance(value, str) and value.isascii() and value.isdigit() and 1 <= len(value) <= 32
 
 def _validate_eventsub_condition_account_ids(condition: Any) -> bool:
-    """Reject malformed Twitch account identifiers anywhere in a condition."""
-    pending = [condition]
+    """Reject unsafe account IDs and structurally unbounded subscription conditions."""
+    pending = [(condition, 0)]
+    visited = 0
     while pending:
-        current = pending.pop()
-        if isinstance(current, dict):
+        current, depth = pending.pop()
+        visited += 1
+        if visited > 10000 or depth > 32:
+            return False
+        if type(current) is dict:
+            if len(current) > 1024:
+                return False
             for key, value in current.items():
-                if not isinstance(key, str) or not key or len(key) > 128:
+                if not _safe_eventsub_text(key, maximum=128):
                     return False
                 if key.endswith("_user_id") and not _safe_twitch_user_id(value):
                     return False
-                if isinstance(value, (dict, list)):
-                    pending.append(value)
-                elif (value is not None
-                      and (not isinstance(value, (str, int, float, bool))
-                           or (isinstance(value, float) and not math.isfinite(value)))):
+                if type(value) in (dict, list):
+                    pending.append((value, depth + 1))
+                elif (isinstance(value, str) and len(value) > 4096
+                      or value is not None
+                      and (type(value) not in (str, int, float, bool)
+                           or (type(value) is float and not math.isfinite(value)))):
                     return False
-        elif isinstance(current, list):
-            pending.extend(value for value in current if isinstance(value, (dict, list)))
+        elif type(current) is list:
+            if len(current) > 4096:
+                return False
+            pending.extend((value, depth + 1) for value in current
+                           if type(value) in (dict, list))
+        elif current is not None:
+            return False
     return True
 
 
