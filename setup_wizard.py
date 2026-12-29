@@ -237,7 +237,7 @@ def build_setup_overview(
          "tab": "stream", "required": False},
         {"id": "events", "title": "Event reactions", "state": "ready" if event_reactions_ready else "optional",
          "detail": event_reactions_detail,
-         "tab": "streamerbot", "required": False},
+         "tab": "stream", "required": False},
         {"id": "memory", "title": "Viewer memory and continuity", "state": "ready" if memory_enabled else "optional",
          "detail": "Memory features are enabled." if memory_enabled else "Optional; memory is currently disabled.",
          "tab": "memory", "required": False},
