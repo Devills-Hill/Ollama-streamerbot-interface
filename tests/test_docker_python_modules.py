@@ -419,6 +419,14 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
         self.assertNotIn("STREAMERBOT_PORT", compose)
         self.assertNotIn("STREAMERBOT_PASSWORD", compose)
 
+    def test_environment_template_has_no_retired_streamerbot_credentials(self):
+        environment = (Path(__file__).resolve().parents[1] / ".env.example").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("STREAMERBOT_HOST", environment)
+        self.assertNotIn("STREAMERBOT_PORT", environment)
+        self.assertNotIn("STREAMERBOT_PASSWORD", environment)
+
 
 if __name__ == "__main__":
     unittest.main()
