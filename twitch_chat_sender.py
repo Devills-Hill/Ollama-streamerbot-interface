@@ -6,6 +6,7 @@ from email.utils import parsedate_to_datetime
 from datetime import datetime, timezone
 import json
 import os
+import fcntl
 import stat
 import tempfile
 import time
@@ -127,34 +128,58 @@ class TwitchChatSender:
             return empty
         return dict(raw)
 
-    def _persist_delivery_metrics(self) -> None:
+    def _persist_delivery_metrics(self, status: str) -> None:
         path = self._delivery_metrics_path
         if path is None:
             return
         temporary = None
+        lock_descriptor = None
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
+            lock_path = path.with_name(path.name + ".lock")
+            flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+            lock_descriptor = os.open(lock_path, flags, 0o600)
+            metadata = os.fstat(lock_descriptor)
+            if not stat.S_ISREG(metadata.st_mode):
+                raise OSError("Delivery metrics lock is not a regular file.")
+            os.fchmod(lock_descriptor, 0o600)
+            fcntl.flock(lock_descriptor, fcntl.LOCK_EX)
+            # Read the latest committed aggregate only after acquiring the
+            # cross-worker lock, then apply this single delivery delta.
+            merged = self._load_delivery_metrics()
+            if merged["attempts"] < 2147483647 and merged[status] < 2147483647:
+                merged["attempts"] += 1
+                merged[status] += 1
             descriptor, temporary = tempfile.mkstemp(
                 prefix=".twitch-chat-metrics-", suffix=".tmp", dir=path.parent,
             )
             with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
                 os.fchmod(handle.fileno(), 0o600)
-                json.dump(self._delivery_metrics, handle, separators=(",", ":"), sort_keys=True)
-                handle.write("\n")
+                json.dump(merged, handle, separators=(",", ":"), sort_keys=True)
+                handle.write("\\n")
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, path)
             temporary = None
+            self._delivery_metrics = merged
         except Exception:
-            # Telemetry persistence is strictly best-effort. Filesystem
-            # wrappers, serializers and platform adapters may raise beyond
-            # OSError; none may replace an already determined delivery result.
-            # In-memory counters remain available.
+            # Telemetry persistence is strictly best-effort. Filesystem,
+            # locking, serializers and platform adapters may fail; none may
+            # replace an already determined delivery result.
             pass
         finally:
             if temporary is not None:
                 try:
                     os.unlink(temporary)
+                except OSError:
+                    pass
+            if lock_descriptor is not None:
+                try:
+                    fcntl.flock(lock_descriptor, fcntl.LOCK_UN)
+                except OSError:
+                    pass
+                try:
+                    os.close(lock_descriptor)
                 except OSError:
                     pass
 
@@ -173,7 +198,7 @@ class TwitchChatSender:
                         self._delivery_metrics["attempts"] += 1
                         if result.status in self._delivery_metrics:
                             self._delivery_metrics[result.status] += 1
-                        self._persist_delivery_metrics()
+                        self._persist_delivery_metrics(result.status)
             return result
 
     def _send_chat_serialized(self, message: OutboundMessage) -> DeliveryResult:
