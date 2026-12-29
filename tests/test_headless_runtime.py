@@ -195,7 +195,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "userId": "viewer-1", "userLogin": "viewer",
                     "userName": "Viewer", "roles": ["vip", "subscriber"],
                     "badges": [{"set_id": "vip", "id": "1"}],
-                    "color": "#123456",
+                    "color": "#123456", "first_message": True,
                 },
                 "meta": {
                     "provider": "twitch", "channel_id": "channel-1",
@@ -221,6 +221,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.data["badges"], [{"set_id": "vip", "id": "1"}])
         self.assertEqual(normalized.data["roles"], ["vip", "subscriber"])
         self.assertEqual(normalized.data["color"], "#123456")
+        self.assertIs(normalized.data["first_message"], True)
         runtime.native_action_service.shutdown()
 
     def test_native_twitch_bot_echo_is_ignored_before_actions_and_commands(self):
