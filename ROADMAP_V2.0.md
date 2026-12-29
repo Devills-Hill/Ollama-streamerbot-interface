@@ -7921,3 +7921,8 @@
 ### P1 Twitch OAuth expiry clock failure handling
 - Native user-token refresh now validates the injected expiry clock before comparing token expiry. Exceptions, booleans, non-numeric values, non-finite values and out-of-range timestamps return a sanitized transient OAuth error rather than leaking conversion errors or making an unsafe refresh decision.
 - Added regression coverage confirming malformed clock values never trigger a token refresh and preserve the stored credential pair. Tests have not yet been executed in this remote editing session.
+
+
+### P1 Twitch OAuth transaction expiry clock validation
+- OAuth state creation, pruning and callback consumption now use one validated timestamp per operation. Clock exceptions, booleans, non-numeric/non-finite values and out-of-range Unix timestamps produce a sanitized transient error; callback state is preserved when expiry cannot safely be evaluated.
+- Added focused regression coverage for invalid clocks during transaction creation and clock failure during callback consumption. Tests have not yet been executed in this remote editing session.
