@@ -323,7 +323,9 @@ class NativeActionTriggerRouter:
         # contracts: recipient gifts arrive as channel.subscribe with is_gift,
         # while a Gift Bomb is the channel.subscription.gift batch event.
         if trigger_type == "channel.subscription.gift_subscription":
-            if event.event_type != "channel.subscribe":
+            if (event.event_type != "channel.subscribe"
+                    or ("event_types" in raw_config
+                        and raw_config["event_types"] != ["channel.subscribe"])):
                 return False
             trigger = dict(trigger)
             trigger["type"] = "channel.subscription"
@@ -332,7 +334,9 @@ class NativeActionTriggerRouter:
             config["event_types"] = ["channel.subscribe"]
             trigger["config"] = config
         elif trigger_type == "channel.subscription.gift_bomb":
-            if event.event_type != "channel.subscription.gift":
+            if (event.event_type != "channel.subscription.gift"
+                    or ("event_types" in raw_config
+                        and raw_config["event_types"] != ["channel.subscription.gift"])):
                 return False
             total = event.data.get("total")
             if isinstance(total, bool) or not isinstance(total, int) or total < 2:
