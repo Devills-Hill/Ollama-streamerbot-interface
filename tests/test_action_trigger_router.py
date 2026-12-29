@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import unittest
 from dataclasses import replace
-from dataclasses import replace
 
 from action_trigger_router import (EVENT_TRIGGER_TYPES, TWITCH_NATIVE_TRIGGER_TYPES,
                                     NativeActionTriggerRouter)
