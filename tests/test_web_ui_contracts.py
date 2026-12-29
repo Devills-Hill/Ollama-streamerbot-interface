@@ -6,6 +6,7 @@ import unittest
 
 class WebUIContractTests(unittest.TestCase):
     def test_native_action_editor_uses_complete_executable_capability_inventory(self):
+        self.assertIn("result.runtime_available!==true", self.app_js)
         self.assertIn("Array.isArray(result.executable_types)", self.app_js)
         self.assertIn("new Set(result.executable_types)", self.app_js)
         self.assertNotIn("new Set(result.registered_types)", self.app_js)
