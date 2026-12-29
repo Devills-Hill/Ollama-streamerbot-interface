@@ -11223,6 +11223,45 @@ class NativeTwitchChatFilterContextTests(unittest.TestCase):
         self.assertEqual(arguments["arguments"], "play Daft Punk")
         self.assertEqual(arguments["argumentTokens"], ["play", "Daft", "Punk"])
 
+class NativeTwitchChatFragmentActionContextTests(unittest.TestCase):
+    def test_chat_fragments_are_exposed_as_bounded_json_action_arguments(self):
+        fragments = [
+            {"type": "text", "text": "hello "},
+            {"type": "emote", "text": "Kappa", "emote": {"id": "25"}},
+            {"type": "mention", "text": "@viewer", "mention": {"user_id": "300"}},
+            {"type": "cheermote", "text": "Cheer100", "cheermote": {"bits": 100, "tier": 1}},
+        ]
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="chat-fragments-1",
+            data={"message": "hello Kappa @viewer Cheer100", "user_id": "200",
+                  "message_data": {"fragments": fragments, "message_type": "chat"}},
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("fragments", "chat.message"),
+        ])
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertEqual(json.loads(arguments["messageFragments"]), fragments)
+        self.assertEqual(arguments["messageFragmentCount"], 4)
+        self.assertEqual(arguments["messageType"], "chat")
+
+    def test_oversized_chat_fragments_are_not_exposed_to_action_arguments(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="chat-fragments-oversized",
+            data={"message": "hello", "user_id": "200",
+                  "message_data": {"fragments": [{"type": "text", "text": "x" * 17_000}]}},
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("fragments-oversized", "chat.message"),
+        ])
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertNotIn("messageFragments", arguments)
+        self.assertNotIn("messageFragmentCount", arguments)
+
+
 class NativeTwitchFirstMessageEventSubTests(unittest.TestCase):
     def test_chatter_is_first_time_matches_first_message_trigger_filter(self):
         event = NormalizedEvent(
