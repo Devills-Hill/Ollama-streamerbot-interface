@@ -502,29 +502,37 @@ class NativeDispatchService:
         raise startup_failure.with_traceback(startup_failure.__traceback__)
 
     def _worker_loop(self) -> None:
-        while True:
-            with self._worker_lock:
-                stopping = self._worker_stop.is_set()
-                handler = self._worker_handler
-                resolver = self._worker_permission_resolver
-            if stopping and self.queue.size == 0:
-                return
-            if handler is None:
-                return
-            try:
-                self.run_one(handler, permission_resolver=resolver, timeout=0.1)
-            except Exception as exc:
-                # A consumer must not take down its siblings for ordinary
-                # dispatch failures. Process-control exceptions must terminate
-                # this worker rather than being swallowed as recoverable errors.
-                # Keep only a bounded count and exception class so unexpected
-                # failures are visible without exposing provider/user payloads.
-                with self._diagnostic_lock:
-                    self._worker_error_count += 1
-                    self._worker_last_error_type = type(exc).__name__[:80]
-                    self._worker_last_error_at = time.time()
-                    self._worker_health_degraded = True
-                continue
+        try:
+            while True:
+                with self._worker_lock:
+                    stopping = self._worker_stop.is_set()
+                    handler = self._worker_handler
+                    resolver = self._worker_permission_resolver
+                if stopping and self.queue.size == 0:
+                    return
+                if handler is None:
+                    return
+                try:
+                    self.run_one(handler, permission_resolver=resolver, timeout=0.1)
+                except Exception as exc:
+                    # A consumer must not take down its siblings for ordinary
+                    # dispatch failures. Keep only bounded error metadata.
+                    with self._diagnostic_lock:
+                        self._worker_error_count += 1
+                        self._worker_last_error_type = type(exc).__name__[:80]
+                        self._worker_last_error_at = time.time()
+                        self._worker_health_degraded = True
+                    continue
+        except BaseException as exc:
+            # Process-control exceptions intentionally terminate this worker.
+            # Publish the lost-consumer state so diagnostics cannot report a
+            # healthy pool while admitted events are left without capacity.
+            with self._diagnostic_lock:
+                self._worker_error_count += 1
+                self._worker_last_error_type = type(exc).__name__[:80]
+                self._worker_last_error_at = time.time()
+                self._worker_health_degraded = True
+            raise
 
     def stop_workers(self, *, timeout: float = 5.0) -> bool:
         """Stop consumers after draining admitted work; False means timeout."""
