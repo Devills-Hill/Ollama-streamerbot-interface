@@ -4669,7 +4669,7 @@ class NativeActionTriggerRouter:
                                 moderation_context["message"] = message_text
                                 moderation_context["rawInput"] = message_text
                         held_at = event.data.get("held_at")
-                        if len(held_at) <= 64 and _is_rfc3339_timestamp(held_at):
+                        if isinstance(held_at, str) and len(held_at) <= 64 and _is_rfc3339_timestamp(held_at):
                             moderation_context["automodHeldAt"] = held_at
                         if isinstance(status, str) and status in {"approved", "denied", "invalid"}:
                             moderation_context["automodDecision"] = status
