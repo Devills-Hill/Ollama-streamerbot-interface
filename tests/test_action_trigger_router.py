@@ -25,9 +25,21 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             elif name.endswith("_TYPE") and isinstance(value, str):
                 event_types.add(value)
         self.assertTrue(event_types)
-        missing = sorted(event_type for event_type in event_types
-                         if event_type not in EVENT_TRIGGER_TYPES)
-        self.assertEqual(missing, [], f"EventSub types without Native Action routes: {missing}")
+        # EventSub wire names are intentionally normalized into the
+        # application's stable event vocabulary before Native Action routing.
+        normalized_aliases = {
+            twitch_eventsub.REWARD_REDEMPTION_TYPE: "channel.reward_redemption",
+            twitch_eventsub.REWARD_REDEMPTION_UPDATE_TYPE: "channel.reward_redemption_update",
+        }
+        missing = sorted(
+            (event_type, normalized_aliases.get(event_type, event_type))
+            for event_type in event_types
+            if normalized_aliases.get(event_type, event_type) not in EVENT_TRIGGER_TYPES
+        )
+        self.assertEqual(
+            missing, [],
+            f"EventSub types without normalized Native Action routes: {missing}",
+        )
 
     def event(self, *, event_type="channel.chat.message", delivery_id="delivery-1",
               text="hello there", channel_id="100", actor_id="actor-1"):
