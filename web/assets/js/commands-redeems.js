@@ -198,6 +198,10 @@ function renderList(){
      })});
      revision=result.revision;profiles=result.profiles||[];renderList();
      if(operationSelection===selectionToken){
+      if(selected?.kind===targetKind&&selected?.id?.toLowerCase()===targetId.toLowerCase()){
+       const enabledEditor=$("commands-redeems-enabled");
+       if(enabledEditor)enabledEditor.checked=!targetWasEnabled;
+      }
       status("Local profile "+(targetWasEnabled?"disabled":"enabled")+". Provider command/reward state was not changed.");
      }
     }catch(error){
