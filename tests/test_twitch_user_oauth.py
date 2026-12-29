@@ -36,6 +36,22 @@ class FakeResponse:
 
 
 class TwitchOAuthTransactionTests(unittest.TestCase):
+    def test_private_oauth_storage_rejects_duplicate_keys_and_nonstandard_constants(self):
+        invalid_documents = (
+            '{"access_token":"first","access_token":"second"}',
+            '{"access_token":"token","metadata":{"expires_at":1,"expires_at":2}}',
+            '{"access_token":"token","extension":NaN}',
+            '{"access_token":"token","extension":Infinity}',
+            '{"access_token":"token","extension":-Infinity}',
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "oauth.json"
+            for raw in invalid_documents:
+                with self.subTest(raw=raw):
+                    path.write_text(raw, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "OAuth storage is unreadable"):
+                        _read_private_json(path, 32768)
+
     def test_callback_transaction_is_single_use_across_store_instances(self):
         stores = [
             TwitchOAuthTransactionStore(self.root, clock=self.clock),
