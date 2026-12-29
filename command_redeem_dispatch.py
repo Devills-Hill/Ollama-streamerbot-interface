@@ -60,14 +60,24 @@ def validate_command_triggered(data: Any) -> dict[str, Any]:
     if first_message_timestamp is not None:
         # This is a provider timestamp, not free-form viewer text. Require an
         # explicit timezone so consumers cannot interpret a naive local time.
+        # datetime.fromisoformat accepts several ISO-8601 extensions (such
+        # as a space separator, week dates, and offsets containing seconds).
+        # Streamer.bot sends an RFC3339 timestamp, so validate that wire shape
+        # before parsing it and requiring a real calendar/time value.
+        if not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+            r"(?:\\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})",
+            first_message_timestamp,
+        ):
+            raise ValueError("FirstMessageTimestamp must be an RFC3339 timestamp.")
         try:
             parsed_timestamp = datetime.fromisoformat(
                 first_message_timestamp[:-1] + "+00:00"
-                if first_message_timestamp.endswith(("Z", "z"))
+                if first_message_timestamp.endswith("Z")
                 else first_message_timestamp
             )
         except ValueError as exc:
-            raise ValueError("FirstMessageTimestamp must be an ISO-8601 timestamp.") from exc
+            raise ValueError("FirstMessageTimestamp must be a valid RFC3339 timestamp.") from exc
         if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset() is None:
             raise ValueError("FirstMessageTimestamp must include a timezone.")
     for field in ROOT_INTEGERS:
