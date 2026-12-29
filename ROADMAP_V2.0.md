@@ -7085,3 +7085,8 @@
 - Added regression coverage using two independent client instances sharing one token directory, including lock permissions. Test added, not executed. This uses POSIX `flock`, matching the Linux Docker deployment target.
 
 - Follow-up race closure: authorization-code exchange was still taking only the process-local lock even after refresh and revocation moved to the shared file guard. Updated `exchange_code()` to use the exact same cross-worker guard and added a regression test that holds the shared lock through a second client instance, proving the exchange cannot reach Twitch until the other worker releases it. Test added, not executed.
+
+### Crash-durable native Twitch OAuth storage
+- Hardened the shared atomic JSON writer used for OAuth state/PKCE transactions and rotating bot/broadcaster token records. It already flushed the temporary file before atomic replacement; it now also flushes the containing directory so the rename itself is durable across host crashes on filesystems that support directory `fsync`.
+- The temporary inode is created with `0600` permissions and retains those permissions through rename. Removed the unnecessary path-based chmod after replacement, avoiding a second lookup that could follow a swapped directory entry. Filesystems that reject directory `fsync` retain atomic replacement behavior without turning a successful token rotation into a false failure.
+- Added regression coverage asserting both file and directory flushes and final private permissions. Test added, not executed.
