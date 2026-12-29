@@ -3095,6 +3095,24 @@ class NativeActionServiceJournalRecoveryDiagnosticsTests(unittest.TestCase):
             finally:
                 service.shutdown(cancel_pending=True, wait=True, timeout=2)
 
+    def test_health_snapshot_contains_fatal_journal_diagnostics_failure(self):
+        from action_invocation_journal import ActionInvocationJournal
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "invocations.json")
+            journal.snapshot = lambda: (_ for _ in ()).throw(SystemExit("journal adapter terminated"))
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                invocation_journal=journal,
+            )
+            try:
+                scheduler = service.health_snapshot()["scheduler"]
+                self.assertEqual(scheduler["invocation_recovery"]["status"], "unavailable")
+                self.assertIn("invocation_journal_diagnostics_unavailable", scheduler["degraded_reasons"])
+                self.assertIn("worker_threads_alive", scheduler)
+            finally:
+                service.shutdown(cancel_pending=True, wait=True, timeout=2)
+
     def test_health_snapshot_reports_unavailable_journal_diagnostics(self):
         from action_invocation_journal import UnavailableActionInvocationJournal
         with tempfile.TemporaryDirectory() as directory:
