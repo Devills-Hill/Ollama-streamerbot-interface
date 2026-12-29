@@ -1,3 +1,7 @@
+### P1 Align Follow timestamp routing with EventSub normalization
+- Native Follow routing now requires a valid RFC3339 `followed_at` timestamp and accepts timezone offsets, matching the EventSub normalizer rather than silently accepting missing values or restricting timestamps to UTC `Z`.
+- Added router regressions for UTC/offset acceptance and missing, timezone-naive and impossible dates. Test execution remains pending.
+
 ### P1 Align Shoutout timestamp routing with EventSub normalization
 - Native Shoutout routing now requires the normalized started_at timestamp, accepts RFC3339 timezone offsets (not only UTC Z), and validates optional cooldown timestamps and their chronology. This matches the EventSub normalizer's required start time and cooldown contract.
 - Added regressions for offset timestamps, missing/invalid start times, null cooldowns and cooldowns preceding the shoutout. Execution remains pending.
