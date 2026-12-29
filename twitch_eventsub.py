@@ -5053,6 +5053,12 @@ class TwitchEventSubWebSocketClient:
                 # this runtime does not yet normalize. Ignore their payloads,
                 # but expose bounded metadata so operators can spot missing support.
                 with self._notification_lock:
+                    if expected_session_id is not None:
+                        with self._status_lock:
+                            if (self._stop.is_set()
+                                    or self._session_id != expected_session_id
+                                    or self._session_generation != expected_session_generation):
+                                return
                     self._notification_unsupported += 1
                     self._notification_last_unsupported_type = (
                         subscription_type if isinstance(subscription_type, str) else "unknown"
