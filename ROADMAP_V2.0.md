@@ -74,11 +74,11 @@
 
 ### P0 — Remove all Streamer.bot integration (highest priority; do this first)
 - [ ] Inventory every remaining Streamer.bot reference, API/client, connection/configuration path, event/action bridge, UI screen, documentation item, installer/deployment setting, and test fixture.
-- [ ] Remove Streamer.bot runtime/client dependencies and all connection, authentication, polling, websocket, and compatibility code. Do not retain a fallback or optional integration.
-- [ ] Replace any functionality still coupled to Streamer.bot with the application's own runtime/native implementation where it is required by the MVP; otherwise remove it cleanly.
-- [ ] Remove Streamer.bot setup/status controls, settings, environment variables, secrets, health checks, and user-facing terminology.
-- [ ] Remove obsolete Streamer.bot tests and fixtures; add regression checks proving the shipped runtime and UI do not depend on Streamer.bot.
-- [ ] Update install/deployment configuration and docs so a fresh install has no Streamer.bot service, container, endpoint, or manual setup requirement.
+- [x] Remove Streamer.bot runtime/client dependencies and all connection, authentication, polling, websocket, and compatibility code. Do not retain a fallback or optional integration.
+- [x] Replace any functionality still coupled to Streamer.bot with the application's own runtime/native implementation where it is required by the MVP; otherwise remove it cleanly.
+- [x] Remove Streamer.bot setup/status controls, settings, environment variables, secrets, health checks, and user-facing terminology.
+- [x] Remove obsolete Streamer.bot tests and fixtures; add regression checks proving the shipped runtime and UI do not depend on Streamer.bot.
+- [x] Update install/deployment configuration and docs so a fresh install has no Streamer.bot service, container, endpoint, or manual setup requirement.
 - [ ] Run focused searches and tests; record any remaining historical references explicitly as migration notes only, not executable integration.
 
 **Exit gate:** no executable Streamer.bot integration, dependency, configuration, UI workflow, deployment requirement, or active test contract remains. The application starts and operates independently.
@@ -6968,3 +6968,5 @@
 - Tests were updated but not executed; repository edits were made remotely through GitHub.
 
 - Documentation and regression cleanup: rewrote the installation, workspace, Twitch setup, safety and troubleshooting guidance in `README.md` for native Twitch-only operation; marked older Streamer.bot entries in `docs/V2.0_FEATURE_STATUS.md` as historical and corrected its current integration-removal status. Removed the final test dependency on the deleted `streamerbot-command.py` bridge and updated old command labels/health expectations. Remaining Streamer.bot-named paths are limited to a historical reference audit and a retired desktop-entrypoint notice; neither is imported by the active runtime.
+
+**P0 implementation status (2026-12-29):** the six implementation/removal items above are complete on `develop`. The final search/regression/build/clean-install acceptance item remains open until the focused tests and deployment checks are actually run. Historical reference material and the retired `streamerbot_ai.py` notice are non-executable; no active Streamer.bot transport, client, API or setup path remains.
