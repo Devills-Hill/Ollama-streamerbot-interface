@@ -6132,8 +6132,8 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
         )
         try:
             event = NormalizedEvent(
-                provider="twitch", platform="twitch", channel_id="channel-1",
-                account_id="channel-1", event_type="channel.follow", actor_id=None, occurred_at=None,
+                provider="twitch", platform="twitch", channel_id="12345",
+                account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None,
                 delivery_id="unowned-event", data={"user_id": "viewer-1"},
             )
             self.assertFalse(runtime.queue_normalized_provider_event(event))
@@ -6151,13 +6151,13 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             data_dir=Path(tempfile.mkdtemp()),
         )
         runtime.native_twitch_adapter = SimpleNamespace(
-            identity=ProviderIdentity(provider="twitch", platform="twitch", account_id="channel-1"),
+            identity=ProviderIdentity(provider="twitch", platform="twitch", account_id="12345"),
         )
         try:
             for account_id, channel_id in (
                 ("other-account", "other-account"),
-                (None, "channel-1"),
-                ("channel-1", "other-channel"),
+                (None, "12345"),
+                ("12345", "other-channel"),
             ):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", channel_id=channel_id,
@@ -6179,12 +6179,12 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             data_dir=Path(tempfile.mkdtemp()),
         )
         runtime.native_twitch_adapter = SimpleNamespace(
-            identity=ProviderIdentity(provider="twitch", platform="twitch", account_id="channel-1"),
+            identity=ProviderIdentity(provider="twitch", platform="twitch", account_id="12345"),
         )
         try:
             event = NormalizedEvent(
-                provider="twitch", platform="twitch", channel_id="channel-1",
-                account_id="channel-1", event_type="channel.follow", actor_id=None, occurred_at=None,
+                provider="twitch", platform="twitch", channel_id="12345",
+                account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None,
                 delivery_id="delivery-scoped", data={"user_id": "viewer-1"},
             )
             self.assertTrue(runtime.queue_normalized_provider_event(event))
@@ -6200,10 +6200,13 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             llama_url="http://llama:8080/v1",
             data_dir=Path(tempfile.mkdtemp()),
         )
+        runtime.native_twitch_adapter = SimpleNamespace(
+            identity=ProviderIdentity(provider="twitch", platform="twitch", account_id="12345"),
+        )
         try:
             event = NormalizedEvent(
-                provider="twitch", platform="twitch", channel_id="channel-1",
-                event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-overflow",
+                provider="twitch", platform="twitch", channel_id="12345",
+                account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-overflow",
                 data={"user_id": "viewer-1"},
             )
             for index in range(runtime.event_queue.maxsize):
@@ -6261,7 +6264,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
         )
         try:
             event = NormalizedEvent(
-                provider="twitch", platform="twitch", channel_id="channel-1",
+                provider="twitch", platform="twitch", channel_id="12345",
                 event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-stopping",
                 data={"user_id": "viewer-1"},
             )
@@ -6285,7 +6288,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
         )
         try:
             event = NormalizedEvent(
-                provider="twitch", platform="twitch", channel_id="channel-1",
+                provider="twitch", platform="twitch", channel_id="12345",
                 event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-stale",
                 data={"user_id": "viewer-1"},
             )
