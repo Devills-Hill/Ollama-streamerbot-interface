@@ -8657,3 +8657,10 @@
 - Membership snapshots intentionally store member records in a mapping, including the empty `{}` state; corrected two remaining assertions that expected a list.
 - The claim-finalization test's empty EventSub payload did not satisfy the router's real follow-event matching contract, so its injected `commit_claim` failure was never reached. The test now isolates dispatch's post-admission boundary with a deterministic matched route and verifies a repeated match does not create a second scheduler job.
 - Changes: `c461bd1`, `900359e`. Host pytest rerun pending.
+
+
+### P1 Dispatch queue process-control propagation — December 29, 2026
+
+- Found the remaining hole in the worker shutdown fix: `BoundedDispatchQueue.process_one()` caught `BaseException` and converted it to `(True, None)`, while the service's RNG and handler boundaries also swallowed process-control exceptions. Consequently `SystemExit` never reached `_worker_loop`; the worker-exit health handling was unreachable for real handler shutdowns. These boundaries now contain ordinary `Exception` failures but propagate process-control exceptions. Queue `finally` bookkeeping still acknowledges the task and releases pending state; the dedupe identity remains retained to avoid replaying a potentially side-effecting event.
+- Updated queue and service regression tests to exercise actual queue-to-handler propagation and verify cleanup/dedupe behavior.
+- Commits: `0c8cbbc` (queue), `679c053` (service), `e0b2591` (queue test), `9703018` (service test). Tests not executed.
