@@ -1,3 +1,7 @@
+### Remove legacy Streamer.bot protocol from native event settings
+- Extracted bounded event-subscription parsing and category normalization into `native_event_subscriptions.py`; the web runtime no longer imports the external Streamer.bot handshake/event protocol module for native subscription validation.
+- Added focused tests for provider-category normalization, case-insensitive merging, malformed/oversized input, and safe lookups. Tests added but not executed in this remote GitHub editing session.
+
 ### Remove legacy Streamer.bot network probes from the web runtime
 - Removed Streamer.bot host/port environment reads from `webapp.py`; dashboard activity, capabilities, setup, diagnostics and health now receive an explicit inactive integration status instead of opening a TCP connection to a legacy automation host.
 - Added a health endpoint regression test that fails if the legacy TCP probe is invoked.
