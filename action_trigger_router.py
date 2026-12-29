@@ -2729,6 +2729,27 @@ class NativeActionTriggerRouter:
                 or kind not in kinds
             ):
                 return False
+            required_goal_fields = {
+                "id", "type", "description", "current_amount", "target_amount", "started_at",
+            }
+            if not required_goal_fields.issubset(event.data):
+                return False
+            if (not isinstance(event.data.get("id"), str) or not event.data["id"]
+                    or len(event.data["id"]) > 256
+                    or any(ord(char) < 32 or ord(char) == 127 for char in event.data["id"])
+                    or not isinstance(event.data.get("description"), str)
+                    or len(event.data["description"]) > 500
+                    or any(ord(char) < 32 or ord(char) == 127 for char in event.data["description"])):
+                return False
+            if kind == "end":
+                if "ended_at" not in event.data:
+                    return False
+                started = _parse_rfc3339_timestamp(event.data["started_at"])
+                ended = _parse_rfc3339_timestamp(event.data["ended_at"])
+                if started is None or ended is None or ended < started:
+                    return False
+            elif "ended_at" in event.data:
+                return False
             for amount_key in ("current_amount", "target_amount"):
                 if amount_key in event.data:
                     amount_value = event.data[amount_key]
