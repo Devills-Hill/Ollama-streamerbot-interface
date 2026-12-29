@@ -284,6 +284,42 @@ class TwitchEventSubReconciliationShutdownTests(unittest.TestCase):
 
 
 class TwitchEventSubReconciliationDeadlineTests(unittest.TestCase):
+    def test_reconciliation_rejects_invalid_monotonic_clock_before_network_io(self):
+        class Session:
+            def __init__(self): self.calls = 0
+            def get(self, url, **kwargs):
+                self.calls += 1
+                raise AssertionError("Invalid clock must fail before network I/O")
+        clocks = (
+            lambda: (_ for _ in ()).throw(RuntimeError("clock failed")),
+            lambda: float("nan"),
+            lambda: float("inf"),
+            lambda: True,
+            lambda: "100",
+        )
+        for clock in clocks:
+            with self.subTest(clock=clock):
+                session = Session()
+                client = TwitchEventSubSubscriptionClient(
+                    "client-id", FakeTokenProvider(), session=session, monotonic=clock,
+                )
+                with self.assertRaises(TwitchEventSubTransientError):
+                    client.reconcile_subscriptions([], session_id="s")
+                self.assertEqual(session.calls, 0)
+
+    def test_remaining_timeout_rejects_non_finite_deadline(self):
+        class Session:
+            def get(self, url, **kwargs):
+                raise AssertionError("Invalid deadline must fail before network I/O")
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=Session(),
+            monotonic=lambda: 10.0,
+        )
+        for deadline in (float("nan"), float("inf"), True, "15"):
+            with self.subTest(deadline=deadline):
+                with self.assertRaises(TwitchEventSubError):
+                    client.list_subscriptions(deadline=deadline)
+
     def test_deadline_bounds_each_inventory_request_and_stops_pagination(self):
         clock = {"now": 100.0}
         class AdvancingResponse(FakeResponse):
