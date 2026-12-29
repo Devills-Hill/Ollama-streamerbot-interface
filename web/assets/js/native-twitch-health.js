@@ -156,6 +156,21 @@ window.LocalCastTwitchHealth = (() => {
    row.append(name, detail);
    fragment.appendChild(row);
   });
+  const recoveryWorker = health.subscription_recovery_worker || { errors: 0, last_error: "" };
+  [
+   ["Optional recovery worker errors", count(recoveryWorker.errors)],
+   ["Last optional recovery worker error", recoveryWorker.last_error || "None"]
+  ].forEach(([label, value]) => {
+   const row = document.createElement("div");
+   row.className = "live-dashboard-audit-item";
+   const name = document.createElement("span");
+   name.className = "live-dashboard-audit-category";
+   name.textContent = label;
+   const detail = document.createElement("strong");
+   detail.textContent = String(value === null ? "Unknown" : value).slice(0, 80);
+   row.append(name, detail);
+   fragment.appendChild(row);
+  });
   const recoveryDetail = health.subscription_recovery_detail || {};
   const retryCounts = recoveryDetail.retry_status_counts || {};
   const outcomes = recoveryDetail.recent_outcomes || {};
@@ -375,6 +390,14 @@ window.LocalCastTwitchHealth = (() => {
         Number.isSafeInteger(item.retry.attempts) && item.retry.attempts >= 0 &&
         item.retry.last && typeof item.retry.last === "object" &&
         ["none", "recovered", "failed", "blocked"].includes(item.retry.last.outcome)))) return null;
+  const recoveryWorker = health.subscription_recovery_worker;
+  if (recoveryWorker !== undefined && (!recoveryWorker ||
+      typeof recoveryWorker !== "object" || Array.isArray(recoveryWorker) ||
+      count(recoveryWorker.errors) === null ||
+      typeof recoveryWorker.last_error !== "string" ||
+      recoveryWorker.last_error.length > 80 ||
+      (recoveryWorker.last_error !== "" &&
+       !/^[A-Za-z0-9_]+$/.test(recoveryWorker.last_error)))) return null;
   const recoveryDetail = health.subscription_recovery_detail;
   const retryStatuses = ["scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped"];
   if (recoveryDetail !== undefined) {
@@ -456,6 +479,7 @@ window.LocalCastTwitchHealth = (() => {
   return { transport, reconciliation, admission, recovery_summary: recovery,
    redemption_delivery_recovery: deliveryRecovery,
    subscription_recovery: subscriptionRecovery, subscription_recovery_detail: recoveryDetail,
+   subscription_recovery_worker: recoveryWorker,
    chat_delivery_cooldown: health.chat_delivery_cooldown,
    subscription_revocations: health.subscription_revocations,
    recovery_history_storage: historyStorage };
