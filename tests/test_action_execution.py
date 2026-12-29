@@ -4282,6 +4282,18 @@ class NativeActionFlowControlTests(unittest.TestCase):
         missing = engine.execute(action([switch]), context=ExecutionContext())
         self.assertEqual(missing.status, ActionExecutionStatus.FAILED)
 
+    def test_switch_rejects_non_scalar_and_non_finite_case_values(self):
+        for value in ([], {}, float("nan"), float("inf")):
+            with self.subTest(value=value):
+                switch = step("switch", "logic.switch", {"source": "variable", "name": "choice"}, children=[
+                    step("bad-case", "logic.case", {"value": value}, children=[]),
+                ])
+                result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+                    action([switch]), context=ExecutionContext(variables={"choice": "other"}),
+                )
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+                self.assertEqual(result.error, "Switch branch definition is invalid.")
+
     def test_switch_does_not_execute_disabled_default_branch(self):
         registry = SubActionExecutorRegistry()
         calls = []
