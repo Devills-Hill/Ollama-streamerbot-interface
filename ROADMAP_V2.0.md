@@ -8580,3 +8580,10 @@
 - Hardened the huge-timeout test's own subtest label so Python's integer-string conversion limit does not obscure the validation being tested.
 - Commits: `da1581f`, `12f017c`. Host pytest rerun pending.
 - A further fixture mismatch was corrected: progress updates are scoped to the admitted action ID, so the test now reports the actual `progress-validation` action rather than an unrelated ID. Commit: `6d66c03`.
+
+
+### P1 Command/redeem history schema strictness — December 29, 2026
+
+- Applied the durable dedupe schema correction to the companion dispatch-history store. History documents and individual records now require exact versioned field sets; unknown top-level metadata or per-record fields are rejected instead of being silently retained through later atomic rewrites. Existing required-field/type and retention validation remains in place.
+- Added regression coverage for unknown fields at both document and record levels.
+- Commits: `4738ce2` (history store), `2b4fddf` (tests). Tests not executed.
