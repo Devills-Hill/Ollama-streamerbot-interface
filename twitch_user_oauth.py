@@ -330,12 +330,15 @@ class TwitchUserTokenStore:
                  authorization_scopes: frozenset[str] | None = None):
         if not isinstance(token_file, str) or not re.fullmatch(r"[a-z0-9-]{1,64}\.json", token_file):
             raise ValueError("Twitch token storage name is invalid.")
-        if not isinstance(required_scopes, frozenset) or not all(isinstance(v, str) for v in required_scopes):
+        if (not isinstance(required_scopes, frozenset)
+                or len(required_scopes) > 64
+                or _validated_scope_set(list(required_scopes)) is None):
             raise ValueError("Twitch required scopes are invalid.")
         if (authorization_scopes is not None
                 and (not isinstance(authorization_scopes, frozenset)
+                     or len(authorization_scopes) > 64
                      or not required_scopes.issubset(authorization_scopes)
-                     or not all(isinstance(v, str) for v in authorization_scopes))):
+                     or _validated_scope_set(list(authorization_scopes)) is None)):
             raise ValueError("Twitch authorization scopes are invalid.")
         self.path = Path(data_dir) / token_file
         self.required_scopes = required_scopes
@@ -465,9 +468,13 @@ class TwitchUserOAuthClient:
         self.clock = clock
         self.required_scopes = required_scopes
         self.authorization_scopes = authorization_scopes if authorization_scopes is not None else required_scopes
-        if (not isinstance(self.authorization_scopes, frozenset)
+        if (not isinstance(required_scopes, frozenset)
+                or len(required_scopes) > 64
+                or _validated_scope_set(list(required_scopes)) is None
+                or not isinstance(self.authorization_scopes, frozenset)
+                or len(self.authorization_scopes) > 64
                 or not required_scopes.issubset(self.authorization_scopes)
-                or not all(isinstance(scope, str) for scope in self.authorization_scopes)):
+                or _validated_scope_set(list(self.authorization_scopes)) is None):
             raise ValueError("Twitch authorization scopes are invalid.")
         self.store = TwitchUserTokenStore(
             data_dir, token_file=token_file, required_scopes=required_scopes,
