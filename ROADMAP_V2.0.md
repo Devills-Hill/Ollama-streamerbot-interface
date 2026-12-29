@@ -1,3 +1,7 @@
+### P1 Validate Goal start timestamps for every lifecycle event
+- Fixed a validation gap where `started_at` was required but only parsed for Goal end events. Begin/progress events now also require a valid RFC3339 start timestamp, matching the EventSub normalizer's unconditional timestamp validation. End chronology reuses the already parsed timestamp.
+- Added active-event malformed/missing start timestamp regression cases. Tests added; execution remains pending.
+
 ### P1 Migrate legacy Poll tests to complete EventSub payload requirements
 - Removed outdated expectations that partial Poll begin notifications containing only totals or a single incomplete choice are routable. The EventSub normalizer always emits a complete poll identity, status, timestamps, voting configurations, 2–5 normalized choices and exact totals; these synthetic partial objects must therefore be rejected at the Native Action boundary. Canonical acceptance remains covered by the dedicated Poll EventSub parity tests.
 - Tests updated; execution remains pending.
