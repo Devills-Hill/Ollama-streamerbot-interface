@@ -575,3 +575,10 @@
 - The authenticated-bot-login regression was unintentionally exercising the real Commands/Redeems admission store before reaching the routing behavior it intends to test. Its minimal settings fixture does not configure command admission, so an unrelated admission outcome could prevent the chat-routing assertion from running.
 - The test now explicitly returns the command dispatcher’s ordinary-chat result (`not_a_command`), matching the focused native addressed-chat routing regressions. Production command admission behavior is unchanged.
 - Status: IMPLEMENTED — AWAITING HOST TEST. This isolates the bot-login fallback regression; it does not claim live Twitch verification.
+
+
+### Native Twitch chat action message-type normalization
+
+- The authenticated-bot-login regression reached the expected native chat route but exposed an incomplete normalized action context: the provider's `message_type` was retained only inside `message_data`, while the normalized event contract and regression expect the typed field at the top level too.
+- Native chat action events now expose a validated string `message_type` at the normalized top level while retaining the complete sanitized provider message under `message_data`. This preserves provider detail and makes the typed discriminator directly available to Native Actions.
+- Status: IMPLEMENTED — AWAITING HOST TEST. No live Twitch delivery is claimed.
