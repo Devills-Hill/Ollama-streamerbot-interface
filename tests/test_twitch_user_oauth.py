@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 from twitch_credentials import save_twitch_credentials
 from twitch_user_oauth import (
-    OPTIONAL_MODERATOR_SCOPES, OPTIONAL_BROADCASTER_SCOPES, REQUIRED_BROADCASTER_SCOPES, REQUIRED_CHAT_SCOPES, REQUESTED_BROADCASTER_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient,
+    OPTIONAL_MODERATOR_SCOPES, OPTIONAL_BROADCASTER_SCOPES, REQUIRED_BROADCASTER_SCOPES, REQUIRED_CHAT_SCOPES, OPTIONAL_FOLLOW_SCOPES, REQUESTED_CHAT_SCOPES, REQUESTED_BROADCASTER_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient,
     TwitchUserOAuthError, TwitchUserOAuthTransientError, TwitchUserTokenStore, TOKEN_URL, VALIDATE_URL,
     _atomic_private_json, _read_private_json, _exclusive_oauth_store_lock,
 )
@@ -377,7 +377,9 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
 
     def test_follow_scope_is_included_in_authorization_request(self):
         from urllib.parse import parse_qs, urlsplit
-        self.assertIn("moderator:read:followers", REQUIRED_CHAT_SCOPES)
+        self.assertNotIn("moderator:read:followers", REQUIRED_CHAT_SCOPES)
+        self.assertIn("moderator:read:followers", OPTIONAL_FOLLOW_SCOPES)
+        self.assertIn("moderator:read:followers", REQUESTED_CHAT_SCOPES)
         client = TwitchUserOAuthClient(self.root)
         url = client.authorization_url(
             redirect_uri="http://localhost/callback",
