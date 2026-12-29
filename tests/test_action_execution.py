@@ -4392,11 +4392,17 @@ class NativeActionFlowControlTests(unittest.TestCase):
 class RandomGroupSkippedHistoryTests(unittest.TestCase):
     def test_many_comment_only_unselected_branches_share_one_visit_budget(self):
         class CountingChildren(list):
-            visits = 0
+            iterations = []
             def __iter__(self):
+                count = 0
                 for item in super().__iter__():
-                    self.visits += 1
+                    count += 1
                     yield item
+                self.iterations.append(count)
+
+        class FirstChoice:
+            def choices(self, population, *, weights, k):
+                return [population[0]]
 
         children = CountingChildren([
             {"id": f"comment-{index}", "type": "comment", "enabled": True,
@@ -4406,19 +4412,16 @@ class RandomGroupSkippedHistoryTests(unittest.TestCase):
         selected = step("selected", "test")
         children.insert(0, selected)
         registry = SubActionExecutorRegistry()
-        context = ExecutionContext(metadata={
-            "_native_action_random": type("FirstChoice", (), {
-                "choices": lambda self, population, *, weights, k: [population[0]]
-            })()
-        })
+        registry.register("test", lambda config, context, cancel: None)
+        context = ExecutionContext(metadata={"_native_action_random": FirstChoice()})
         result = ActionExecutionEngine(registry, max_steps=64).execute(
             action([{
                 "id": "random-group", "type": "group", "enabled": True,
                 "config": {"random": True}, "children": children,
             }]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
-        self.assertLessEqual(children.visits, 64)
-
+        self.assertEqual(len(children.iterations), 2)
+        self.assertLessEqual(children.iterations[-1], 64)
 
     def test_random_group_records_all_descendants_of_unselected_branch(self):
         registry = SubActionExecutorRegistry()
