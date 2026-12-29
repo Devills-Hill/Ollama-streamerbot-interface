@@ -3494,7 +3494,7 @@ class ConditionalRegexExecutionTests(unittest.TestCase):
         self.assertEqual(context.variables.get("digits"), "123")
 
     def test_regex_match_rejects_unsafe_constructs_at_runtime(self):
-        for pattern in (r"(a)\\1", r"(?=a)a", r"(?!b)a", r"(?<=a)b",
+        for pattern in (r"(a)\1", r"(?=a)a", r"(?!b)a", r"(?<=a)b",
                         r"(?<!a)b", r"(?>a)", r"(?(1)a|b)"):
             with self.subTest(pattern=pattern):
                 result = self._execute(pattern, "aaaa")
