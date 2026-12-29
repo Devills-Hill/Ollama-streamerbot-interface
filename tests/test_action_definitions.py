@@ -1479,6 +1479,27 @@ class PermanentBanTriggerScopeTests(unittest.TestCase):
             validate_action_definition(action)
 
 
+    def test_backup_validation_rejects_non_integer_schema_versions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            backup = store.export_backup()
+            for version in (True, 1.0, "1"):
+                altered = dict(backup, schema_version=version)
+                with self.subTest(version=version), self.assertRaises(ValueError):
+                    action_definitions._validated_action_store_backup(altered)
+
+    def test_store_read_rejects_boolean_and_float_schema_versions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "actions.json"
+            for version in (True, 1.0):
+                path.write_text(json.dumps({
+                    "schema_version": version, "revision": 0, "actions": []
+                }), encoding="utf-8")
+                with self.subTest(version=version):
+                    with self.assertRaisesRegex(ValueError, "invalid"):
+                        ActionDefinitionStore(path).snapshot()
+
     def test_backup_restore_preview_verifies_checksum_and_does_not_mutate_store(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
