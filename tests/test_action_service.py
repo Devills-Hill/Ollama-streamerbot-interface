@@ -376,7 +376,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 self.assertEqual(removed.result, {
                     "groupId": group_id, "operation": "remove", "changed": "removed",
                 })
-                self.assertEqual(next(iter(service.membership_group_store.snapshot()["groups"].values()))["members"], [])
+                self.assertEqual(next(iter(service.membership_group_store.snapshot()["groups"].values()))["members"], {})
             finally:
                 service.shutdown()
 
@@ -395,8 +395,8 @@ class NativeActionServiceTests(unittest.TestCase):
                     "login": "viewer", "display_name": "Viewer",
                 })
                 awarded = []
-                service.points_store.award_many = lambda definition_id, members, amount, reason: (
-                    awarded.append((definition_id, members, amount, reason)) or len(members)
+                service.points_store.award_many = lambda definition_id, members, amount, **kwargs: (
+                    awarded.append((definition_id, members, amount, kwargs)) or len(members)
                 )
                 context = ExecutionContext(
                     arguments={"provider": "twitch", "platform": "twitch", "account_id": "broadcaster-1"},
@@ -408,6 +408,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 )
                 self.assertTrue(outcome.has_result)
                 self.assertEqual(awarded[0][0:3], ("credits", [("twitch", "viewer-7")], 5))
+                self.assertEqual(awarded[0][3]["reason"], "native action membership group award")
             finally:
                 service.shutdown()
 
@@ -429,7 +430,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 )
                 self.assertFalse(outcome.has_result)
                 self.assertIn("verified", outcome.error or "")
-                self.assertEqual(next(iter(service.membership_group_store.snapshot()["groups"].values()))["members"], [])
+                self.assertEqual(next(iter(service.membership_group_store.snapshot()["groups"].values()))["members"], {})
             finally:
                 service.shutdown()
 
@@ -941,10 +942,15 @@ class NativeActionServiceTests(unittest.TestCase):
                 occurred_at=None, delivery_id="claim-finalize-failure", data={},
             )
             try:
-                with patch.object(service.trigger_router, "commit_claim",
-                                  side_effect=RuntimeError("finalization failed")):
-                    with self.assertRaises(RuntimeError):
-                        service.dispatch_event(event, safety_check=lambda: True)
+                from action_execution import ExecutionContext
+                # Isolate dispatch's post-admission claim-finalization boundary;
+                # trigger matching itself is covered by router contract tests.
+                with patch.object(service.trigger_router, "route",
+                                  return_value=[(item["id"], ExecutionContext())]):
+                    with patch.object(service.trigger_router, "commit_claim",
+                                      side_effect=RuntimeError("finalization failed")):
+                        with self.assertRaises(RuntimeError):
+                            service.dispatch_event(event, safety_check=lambda: True)
                 jobs = service.snapshot()["jobs"]
                 self.assertEqual(len([job for job in jobs if job["action_id"] == item["id"]]), 1)
                 # The queue admission succeeded, so retry must not enqueue a
