@@ -36,6 +36,41 @@ class FakeResponse:
 
 
 class TwitchOAuthTransactionTests(unittest.TestCase):
+    def test_callback_transaction_is_single_use_across_store_instances(self):
+        stores = [
+            TwitchOAuthTransactionStore(self.root, clock=self.clock),
+            TwitchOAuthTransactionStore(self.root, clock=self.clock),
+        ]
+        binding = "s" * 48
+        transaction = stores[0].create(session_binding=binding)
+        barrier = threading.Barrier(2)
+        consumed = []
+        rejected = []
+        result_lock = threading.Lock()
+
+        def consume(store):
+            barrier.wait()
+            try:
+                verifier = store.consume(
+                    state=transaction["state"], session_binding=binding,
+                )
+                with result_lock:
+                    consumed.append(verifier)
+            except TwitchUserOAuthError:
+                with result_lock:
+                    rejected.append(True)
+
+        workers = [threading.Thread(target=consume, args=(store,)) for store in stores]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(timeout=5)
+        self.assertTrue(all(not worker.is_alive() for worker in workers))
+        self.assertEqual(len(consumed), 1)
+        self.assertGreaterEqual(len(consumed[0]), 43)
+        self.assertEqual(len(rejected), 1)
+
+
     def test_pending_transaction_capacity_is_shared_across_store_instances(self):
         stores = [
             TwitchOAuthTransactionStore(self.root, clock=self.clock),
