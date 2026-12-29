@@ -1386,6 +1386,9 @@ class TwitchEventSubTests(unittest.TestCase):
             ("channel.subscription.end", "message", {"text": "unexpected"}),
             ("channel.subscription.gift", "is_gift", False),
             ("channel.subscription.message", "is_anonymous", False),
+            ("channel.subscription.end", "is_prime", True),
+            ("channel.subscription.gift", "is_free_trial", False),
+            ("channel.subscription.message", "is_prime", True),
         )
         for index, (event_type, field, value) in enumerate(cases):
             event = dict(base)
