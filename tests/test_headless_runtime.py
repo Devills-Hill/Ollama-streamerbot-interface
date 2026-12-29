@@ -4852,8 +4852,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.capability_status, "failed")
 
     def test_native_action_submission_uses_runtime_interlocks_and_service_queue(self):
-        from action_queue import ActionQueueScheduler
-
         runtime = self.make_runtime()
         runtime.connected.set()
         runtime.stream_live.set()
