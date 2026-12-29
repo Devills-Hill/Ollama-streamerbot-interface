@@ -3351,7 +3351,11 @@ class ActionExecutionEngine:
                         try:
                             if outcome_status == ActionExecutionStatus.FAILED:
                                 raise ValueError("Condition comparison value is missing.")
-                            if config.get("auto_type", True) is True:
+                            raw_value_operator = operator in {"truthy", "falsy", "is_empty", "null_or_empty", "is_not_empty"}
+                            if raw_value_operator:
+                                # These operators inspect native values, not their textual representation.
+                                pass
+                            elif config.get("auto_type", True) is True:
                                 def auto_type(value: Any) -> Any:
                                     if not isinstance(value, str):
                                         return value
