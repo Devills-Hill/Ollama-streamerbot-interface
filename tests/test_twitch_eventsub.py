@@ -12023,7 +12023,7 @@ class TwitchRedemptionRecoveryInterruptionDiagnosticsTests(unittest.TestCase):
             client = TwitchEventSubWebSocketClient(
                 broadcaster_user_id="100", bot_user_id="200",
                 subscription_client=None, on_event=lambda _event: True,
-                connection_history_path=Path(directory) / "history.json",
+                history_path=Path(directory) / "history.json",
             )
             with patch("twitch_eventsub.os.fsync", side_effect=SystemExit("interrupted fsync")):
                 with self.assertRaises(SystemExit):
