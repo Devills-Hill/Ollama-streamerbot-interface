@@ -852,8 +852,8 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertTrue(first_started.wait(2))
         self.assertEqual(service.submit(
             "same-profile-second", profile, {"kind": "command"}), (True, "queued"))
-        # The second worker may dequeue the event, but must wait for the first
-        # profile transaction rather than consume it as gate.in_flight.
+        # The scheduler leaves same-profile work queued until its predecessor
+        # completes instead of consuming it as gate.in_flight.
         release_first.set()
         deadline = time.monotonic() + 2
         while len(completed) < 2 and time.monotonic() < deadline:
