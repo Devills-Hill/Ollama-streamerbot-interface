@@ -1,3 +1,9 @@
+### Persist Native Twitch chat delivery metrics across restarts
+- The default Native Twitch sender now loads and atomically persists aggregate delivery counters in `twitch-chat-delivery-metrics.json` under the runtime data directory. Writes use a private 0600 temporary file, fsync, and atomic replacement.
+- Startup accepts only a bounded regular private file with the exact counter schema, non-negative bounded integers, and a consistent attempts/outcomes total. Missing, malformed, oversized, unsafe-permission or inaccessible storage starts from zero.
+- Metrics persistence is best-effort: filesystem errors never change a Twitch delivery result. The adapter passes the runtime data path to the default sender; injected test/custom senders remain untouched.
+- Added restart persistence, private file mode, corrupt-store, storage-failure isolation, and adapter path-wiring tests. Tests added but not executed in this remote editing session.
+
 ### Track and display Native Twitch chat delivery outcomes
 - The Twitch chat sender now counts aggregate attempts and six terminal outcomes: sent, rejected, retryable failure, permanent failure, and unknown. Counters contain no message, account, or user identifiers.
 - Adapter diagnostics expose bounded counters; provider registry forwards them only when all counters are non-negative bounded integers and their sum matches attempts.
