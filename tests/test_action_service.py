@@ -1456,6 +1456,56 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_chat_send_rejects_mismatched_delivery_identity(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=lambda message, safety: DeliveryResult(
+                    "youtube", "youtube", "sent", delivery_id="foreign-delivery",
+                ),
+            )
+            try:
+                context = ExecutionContext(
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("chat.send")(
+                    {"message": "hello", "platform": "twitch"},
+                    context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+                self.assertIn("mismatched", outcome.error)
+            finally:
+                service.shutdown()
+
+    def test_chat_send_includes_bounded_provider_delivery_diagnostics(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=lambda message, safety: DeliveryResult(
+                    "twitch", "twitch", "retryable_failure",
+                    detail="Twitch chat is rate limited.", retry_after_seconds=12,
+                ),
+            )
+            try:
+                context = ExecutionContext(
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("chat.send")(
+                    {"message": "hello", "platform": "twitch"},
+                    context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+                self.assertIn("Twitch chat is rate limited.", outcome.error)
+                self.assertIn("Retry after 12 seconds.", outcome.error)
+            finally:
+                service.shutdown()
+
     def test_native_chat_send_requires_a_live_safety_check_at_transport(self):
         from provider_contracts import DeliveryResult
         with tempfile.TemporaryDirectory() as directory:
