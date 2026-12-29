@@ -13,19 +13,18 @@ class SetupWizardTests(unittest.TestCase):
             settings = root / "settings.json"
             settings.write_text('{"temperature":0.7}', encoding="utf-8")
             overview = build_setup_overview(root, {"bot_login": "localcastbot", "personality_preset": "Balanced companion"},
-                {"connected": True}, {"connected": True},
+                {"connected": True},
                 {"connected": True}, {"status": "ready", "capabilities": {}})
             self.assertTrue(overview["existing_installation"])
             self.assertTrue(overview["required_ready"])
             self.assertEqual(settings.read_text(), '{"temperature":0.7}')
 
-    def test_external_streamerbot_is_not_a_setup_requirement(self):
+    def test_native_twitch_is_optional_during_setup(self):
         with tempfile.TemporaryDirectory() as directory:
             overview = build_setup_overview(
                 Path(directory),
                 {"bot_login": "localcastbot", "personality_preset": "Balanced companion"},
                 {"connected": True},
-                {"connected": False, "status": "inactive", "integration": "streamerbot"},
                 {"connected": False},
                 {"status": "ready", "capabilities": {}},
             )
@@ -47,7 +46,7 @@ class SetupWizardTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             overview = build_setup_overview(Path(directory),
                 {"bot_login": "localcastbot", "personality_preset": "Balanced companion"},
-                {"connected": True}, {"connected": False},
+                {"connected": True},
                 {"connected": True}, {"status": "ready", "capabilities": {}})
             self.assertTrue(overview["required_ready"])
             self.assertEqual(overview["steps"][-1]["state"], "optional")
@@ -59,7 +58,7 @@ class SetupWizardTests(unittest.TestCase):
                 Path(directory),
                 {"bot_login": "localcastbot", "personality_preset": {"unexpected": "value"},
                  "custom_instructions": 123},
-                {"connected": True}, {"connected": True},
+                {"connected": True},
                 {"connected": True}, {"status": "ready", "capabilities": {}},
             )
             character = next(item for item in overview["steps"] if item["id"] == "character")
@@ -107,7 +106,6 @@ class SetupWizardTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             overview = build_setup_overview(
                 Path(directory), {"bot_login": "localcastbot", "personality_preset": "Balanced companion"},
-                {"connected": True}, {"connected": False},
                 {"connected": False}, {"status": "disconnected", "capabilities": {}},
             )
             step = next(item for item in overview["steps"] if item["id"] == "event_preview")
