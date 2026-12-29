@@ -7012,3 +7012,8 @@
 ### Complete remaining provider-adapter Helix read timeout handling
 - Native adapter subscriber, follower and Channel Points redemption read paths now classify HTTP 408/425 alongside 5xx as temporary upstream unavailability. This closes the remaining bare-5xx branches found in the Twitch modules; mutations continue to use their separate ambiguous-outcome handling.
 - Added regression coverage for paginated follower and subscriber reads, verifying temporary classification and response cleanup. Tests added, not executed.
+
+### Broadcaster OAuth transient-failure propagation
+- The native provider adapter no longer converts a transient broadcaster OAuth refresh outage into a permanent `PermissionError`. `_broadcaster_access_token` now exposes a sanitized connection-level transient failure while keeping invalid/disconnected grants as permission failures.
+- This shared token path protects subscriber/follower reads, reward discovery and management, redemption lookup/reconciliation and redemption updates. Token acquisition happens before the Helix request, so retrying the transient failure cannot duplicate a mutation.
+- Added regression coverage confirming a temporary OAuth refresh failure sends no Helix request and is not misclassified as missing permission. Test added, not executed.
