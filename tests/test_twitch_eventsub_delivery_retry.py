@@ -208,6 +208,33 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertEqual(attempts, [event, event])
         client._persist_connection_history.assert_called_once_with(force=True)
 
+    def test_retry_stops_after_terminal_checkpoint_failure(self):
+        calls = []
+        client = self.make_client(lambda event: calls.append(event) or True)
+        client._notification_pending_admissions["first"] = ({"id": 1}, "a" * 64)
+        client._notification_pending_admissions["second"] = ({"id": 2}, "b" * 64)
+        client._persist_connection_history.side_effect = [False]
+
+        result = client._retry_pending_notification_admissions(
+            session_id="session-1", session_generation=3, include_outcome=True,
+        )
+
+        self.assertEqual(result, (1, "storage_error", 1))
+        self.assertEqual(calls, [{"id": 1}])
+        self.assertNotIn("first", client._notification_pending_admissions)
+        self.assertIn("second", client._notification_pending_admissions)
+        client._persist_connection_history.assert_called_once_with(force=True)
+
+    def test_public_manual_retry_reports_terminal_checkpoint_failure(self):
+        client = self.make_client(Mock(return_value=True))
+        client._notification_pending_admissions["first"] = ({"id": 1}, "a" * 64)
+        client._notification_pending_admissions["second"] = ({"id": 2}, "b" * 64)
+        client._persist_connection_history.return_value = False
+
+        result = client.retry_pending_notification_admissions()
+
+        self.assertEqual(result, {"retried": 1, "pending": 1, "reason": "storage_error"})
+
     def test_redemption_recovery_cursor_is_validated_bounded_and_persisted(self):
         import threading
         client = object.__new__(TwitchEventSubWebSocketClient)
