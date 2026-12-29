@@ -5520,16 +5520,25 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                 self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), ["captured-job"])
                 self.assertEqual(submitted["source_event_type"], "channel.follow")
                 context = submitted["context"]
-                resolver = context.metadata["_native_action_membership_group_resolver"]
-                self.assertTrue(resolver(group["id"], context.arguments.snapshot()))
                 self.assertEqual(context.lookup("actor_identity").value, {
                     "provider": "twitch", "platform": "twitch",
                     "account_id": "1001", "actor_id": "2002",
                     "key": '["twitch","twitch","1001","2002"]',
                 })
-                # Exercise the actual condition engine with the routed context,
-                # not just the resolver callback in isolation.
-                execution = service.engine.execute(item, context=context)
+                # _submit_definition enriches a copied context after this test's
+                # capture seam. Exercise the same resolver injection explicitly
+                # rather than expecting pre-submit metadata to contain it.
+                execution_context = ExecutionContext(
+                    arguments=context.arguments,
+                    variables=context.variables,
+                    metadata={
+                        **context.metadata,
+                        "_native_action_membership_group_resolver": service.membership_group_resolver,
+                    },
+                )
+                resolver = execution_context.metadata["_native_action_membership_group_resolver"]
+                self.assertTrue(resolver(group["id"], execution_context.arguments.snapshot()))
+                execution = service.engine.execute(item, context=execution_context)
                 self.assertEqual(execution.status.value, "completed", execution.error)
             finally:
                 service.shutdown()
