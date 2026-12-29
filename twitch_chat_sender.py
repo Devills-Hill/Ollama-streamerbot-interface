@@ -113,7 +113,21 @@ class TwitchChatSender:
                 return self._empty_delivery_metrics()
             with os.fdopen(descriptor, "rb") as handle:
                 descriptor = -1
-                raw = json.loads(handle.read(4097).decode("utf-8"))
+                def reject_duplicate_keys(pairs):
+                    parsed = {}
+                    for key, value in pairs:
+                        if key in parsed:
+                            raise ValueError("Duplicate Twitch chat metrics key.")
+                        parsed[key] = value
+                    return parsed
+
+                raw = json.loads(
+                    handle.read(4097).decode("utf-8"),
+                    object_pairs_hook=reject_duplicate_keys,
+                    parse_constant=lambda value: (_ for _ in ()).throw(
+                        ValueError("Non-standard JSON numeric constant.")
+                    ),
+                )
         except (OSError, ValueError, UnicodeError, TypeError):
             return self._empty_delivery_metrics()
         finally:
