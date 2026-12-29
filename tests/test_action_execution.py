@@ -4283,7 +4283,7 @@ class NativeActionFlowControlTests(unittest.TestCase):
         self.assertEqual(missing.status, ActionExecutionStatus.FAILED)
 
     def test_while_rejects_invalid_iteration_limits_without_raising(self):
-        for maximum in (None, [], {}, True, 0, 101, 1.5):
+        for maximum in (None, [], {}, True, 0, 1001, 1.5):
             for flag in (False, True):
                 with self.subTest(max_iterations=maximum, flag=flag):
                     definition = action([{
@@ -4301,8 +4301,23 @@ class NativeActionFlowControlTests(unittest.TestCase):
                     self.assertEqual(result.status, ActionExecutionStatus.FAILED)
                     self.assertEqual(
                         result.error,
-                        "While iteration limit must be an integer from 1 to 100.",
+                        "While iteration limit must be an integer from 1 to 1000.",
                     )
+
+    def test_while_accepts_schema_maximum_iteration_limit(self):
+        definition = action([{
+            "id": "loop", "type": "logic.while", "enabled": True,
+            "config": {
+                "source": "variable", "name": "flag",
+                "operator": "equals", "value": True,
+                "max_iterations": 1000,
+            },
+            "children": [],
+        }])
+        result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+            definition, context=ExecutionContext(variables={"flag": False}),
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
 
     def test_while_rejects_malformed_condition_configuration_without_raising(self):
         for field, value in (
