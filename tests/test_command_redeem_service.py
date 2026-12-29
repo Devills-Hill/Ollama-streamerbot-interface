@@ -811,7 +811,9 @@ class NativeDispatchServiceTests(unittest.TestCase):
             worker.start()
             worker.join(timeout=1.0)
         self.assertFalse(worker.is_alive())
-        self.assertEqual(service.diagnostics_snapshot()["worker_error_count"], 0)
+        diagnostics = service.diagnostics_snapshot()
+        self.assertEqual(diagnostics["worker_error_count"], 1)
+        self.assertEqual(diagnostics["worker_health"], "degraded")
 
     def test_managed_workers_dispatch_admitted_events_and_stop_cleanly(self):
         service = NativeDispatchService()
