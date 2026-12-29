@@ -11271,3 +11271,52 @@ class TwitchSubscriptionIdentityParityRegressionTests(unittest.TestCase):
             with self.subTest(total=invalid_total):
                 self.assertEqual(router.route(self._event("channel.subscription.gift", invalid, actor_id=None), [trigger]), [])
 
+
+class TwitchSubscriptionOptionalMetadataParityTests(unittest.TestCase):
+    def _data(self):
+        return {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
+            "broadcaster_user_name": "Broadcaster", "user_id": "200",
+            "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
+            "message": {"text": "Thanks!"}, "cumulative_months": 6,
+            "duration_months": 1, "streak_months": 2,
+        }
+
+    def _route(self, data):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.subscription.message", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-29T12:00:00Z",
+            delivery_id="subscription-optional-metadata", data=data)
+        return NativeActionTriggerRouter().route(event, [
+            action("subscription", "channel.subscription"),
+        ])
+
+    def test_streak_months_matches_eventsub_positive_range(self):
+        self.assertEqual(len(self._route(self._data())), 1)
+        for streak in (0, -1, True):
+            data = self._data()
+            data["streak_months"] = streak
+            with self.subTest(streak=streak):
+                self.assertEqual(self._route(data), [])
+
+    def test_optional_boolean_metadata_rejects_non_boolean_values(self):
+        for field in ("is_free_trial", "is_prime", "gifter_is_sub_tenure"):
+            data = self._data()
+            data[field] = "false"
+            with self.subTest(field=field):
+                self.assertEqual(self._route(data), [])
+
+    def test_gifter_identity_is_all_or_none_and_tenure_requires_identity(self):
+        data = self._data()
+        data["gifter_user_id"] = "300"
+        self.assertEqual(self._route(data), [])
+        data = self._data()
+        data["gifter_is_sub_tenure"] = True
+        self.assertEqual(self._route(data), [])
+        data = self._data()
+        data.update({
+            "gifter_user_id": "300", "gifter_user_login": "gifter",
+            "gifter_user_name": "Gift Sender", "gifter_is_sub_tenure": True,
+        })
+        self.assertEqual(len(self._route(data)), 1)
+
