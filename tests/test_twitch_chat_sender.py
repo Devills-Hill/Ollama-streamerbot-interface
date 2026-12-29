@@ -2,6 +2,9 @@
 import unittest
 import requests
 import threading
+import tempfile
+import stat
+from pathlib import Path
 
 from provider_contracts import OutboundMessage
 from twitch_chat_sender import SEND_CHAT_URL, TwitchChatSender
@@ -78,6 +81,44 @@ class TwitchChatSenderTests(unittest.TestCase):
         tokens = tokens or FakeTokens()
         session = FakeSession(response, error)
         return TwitchChatSender("client-1", tokens, "channel-1", session=session), session, tokens
+
+    def test_delivery_metrics_survive_sender_restart_in_private_atomic_store(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "twitch-chat-delivery-metrics.json"
+            first = TwitchChatSender(
+                "client-1", FakeTokens(), "channel-1",
+                session=FakeSession(), metrics_path=path,
+            )
+            first.send_chat(OutboundMessage("twitch", "first"))
+            first.send_chat(OutboundMessage("twitch", "second"))
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+            restarted = TwitchChatSender(
+                "client-1", FakeTokens(), "channel-1",
+                session=FakeSession(), metrics_path=path,
+            )
+            self.assertEqual(restarted.delivery_health(), {
+                "attempts": 2, "sent": 2, "rejected": 0,
+                "retryable_failure": 0, "permanent_failure": 0, "unknown": 0,
+            })
+            restarted.send_chat(OutboundMessage("twitch", "third"))
+            self.assertEqual(TwitchChatSender(
+                "client-1", FakeTokens(), "channel-1",
+                session=FakeSession(), metrics_path=path,
+            ).delivery_health()["attempts"], 3)
+
+    def test_invalid_or_inconsistent_persisted_metrics_fail_closed(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "twitch-chat-delivery-metrics.json"
+            path.write_text('{"attempts":9,"sent":1}', encoding="utf-8")
+            path.chmod(0o600)
+            sender = TwitchChatSender(
+                "client-1", FakeTokens(), "channel-1",
+                session=FakeSession(), metrics_path=path,
+            )
+            self.assertEqual(sender.delivery_health(), {
+                "attempts": 0, "sent": 0, "rejected": 0,
+                "retryable_failure": 0, "permanent_failure": 0, "unknown": 0,
+            })
 
     def test_delivery_metrics_count_confirmed_rejected_retryable_unknown_and_permanent(self):
         sender, session, tokens = self.make_sender()
