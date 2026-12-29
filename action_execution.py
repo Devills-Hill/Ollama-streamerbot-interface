@@ -2095,11 +2095,46 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                 match_count = source.value.count(search)
                 value = source.value.replace(search, replacement, -1 if replace_all else 1)
             else:
-                pattern = re.compile(re.escape(search), re.IGNORECASE)
-                match_count = len(pattern.findall(source.value))
-                value = pattern.sub(lambda _match: replacement, source.value,
-                                    count=0 if replace_all else 1)
-            replacements_made = match_count if replace_all else min(match_count, 1)
+                # Match on full Unicode case-folded text, but only accept
+                # matches aligned to original-character boundaries. This
+                # handles expansions such as sharp-s to ss without allowing a
+                # one-character search to replace half of that expansion.
+                folded_parts = []
+                boundaries = {0: 0}
+                folded_length = 0
+                for source_index, character in enumerate(source.value):
+                    folded_character = character.casefold()
+                    folded_parts.append(folded_character)
+                    folded_length += len(folded_character)
+                    boundaries[folded_length] = source_index + 1
+                folded_source = "".join(folded_parts)
+                folded_search = search.casefold()
+                matches = []
+                cursor = 0
+                while cursor <= len(folded_source) - len(folded_search):
+                    position = folded_source.find(folded_search, cursor)
+                    if position < 0:
+                        break
+                    end_position = position + len(folded_search)
+                    if position in boundaries and end_position in boundaries:
+                        matches.append((boundaries[position], boundaries[end_position]))
+                        cursor = end_position
+                        if not replace_all:
+                            break
+                    else:
+                        cursor = position + 1
+                if matches:
+                    pieces = []
+                    source_cursor = 0
+                    for start, end in matches:
+                        pieces.extend((source.value[source_cursor:start], replacement))
+                        source_cursor = end
+                    pieces.append(source.value[source_cursor:])
+                    value = "".join(pieces)
+                else:
+                    value = source.value
+                match_count = len(matches)
+            replacements_made = match_count
             if len(value.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Replaced text exceeds the supported size.")
             context.variables.set(target_name, value)
