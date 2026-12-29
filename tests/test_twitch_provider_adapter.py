@@ -3796,7 +3796,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
             adapter = self.make_adapter(root)
             adapter.broadcaster_oauth = oauth
-            created = {"id": "reward-1", "title": "Hello", "cost": 100,
+            created = {"id": "reward-1", "broadcaster_id": "channel-1", "title": "Hello", "cost": 100,
                        "is_enabled": False, "is_user_input_required": False,
                        "is_paused": False, "is_in_stock": True}
             updated = dict(created, title="Hello again")
@@ -3822,6 +3822,29 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(request.call_args_list[0].kwargs["params"], {"broadcaster_id": "channel-1"})
             self.assertEqual(request.call_args_list[1].kwargs["params"],
                              {"broadcaster_id": "channel-1", "id": "reward-1"})
+
+    def test_custom_reward_mutation_rejects_wrong_broadcaster_acknowledgement(self):
+        import json
+        from unittest.mock import patch
+        class Response:
+            status_code = 200
+            closed = False
+            def iter_content(self, chunk_size=4096):
+                yield json.dumps({"data": [{
+                    "id": "reward-1", "broadcaster_id": "another-channel",
+                    "title": "Hello", "cost": 100,
+                }]}).encode()
+            def close(self): self.closed = True
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            response = Response()
+            with patch("twitch_provider_adapter.requests.request", return_value=response):
+                with self.assertRaisesRegex(ConnectionError, "identity validation"):
+                    adapter.create_custom_reward({"title": "Hello", "cost": 100})
+            self.assertTrue(response.closed)
 
     def test_custom_reward_delete_requires_app_managed_reward_and_confirms_twitch(self):
         from unittest.mock import patch
@@ -5161,7 +5184,7 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
                 broadcaster_oauth_client=broadcaster,
             )
             response = self.Response(200, {"data": [{
-                "id": "reward-1", "title": "Hydrate", "cost": 100,
+                "id": "reward-1", "broadcaster_id": "channel-1", "title": "Hydrate", "cost": 100,
                 "is_enabled": True, "is_user_input_required": False,
                 "prompt": "", "is_paused": False, "is_in_stock": True,
             }]})
@@ -5190,8 +5213,8 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
                 broadcaster_oauth_client=broadcaster,
             )
             response = self.Response(200, {"data": [
-                {"id": "reward-1", "title": "One", "cost": 100},
-                {"id": "reward-1", "title": "Duplicate", "cost": 200},
+                {"id": "reward-1", "broadcaster_id": "channel-1", "title": "One", "cost": 100},
+                {"id": "reward-1", "broadcaster_id": "channel-1", "title": "Duplicate", "cost": 200},
             ]})
             with patch("twitch_provider_adapter.requests.get", return_value=response):
                 with self.assertRaises(ConnectionError):
