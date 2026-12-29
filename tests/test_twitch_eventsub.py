@@ -8080,6 +8080,41 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
             "RuntimeError",
         )
 
+    def test_fatal_optional_provider_error_releases_claim_before_worker_retry(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        key = ("channel_follows", "channel.follow")
+        client._optional_retry_state = {
+            key: {"attempts": 0, "next_retry_at": 0.0, "status": "scheduled"},
+        }
+
+        def fatal_provider_error(*_args, **_kwargs):
+            raise SystemExit("fatal adapter failure")
+
+        client._subscribe_optional = fatal_provider_error
+        with self.assertRaises(SystemExit):
+            client._retry_unavailable_optional_subscriptions()
+
+        retry = client._optional_retry_state[key]
+        self.assertEqual(retry["status"], "scheduled")
+        self.assertEqual(retry["attempts"], 1)
+        self.assertEqual(retry["next_retry_at"], 153.5)
+        self.assertNotIn("_claim_token", retry)
+
     def test_successful_optional_recovery_history_keeps_prior_attempt_count(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
