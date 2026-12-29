@@ -701,6 +701,23 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertTrue(validation_response.closed)
         self.assertIsNone(self.client.store.read())
 
+    def test_refresh_rejects_deeply_nested_error_body_without_clearing_grant(self):
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "old-refresh",
+            "expires_at": 1000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        response = FakeResponse(status=400, chunks=[
+            ("[" * 1100 + "0" + "]" * 1100).encode("utf-8")
+        ])
+        self.session.post.return_value = response
+
+        with self.assertRaisesRegex(TwitchUserOAuthError, "rejected the refresh request"):
+            self.client.get_valid_access_token()
+
+        self.assertTrue(response.closed)
+        self.assertEqual(self.client.store.read()["refresh_token"], "old-refresh")
+
     def test_token_issuance_rejects_unusable_clock_without_persisting_credentials(self):
         for clock in (
             Mock(side_effect=RuntimeError("clock unavailable")),
