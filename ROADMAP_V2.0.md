@@ -7926,3 +7926,8 @@
 ### P1 Twitch OAuth transaction expiry clock validation
 - OAuth state creation, pruning and callback consumption now use one validated timestamp per operation. Clock exceptions, booleans, non-numeric/non-finite values and out-of-range Unix timestamps produce a sanitized transient error; callback state is preserved when expiry cannot safely be evaluated.
 - Added focused regression coverage for invalid clocks during transaction creation and clock failure during callback consumption. Tests have not yet been executed in this remote editing session.
+
+
+### P1 Twitch OAuth transaction expiry timestamp bounds
+- Transaction creation now reserves room for the configured TTL inside the supported Unix timestamp range, preventing it from persisting an expiry value that token-store validation and interoperable timestamp handling cannot represent.
+- Added a boundary regression for clocks at the maximum supported timestamp. Tests have not yet been executed in this remote editing session.
