@@ -634,6 +634,55 @@ class ProviderRegistry:
                                         values[name] for name in metric_names[1:]
                                     )):
                                 detail["chat_delivery_metrics"] = values
+                        connection_states = {
+                            "connecting", "awaiting_welcome", "subscribing", "connected",
+                            "reconnecting", "stopping", "stopped", "authorization_revoked",
+                            "authorization_error", "unavailable", "unknown", "error",
+                            "failed", "connection_error",
+                        }
+                        connection_history = candidate.get("connection_history")
+                        if isinstance(connection_history, list) and len(connection_history) <= 64:
+                            safe_connections = []
+                            valid_connections = True
+                            for item in connection_history:
+                                if not isinstance(item, dict):
+                                    valid_connections = False
+                                    break
+                                at, previous, current, category = (
+                                    item.get("at"), item.get("from"), item.get("to"),
+                                    item.get("category"),
+                                )
+                                if (not isinstance(at, str) or not at or len(at) > 40
+                                        or any(ord(char) < 32 for char in at)
+                                        or previous not in connection_states
+                                        or current not in connection_states
+                                        or category not in {
+                                            "authorization", "connection", "recovered",
+                                            "lifecycle", "transport", "state_change",
+                                        }):
+                                    valid_connections = False
+                                    break
+                                safe_connections.append({
+                                    "at": at, "from": previous, "to": current,
+                                    "category": category,
+                                })
+                            if valid_connections:
+                                detail["connection_history"] = safe_connections
+                        transition_count = candidate.get("connection_transition_count")
+                        if type(transition_count) is int and 0 <= transition_count <= 2147483647:
+                            detail["connection_transition_count"] = transition_count
+                        connection_storage = candidate.get("connection_history_storage")
+                        if isinstance(connection_storage, dict):
+                            storage_status = connection_storage.get("status")
+                            storage_failures = connection_storage.get("failures")
+                            storage_dirty = connection_storage.get("dirty")
+                            if (storage_status in {"ready", "healthy", "degraded"}
+                                    and type(storage_failures) is int and 0 <= storage_failures <= 2147483647
+                                    and type(storage_dirty) is bool):
+                                detail["connection_history_storage"] = {
+                                    "status": storage_status, "failures": storage_failures,
+                                    "dirty": storage_dirty,
+                                }
                         recovery_history = candidate.get("required_chat_recovery_history")
                         if isinstance(recovery_history, list) and len(recovery_history) <= 32:
                             safe_history = []
