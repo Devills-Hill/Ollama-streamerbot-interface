@@ -7066,3 +7066,8 @@
 - Fixed the same lifecycle-lock callback/persistence hazard in optional subscription reconciliation. Its injected monotonic clock and wall-clock timestamp are now sampled before taking `_status_lock`; revocation audit persistence runs once after releasing the lock rather than from inside the per-event loop.
 - If the monotonic clock fails, positively confirmed subscription results are still published and enabled contracts are cleared normally; only new automatic retry deadlines are omitted until a valid clock sample is available. Resolved revocations remain durably recorded even when the clock is unavailable.
 - Added regression coverage for clock execution outside the lock, one-time out-of-lock persistence, and successful reconciliation despite clock failure. Tests added, not executed.
+
+### Remove stale Streamer.bot UI wording and correct native command identities
+- Replaced remaining active dashboard messages that attributed stream state, OBS reconciliation timing, runtime connection logs, or membership groups to Streamer.bot with native Twitch/application-owned wording.
+- Fixed a Commands & Redeems identity mismatch: discovered native Twitch chat commands were still assigned `streamerbot:command-name:` IDs by the browser. The backend correctly treats those IDs as legacy/unscoped, which prevented discovered commands from resolving to account-scoped profiles. Discovered commands now use the same `twitch:<broadcaster-id>:command:<slug>` identity as the native command creation workflow; without a connected broadcaster they remain explicitly legacy/unscoped and cannot be enabled.
+- Added a dashboard contract regression test for the native account-scoped identity. Test added, not executed.
