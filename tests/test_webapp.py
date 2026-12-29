@@ -6939,6 +6939,15 @@ class CommandRedeemSafeRetryProfileRefreshApiTests(unittest.TestCase):
         self.assertIn("profile no longer exists", route)
         self.assertIn("could not be loaded for safe recovery", route)
 
+    def test_safe_retry_rejects_multibyte_event_id_over_utf8_limit(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        start = source.index('if self.path == "/api/v1/commands-redeems/retry-safe-delivery":')
+        end = source.index('if self.path == "/api/v1/commands-redeems/profile/state":', start)
+        route = source[start:end]
+        byte_limit = route.index('len(event_id.encode("utf-8", errors="strict")) > 256')
+        lookup = route.index("dispatch.safe_retry_candidate(event_id)")
+        self.assertLess(byte_limit, lookup)
+
     def test_safe_retry_rejects_surrogate_event_id_before_dispatch_lookup(self):
         source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
         start = source.index('if self.path == "/api/v1/commands-redeems/retry-safe-delivery":')
