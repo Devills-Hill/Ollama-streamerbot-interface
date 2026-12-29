@@ -235,11 +235,11 @@ class TwitchOAuthTransactionStore:
         digest = hashlib.sha256(state.encode("utf-8")).hexdigest()
         return self.data_dir / f"{self.prefix}{digest}.json"
 
-    def _validated_now(self) -> int:
+    def _validated_now(self, *, maximum: int = 253402300799) -> int:
         try:
             value = self.clock()
             if (isinstance(value, bool) or not isinstance(value, (int, float))
-                    or not math.isfinite(value) or not 0 <= value <= 253402300799):
+                    or not math.isfinite(value) or not 0 <= value <= maximum):
                 raise ValueError("invalid clock value")
             return int(value)
         except Exception:
@@ -276,7 +276,7 @@ class TwitchOAuthTransactionStore:
         verifier = secrets.token_urlsafe(64)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         with self._lock, _exclusive_oauth_store_lock(self._store_lock_path):
-            now = self._validated_now()
+            now = self._validated_now(maximum=253402300799 - self.ttl_seconds)
             active = self._prune_expired_locked(now)
             if len(active) >= _MAX_PENDING_TRANSACTIONS:
                 raise TwitchUserOAuthError("Too many pending Twitch authorization attempts. Try again shortly.")
