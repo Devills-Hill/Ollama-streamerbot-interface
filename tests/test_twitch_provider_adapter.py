@@ -7105,6 +7105,17 @@ class NativeTwitchRecentFollowersAdapterTests(unittest.TestCase):
             self.assertEqual(get.call_args.kwargs["params"]["first"], 10)
             response.close.assert_called_once()
 
+    def test_recent_follower_timeout_statuses_are_transient_and_closed(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            for status in (408, 425):
+                with self.subTest(status=status):
+                    response = self.response({}, status=status)
+                    with patch("twitch_provider_adapter.requests.get", return_value=response):
+                        with self.assertRaisesRegex(RuntimeError, "temporarily unavailable"):
+                            adapter.get_recent_followers("channel-1", first=10)
+                    response.close.assert_called_once()
+
     def test_recent_followers_rejects_bad_page_inputs_before_network(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
@@ -7161,6 +7172,18 @@ class NativeTwitchRecentSubscribersAdapterTests(unittest.TestCase):
             self.assertEqual(get.call_args.kwargs["params"]["after"], "previous")
             self.assertEqual(get.call_args.kwargs["params"]["first"], 10)
             response.close.assert_called_once()
+
+    def test_recent_subscriber_timeout_statuses_are_transient_and_closed(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            for status in (408, 425):
+                with self.subTest(status=status):
+                    response = Mock()
+                    response.status_code = status
+                    with patch("twitch_provider_adapter.requests.get", return_value=response):
+                        with self.assertRaisesRegex(RuntimeError, "temporarily unavailable"):
+                            adapter.get_recent_subscribers("channel-1", first=10)
+                    response.close.assert_called_once()
 
     def test_recent_subscribers_rejects_bad_inputs_before_network(self):
         with tempfile.TemporaryDirectory() as root:
