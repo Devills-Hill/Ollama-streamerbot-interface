@@ -57,6 +57,23 @@ class RuntimeSettingsTests(unittest.TestCase):
         self.assertEqual(APP_DIR.name, "localcast-ai")
         self.assertEqual(CONFIG_FILE, APP_DIR / "settings.json")
 
+    def test_retired_external_provider_settings_are_not_exposed_or_persisted(self):
+        defaults = Settings()
+        self.assertFalse(hasattr(defaults, "streamerbot_global_allowlist_json"))
+        self.assertFalse(hasattr(defaults, "streamerbot_global_context_enabled"))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            path.write_text(json.dumps({
+                "streamerbot_global_allowlist_json": '["legacy"]',
+                "streamerbot_global_context_enabled": True,
+                "model": "kept-model",
+            }), encoding="utf-8")
+            loaded = Settings.load(config_file=path)
+            self.assertEqual(loaded.model, "kept-model")
+            saved = json.loads(loaded.save(config_file=path) or path.read_text(encoding="utf-8"))
+            self.assertNotIn("streamerbot_global_allowlist_json", saved)
+            self.assertNotIn("streamerbot_global_context_enabled", saved)
+
     def test_retired_inference_fields_are_ignored_when_loading_old_settings(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.json"
