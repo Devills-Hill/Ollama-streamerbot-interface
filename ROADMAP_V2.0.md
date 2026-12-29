@@ -5316,3 +5316,11 @@ class NativeActionService:
 - The stale-generation regression separately verifies old adapter callbacks and queued events cannot mutate the replacement connection.
 - These are test-contract updates only; host test execution is pending and no live Twitch delivery is claimed.
 - Commits: 02acc2f and be0861b (tests).
+
+### P1 Runtime tests aligned with native Twitch capability ownership — December 29, 2026
+
+- The next fail-fast runtime run exposed tests still calling the retired generic refresh_capabilities()/provider_adapter interface. Native Twitch capability discovery now occurs from the accepted _native_twitch_status("connected") lifecycle transition and is read through ProviderRegistry.capability_snapshot(); the old manual refresh path is not part of the current runtime contract.
+- Removed seven tests that exclusively exercised the retired capability-refresh implementation, including its obsolete command-subscription retry scheduling assumptions. Retained the current retry-reset regression used by runtime shutdown.
+- Corrected the connected-status regression: _native_twitch_status intentionally does not call the old runtime-level on_status callback because ProviderRegistry.connect() installs the generation-fenced lifecycle reporter. The test now verifies state transition and absence of duplicate notification rather than expecting the retired callback to fire.
+- These are test-contract corrections only. The targeted and full runtime suites must be rerun on the development host; no live Twitch connection or delivery is claimed.
+- Commit: 75b2d87 (tests).
