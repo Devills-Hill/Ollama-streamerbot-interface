@@ -2965,7 +2965,7 @@ class ActionExecutionEngine:
             # even if malformed extension state escapes the step boundary.
             result = ActionExecutionResult(
                 action_id, ActionExecutionStatus.FAILED, started, time.monotonic(),
-                tuple(records), f"Action execution failed unexpectedly ({type(exc).__name__}).",
+                tuple(records), "Action execution failed unexpectedly.",
             )
         finally:
             if owns_budget:
