@@ -5188,7 +5188,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime._maybe_react_to_event("Twitch", "Follow", runtime.session_generation, {})
         generate.assert_not_called()
         logs = runtime.snapshot()["recent_logs"]
-        self.assertTrue(any("Streamer.bot is disconnected" in line for line in logs))
+        self.assertTrue(any("native Twitch is disconnected" in line for line in logs))
         self.assertTrue(any("runtime live-output gate is closed" in line for line in logs))
 
 
