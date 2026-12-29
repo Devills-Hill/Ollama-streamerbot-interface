@@ -1,3 +1,8 @@
+### P0 Native Twitch EventSub inventory continuity
+- The Connections page now caches the last successfully received individual subscription inventory and keeps those event rows visible during temporary runtime snapshot gaps or reconnects. Cached rows are explicitly marked stale and retry controls remain unavailable until a live connected session returns.
+- When no prior inventory exists, the page explains that live subscription details have not yet arrived instead of implying the event catalogue was removed.
+- UI source updated; browser/runtime verification has not yet been executed.
+
 ### Native Actions editor capability feedback — December 29, 2026
 - The workflow editor now retrieves the runtime executor capability inventory and labels each unregistered sub-action inline. The warning clarifies that the definition can be saved but execution will stop at that step.
 - Capability lookup is asynchronous and cached for the editor session; unavailable capability data does not block editing.
