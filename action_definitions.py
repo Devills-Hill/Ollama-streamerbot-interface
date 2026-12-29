@@ -2464,8 +2464,8 @@ def _validated_action_store_backup(bundle: Any) -> tuple[int, list[dict[str, Any
     if not isinstance(bundle, dict) or set(bundle) != fields:
         raise ValueError("Action store backup has an invalid structure.")
     if (bundle.get("format") != "native-action-store-backup"
-            or isinstance(bundle.get("schema_version"), bool)
-            or bundle.get("schema_version") != 1
+            or type(bundle.get("schema_version")) is not int
+            or bundle.get("schema_version") != ACTION_STORE_SCHEMA_VERSION
             or isinstance(bundle.get("revision"), bool)
             or not isinstance(bundle.get("revision"), int) or bundle["revision"] < 0):
         raise ValueError("Unsupported action store backup format or revision.")
@@ -2520,7 +2520,8 @@ class ActionDefinitionStore:
             raw = json.loads(encoded.decode("utf-8"))
         except (UnicodeError, json.JSONDecodeError) as exc:
             raise ValueError("Stored action definitions are unreadable.") from exc
-        if (not isinstance(raw, dict) or raw.get("schema_version") != ACTION_STORE_SCHEMA_VERSION
+        if (not isinstance(raw, dict) or type(raw.get("schema_version")) is not int
+                or raw.get("schema_version") != ACTION_STORE_SCHEMA_VERSION
                 or isinstance(raw.get("revision"), bool) or not isinstance(raw.get("revision"), int)
                 or raw["revision"] < 0 or not isinstance(raw.get("actions"), list)
                 or len(raw["actions"]) > MAX_ACTIONS):
