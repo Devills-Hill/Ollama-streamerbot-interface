@@ -1,3 +1,8 @@
+### P1 Native Action executor capability visibility — December 29, 2026
+- Added a runtime capability inventory separating the sub-action types accepted by the persisted definition/editor schema from the types registered with executable native handlers.
+- Added authenticated `GET /api/v1/actions/capabilities`; clients can now show unsupported operations explicitly instead of treating a saveable definition as executable. The inventory also reports registered types outside the advertised schema for audit visibility.
+- Added a focused service regression for the capability inventory. Tests have not been executed in this environment.
+
 ### P1 Commands & Redeems account-isolation regression — December 29, 2026
 - Added a focused test proving a saved command or reward profile scoped to one Twitch broadcaster cannot be dispatched by an event targeting another broadcaster. Both paths must reject before queue admission.
 - Test added but not executed; no test result is claimed.
