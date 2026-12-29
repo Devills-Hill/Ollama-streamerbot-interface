@@ -1531,7 +1531,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "timestamp": event.occurred_at, "source": "Twitch",
             "type": lifecycle_types[event.event_type],
             "delivery_id": event.delivery_id,
-            "data": {**data,
+            "data": {**data, "actor_id": event.actor_id,
                 "broadcaster": {
                     "userId": event.channel_id,
                     "userLogin": data.get("broadcaster_user_login"),
