@@ -5325,6 +5325,11 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
                 }, {"at": "secret", "from": "provider-secret", "to": "connected",
                     "category": "recovered"}],
                 "connection_transition_count": 8,
+                "connection_duration": {
+                    "state": "connected", "state_since": "2026-12-29T00:15:00+00:00",
+                    "state_duration_seconds": 18.5, "session_uptime_seconds": 18.5,
+                    "outage_duration_seconds": None,
+                },
                 "connection_history_storage": {
                     "status": "healthy", "failures": 0, "dirty": False,
                 },
@@ -5332,6 +5337,8 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
             result = adapter.diagnostics()
             self.assertEqual(len(result["connection_history"]), 1)
             self.assertEqual(result["connection_transition_count"], 8)
+            self.assertEqual(result["connection_duration"]["session_uptime_seconds"], 18.5)
+            self.assertIsNone(result["connection_duration"]["outage_duration_seconds"])
             self.assertEqual(result["connection_history_storage"]["status"], "healthy")
 
     def test_adapter_diagnostics_include_aggregate_chat_delivery_metrics(self):
