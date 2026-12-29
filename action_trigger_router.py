@@ -521,7 +521,7 @@ class NativeActionTriggerRouter:
                 aliases = config["commands"]
                 if (not isinstance(aliases, list) or not aliases or len(aliases) > 25
                         or any(not isinstance(item, str)
-                               or not re.fullmatch(r"[^A-Za-z0-9_\s]{1,8}[A-Za-z0-9_-]{1,120}", item)
+                               or not re.fullmatch(r"[^A-Za-z0-9_\s]{1,8}[A-Za-z0-9_-]{1,120}", item, flags=re.ASCII)
                                for item in aliases)
                         or len({item.casefold() for item in aliases}) != len(aliases)):
                     return False
@@ -1627,7 +1627,7 @@ class NativeActionTriggerRouter:
             actual = text.strip().split(maxsplit=1)[0] if text.strip() else ""
             # Command triggers accept bounded punctuation prefixes, matching
             # the configurable prefix used by native Twitch command dispatch.
-            if not re.fullmatch(r"[^A-Za-z0-9_\s]{1,8}[A-Za-z0-9_-]{1,120}", actual):
+            if not re.fullmatch(r"[^A-Za-z0-9_\s]{1,8}[A-Za-z0-9_-]{1,120}", actual, flags=re.ASCII):
                 return False
             if config.get("case_sensitive") is True:
                 if actual not in configured_commands:
@@ -3758,7 +3758,7 @@ class NativeActionTriggerRouter:
                             command_token = command_parts[0] if command_parts else ""
                             command_match = re.fullmatch(
                                 r"([^A-Za-z0-9_\s]{1,8})([A-Za-z0-9_-]{1,120})",
-                                command_token,
+                                command_token, flags=re.ASCII,
                             )
                             if command_match:
                                 command_arguments = command_parts[1] if len(command_parts) > 1 else ""
