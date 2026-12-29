@@ -95,8 +95,6 @@ from obs_event_normalizer import normalize_obs_event, normalize_obs_transport_st
 from chat_message_utils import split_chat_message as split_chat_message_chunks
 from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
-from streamerbot_connection import StreamerBotConnection
-from streamerbot_provider_adapter import StreamerBotProviderAdapter
 from character_continuity import load_curiosity_context, read_curiosity_store_file
 from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twitch_event_to_runtime
 from provider_registry import ProviderRegistry
@@ -136,7 +134,6 @@ from headless_chat_history import (
     chat_history_file_sizes,
 )
 from headless_stream_context import extract_stream_topics, sanitize_stream_event_label
-from headless_connection_policy import evaluate_connection_status
 from headless_event_policy import (
     classify_event_route as classify_headless_event_route,
     event_category as classify_headless_event_category,
@@ -1550,45 +1547,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         ))
         self._status("Stopping" if shutdown_pending else "Stopped")
 
-    def _connection_status(self, status: str, connection_generation: int | None = None) -> None:
-        with self._lock:
-            if (connection_generation is not None
-                    and connection_generation != self._connection_generation):
-                return
-            transition = evaluate_connection_status(status, self.connected.is_set())
-            if transition["connected"]:
-                self.connected.set()
-                self._streamerbot_connected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            else:
-                self.connected.clear()
-                if transition["disconnected"] or transition["reconnecting"]:
-                    self._streamerbot_disconnected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            if transition["invalidate_session"]:
-                self.stream_live.clear()
-                self.stream_state = "unknown"
-                self.stream_state_source = "none"
-                self.stream_state_checked_at = ""
-                self.stream_state_detail = "Streamer.bot reconnected; reconciling current stream state."
-                self._stream_state_revision += 1
-                self.session_generation += 1
-                self.capabilities = {}
-                self.capability_status = "not_loaded"
-        if status == "Connected":
-            self.refresh_capabilities()
-            self._schedule_obs_stream_reconciliation(connection_generation)
-        elif transition["disconnected"] or transition["reconnecting"]:
-            # StreamerBotConnection clears its own connected flag before it
-            # emits "Reconnecting". Treat that status as a lifecycle boundary
-            # even though this runtime's flag may already be clear.
-            self._discard_queued_events()
-            self._discard_queued_replies()
-            self._reset_stream_context()
-        with self._lock:
-            if (connection_generation is not None
-                    and connection_generation != self._connection_generation):
-                return
-        self._status(status)
-
     def _schedule_obs_stream_reconciliation(self, connection_generation: int | None) -> None:
         """Query OBS directly after a native Twitch connection without blocking its transport."""
         try:
@@ -1757,124 +1715,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._log(f"Reply worker failed: {type(exc).__name__}.")
             finally:
                 self.reply_queue.task_done()
-
-    def _schedule_command_subscription_retry(self, adapter: Any) -> None:
-        """Retry transient subscription reconciliation failures with bounded backoff."""
-        with self._lock:
-            if (self.stop_event.is_set() or adapter is not self.provider_adapter
-                    or not adapter.is_connected):
-                return
-            self._command_subscription_retry_attempt = min(
-                self._command_subscription_retry_attempt + 1, 5
-            )
-            delay = min(5 * (2 ** (self._command_subscription_retry_attempt - 1)), 60)
-            current = self._command_subscription_retry_timer
-            if current is not None and current.is_alive():
-                return
-
-            def retry() -> None:
-                with self._lock:
-                    if self._command_subscription_retry_timer is threading.current_thread():
-                        self._command_subscription_retry_timer = None
-                if (adapter is self.provider_adapter and adapter.is_connected
-                        and not self.stop_event.is_set()):
-                    self._log("Retrying deferred native command subscription reconciliation.")
-                    self.refresh_capabilities()
-
-            timer = threading.Timer(delay, retry)
-            timer.daemon = True
-            self._command_subscription_retry_timer = timer
-            timer.start()
-
-    def _reset_command_subscription_retry(self) -> None:
-        with self._lock:
-            self._command_subscription_retry_attempt = 0
-            timer = self._command_subscription_retry_timer
-            self._command_subscription_retry_timer = None
-        if timer is not None:
-            timer.cancel()
-
-    def refresh_capabilities(self) -> None:
-        adapter = self.provider_adapter
-        if self.stop_event.is_set():
-            return
-        if adapter is None or not adapter.is_connected:
-            self.capability_status = "disconnected"
-            return
-        def discover() -> None:
-            try:
-                # The worker may not run until after refresh_capabilities()
-                # returns. Revalidate its captured adapter at execution time,
-                # before even issuing the provider capability query.
-                if (not self._active_provider_adapter_is_current(adapter)
-                        or not adapter.is_connected or self.stop_event.is_set()):
-                    self._log("Streamer.bot capability discovery skipped because the provider changed before the query.")
-                    return
-                result = adapter.discover_capabilities()
-                if (self._active_provider_adapter_is_current(adapter) and adapter.is_connected
-                        and not self.stop_event.is_set()):
-                    with self._lock:
-                        self.capabilities = result
-                        successful = sum(1 for item in result.values() if item.get("status") == "ok")
-                        self.capability_status = "ready" if successful == len(result) else ("partial" if successful else "failed")
-                    self._log(f"Streamer.bot capability discovery completed ({successful}/{len(result)} endpoints available).")
-                    try:
-                        base = self._runtime_start_settings or {}
-                        raw = base.get("stream_events_json") or '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}'
-                        profile_document = self.command_redeem_profile_store.snapshot()
-                        # Profile snapshot acquisition is a local integration
-                        # boundary. Revalidate provider ownership after it and
-                        # immediately before subscription reconciliation so a
-                        # replaced adapter cannot mutate the stale connection.
-                        if (adapter is self.provider_adapter and adapter.is_connected
-                                and not self.stop_event.is_set()):
-                            changed = adapter.reconcile_command_subscriptions(
-                                raw, profile_document["profiles"]
-                            )
-                            if changed:
-                                self._log("Native command event subscription reconciled and acknowledged.")
-                            else:
-                                self._log("Native command event subscriptions already match the active connection.")
-                            self._reset_command_subscription_retry()
-                        else:
-                            self._log("Native command subscription reconciliation skipped because the provider changed.")
-                    except Exception as exc:
-                        self._log(f"Native command subscription reconciliation deferred ({type(exc).__name__}).")
-                        self._schedule_command_subscription_retry(adapter)
-            except Exception as exc:
-                if adapter is self.provider_adapter and adapter.is_connected:
-                    with self._lock:
-                        self.capability_status = "failed"
-                        # Exception text can contain provider payloads, user content or secrets.
-                    # Keep diagnostics actionable without copying that data into status/logs.
-                    self._last_error = f"{type(exc).__name__}: event handler failed"
-                    self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-                    self._log(f"Streamer.bot capability discovery failed: {type(exc).__name__}")
-            finally:
-                with self._lock:
-                    if self.capability_thread is threading.current_thread():
-                        self.capability_thread = None
-                    refresh_pending = self._capability_refresh_pending
-                    self._capability_refresh_pending = False
-                # Only coalesce an explicit refresh requested while discovery was in
-                # flight. A failed discovery must not immediately retry forever: an
-                # unsupported/unavailable Streamer.bot API would otherwise create a
-                # tight request loop. The operator or next reconnect can retry.
-                if (refresh_pending and adapter is self.provider_adapter
-                        and adapter.is_connected and not self.stop_event.is_set()):
-                    self.refresh_capabilities()
-
-        # Check, publish and start under one lock. Otherwise two simultaneous
-        # refresh calls can both observe no live worker and launch duplicate discovery.
-        with self._lock:
-            if self.capability_thread and self.capability_thread.is_alive():
-                self._capability_refresh_pending = True
-                return
-            self.capability_status = "refreshing"
-            self.capability_thread = threading.Thread(
-                target=discover, name="localcast-capability-discovery", daemon=True
-            )
-            self.capability_thread.start()
 
     def _native_command_output_safety_check(self, generation: int) -> bool:
         settings = self.settings_provider()
@@ -3053,121 +2893,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return self.native_action_service.submit_definition_snapshot(
             action, safety_check=safety_check, context=context,
         )
-
-    def execute_allowed_action(self, action_id: str, confirmation: str) -> dict[str, Any]:
-        """Run one explicitly allowlisted, discovered Streamer.bot action with no caller arguments."""
-        if emergency_stop_active(self.data_dir):
-            raise PermissionError("The global emergency stop is active; external actions are blocked.")
-        if self.settings_provider().get("offline_mode") is True:
-            raise PermissionError("Streamer.bot actions are blocked while Offline test mode is enabled.")
-        if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
-            raise ValueError("A valid discovered action ID is required.")
-        if confirmation != f"RUN {action_id}":
-            raise PermissionError("Type the exact confirmation RUN <action-id> to execute this action.")
-        settings = self.settings_provider()
-        if settings.get("action_execution_enabled") is not True:
-            raise PermissionError("Action execution is disabled by the global safety switch.")
-        try:
-            allowlist = json.loads(settings.get("action_allowlist_json", "[]"))
-        except (TypeError, ValueError) as exc:
-            raise ValueError("The action allowlist is invalid JSON.") from exc
-        if not isinstance(allowlist, list) or any(not isinstance(item, str) for item in allowlist):
-            raise ValueError("The action allowlist must be a JSON array of exact action IDs.")
-        if action_id not in allowlist:
-            raise PermissionError("This action ID is not in the owner-managed allowlist.")
-        capability_state = self.capability_snapshot()
-        if capability_state["status"] not in {"ready", "partial"}:
-            raise PermissionError("Wait for a successful, current Streamer.bot capability discovery before running actions.")
-        capabilities = capability_state["capabilities"]
-        actions_response = capabilities.get("GetActions", {})
-        if not isinstance(actions_response, dict) or actions_response.get("status") != "ok":
-            raise PermissionError("Streamer.bot action discovery is unavailable; refusing to execute an action.")
-        actions = actions_response.get("actions", [])
-        action = next((item for item in actions if isinstance(item, dict)
-                       and str(item.get("id", "")) == action_id), None)
-        if action is None:
-            raise PermissionError("The action ID is not present in the latest Streamer.bot discovery result.")
-        if action.get("enabled") is not True:
-            raise PermissionError("Streamer.bot has not positively confirmed that this action is enabled.")
-        cooldown = settings.get("action_cooldown_seconds", 60)
-        if isinstance(cooldown, bool) or not isinstance(cooldown, int) or not 1 <= cooldown <= 3600:
-            raise ValueError("Action cooldown must be between 1 and 3600 seconds.")
-        connection = self.connection
-        if connection is None or not connection.connected.is_set():
-            raise ConnectionError("Streamer.bot is not connected.")
-        # Reserve the cooldown before the network request. The HTTP server is
-        # multi-threaded, so checking and recording separately allowed two
-        # simultaneous owner requests to execute the same action twice.
-        with self._action_lock:
-            now = time.monotonic()
-            if action_id in self._actions_in_flight:
-                raise PermissionError("This action is already running.")
-            last_run = self.action_last_run.get(action_id)
-            remaining = cooldown - (now - last_run) if last_run is not None else 0
-            if remaining > 0:
-                raise PermissionError(f"Action cooldown active; retry in {remaining:.1f} seconds.")
-            previous_last_run = last_run
-            self.action_last_run[action_id] = now
-            self._actions_in_flight.add(action_id)
-        action_name = str(action.get("name") or action_id)[:120]
-        self._log(f"Owner requested allowlisted action {action_name} ({hashlib.sha256(action_id.encode()).hexdigest()[:12]}).")
-        request_started = False
-        try:
-            with OUTBOUND_EFFECT_LOCK:
-                # The owner may revoke action execution or remove this action
-                # from the allowlist while this request waits for the outbound
-                # interlock. Re-read the authoritative settings at the effect
-                # boundary, not only before acquiring the lock.
-                current_settings = self.settings_provider()
-                if current_settings.get("offline_mode") is True:
-                    raise PermissionError("Streamer.bot actions are blocked while Offline test mode is enabled.")
-                if current_settings.get("action_execution_enabled") is not True:
-                    raise PermissionError("Action execution was disabled before the action could be sent.")
-                try:
-                    current_allowlist = json.loads(current_settings.get("action_allowlist_json", "[]"))
-                except (TypeError, ValueError) as exc:
-                    raise PermissionError("The action allowlist became invalid before execution.") from exc
-                if not isinstance(current_allowlist, list) or action_id not in current_allowlist:
-                    raise PermissionError("The action was removed from the owner-managed allowlist before execution.")
-                current_cooldown = current_settings.get("action_cooldown_seconds", 60)
-                if (isinstance(current_cooldown, bool) or not isinstance(current_cooldown, int)
-                        or not 1 <= current_cooldown <= 3600):
-                    raise PermissionError("The action cooldown became invalid before execution.")
-                if previous_last_run is not None:
-                    remaining = current_cooldown - (time.monotonic() - previous_last_run)
-                    if remaining > 0:
-                        raise PermissionError(
-                            f"Action cooldown changed before execution; retry in {remaining:.1f} seconds."
-                        )
-                if emergency_stop_active(self.data_dir):
-                    raise PermissionError("The global emergency stop is active; external actions are blocked.")
-                if connection is not self.connection or not connection.connected.is_set():
-                    raise ConnectionError("Streamer.bot disconnected before the action could be sent.")
-                request_started = True
-                response = connection.request("DoAction", timeout=15, action={"id": action_id}, args={})
-        except BaseException:
-            # Every exit path, including fatal connection/extension failures,
-            # must release the in-flight reservation. Once request() begins,
-            # the remote action may have executed even if the caller receives
-            # SystemExit or another BaseException, so retain the cooldown to
-            # prevent an unsafe duplicate. Only a proven pre-send denial rolls
-            # the reservation back to its previous state.
-            with self._action_lock:
-                self._actions_in_flight.discard(action_id)
-                if request_started:
-                    self.action_last_run[action_id] = time.monotonic()
-                elif previous_last_run is None:
-                    self.action_last_run.pop(action_id, None)
-                else:
-                    self.action_last_run[action_id] = previous_last_run
-            raise
-        else:
-            with self._action_lock:
-                self._actions_in_flight.discard(action_id)
-                self.action_last_run[action_id] = time.monotonic()
-        self._record_usage(record_action)
-        self._log("Streamer.bot acknowledged the allowlisted action request.")
-        return response
 
     def capability_snapshot(self) -> dict[str, Any]:
         with self._lock:
