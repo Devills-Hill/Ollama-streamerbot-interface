@@ -8705,11 +8705,20 @@ class TwitchPredictionOutcomeContractTests(unittest.TestCase):
         self.assertFalse(matches_trigger(trigger, self._event(
             self._outcomes(), event_type="channel.prediction.end",
             locked_at="2026-12-27T12:05:00Z", ended_at="2026-12-27T12:04:59Z",
-            winning_outcome_id="yes")))
+            winning_outcome_id="yes", top_predictors=[])))
         self.assertTrue(matches_trigger(trigger, self._event(
             self._outcomes(), event_type="channel.prediction.end",
             locked_at="2026-12-27T12:05:00Z", ended_at="2026-12-27T12:06:00Z",
-            winning_outcome_id="yes")))
+            winning_outcome_id="yes", top_predictors=[])))
+        self.assertTrue(matches_trigger(trigger, self._event(
+            self._outcomes(), event_type="channel.prediction.end",
+            locked_at="2026-12-27T12:05:00Z", ended_at="2026-12-27T12:06:00Z",
+            winning_outcome_id=None, top_predictors=[])))
+        self.assertFalse(matches_trigger(trigger, self._event(
+            self._outcomes(), event_type="channel.prediction.end",
+            locked_at="2026-12-27T12:05:00Z", ended_at="2026-12-27T12:06:00Z",
+            winning_outcome_id="unknown", top_predictors=[])))
+
 
 
 class TwitchPollVotingPayloadValidationTests(unittest.TestCase):
