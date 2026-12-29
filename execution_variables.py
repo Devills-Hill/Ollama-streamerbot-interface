@@ -59,7 +59,7 @@ def _bounded_mapping(values: Mapping[str, Any], label: str) -> dict[str, Any]:
         normalized[key] = _validate_json_value(value)
     try:
         size = len(json.dumps(normalized, ensure_ascii=False, allow_nan=False).encode("utf-8"))
-    except (TypeError, ValueError, UnicodeError) as exc:
+    except (TypeError, ValueError) as exc:
         raise ValueError(f"{label} must contain JSON values.") from exc
     if size > MAX_CONTEXT_BYTES:
         raise ValueError(f"{label} exceeds the maximum serialized size.")
