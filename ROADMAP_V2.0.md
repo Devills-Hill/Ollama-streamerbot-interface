@@ -1,3 +1,9 @@
+### P1 Commands & Redeems safe-retry API lookup beyond bounded candidate list — December 30, 2026
+
+- Traced the history retry action through the authenticated API into `NativeDispatchService`. The API searched `safe_retry_candidates(limit=100)` for the requested event ID. That method deliberately returns only the 100 soonest-expiring candidates; with more than 100 retained grants, a valid candidate omitted from the list could not be retried even when its exact event ID and grant were valid.
+- Added `safe_retry_candidate(event_id)` for direct exact-ID lookup with matching expiry, in-flight and metadata rules. The retry API now uses that lookup rather than scanning the bounded list. Added a service regression with 125 active grants proving the 125th candidate remains directly retrievable, and updated the webapp contract test to require exact lookup.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_command_redeem_service.NativeDispatchServiceTests.test_safe_retry_candidate_finds_grant_beyond_list_limit`, `python -m unittest tests.test_command_redeem_service`, and `python -m unittest tests.test_webapp.CommandRedeemSafeRetryProfileRefreshApiTests`.
+
 ### P1 Twitch chat routing reuses validated settings for stream context — December 30, 2026
 
 - The headless chat path correctly captured settings before command/redeem admission, but then called `_remember_stream_context()` without that snapshot. That helper performed two more settings-provider reads, allowing a backend failure after successful admission to abort routing before the chat message was recorded/processed.
