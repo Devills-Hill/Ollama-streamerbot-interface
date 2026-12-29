@@ -3718,6 +3718,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.connected.set()
         adapter = Mock()
         adapter.identity = ProviderIdentity("twitch", "twitch", "123456789")
+        adapter.broadcaster_user_id = "123456789"
         adapter.is_connected = True
         adapter.send_chat.return_value = DeliveryResult("twitch", "twitch", "sent")
         runtime.native_twitch_adapter = adapter
@@ -3733,6 +3734,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             )
         sent = adapter.send_chat.call_args.args[0]
         self.assertEqual(sent.reply_parent_message_id, "incoming-message-123")
+        self.assertEqual(sent.reply_channel_id, "123456789")
 
     def test_rejected_native_chat_delivery_is_not_misreported_as_unknown(self):
         from provider_contracts import DeliveryResult, ProviderIdentity
