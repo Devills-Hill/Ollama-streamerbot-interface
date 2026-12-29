@@ -2471,6 +2471,18 @@ class NativeTwitchProviderAdapter:
 
         required_last = latest_recovery(required_history)
         optional_last = latest_recovery(optional_history)
+
+        def revocation_last(item: dict[str, object]) -> dict[str, object]:
+            family = item.get("family")
+            event_type = item.get("type")
+            records = required_history if family == "required" else optional_history
+            matching = [
+                record for record in records
+                if isinstance(record, dict)
+                and record.get("family") == family
+                and record.get("event_type") == event_type
+            ]
+            return latest_recovery(matching)
         event_recovery: dict[str, dict[str, object]] = {}
         for detail in list(retry_details.values())[:256]:
             if not isinstance(detail, dict):
@@ -2614,7 +2626,7 @@ class NativeTwitchProviderAdapter:
                                 if isinstance(snapshot.get("required_chat_retry_state"), dict) else 0
                             ), 5
                         ),
-                        "last": {"outcome": "none", "at": None, "duration_ms": None},
+                        "last": revocation_last(item),
                     },
                 }
                 for item in transport_diagnostics.get("subscription_revocations", [])[-16:]
