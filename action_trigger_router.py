@@ -3600,6 +3600,16 @@ class NativeActionTriggerRouter:
         event_payload["broadcaster_id"] = (
             event.channel_id if event.provider == "twitch" else None
         )
+        broadcaster_matches_channel = (
+            event.provider == "twitch"
+            and event.data.get("broadcaster_user_id") == event.channel_id
+        )
+        event_payload["broadcaster_login"] = (
+            event.data.get("broadcaster_user_login") if broadcaster_matches_channel else None
+        )
+        event_payload["broadcaster_name"] = (
+            event.data.get("broadcaster_user_name") if broadcaster_matches_channel else None
+        )
         existing_meta = event_payload.get("meta")
         event_meta = dict(existing_meta) if isinstance(existing_meta, Mapping) else {}
         event_meta.update({
@@ -3612,6 +3622,12 @@ class NativeActionTriggerRouter:
             "actor_id": event.actor_id,
             "broadcaster_id": (
                 event.channel_id if event.provider == "twitch" else None
+            ),
+            "broadcaster_login": (
+                event.data.get("broadcaster_user_login") if broadcaster_matches_channel else None
+            ),
+            "broadcaster_name": (
+                event.data.get("broadcaster_user_name") if broadcaster_matches_channel else None
             ),
         })
         event_payload["meta"] = event_meta
