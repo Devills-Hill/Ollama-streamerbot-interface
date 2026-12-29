@@ -182,17 +182,8 @@ def build_setup_overview(
         model_detail = "The llama.cpp health check timed out. Check that the local inference service is responsive, then refresh preflight."
     else:
         model_detail = "The local inference service is not ready. Check its status and selected GGUF model in Model Management, then refresh preflight."
-    streamerbot = streamerbot if isinstance(streamerbot, dict) else {}
-    streamerbot_tcp_ready = streamerbot.get("connected") is True
-    streamerbot_ready = runtime.get("connected") is True
-    if streamerbot_ready:
-        streamerbot_detail = "Authenticated WebSocket connected and subscriptions acknowledged."
-    elif streamerbot_tcp_ready:
-        streamerbot_detail = "The Streamer.bot TCP endpoint is reachable, but the authenticated WebSocket session or subscriptions are not ready. Open Streamer.bot settings and complete the connection setup."
-    elif streamerbot.get("connected") is False:
-        streamerbot_detail = "The configured Streamer.bot TCP endpoint is unreachable. Verify the host, port and Streamer.bot WebSocket server before reconnecting."
-    else:
-        streamerbot_detail = "The Streamer.bot connection could not be confirmed. Review the host, port and authenticated WebSocket status in Streamer.bot settings."
+    # The standalone V2.0 runtime has no external Streamer.bot dependency.
+    # Keep the legacy parameter for callers during migration, but never gate setup on it.
     obs = obs if isinstance(obs, dict) else {}
     obs_configured = obs.get("configured") is True
     obs_configuration_valid = obs.get("configuration_valid") is not False
@@ -238,9 +229,9 @@ def build_setup_overview(
         {"id": "twitch", "title": "Twitch bot identity", "state": "ready" if bot_login_ready else "attention",
          "detail": "Bot login is configured." if bot_login_ready else "Set the Twitch bot login on the Streamer.bot tab.",
          "tab": "streamerbot", "required": True},
-        {"id": "streamerbot", "title": "Streamer.bot connection", "state": "ready" if streamerbot_ready else "attention",
-         "detail": streamerbot_detail,
-         "tab": "streamerbot", "required": True},
+        {"id": "native_twitch", "title": "Native Twitch connection", "state": "ready" if runtime.get("connected") is True else "optional",
+         "detail": "Native Twitch runtime is connected." if runtime.get("connected") is True else "Optional; connect Twitch in the Native Twitch settings when you are ready to use live events.",
+         "tab": "twitch", "required": False},
         {"id": "obs", "title": "OBS WebSocket connection", "state": "ready" if obs_connected else ("attention" if obs_configured or not obs_configuration_valid else "optional"),
          "detail": "OBS WebSocket is reachable; stream status was read without changing OBS state." if obs_connected else ("OBS connection settings could not be validated. Review the host, port and saved password in Connections before relying on OBS stream-state integration." if not obs_configuration_valid else ("OBS host and port are configured, but the WebSocket check failed. Open Connections and use Test connection to review the endpoint and password." if obs_configured else "Optional; configure the OBS WebSocket host and port if you want OBS stream-state integration.")),
          "tab": "streamerbot", "required": False},
