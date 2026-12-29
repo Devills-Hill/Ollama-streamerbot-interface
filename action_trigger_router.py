@@ -1581,7 +1581,8 @@ class NativeActionTriggerRouter:
                     "broadcaster", "moderator", "vip", "subscriber", "founder", "viewer",
                 }
                 actual_roles = event.data.get("roles")
-                if (not isinstance(actual_roles, list)
+                if (not isinstance(actual_roles, list) or len(actual_roles) > 16
+                        or len(set(actual_roles)) != len(actual_roles)
                         or any(not isinstance(role, str) or role not in supported_roles - {"viewer"}
                                for role in actual_roles)):
                     return False
@@ -3838,21 +3839,21 @@ class NativeActionTriggerRouter:
                     # TwitchChat/TwitchBroadcaster/TwitchUser contracts. Values
                     # that require local history or unavailable message parsing
                     # are deliberately omitted rather than synthesized.
-                    raw_chat_roles = event.data.get("roles", [])
+                    raw_chat_roles = event.data.get("roles")
                     allowed_chat_roles = {
                         "broadcaster", "moderator", "vip", "subscriber", "founder",
                     }
-                    # Never use Python's generic membership semantics on
-                    # untrusted role data: a string such as "moderator" would
-                    # otherwise be treated as a collection containing itself.
-                    chat_roles = (
-                        set(raw_chat_roles)
-                        if isinstance(raw_chat_roles, list)
+                    # A malformed or absent badge collection is unknown role
+                    # evidence, not an empty badge collection. Only a genuine,
+                    # bounded empty list establishes the viewer role.
+                    chat_roles_valid = (
+                        isinstance(raw_chat_roles, list)
                         and len(raw_chat_roles) <= 16
+                        and len(raw_chat_roles) == len(set(raw_chat_roles))
                         and all(isinstance(item, str) and item in allowed_chat_roles
                                 for item in raw_chat_roles)
-                        else set()
                     )
+                    chat_roles = set(raw_chat_roles) if chat_roles_valid else set()
                     actor_id = event.data.get("user_id")
                     broadcaster_id = event.data.get("broadcaster_user_id")
                     # EventSub chat must be scoped to the channel carried by
@@ -3883,7 +3884,7 @@ class NativeActionTriggerRouter:
                                 )
                             )
                         )
-                    ) if identity_valid else None
+                    ) if identity_valid and chat_roles_valid else None
                     chat_identity = {
                         "broadcastUser": event.data.get("broadcaster_user_name") if identity_valid else None,
                         "broadcastUserName": event.data.get("broadcaster_user_login") if identity_valid else None,
