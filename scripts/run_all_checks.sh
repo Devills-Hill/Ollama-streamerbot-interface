@@ -50,4 +50,4 @@ fi
 
 echo
 echo "PASS: all available offline checks completed."
-echo "Not covered: browser interaction, live Streamer.bot/Twitch/OBS, model inference, GPU and deployment acceptance."
+echo "Not covered: browser interaction, live Twitch/OBS, model inference, GPU and deployment acceptance."
