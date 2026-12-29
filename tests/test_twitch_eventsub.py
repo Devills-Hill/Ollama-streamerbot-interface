@@ -5866,6 +5866,27 @@ class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
         persist.assert_called_once_with()
 
 
+    def test_history_fsync_runs_without_holding_status_lock(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            )
+            client._connection_history_path = Path(directory) / "history.json"
+            original_fsync = os.fsync
+            lock_observations = []
+            def observe_fsync(descriptor):
+                lock_observations.append(client._status_lock._is_owned())
+                return original_fsync(descriptor)
+            with patch("twitch_eventsub.os.fsync", side_effect=observe_fsync):
+                client._persist_connection_history(force=True)
+            self.assertEqual(lock_observations, [False, False])
+            self.assertEqual(client._connection_history_storage_status, "healthy")
+
     def test_history_persistence_clock_failure_does_not_escape_or_block_recovery(self):
         import tempfile
         from pathlib import Path
