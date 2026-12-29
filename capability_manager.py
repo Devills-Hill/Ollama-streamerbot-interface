@@ -20,7 +20,7 @@ _IMPLEMENTATION_EVIDENCE = {
     "twitch-chat-output": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
     "event-reactions": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
     "obs-events": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
-    "native-actions": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
+    "native-actions": {"module": "action_service.py", "tests": "tests/test_action_execution.py"},
     "viewer-memory": {"module": "viewer_memory.py", "tests": "tests/test_viewer_memory.py"},
     "stream-memory": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
     "proactive-messages": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
