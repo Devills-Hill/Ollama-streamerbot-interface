@@ -2539,23 +2539,35 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
         return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
     def validate_condition(condition, label):
-        pending = [condition]
+        # The planner is also a public pure helper, so enforce structural
+        # limits here rather than relying solely on the bounded Helix reader.
+        pending = [(condition, 0)]
+        visited = 0
         while pending:
-            current = pending.pop()
+            current, depth = pending.pop()
+            visited += 1
+            if visited > 10000 or depth > 32:
+                raise ValueError("An EventSub condition exceeds its structural bound.")
             if isinstance(current, dict):
+                if len(current) > 1024:
+                    raise ValueError("An EventSub condition object is too large.")
                 for key, value in current.items():
-                    if not isinstance(key, str) or not key or len(key) > 128:
+                    if not _safe_eventsub_text(key, maximum=128):
                         raise ValueError("An EventSub condition key is invalid.")
                     if key.endswith("_user_id") and not _safe_twitch_user_id(value):
                         raise ValueError("An EventSub account ID is invalid.")
                     if isinstance(value, (dict, list)):
-                        pending.append(value)
-                    elif (value is not None
+                        pending.append((value, depth + 1))
+                    elif (isinstance(value, str) and len(value) > 4096
+                          or value is not None
                           and (not isinstance(value, (str, int, float, bool))
                                or (isinstance(value, float) and not math.isfinite(value)))):
                         raise ValueError("An EventSub condition is not JSON-compatible.")
             elif isinstance(current, list):
-                pending.extend(value for value in current if isinstance(value, (dict, list)))
+                if len(current) > 4096:
+                    raise ValueError("An EventSub condition list is too large.")
+                pending.extend((value, depth + 1) for value in current
+                               if isinstance(value, (dict, list)))
 
     desired_by_key = {}
     for spec in desired:
