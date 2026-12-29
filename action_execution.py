@@ -3402,7 +3402,7 @@ class ActionExecutionEngine:
                                 if re.search(r"\)(?:[*+?]|\{[0-9])", expected):
                                     raise ValueError("Quantified regex groups are not supported.")
                                 pattern = re.sub(r"\(\?<([A-Za-z_][A-Za-z0-9_]*)>", r"(?P<\1>", expected)
-                                pattern = re.sub(r"\(\?<([A-Za-z_][A-Za-z0-9_]*)>", r"(?P<\1>", comparison)
+                                pattern = re.sub(r"\(\?'([A-Za-z_][A-Za-z0-9_]*)'", r"(?P<\1>", pattern)
                                 compiled = re.compile(pattern)
                                 if compiled.groups > 32:
                                     raise ValueError("Regex Match supports at most 32 capture groups.")
