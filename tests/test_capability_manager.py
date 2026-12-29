@@ -14,7 +14,7 @@ class CapabilityManifestTests(unittest.TestCase):
         )
         items = {item["id"]: item for item in manifest["capabilities"]}
         self.assertEqual(items["twitch-chat-output"]["state"], "blocked")
-        self.assertEqual(items["streamerbot-actions"]["state"], "blocked")
+        self.assertEqual(items["native-actions"]["state"], "blocked")
         self.assertEqual(items["local-inference"]["state"], "active")
 
     def test_capability_cards_are_backed_by_versioned_manifest_metadata(self):
@@ -25,7 +25,7 @@ class CapabilityManifestTests(unittest.TestCase):
         items = {item["id"]: item for item in manifest["capabilities"]}
         self.assertEqual(items["model-manager"]["capability_type"], "model_manager")
         self.assertIn("models.write", items["model-manager"]["required_permissions"])
-        self.assertEqual(items["streamerbot-actions"]["capability_version"], "1.0.0")
+        self.assertEqual(items["native-actions"]["capability_version"], "1.0.0")
         self.assertGreaterEqual(len(manifest["manifest_catalogue"]), len(items))
 
     def test_unknown_capabilities_are_not_claimed_as_supported(self):
@@ -55,14 +55,16 @@ class CapabilityManifestTests(unittest.TestCase):
             self.assertTrue((root / item["implementation_evidence"]["tests"]).is_file())
 
 
-    def test_connected_streamerbot_with_failed_discovery_is_unhealthy(self):
+    def test_native_twitch_capability_uses_first_party_runtime_not_external_discovery(self):
         manifest = build_capability_manifest(
-            {"offline_mode": False}, {"connected": True}, {"connected": True},
-            {"connected": True}, {"status": "failed", "capabilities": {}}, False,
+            {"offline_mode": False}, {"connected": True}, {"connected": False},
+            {"connected": True}, {"status": "inactive", "capabilities": {}}, False,
         )
         items = {item["id"]: item for item in manifest["capabilities"]}
-        self.assertEqual(items["streamerbot-connection"]["state"], "unhealthy")
-        self.assertEqual(items["streamerbot-connection"]["health"], "unhealthy")
+        self.assertEqual(items["native-twitch-connection"]["state"], "active")
+        self.assertEqual(items["native-twitch-connection"]["title"], "Native Twitch connection")
+        self.assertEqual(items["native-actions"]["state"], "not_configured")
+        self.assertFalse(any("streamerbot" in item["id"] for item in items.values()))
 
     def test_manifest_distinguishes_not_configured_disconnected_and_disabled(self):
         manifest = build_capability_manifest(
@@ -73,7 +75,7 @@ class CapabilityManifestTests(unittest.TestCase):
         )
         items = {item["id"]: item for item in manifest["capabilities"]}
         self.assertEqual(items["twitch-chat-output"]["state"], "disabled")
-        self.assertEqual(items["streamerbot-connection"]["state"], "disconnected")
+        self.assertEqual(items["native-twitch-connection"]["state"], "disconnected")
         self.assertEqual(items["event-reactions"]["state"], "not_configured")
         self.assertEqual(items["model-manager"]["state"], "active")
         self.assertEqual(manifest["manifest_version"], 1)
@@ -89,7 +91,7 @@ class CapabilityManifestTests(unittest.TestCase):
         )
         items = {item["id"]: item for item in manifest["capabilities"]}
         self.assertEqual(items["viewer-memory"]["state"], "disabled")
-        self.assertEqual(items["streamerbot-actions"]["state"], "not_configured")
+        self.assertEqual(items["native-actions"]["state"], "not_configured")
 
     def test_untrusted_settings_json_is_bounded_and_ignored(self):
         manifest = build_capability_manifest(
@@ -103,7 +105,7 @@ class CapabilityManifestTests(unittest.TestCase):
             {"status": "ready", "capabilities": {str(i): True for i in range(10000)}}, False,
         )
         items = {item["id"]: item for item in manifest["capabilities"]}
-        self.assertEqual(items["streamerbot-actions"]["state"], "not_configured")
+        self.assertEqual(items["native-actions"]["state"], "not_configured")
         self.assertIn("0 response event(s)", items["event-reactions"]["description"])
         self.assertEqual(len(manifest["discovered_capability_names"]), 100)
 
