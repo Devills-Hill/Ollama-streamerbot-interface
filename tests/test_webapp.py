@@ -6408,7 +6408,7 @@ class TwitchEventSubRetryDashboardTests(unittest.TestCase):
         self.assertIn("adapterDiagnostics.chat_delivery_cooldown", script)
         self.assertIn("adapterDiagnostics.chat_delivery_metrics", script)
         self.assertIn("transport.connection_history", script)
-        self.assertIn('"\\\\n  Connection reliability: "', script)
+        self.assertIn('connectionHistoryDetail="\\n  Connection reliability: "', script)
         self.assertIn("transport.connection_history_storage", script)
         self.assertIn('chatMetrics="\\n  Chat sends: "', script)
         self.assertIn('metrics.attempts===metrics.sent+metrics.rejected+metrics.retryable_failure+metrics.permanent_failure+metrics.unknown', script)
