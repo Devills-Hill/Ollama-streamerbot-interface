@@ -7709,3 +7709,7 @@
 
 ### Native Actions condition auto-type parity
 - Applied auto_type consistently to each one_of/not_one_of candidate, and corrected decimal parsing so ordinary fractional and exponent-form numeric strings are recognized. Added focused regression tests; not executed in this remote editing session.
+
+
+### Native Actions collection condition parity
+- Preserved list-valued condition sources for Contains when auto_type is disabled, so collection membership continues to work while scalar comparisons retain string conversion. Added regression tests; not executed in this remote editing session.
