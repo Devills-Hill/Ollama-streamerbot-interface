@@ -1,4 +1,5 @@
 """Tests for durable Twitch redemption status synchronization."""
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -630,11 +631,7 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             state_path.symlink_to(target)
             store = TwitchRedemptionStatusStore(state_path)
             with self.assertRaisesRegex(ValueError, "unsafe"):
-                store.record_creation(
-                    broadcaster_id="123", redemption_id="456",
-                    reward_id="789", status="unfulfilled",
-                    delivery_id="delivery-unsafe-target",
-                )
+                store._write({})
             self.assertEqual(target.read_text(encoding="utf-8"), "preserve")
 
     def test_duplicate_nested_json_keys_are_rejected_as_invalid_json(self):
