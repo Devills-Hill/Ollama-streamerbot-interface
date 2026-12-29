@@ -6,6 +6,7 @@ from unittest.mock import Mock
 from twitch_credentials import save_twitch_credentials
 from twitch_moderation import TwitchModerationClient, MODERATION_SCOPE
 from provider_contracts import DeliveryResult
+from twitch_user_oauth import TwitchUserOAuthTransientError
 
 
 class FakeResponse:
@@ -199,6 +200,15 @@ class TwitchModerationClientTests(unittest.TestCase):
         for reason in ("bad\\nreason", "bad\\rreason", "bad\\x00reason", "bad\\x7freason", "x" * 501):
             with self.subTest(reason=repr(reason)):
                 self.assertEqual(client.timeout_user("3003", 300, reason).status, "rejected")
+        self.session.post.assert_not_called()
+
+    def test_transient_oauth_refresh_is_retryable_before_moderation_dispatch(self):
+        self.oauth.get_valid_access_token.side_effect = TwitchUserOAuthTransientError(
+            "sanitized temporary OAuth outage"
+        )
+        result = self.make_client().timeout_user("3003", 60, "reason")
+        self.assertEqual(result.status, "retryable_failure")
+        self.assertIn("temporarily unavailable", result.detail)
         self.session.post.assert_not_called()
 
     def test_timeout_accepts_plain_text_reason(self):
