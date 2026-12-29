@@ -7917,3 +7917,7 @@
 ### P1 Twitch chat delivery metrics JSON integrity
 - Persisted native chat delivery metrics now reject duplicate keys at every object depth and Python's non-standard NaN/Infinity constants. Corrupt or ambiguous telemetry resets to the empty bounded snapshot instead of silently accepting shadowed fields.
 - Added focused regression cases for top-level/nested duplicate keys and non-standard numeric values. Tests have not yet been executed in this remote editing session.
+
+### P1 Twitch OAuth expiry clock failure handling
+- Native user-token refresh now validates the injected expiry clock before comparing token expiry. Exceptions, booleans, non-numeric values, non-finite values and out-of-range timestamps return a sanitized transient OAuth error rather than leaking conversion errors or making an unsafe refresh decision.
+- Added regression coverage confirming malformed clock values never trigger a token refresh and preserve the stored credential pair. Tests have not yet been executed in this remote editing session.
