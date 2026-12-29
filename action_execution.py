@@ -3615,7 +3615,7 @@ class ActionExecutionEngine:
                                     selected = selection[0]
                                     if not any(selected is candidate for candidate in eligible):
                                         raise ValueError("Random group selection returned an unknown branch.")
-                                except BaseException:
+                                except Exception:
                                     outcome_status, outcome_error = (
                                         ActionExecutionStatus.FAILED,
                                         "Random group selection failed safely.",
