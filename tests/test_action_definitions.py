@@ -1694,11 +1694,11 @@ class ActionGroupImportPreviewTests(unittest.TestCase):
 
         group_package = {
             "format": "native-action-group", "schema_version": 1,
-            "group": "Chat", "actions": [], "unexpected": nested,
+            "group": "Chat", "actions": [nested],
         }
         backup_package = {
             "format": "native-action-store-backup", "schema_version": 1,
-            "revision": 0, "actions": [], "unexpected": nested,
+            "revision": 0, "actions": [nested],
             "integrity": {"algorithm": "sha256", "digest": "0" * 64},
         }
         with self.assertRaisesRegex(ValueError, "cannot be serialized"):
