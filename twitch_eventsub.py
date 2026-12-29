@@ -4108,6 +4108,17 @@ class TwitchEventSubWebSocketClient:
                         else type(exc).__name__
                     )
                 return False
+            except BaseException as exc:
+                # Preserve process-control semantics, but never leave health
+                # reporting as healthy after an interrupted persistence write.
+                with self._status_lock:
+                    self._connection_history_storage_status = "degraded"
+                    self._connection_history_storage_dirty = True
+                    self._next_history_storage_retry = time.monotonic() + 5.0
+                    self._connection_history_storage_failures = min(
+                        self._connection_history_storage_failures + 1, 2**31 - 1)
+                    self._connection_history_storage_error = type(exc).__name__
+                raise
             finally:
                 if temporary_descriptor is not None:
                     try:
