@@ -5158,6 +5158,10 @@ class TwitchEventSubWebSocketClient:
             return
         if kind == "notification":
             subscription_type = frame["metadata"].get("subscription_type")
+            if (not isinstance(subscription_type, str)
+                    or not _safe_eventsub_text(subscription_type, maximum=128)
+                    or not subscription_type.isascii()):
+                raise TwitchEventSubError("EventSub notification subscription type is invalid.")
             if subscription_type == CHAT_MESSAGE_TYPE:
                 event = normalize_chat_notification(
                     frame, broadcaster_user_id=self.broadcaster_user_id,
