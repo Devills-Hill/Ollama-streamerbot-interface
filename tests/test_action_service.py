@@ -28,6 +28,27 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_executor_capabilities_distinguish_advertised_and_executable_types(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                capabilities = service.executor_capabilities()
+                self.assertIn("core.arguments.set-argument", capabilities["registered_types"])
+                self.assertIn("twitch.channel.set_title", capabilities["advertised_types"])
+                self.assertEqual(
+                    capabilities["unsupported_count"],
+                    len(capabilities["unsupported_types"]),
+                )
+                self.assertEqual(
+                    set(capabilities["advertised_types"]),
+                    set(capabilities["registered_types"]) | set(capabilities["unsupported_types"]),
+                )
+            finally:
+                service.stop()
+
     def test_default_service_registers_core_scope_executors(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
