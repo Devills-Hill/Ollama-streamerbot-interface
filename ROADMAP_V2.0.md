@@ -297,3 +297,8 @@
 - Updated the AdBreakStarting prompt regression to supply the policy's schema-normalized `lengthSeconds` field and assert the emitted `ad_length_seconds` detail. The prior fixture supplied an unsupported `duration` key and expected a detail the production sanitizer intentionally does not emit.
 - These are test-fixture/expectation corrections only; production event identity and payload validation were not weakened or changed.
 - Host verification pending; no live Twitch event reaction is claimed.
+
+
+### Regression verification — native event-reaction delivery (2026-12-29)
+- Replaced the obsolete connected-delivery test's legacy `runtime.connection.request("SendMessage")` expectation with the current native Twitch adapter contract: `send_chat(OutboundMessage)` must return a schema-valid `DeliveryResult(provider="twitch", platform="twitch", status="sent")` before the event reaction is counted as sent.
+- The regression now asserts the exact outbound message and bot/internal flags at the adapter boundary. This verifies the runtime's current transport contract without claiming a live Twitch send.
