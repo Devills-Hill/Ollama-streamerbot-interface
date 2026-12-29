@@ -1,3 +1,7 @@
+### P1 Native Action Unicode case-insensitive replacement parity
+- Aligned Text Replace with the execution engine's Unicode case-fold semantics, including multi-character folds such as sharp-s to ss.
+- Matches are accepted only at original-character boundaries, preventing partial replacement inside a case-fold expansion; regression coverage includes both behaviors. Tests have not yet been executed.
+
 ### P1 Native Action command grammar ASCII parity
 - Restricted command prefix parsing and configured aliases to ASCII grammar, matching Twitch command names and preventing Unicode letters or whitespace from being accepted as punctuation prefixes.
 - Added regression cases for Unicode letter and whitespace prefixes/separators. Tests have not yet been executed.
