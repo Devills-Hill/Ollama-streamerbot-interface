@@ -4306,6 +4306,27 @@ class NativeActionFlowControlTests(unittest.TestCase):
                 self.assertEqual(result.status, ActionExecutionStatus.FAILED)
                 self.assertEqual(result.error, "Switch branch definition is invalid.")
 
+    def test_switch_rejects_malformed_branch_metadata(self):
+        invalid_updates = (
+            {"id": "not valid"},
+            {"id": ""},
+            {"name": "   "},
+            {"name": "x" * 161},
+            {"weight": True},
+            {"weight": 0},
+            {"weight": 1_000_001},
+        )
+        for updates in invalid_updates:
+            with self.subTest(updates=updates):
+                branch = step("case", "logic.case", {"value": "yes"}, children=[])
+                branch.update(updates)
+                switch = step("switch", "logic.switch", {"source": "variable", "name": "choice"}, children=[branch])
+                result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+                    action([switch]), context=ExecutionContext(variables={"choice": "yes"}),
+                )
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+                self.assertEqual(result.error, "Switch branch definition is invalid.")
+
     def test_switch_does_not_execute_disabled_default_branch(self):
         registry = SubActionExecutorRegistry()
         calls = []
