@@ -1,3 +1,8 @@
+### Improve recovery from repeated Twitch chat rate limits
+- When Twitch returns an explicit 429 without a usable `Retry-After` or `Ratelimit-Reset` header, the sender now applies bounded progressive local backoff (1, 2, 4 … up to 60 seconds) instead of repeatedly retrying at a fixed one-second interval.
+- A confirmed successful chat acknowledgement resets the fallback backoff, allowing normal recovery after the rate-limit window clears. Provider-supplied valid delays remain authoritative; ambiguous transport outcomes are still never retried automatically.
+- Added regression coverage for escalation, bounded-state reset after confirmed delivery, and fresh backoff after recovery. Tests added but not executed in this remote editing session.
+
 ### Preserve runtime policy diagnostics without weakening delivery identity checks
 - Refined delivery validation to account for the runtime's intentional `provider="runtime"` results when safety, output permissions or provider availability block a send. These failures retain their actionable reason; they can never be mistaken for successful delivery.
 - A confirmed `sent` result still requires the provider identity and destination platform to match, preventing a foreign or runtime-generated success from being reported as delivered.
