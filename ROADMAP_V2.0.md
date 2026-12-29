@@ -1,3 +1,7 @@
+### P1 Bind redemption reconciliation records to the configured broadcaster
+- Native Helix reconciliation now verifies each returned record's `broadcaster_id` as well as its redemption ID and reward ID before applying any page results. A cross-channel response fails closed and leaves the durable reconciliation checkpoint available for retry.
+- Added cross-broadcaster rejection coverage and updated valid reconciliation fixtures. Tests added; execution is pending.
+
 ### P1 Enforce RFC3339 in durable redemption status state
 - The durable redemption store now validates non-empty timestamps against the same strict RFC3339 shape as incoming Twitch redemption events and status updates. This also rejects malformed historical state at load time instead of allowing Python ISO parser extensions into ordering/reconciliation decisions. Empty legacy timestamps remain supported for existing records.
 - Added malformed-wire-format, invalid-calendar-date, valid-offset/fractional-second and corrupt-persisted-state regressions. Tests added; execution is pending.
