@@ -8119,3 +8119,10 @@
 - Badge entries retain only Twitch badge identifiers/info, and roles are bounded canonical strings. This prevents unbounded or unexpected provider payloads from entering Native Actions while preserving the fields used by existing conditions.
 - Extended `test_native_chat_action_event_preserves_reply_badges_and_roles` with unexpected nested/credential-like fields to assert exclusion. Tests have not been executed in this remote editing session.
 - Commits: `d138fde8601df34507a0511989bc0fbf78d18b79` (runtime), `7aae8ab21057d9a881ff4bc48fdbf9819f343c4d` and `37e9709044183eb54030b8adf47ff7d9d52b61a8` (regression coverage).
+
+
+### Native dispatch safe-retry lifecycle (2026-12-29)
+- Fixed retry-grant expiry cleanup so a grant currently being submitted cannot be evicted by another dispatch worker's RNG-failure cleanup path.
+- Added a focused regression test covering an expired grant that remains in-flight while another event is processed; expiry is applied after the in-flight submission releases it.
+- Tests have not been executed in this remote GitHub editing session.
+- Commits: `6077e03463d70ad3529c4b3d0785695a543db2f2` (runtime), `77ecde78efaa7d2fd90620d5a6707d9dc6d0ccbd` (test).
