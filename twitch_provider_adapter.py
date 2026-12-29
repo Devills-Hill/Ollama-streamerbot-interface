@@ -739,7 +739,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             }
         return {"timestamp": event.occurred_at, "source": "Twitch",
             "type": "ChannelWarningSent" if is_send else "ChannelWarningAcknowledged", "delivery_id": event.delivery_id,
-            "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
+            "data": {"event_type": event.event_type.rsplit(".", 1)[-1], "actor_id": event.actor_id, **data,
                 **participants,
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in UNBAN_REQUEST_EVENT_TYPES:
@@ -773,7 +773,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         return {"timestamp": event.occurred_at, "source": "Twitch",
                 "type": "UnbanRequestCreated" if is_create else "UnbanRequestResolved",
                 "delivery_id": event.delivery_id,
-                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
+                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], "actor_id": event.actor_id, **data,
                     **participants,
                     "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                         "channel_id": event.channel_id, "account_id": event.account_id}}}
@@ -830,7 +830,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         return {"timestamp": event.occurred_at, "source": "Twitch",
                 "type": "ShieldModeBegin" if active else "ShieldModeEnd",
                 "delivery_id": event.delivery_id,
-                "data": {"active": active, "broadcaster": {
+                "data": {"active": active, "actor_id": event.actor_id, "broadcaster": {
                     "userId": data["broadcaster_user_id"], "userLogin": data["broadcaster_user_login"],
                     "userName": data["broadcaster_user_name"]}, "moderator": {
                     "userId": data["moderator_user_id"], "userLogin": data["moderator_user_login"],
@@ -849,7 +849,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         return {"timestamp": event.occurred_at, "source": "Twitch",
                 "type": "VIPAdded" if added else "VIPRemoved",
                 "delivery_id": event.delivery_id,
-                "data": {"user": {"userId": data["user_id"], "userLogin": data["user_login"],
+                "data": {"actor_id": event.actor_id, "user": {"userId": data["user_id"], "userLogin": data["user_login"],
                     "userName": data["user_name"]}, "broadcaster": {
                     "userId": data["broadcaster_user_id"], "userLogin": data["broadcaster_user_login"],
                     "userName": data["broadcaster_user_name"]},
@@ -906,7 +906,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 raise ValueError("Normalized Twitch shared chat participants omit the broadcaster or host.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "SharedChat",
                 "delivery_id": event.delivery_id,
-                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
+                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], "actor_id": event.actor_id, **data,
                          "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                                   "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in SHOUTOUT_EVENT_TYPES:
