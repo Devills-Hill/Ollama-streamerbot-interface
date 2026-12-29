@@ -7860,3 +7860,8 @@
 ### Native Actions schema version type safety
 - Action definitions now require schema_version to be an actual integer matching the supported version; Python boolean and float equality can no longer bypass version validation.
 - Added regression coverage for booleans, floats and string versions. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions store schema-version type safety
+- Persisted action stores and exported backup validation now require schema_version to be an actual integer, rejecting Python JSON values such as true and 1.0 that compare equal to integer 1.
+- Added regression coverage for backup and persisted-store loading. Tests have not been executed in this remote GitHub editing session.
