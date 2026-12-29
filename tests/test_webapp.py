@@ -6410,6 +6410,7 @@ class TwitchEventSubRetryDashboardTests(unittest.TestCase):
         self.assertIn('cooldown.remaining_seconds.toFixed(1)+"s":"ready"', script)
         self.assertIn("Number.isFinite(cooldown.remaining_seconds)", script)
         self.assertIn("cooldown.remaining_seconds<=86400", script)
+        self.assertIn('chatCooldown="\\n  Twitch chat delivery: "', script)
 
     def test_provider_health_panel_renders_validated_required_chat_retry_details(self):
         root = Path(webapp.__file__).parent
