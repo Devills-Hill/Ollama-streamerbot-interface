@@ -1772,7 +1772,7 @@ class NativeActionTriggerRouter:
                     return False
             event_kind = event.event_type.rsplit(".", 1)[-1]
             event_types = config.get("event_types")
-            if event_types is not None and (
+            if "event_types" in config and (
                     not _valid_unique_string_options(event_types, {"begin", "progress", "end"})
                     or event_kind not in event_types):
                 return False
@@ -2112,10 +2112,10 @@ class NativeActionTriggerRouter:
                 {"begin", "end"} if trigger.get("type") == "channel.shield_mode"
                 else {"add", "remove"}
             )
-            if event_types is not None and not _valid_unique_string_options(
+            if "event_types" in config and not _valid_unique_string_options(
                     event_types, allowed_event_types):
                 return False
-            if event_types is not None and event.event_type.rsplit(".", 1)[-1] not in event_types:
+            if "event_types" in config and event.event_type.rsplit(".", 1)[-1] not in event_types:
                 return False
             id_key, login_key, name_key = (
                 ("moderator_user_id", "moderator_user_login", "moderator_user_name")
@@ -2187,7 +2187,7 @@ class NativeActionTriggerRouter:
             kind = event.event_type.removeprefix("channel.guest_star_")
             kind = kind.removeprefix("session.") if kind.startswith("session.") else kind
             configured = config.get("event_types")
-            if configured is not None and (
+            if "event_types" in config and (
                     not _valid_unique_string_options(
                         configured, {"begin", "end", "guest.update", "settings.update"})
                     or kind not in configured):
@@ -3316,7 +3316,7 @@ class NativeActionTriggerRouter:
                         return False
                     subscription_event_type = candidate_type
             configured_event_types = config.get("event_types")
-            if configured_event_types is not None and (
+            if "event_types" in config and (
                     not _valid_unique_string_options(configured_event_types, subscription_types)
                     or subscription_event_type not in configured_event_types):
                 return False
