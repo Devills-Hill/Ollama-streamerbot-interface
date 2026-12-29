@@ -8142,3 +8142,9 @@
 - Added focused mapper and persistence/reconciliation regression tests.
 - Tests have not been executed in this remote GitHub editing session.
 - Commits: `83ec092d6f0e8062f93a8a2f422bbda007f97dc2`, `e7e7f0dfb59f505bae4a90662283be001e23381c`, `ded9fbd8cdda1a29382dc1cc80dd27fc81a5a38a`, `e6f338a84d1607954e9ef9d2ea62f93c2937d2d9`, `1166aca047e80660dabe788110403fe5465f1593`.
+
+
+### Native Twitch Helix reward-query validation (2026-12-29)
+- Centralized canonical Twitch reward ID validation in the provider adapter and applied it consistently to EventSub normalization and Helix redemption-history queries. UUID custom reward IDs and legacy numeric IDs are accepted; malformed printable strings are rejected before network access.
+- Added a focused invalid-ID boundary regression test. Tests have not been executed in this remote GitHub editing session.
+- Commits: `acace0cd181f380a12f32f9fef3bb987a518bba1`, `bf346b5d421f3d8df4f7add569e99393fca254a7`.
