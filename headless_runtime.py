@@ -2702,7 +2702,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             current_generation == generation
             and connected
             and live
-            and (not require_action_execution or settings.get("action_execution_enabled") is True)
+            and settings.get("action_execution_enabled") is True
             and settings.get("offline_mode") is not True
             and not emergency_stop_active(self.data_dir)
         )
