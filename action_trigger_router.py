@@ -2816,6 +2816,7 @@ class NativeActionTriggerRouter:
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id):
                 return False
+            kind = event.event_type.rsplit(".", 1)[-1]
             prediction_id, prediction_title = event.data.get("id"), event.data.get("title")
             if (not isinstance(prediction_id, str) or not prediction_id or len(prediction_id) > 256
                     or any(ord(char) < 32 or ord(char) == 127 for char in prediction_id)
