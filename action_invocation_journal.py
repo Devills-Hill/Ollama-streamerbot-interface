@@ -2302,18 +2302,20 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
                     raise JournalCandidateDurabilityUncertain(name, digest) from exc
         except JournalCandidateDurabilityUncertain:
             raise
-        except Exception as exc:
+        except BaseException as exc:
+            # Even process-level failures must close the candidate descriptor
+            # and remove an unpublished partial copy before propagating.
             if descriptor_open:
                 try:
                     os.close(destination_fd)
-                except OSError:
+                except BaseException:
                     pass
             if not published:
                 try:
                     os.unlink(temp_name, dir_fd=directory_fd)
                 except FileNotFoundError:
                     pass
-                except OSError as cleanup_exc:
+                except BaseException as cleanup_exc:
                     cleanup_failure = JournalCandidateCleanupError(
                         temp_name, type(exc).__name__, type(cleanup_exc).__name__
                     )
