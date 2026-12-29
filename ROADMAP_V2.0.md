@@ -1,3 +1,8 @@
+### P1 Native Twitch Follow action projection fix
+- Fixed a runtime `NameError` in follow action argument projection: the validated actor flag was computed as `actor_valid` but the projection referenced an undefined `actor_identity_valid` name.
+- Added regression coverage asserting broadcaster and follower variables are projected for a valid normalized follow event.
+- Tests have not yet been executed.
+
 ### P1 Reward Redemption normalized payload parity
 - Native Action routing now requires the complete EventSub-normalized redemption identity, broadcaster/redeemer identity, user input, status, timestamp, and reward definition (including prompt).
 - Aligned accepted text bounds and reward cost lower bound with the EventSub normalizer; update notifications retain their supported terminal statuses.
