@@ -2,9 +2,9 @@
 
 - The durable Twitch chat delivery-metrics reader normalized malformed JSON, encoding and filesystem errors but did not catch `RecursionError`. A bounded (under 4 KiB) metrics file containing deeply nested JSON could therefore escape the reader and prevent sender construction or dashboard health reads.
 - The reader now treats excessive JSON nesting as an unreadable metrics snapshot and returns the existing empty, identity-free counters, matching its fail-closed handling for other corrupt metrics documents.
-- Added a regression using a 1,500-level nested JSON document with valid private file permissions. The test verifies sender construction and health retrieval return the empty metrics schema rather than raising.
+- Added a regression that injects a parser `RecursionError` while reading a valid, private metrics file and verifies sender construction and health retrieval return the empty metrics schema rather than raising. A standalone check showed the standard Python JSON parser accepts 1,500 nested arrays; the original depth-based fixture was therefore replaced rather than claiming it exercised the exception path.
 - Status: IMPLEMENTED — NOT VERIFIED. Focused test and Twitch sender suite have not been executed in this environment.
-- Commits: `0ef1f47` (reader), `72a8aaa` (regression).
+- Commits: `0ef1f47` (reader), `72a8aaa` (initial fixture), `ab03a7d` (corrected regression).
 
 ### P0 Dashboard API queue timeout cancellation — December 29, 2026
 
