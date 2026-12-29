@@ -2340,7 +2340,8 @@ def validate_action_definition(value: Any) -> dict[str, Any]:
                "options", "triggers", "subactions"}
     if set(value) - allowed:
         raise ValueError("Action definition contains unsupported fields.")
-    if value.get("schema_version", 1) != 1:
+    schema_version = value.get("schema_version", 1)
+    if type(schema_version) is not int or schema_version != ACTION_STORE_SCHEMA_VERSION:
         raise ValueError("Unsupported action definition schema version.")
     action_id = _validate_id(value.get("id"), "Action id")
     name = _bounded_text(value.get("name"), "Action name", _NAME_MAX)
