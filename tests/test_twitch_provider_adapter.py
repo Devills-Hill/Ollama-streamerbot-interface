@@ -1387,6 +1387,30 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "rejected event admission"):
                 adapter._receive_normalized_event(event)
 
+    def test_runtime_health_exposes_sanitized_optional_worker_failures(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "notifications": {},
+                "retry_scheduler": {"metrics": {
+                    "optional_worker_errors": 4,
+                    "last_optional_worker_error": "RuntimeError",
+                    "secret": "must-not-leak",
+                }},
+            }
+            health = adapter.runtime_health()
+            self.assertEqual(health["subscription_recovery_worker"], {
+                "errors": 4, "last_error": "RuntimeError",
+            })
+            adapter._websocket.diagnostics.return_value["retry_scheduler"]["metrics"].update({
+                "optional_worker_errors": True,
+                "last_optional_worker_error": "/private/token=secret",
+            })
+            self.assertEqual(adapter.runtime_health()["subscription_recovery_worker"], {
+                "errors": 0, "last_error": "",
+            })
+
     def test_runtime_health_exposes_bounded_subscription_revocation_summary(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
