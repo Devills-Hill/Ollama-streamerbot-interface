@@ -7806,3 +7806,8 @@
 ### Native Actions Switch name validation parity
 - Switch schema now type-checks its source selector before set membership, returning controlled validation errors for malformed JSON values. Runtime now enforces the schema's trimmed non-empty 64-character name limit.
 - Added schema and runtime regression coverage for malformed selectors and invalid names. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions disabled Switch default handling
+- Fixed Switch dispatch so a disabled default branch remains structurally validated and positioned as the default, but is never selected as the fallback. Previously it executed when no enabled case matched, unlike disabled case branches.
+- Added regression coverage confirming the disabled default and its descendants are skipped. Tests have not been executed in this remote GitHub editing session.
