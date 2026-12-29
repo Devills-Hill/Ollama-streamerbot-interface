@@ -2196,10 +2196,10 @@ def read_recent_audit_events(limit: int = 80) -> list[dict]:
 # becomes stuck. The first response is a useful, explicitly pending baseline.
 _DASHBOARD_SNAPSHOT_LOCK = threading.Lock()
 _DASHBOARD_SNAPSHOT_CACHE = {
-    "captured_at": None,
+    "captured_at": datetime.now(timezone.utc).isoformat(),
     "llama": {"connected": False, "reachable": False, "state": "checking", "models": [], "detail": "Dashboard diagnostics are being collected."},
     "runtime": {
-        "running": False, "connected": False, "stream_live": False,
+        "running": False, "connected": False, "stream_live": False, "uptime_seconds": 0.0,
         "stream_state": "unknown", "recent_logs": [], "recent_activity": [],
     },
     "gpu_telemetry": {
