@@ -2283,15 +2283,18 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.run_one(lambda _: self.fail(
             "handler must not run when persistent RNG fails")),
             (False, "rng_failed"))
-        self.assertEqual(service.retry_safe_delivery("fatal-rng-delivery"),
-                         (False, "rng_failed"))
-        self.assertEqual(service.submit(
-            "later-rng-delivery", valid_profile(), {"kind": "command"}),
-            (True, "queued"))
-        reached = []
-        self.assertEqual(service.run_one(reached.append),
-                         (True, "dispatched_to_handler"))
-        self.assertEqual(len(reached), 1)
+        self.assertEqual(service.safe_retry_candidates()[0]["provider_event_id"],
+                         "fatal-rng-delivery")
+
+        with tempfile.TemporaryDirectory() as directory:
+            service.roll_store = EventRollStore(Path(directory) / "rolls.json")
+            self.assertEqual(service.retry_safe_delivery("fatal-rng-delivery"),
+                             (True, "queued"))
+            reached = []
+            self.assertEqual(service.run_one(lambda envelope: reached.append(
+                envelope.context["random_values"])),
+                (True, "dispatched_to_handler"))
+            self.assertEqual(len(reached), 1)
 
     def test_fatal_handler_failure_isolated_and_duplicate_delivery_suppressed(self):
         service = NativeDispatchService()
