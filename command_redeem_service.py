@@ -179,6 +179,12 @@ class NativeDispatchService:
         self._history_error = False
         self._dedupe_error = False
         self._worker_lock = threading.RLock()
+        # Workers may dequeue events for the same profile concurrently. Serialize
+        # only that profile's complete authorization/delivery transaction so a
+        # transient gate 'in_flight' result cannot consume a valid queued event.
+        self._profile_execution_locks: dict[str, threading.Lock] = {}
+        self._profile_execution_locks_lock = threading.Lock()
+        self._profile_execution_overflow_lock = threading.Lock()
         self._workers: list[threading.Thread] = []
         self._worker_stop = threading.Event()
         self._worker_draining = False
@@ -197,6 +203,20 @@ class NativeDispatchService:
         self._worker_last_error_at: float | None = None
         self._worker_last_success_at: float | None = None
         self._worker_health_degraded = False
+
+    def _profile_execution_lock(self, profile: dict[str, Any]) -> threading.Lock:
+        """Return a stable per-profile lock, with bounded overflow serialization."""
+        kind, profile_id = profile.get("kind"), profile.get("id")
+        key = f"{kind}:{profile_id}".casefold()
+        with self._profile_execution_locks_lock:
+            lock = self._profile_execution_locks.get(key)
+            if lock is not None:
+                return lock
+            if len(self._profile_execution_locks) >= MAX_COMMAND_REDEEM_PROFILES:
+                return self._profile_execution_overflow_lock
+            lock = threading.Lock()
+            self._profile_execution_locks[key] = lock
+            return lock
 
     def _record_diagnostic(self, profile: Any, outcome: str, *, retry_after_seconds: float | None = None) -> None:
         """Keep bounded, privacy-safe per-profile operational counters in memory."""
@@ -1238,3 +1258,9 @@ class NativeDispatchService:
                 except Exception:
                     self._history_error = True
         return result == "dispatched_to_handler", str(result)
+            execution_lock = self._profile_execution_lock(envelope.profile)
+            execution_lock.acquire()
+            try:
+
+            finally:
+                execution_lock.release()
