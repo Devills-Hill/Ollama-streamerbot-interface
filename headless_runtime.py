@@ -5045,7 +5045,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if callable(status_reader):
                 try:
                     bot_status = status_reader()
-                    adapter_bot_id = getattr(bot_adapter, "bot_user_id", None)
+                    bot_websocket = getattr(bot_adapter, "_websocket", None)
+                    adapter_bot_id = getattr(bot_websocket, "bot_user_id", None)
                     if (isinstance(bot_status, dict)
                             and bot_status.get("connected") is True
                             and isinstance(adapter_bot_id, str)
