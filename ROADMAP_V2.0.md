@@ -1,3 +1,6 @@
+### P1 Native Action case-insensitive equality schema parity
+- Action-definition validation now requires text comparison values for Equals Ignore Case and Not Equals Ignore Case, matching the runtime's strict operand contract. Added schema regressions for numeric, boolean and null comparisons. Tests have not yet been executed.
+
 ### P1 Native Action case-insensitive condition schema safeguards
 - Action-definition validation now rejects empty comparison values for case-insensitive Contains, Starts With and Ends With, matching runtime behavior and preventing actions that can only fail during execution.
 - Added schema regressions for all three operators. Tests have not yet been executed.
