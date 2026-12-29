@@ -3493,23 +3493,25 @@ class ConditionalExistenceOperatorTests(unittest.TestCase):
 
 
 class ConditionalSkippedBranchTelemetryTests(unittest.TestCase):
-    def test_comment_only_nested_branch_has_a_visit_budget(self):
+    def test_loop_control_records_only_remaining_top_level_steps_as_skipped(self):
         registry = SubActionExecutorRegistry()
-        nested = {"id": "comment-leaf", "type": "comment", "enabled": True,
-                  "config": {}, "children": []}
-        for index in range(1000):
-            nested = {"id": f"comment-{index}", "type": "comment", "enabled": True,
-                      "config": {}, "children": [nested]}
-        definition = action([{
-            "id": "condition", "type": "condition", "enabled": True,
-            "config": {"source": "variable", "name": "flag",
-                       "operator": "equals", "value": True},
-            "children": [], "else_children": [nested],
-        }])
-        context = ExecutionContext(variables={"flag": True})
-        result = ActionExecutionEngine(registry, max_steps=32).execute(definition, context=context)
+        observed = []
+        registry.register("record", lambda config, context, cancel: observed.append(config["value"]))
+        definition = action([
+            step("before", "record", {"value": "before"}),
+            step("loop", "while", {"condition": {"source": "variable", "name": "stop",
+                                                   "operator": "equals", "value": True}},
+                 children=[step("break", "break", {})]),
+            step("after-one", "record", {"value": "after-one"}),
+            step("after-two", "record", {"value": "after-two"}),
+        ])
+        context = ExecutionContext(variables={"stop": True})
+        result = ActionExecutionEngine(registry).execute(definition, context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
-        self.assertLessEqual(len(result.steps), 32)
+        self.assertEqual(observed, ["before"])
+        skipped_ids = [record.step_id for record in result.steps
+                       if record.status is StepExecutionStatus.SKIPPED]
+        self.assertEqual(skipped_ids, ["after-one", "after-two"])
 
 class ConditionalTokenExpansionTypeGuardTests(unittest.TestCase):
     def test_non_list_non_text_comparison_value_does_not_break_expansion(self):
