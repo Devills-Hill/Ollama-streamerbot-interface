@@ -677,6 +677,16 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             self.client.get_valid_access_token()
         self.assertIsNone(self.client.store.read())
 
+    def test_token_rotation_lock_is_shared_between_client_instances(self):
+        second = TwitchUserOAuthClient(self.root, session=Mock(), clock=lambda: 1000)
+        with self.client._refresh_guard((0.2, 0.2), None):
+            with self.assertRaises(TwitchUserOAuthTransientError):
+                with second._refresh_guard((0.05, 0.05), None):
+                    self.fail("A second worker entered the shared token lock.")
+        lock_path = self.client.store.path.with_name(self.client.store.path.name + ".lock")
+        self.assertTrue(lock_path.is_file())
+        self.assertEqual(lock_path.stat().st_mode & 0o777, 0o600)
+
     def test_authorization_exchange_waits_for_revocation_lock(self):
         import threading
 
