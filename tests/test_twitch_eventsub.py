@@ -9810,6 +9810,18 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
 
 
 
+    def test_handle_frame_rejects_malformed_envelopes_as_eventsub_errors(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        for frame in (None, [], {}, {"metadata": None},
+                      {"metadata": []}, {"metadata": {"message_type": None}},
+                      {"metadata": {"message_type": 42}}):
+            with self.subTest(frame=frame):
+                with self.assertRaises(TwitchEventSubError):
+                    client._handle_frame(frame)
+
     def test_serve_drops_malformed_notification_without_reconnecting(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
