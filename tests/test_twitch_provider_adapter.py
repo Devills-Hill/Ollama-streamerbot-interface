@@ -2826,6 +2826,41 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "retry_pending": True, "failures": 3,
             })
 
+    def test_runtime_health_ignores_unhashable_optional_diagnostic_states(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "notifications": {
+                    "retry_last_outcome": ["malformed"],
+                    "storage_status": ["malformed"],
+                },
+                "connection_history_storage": {"status": ["malformed"]},
+                "optional_subscription_retry_details": {
+                    "broken": {"status": ["malformed"]},
+                },
+                "optional_recovery_history": [
+                    {"result": ["malformed"]},
+                    {"family": "moderation", "event_type": "channel.moderate",
+                     "result": ["malformed"]},
+                ],
+                "required_subscription_status": {"status": ["malformed"]},
+                "retry_scheduler": {"required_status": ["malformed"]},
+                "subscription_revocations": [{
+                    "type": "channel.moderate", "status": "authorization_revoked",
+                    "family": "moderation", "recovery_action": ["malformed"],
+                }],
+            }
+            health = adapter.runtime_health()
+            self.assertEqual(health["recovery_history_storage"]["status"], "unknown")
+            self.assertEqual(health["subscription_recovery"]["required_chat_status"], "unknown")
+            self.assertEqual(health["subscription_recovery"]["required_retry_status"], "unknown")
+            self.assertEqual(health["notification_admission"]["retry_last_outcome"], "unknown")
+            self.assertEqual(health["notification_admission"]["storage_status"], "unknown")
+            self.assertEqual(
+                health["subscription_revocations"][0]["recovery_action"], "manual_review"
+            )
+
     def test_runtime_health_reports_recovery_history_storage_state_without_error_text(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")
