@@ -45,6 +45,31 @@ def _provider_event_json_string_size(value: str) -> int:
     return size
 
 
+_SENSITIVE_PROVIDER_FIELD_NAMES = frozenset({
+    "access_token", "refreshtoken", "refresh_token", "id_token",
+    "authorization", "client_secret", "clientsecret", "password",
+    "passwd", "secret", "token",
+})
+
+def _strip_sensitive_provider_fields(value: Any) -> Any:
+    """Return detached provider context with credentials removed at every depth."""
+    if isinstance(value, dict):
+        cleaned = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                continue
+            normalized_key = key.casefold().replace("-", "_").replace(" ", "_")
+            compact_key = normalized_key.replace("_", "")
+            if normalized_key in _SENSITIVE_PROVIDER_FIELD_NAMES or compact_key in _SENSITIVE_PROVIDER_FIELD_NAMES:
+                continue
+            cleaned[key] = _strip_sensitive_provider_fields(item)
+        return cleaned
+    if isinstance(value, list):
+        return [_strip_sensitive_provider_fields(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_strip_sensitive_provider_fields(item) for item in value)
+    return value
+
 def _validate_provider_event_tree(value: Any) -> None:
     """Reject pathological values and oversized JSON before allocating the encoded payload."""
     pending = [(value, 0)]
@@ -4923,7 +4948,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 # metadata and overriding identity/text with the
                                 # values validated by the chat ingress path.
                                 **{
-                                    key: value for key, value in data.items()
+                                    key: _strip_sensitive_provider_fields(value)
+                                    for key, value in data.items()
                                     if key not in {"meta", "event_type"}
                                 },
                                 "text": message.get("text") if isinstance(message.get("text"), str) else "",
