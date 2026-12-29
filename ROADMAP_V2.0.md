@@ -1,3 +1,7 @@
+### P1 Validate complete Poll voting payloads at the Native Action boundary
+- Poll trigger matching now validates present `bits_voting` and `channel_points_voting` structures, including enabled/amount consistency and exact field shape. Choice vote counters are validated consistently, and paid vote counts cannot exceed total votes. This mirrors EventSub normalization so malformed manually supplied or replayed normalized events cannot bypass the contract.
+- Added malformed configuration, impossible vote totals and valid payload regression coverage. Tests added; execution is pending.
+
 ### P1 Enforce lifecycle timestamp contracts in Poll, Prediction and Goal triggers
 - Native Action trigger matching now validates present lifecycle timestamps with the shared RFC3339 validator for Poll (`started_at`, `ends_at`, `ended_at`), Prediction (`started_at`, `locks_at`, `locked_at`, `ended_at`) and Goal (`started_at`, `ended_at`). This closes a validation gap where malformed normalized events could bypass EventSub normalization. Valid timezone offsets are accepted consistently with Hype Train.
 - Added malformed timestamp rejection and offset acceptance tests for all three trigger families. Tests added; execution is pending.
