@@ -73,6 +73,36 @@ class HeadlessRuntimeTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+    def test_native_action_queue_admission_failure_is_reported_as_action_activity(self):
+        from action_queue import QueueFullError
+        from provider_contracts import NormalizedEvent
+
+        runtime = self.make_runtime()
+        runtime.session_generation = 3
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="123", account_id="123", actor_id="456",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="activity-dispatch-full",
+            data={"message": "private chat text"},
+        )
+        before_errors = runtime._event_consumer_error_count
+        try:
+            with patch.object(runtime.native_action_service, "dispatch_event",
+                              side_effect=QueueFullError("private scheduler detail")):
+                self.assertEqual(runtime._dispatch_native_action_event(
+                    event, safety_check=lambda: True, generation=3,
+                ), [])
+            activity = runtime.snapshot()["recent_activity"]
+            self.assertEqual(len(activity), 1)
+            self.assertEqual(activity[0]["category"], "action")
+            self.assertIn("was not queued", activity[0]["message"])
+            self.assertIn("queue unavailable or full", activity[0]["message"])
+            self.assertNotIn("private chat text", activity[0]["message"])
+            self.assertNotIn("private scheduler detail", activity[0]["message"])
+            self.assertEqual(runtime._event_consumer_error_count, before_errors)
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_twitch_chat_event_uses_normalized_command_dispatch(self):
         from provider_contracts import NormalizedEvent
 
