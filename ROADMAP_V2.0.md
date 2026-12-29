@@ -1,3 +1,7 @@
+### P1 Persist EventSub revocation delivery identity
+- Extended the durable revocation-history round-trip regression to assert Twitch message IDs survive process recreation and resolution updates. This locks down the identity required for duplicate-delivery suppression across restarts.
+- Test added; execution is pending.
+
 ### P1 Make EventSub revocation processing idempotent
 - Revocation deliveries now retain their Twitch message ID in the bounded durable audit history and ignore duplicate delivery IDs. Replays no longer reset retry scheduling or append duplicate operator-visible history.
 - Older persisted records remain compatible; malformed optional message IDs are ignored rather than trusted.
