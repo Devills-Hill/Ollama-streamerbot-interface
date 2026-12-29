@@ -7831,3 +7831,8 @@
 ### Native Actions Switch required-branch validation parity
 - Runtime now rejects empty Switch branch lists and non-canonical padded input names, matching normalized schema requirements.
 - Added regression coverage for both malformed configurations. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions Switch branch name normalization parity
+- Runtime now rejects padded branch names instead of accepting values that the schema normalizes by trimming.
+- Added a regression test for whitespace-padded branch names. Tests have not been executed in this remote GitHub editing session.
