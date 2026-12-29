@@ -3348,6 +3348,28 @@ class TwitchEventSubBroadcasterAggregateStateTests(unittest.TestCase):
         self.assertEqual(result["reason"], "missing_scope")
 
 
+    def test_revoking_one_legacy_family_event_preserves_enabled_siblings(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client.optional_subscription_status = {
+            "channel_subscriptions": {"status": "enabled", "reason": ""},
+        }
+        client.broadcaster_subscriptions_status = "enabled"
+        frame = {
+            "metadata": {"message_id": "revoke-sub-sibling", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": "channel.subscribe", "status": "authorization_revoked"
+            }},
+        }
+        client._handle_frame(frame)
+        family = client.optional_subscription_status["channel_subscriptions"]
+        self.assertEqual(family["status"], "partial")
+        self.assertEqual(family["events"]["channel.subscribe"]["status"], "unavailable")
+        self.assertEqual(family["events"]["channel.subscription.gift"]["status"], "enabled")
+        self.assertEqual(client.broadcaster_subscriptions_status, "partial")
+
     def test_revocation_updates_aggregate_to_partial_when_sibling_family_remains_enabled(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
