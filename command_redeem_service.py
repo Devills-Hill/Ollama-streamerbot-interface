@@ -1128,13 +1128,12 @@ class NativeDispatchService:
                 self._worker_last_error_type = "DispatchProcessorError"
                 self._worker_last_error_at = time.time()
                 self._worker_health_degraded = True
-        else:
-            # A classified failure means the worker loop is functioning, but
-            # it is not a successful dispatch. Keep the success timestamp tied
-            # to confirmed handler completion rather than queue consumption.
+        elif result == "dispatched_to_handler":
+            # Only a confirmed completed dispatch proves the consumer has
+            # recovered from an unexpected worker/processor exception. A later
+            # suppressed or failed item must not erase the degraded signal.
             with self._diagnostic_lock:
-                if result == "dispatched_to_handler":
-                    self._worker_last_success_at = time.time()
+                self._worker_last_success_at = time.time()
                 self._worker_health_degraded = False
         # Only failures before the handler boundary are safe to retry. Once a
         # handler is invoked, it may have performed an external side effect even
