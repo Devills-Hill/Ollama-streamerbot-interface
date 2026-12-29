@@ -92,6 +92,30 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 self.assertEqual(result, (False, "unmatched_or_ambiguous"))
                 self.assertEqual(service.queue.size, 0)
 
+    def test_native_command_and_reward_profiles_are_isolated_by_broadcaster(self):
+        service = NativeDispatchService()
+        command_profile = valid_profile(
+            id="twitch:12345:command:hello", display_name="!hello",
+        )
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "cross-channel-command", "!hello",
+            {"channel": "67890", "user_id": "23456", "user": "Viewer"},
+            [command_profile],
+        ), (False, "unmatched_or_ambiguous"))
+
+        reward_profile = valid_profile(
+            kind="redeem", id="twitch:12345:redeem:42000",
+            display_name="Hydrate", template="Hydrate!",
+        )
+        self.assertEqual(service.submit_twitch_reward_event(
+            "cross-channel-reward",
+            {"id": "42000", "title": "Hydrate", "cost": 100},
+            {"channel": "67890", "provider_redemption_id": "redemption-1",
+             "redeemer_user_id": "23456"},
+            [reward_profile],
+        ), (False, "unmatched_or_ambiguous"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_normalized_twitch_chat_event_routes_to_native_command_dispatch(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello")
