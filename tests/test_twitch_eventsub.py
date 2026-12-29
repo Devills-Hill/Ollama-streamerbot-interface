@@ -2992,6 +2992,31 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(observations, [False])
         self.assertEqual(len(self.client._subscription_revocations), 1)
 
+    def test_duplicate_revocation_delivery_does_not_reset_retry_or_duplicate_audit(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client.optional_subscription_status = {
+            "follows": {"status": "enabled", "reason": ""},
+        }
+        client._optional_retry_state[("follows", FOLLOW_EVENT_TYPE)] = {
+            "attempts": 3, "next_retry_at": 1234.0, "status": "blocked",
+        }
+        frame = {
+            "metadata": {"message_id": "revoke-dedupe-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": FOLLOW_EVENT_TYPE, "status": "authorization_revoked"
+            }},
+        }
+        client._handle_frame(frame)
+        first_record = dict(client._subscription_revocations[-1])
+        first_retry = dict(client._optional_retry_state[("follows", FOLLOW_EVENT_TYPE)])
+        client._handle_frame(frame)
+        self.assertEqual(len(client._subscription_revocations), 1)
+        self.assertEqual(client._subscription_revocations[-1], first_record)
+        self.assertEqual(client._optional_retry_state[("follows", FOLLOW_EVENT_TYPE)], first_retry)
+
     def test_revocation_marks_only_affected_optional_family_unavailable(self):
         self.client.optional_subscription_status = {
             "follows": {"status": "enabled", "reason": ""},
