@@ -7281,6 +7281,11 @@ class TwitchEventSubWebSocketClient:
                 session_started_at = self._clock()
                 next_url = EVENTSUB_URL
                 self._serve(candidate)
+                # A peer-initiated clean close can return normally rather than
+                # raising a transport exception. Treat a genuinely stable
+                # session the same as a stable session that later errors.
+                if session_started_at is not None and self._clock() - session_started_at >= 30.0:
+                    backoff = 1.0
             except _ReconnectRequested as reconnect:
                 # A reconnect signal can race with stop() after _serve exits.
                 # Do not open a replacement transport once shutdown is visible.
@@ -7333,6 +7338,11 @@ class TwitchEventSubWebSocketClient:
                     session_started_at = self._clock()
                     next_url = EVENTSUB_URL
                     self._serve(candidate)
+                # A peer-initiated clean close can return normally rather than
+                # raising a transport exception. Treat a genuinely stable
+                # session the same as a stable session that later errors.
+                if session_started_at is not None and self._clock() - session_started_at >= 30.0:
+                    backoff = 1.0
                 except _ReconnectRequested as reconnect_again:
                     # A replacement session can itself request another
                     # handoff. Carry its URL into the outer worker loop rather
