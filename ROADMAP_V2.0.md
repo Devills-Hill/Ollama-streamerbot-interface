@@ -1,3 +1,7 @@
+### P1 Native Action list Contains auto-type parity
+- With automatic typing enabled, list-valued Contains now applies the same scalar auto-type conversion to each text element as it does to scalar comparison values.
+- Added numeric, boolean and negative-match regressions. Tests have not yet been executed.
+
 ### P1 Native Action list Contains conversion parity
 - With automatic typing disabled, list-valued Contains sources now preserve collection semantics while converting scalar elements to the same textual representation used for scalar comparisons.
 - Added regression cases for numeric, boolean and null collection elements. Tests have not yet been executed.
