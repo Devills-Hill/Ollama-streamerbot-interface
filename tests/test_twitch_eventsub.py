@@ -6234,6 +6234,35 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(history[0]["attempt"], 2)
         self.assertEqual(client.required_subscription_status["status"], "enabled")
 
+    def test_successful_required_recovery_persists_outside_status_lock(self):
+        client = self._client({
+            "matched": [{
+                "subscription_id": "chat-subscription",
+                "desired": {
+                    "type": "channel.chat.message", "version": "1",
+                    "condition": {}, "transport": {},
+                },
+                "status": "enabled",
+            }],
+            "created": [], "missing": [],
+            "outcomes": [{
+                "type": "channel.chat.message", "status": "enabled",
+            }],
+        })
+        client._subscription_revocations = [{
+            "type": "channel.chat.message", "family": "required",
+            "status": "user_removed", "resolved": False,
+        }]
+        observations = []
+        client._persist_connection_history = lambda: observations.append(
+            client._status_lock._is_owned()
+        )
+        with patch("twitch_eventsub.time.time", return_value=1700000200.0):
+            client._retry_required_chat_subscription()
+        self.assertEqual(observations, [False])
+        self.assertTrue(client._subscription_revocations[0]["resolved"])
+        self.assertEqual(client._subscription_revocations[0]["resolved_at"], 1700000200.0)
+
     def test_successful_required_chat_recovery_resolves_matching_revocation(self):
         client = self._client({
             "matched": [{
@@ -8014,6 +8043,50 @@ class TwitchEventSubOptionalRecoveryFairnessTests(unittest.TestCase):
 
         self.assertEqual(visited, ["channel_follows", "stream_lifecycle", "raids"])
         self.assertEqual(client._optional_retry_family_cursor, "raids")
+
+
+class TwitchEventSubOptionalRecoveryFairnessTests(unittest.TestCase):
+    def test_successful_optional_recovery_persists_outside_status_lock(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 1
+        event_type = "channel.follow"
+        family = "channel_follows"
+        client._optional_subscription_specs = {
+            family: (object(), [{
+                "type": event_type, "version": "2",
+                "condition": {"broadcaster_user_id": "channel-1"},
+            }])
+        }
+        client.optional_subscription_status = {
+            family: {"status": "unavailable", "events": {
+                event_type: {"status": "unavailable", "reason": "revoked"},
+            }}
+        }
+        client._optional_retry_state[(family, event_type)] = {
+            "attempts": 0, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        client._subscription_revocations = [{
+            "type": event_type, "family": family,
+            "status": "user_removed", "resolved": False,
+        }]
+        def recover(name, callback, result, **kwargs):
+            result[name] = {event_type: {"status": "enabled"}}
+        client._subscribe_optional = recover
+        observations = []
+        client._persist_connection_history = lambda: observations.append(
+            client._status_lock._is_owned()
+        )
+        with patch("twitch_eventsub.time.time", return_value=1700000300.0):
+            client._retry_unavailable_optional_subscriptions(max_families=1)
+        self.assertEqual(observations, [False])
+        self.assertTrue(client._subscription_revocations[0]["resolved"])
+        self.assertEqual(client._subscription_revocations[0]["resolved_at"], 1700000300.0)
+        self.assertNotIn((family, event_type), client._optional_retry_state)
 
 
 class TwitchEventSubCloseFailureResultTests(unittest.TestCase):
