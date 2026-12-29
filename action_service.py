@@ -68,6 +68,11 @@ def _resolve_action_file_path(root: Path, relative: str) -> Path:
     return resolved
 
 
+def _valid_pinned_chat_read_result(result: Any) -> bool:
+    """Require a real boolean for the provider's pinned-message presence flag."""
+    return isinstance(result, dict) and type(result.get("found")) is bool
+
+
 def _twitch_delivery_confirmed(result: Any) -> bool:
     """Accept success only from the expected native Twitch transport."""
     return (
@@ -634,7 +639,7 @@ class NativeActionService:
                 return StepExecutionOutcome(f"Twitch pinned-message read failed ({type(exc).__name__}).")
             if isinstance(result, DeliveryResult):
                 return StepExecutionOutcome(result.detail or "Twitch pinned-message read failed.")
-            if not isinstance(result, dict) or result.get("found") not in (True, False):
+            if not _valid_pinned_chat_read_result(result):
                 return StepExecutionOutcome("Twitch returned an invalid pinned-message result.")
             context.variables.set(base, result)
             context.variables.set(base + "Found", result["found"])
