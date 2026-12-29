@@ -379,17 +379,7 @@ window.LocalCastTwitchHealth = (() => {
        !health.subscription_revocations.every(item => item && typeof item === "object" &&
         typeof item.family === "string" && item.family.length <= 80 &&
         typeof item.type === "string" && item.type.length <= 160 &&
-        typeof item.status === "string" && item.status.length <= 40 &&
-        (item.resolved === undefined || typeof item.resolved === "boolean") &&
-        (item.resolved_at === undefined || item.resolved_at === null ||
-         (typeof item.resolved_at === "number" && Number.isFinite(item.resolved_at) && item.resolved_at >= 0)) &&
-        ["reauthorize_account", "restore_subscription_access", "restore_moderator_access",
-         "update_subscription_version", "automatic_retry", "manual_review"].includes(item.recovery_action) &&
-        item.retry && typeof item.retry === "object" &&
-        ["idle", "scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped", "unknown"].includes(item.retry.status) &&
-        Number.isSafeInteger(item.retry.attempts) && item.retry.attempts >= 0 &&
-        item.retry.last && typeof item.retry.last === "object" &&
-        ["none", "recovered", "failed", "blocked"].includes(item.retry.last.outcome)))) return null;
+        typeof item.status === "string" && item.status.length <= 40))) return null;
   const recoveryWorker = health.subscription_recovery_worker;
   if (recoveryWorker !== undefined && (!recoveryWorker ||
       typeof recoveryWorker !== "object" || Array.isArray(recoveryWorker) ||
