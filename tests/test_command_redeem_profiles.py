@@ -293,6 +293,17 @@ class CommandRedeemProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(OSError, "Unsafe command/redeem profile directory"):
                 unsafe.snapshot()
 
+    def test_profile_store_skips_directory_fsync_on_windows(self):
+        from command_redeem_profiles import ProfileStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = ProfileStore(Path(directory) / "profiles.json")
+            document = {"schema_version": 1, "revision": 0, "profiles": []}
+            with patch("command_redeem_profiles.os.name", "nt"):
+                with patch("command_redeem_profiles.os.fsync", wraps=__import__("os").fsync) as sync:
+                    store._write(document)
+            self.assertEqual(sync.call_count, 1)
+            self.assertTrue(store.path.exists())
+
     def test_profile_store_rejects_ambiguous_and_nonstandard_json(self):
         from command_redeem_profiles import ProfileStore
         with tempfile.TemporaryDirectory() as directory:
