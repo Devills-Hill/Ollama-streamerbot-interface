@@ -5720,6 +5720,8 @@ class TwitchEventSubWebSocketClient:
             )
         if not self._session_matches(session_id, session_generation):
             return result
+        resolved_at = round(time.time(), 3)
+        required_revocation_resolved = False
         with self._status_lock:
             if (session_id == self._session_id
                     and session_generation == self._session_generation
@@ -5727,10 +5729,16 @@ class TwitchEventSubWebSocketClient:
                 for revocation in self._subscription_revocations:
                     if (type(revocation) is dict
                             and revocation.get("family") == "required"
-                            and revocation.get("type") == CHAT_MESSAGE_TYPE):
+                            and revocation.get("type") == CHAT_MESSAGE_TYPE
+                            and not revocation.get("resolved")):
                         revocation["resolved"] = True
-                        revocation["resolved_at"] = round(time.time(), 3)
-                self._persist_connection_history()
+                        revocation["resolved_at"] = resolved_at
+                        required_revocation_resolved = True
+        if required_revocation_resolved:
+            # Required-chat restoration is a lifecycle transition; persist its
+            # audit resolution after releasing _status_lock so slow storage
+            # cannot block session publication or EventSub diagnostics.
+            self._persist_connection_history()
         self._set_state("subscribing", "Required Twitch chat subscription confirmed; reconciling optional event subscriptions.")
         self._subscribe_optional(
             "chat_notifications", None, result,
