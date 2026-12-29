@@ -7689,3 +7689,6 @@
 
 ### Native Actions regex schema validation correction
 - Fixed malformed indentation in Regex Match schema safety validation so the schema module can parse and apply the same safe-subset, named-capture normalization, syntax, and capture-count checks as the runtime. Tests not executed in this remote GitHub editing session.
+
+### Native Actions Not Equals runtime parity
+- Implemented the `not_equals` condition operator as the strict typed inverse of `equals`, including the existing `auto_type` conversion path. Added regression coverage for true/false branch selection and type-sensitive comparison. Tests have not been executed in this remote GitHub editing session.
