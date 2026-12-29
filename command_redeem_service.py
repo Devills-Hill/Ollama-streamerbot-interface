@@ -196,12 +196,17 @@ class NativeDispatchService:
         # plain JSON-like values before hashing, comparing or concatenating.
         if type(profile) is not dict:
             return
-        if (retry_after_seconds is not None
-                and (isinstance(retry_after_seconds, bool)
-                     or type(retry_after_seconds) not in {int, float}
-                     or not math.isfinite(retry_after_seconds)
-                     or not 0 <= retry_after_seconds <= 86400)):
-            retry_after_seconds = None
+        if retry_after_seconds is not None:
+            invalid_retry_after = (
+                isinstance(retry_after_seconds, bool)
+                or type(retry_after_seconds) not in {int, float}
+                or retry_after_seconds < 0
+                or retry_after_seconds > 86400
+                or (type(retry_after_seconds) is float
+                    and not math.isfinite(retry_after_seconds))
+            )
+            if invalid_retry_after:
+                retry_after_seconds = None
         kind, profile_id = profile.get("kind"), profile.get("id")
         if (type(kind) is not str or kind not in {"command", "redeem"}
                 or type(profile_id) is not str or not 1 <= len(profile_id) <= 200
