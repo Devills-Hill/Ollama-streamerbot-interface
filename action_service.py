@@ -115,6 +115,26 @@ def _valid_twitch_follower_record(item: Any) -> dict[str, str] | None:
     return {"userId": user_id, "login": login, "name": name, "followedAt": followed_at}
 
 
+
+def _valid_twitch_subscriber_record(item: Any) -> dict[str, Any] | None:
+    """Normalize subscriber identity fields before exposing them to workflows."""
+    if not isinstance(item, Mapping):
+        return None
+    user_id, login, name, tier, is_gift = (
+        item.get("user_id"), item.get("login"), item.get("name"),
+        item.get("tier"), item.get("is_gift")
+    )
+    if (not isinstance(user_id, str) or re.fullmatch(r"[0-9]{1,32}", user_id) is None
+            or not isinstance(login, str) or re.fullmatch(r"[A-Za-z0-9_]{1,25}", login) is None
+            or not isinstance(name, str) or not 1 <= len(name) <= 100
+            or any(ord(char) < 32 or ord(char) == 127
+                   or 0xD800 <= ord(char) <= 0xDFFF for char in name)
+            or not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}
+            or type(is_gift) is not bool):
+        return None
+    return {"userId": user_id, "login": login, "name": name,
+            "tier": tier, "isGift": is_gift}
+
 def _valid_twitch_channel_info(info: Any, broadcaster_id: str) -> bool:
     """Validate public channel metadata before exposing it to action variables."""
     if info is None or getattr(info, "broadcaster_id", None) != broadcaster_id:
@@ -3140,26 +3160,14 @@ class NativeActionService:
                 page = self.twitch_recent_subscribers_lookup(broadcaster_id, first=first, after=cursor)
                 if (not isinstance(page, Mapping) or not isinstance(page.get("subscribers"), list)
                         or len(page["subscribers"]) > first or type(page.get("total")) is not int
-                        or page["total"] < len(page["subscribers"])):
+                        or not len(page["subscribers"]) <= page["total"] <= 1000000000):
                     raise ValueError("Twitch recent-subscriber response is invalid.")
                 subscribers = []
                 for item in page["subscribers"]:
-                    if not isinstance(item, Mapping):
+                    normalized = _valid_twitch_subscriber_record(item)
+                    if normalized is None:
                         raise ValueError("Twitch subscriber record is invalid.")
-                    user_id, login, name, tier, is_gift = (
-                        item.get("user_id"), item.get("login"), item.get("name"),
-                        item.get("tier"), item.get("is_gift")
-                    )
-                    if (not isinstance(user_id, str) or re.fullmatch(r"[0-9]{1,32}", user_id) is None
-                            or not isinstance(login, str) or re.fullmatch(r"[A-Za-z0-9_]{1,25}", login) is None
-                            or not isinstance(name, str) or not 1 <= len(name) <= 100
-                            or not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}
-                            or type(is_gift) is not bool):
-                        raise ValueError("Twitch subscriber record is invalid.")
-                    subscribers.append({
-                        "userId": user_id, "login": login, "name": name,
-                        "tier": tier, "isGift": is_gift,
-                    })
+                    subscribers.append(normalized)
                 next_cursor = page.get("next_cursor")
                 if next_cursor is not None and (
                     not isinstance(next_cursor, str) or not 1 <= len(next_cursor) <= 512
