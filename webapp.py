@@ -7710,10 +7710,7 @@ class Handler(BaseHTTPRequestHandler):
                 # the latest saved profile so an operator can repair configuration
                 # (for example, the output destination) before retrying. The service
                 # verifies that the replacement profile retains the original identity.
-                candidate = next((
-                    item for item in dispatch.safe_retry_candidates(limit=100)
-                    if item.get("provider_event_id") == event_id
-                ), None)
+                candidate = dispatch.safe_retry_candidate(event_id)
                 if candidate is None:
                     self.send_json(409, {
                         "accepted": False, "outcome": "safe_retry_not_authorized",
