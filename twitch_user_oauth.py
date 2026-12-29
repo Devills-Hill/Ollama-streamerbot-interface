@@ -588,7 +588,7 @@ class TwitchUserOAuthClient:
             raise
         except requests.RequestException:
             raise TwitchUserOAuthTransientError("Twitch authorization-code exchange failed.") from None
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             raise TwitchUserOAuthError("Twitch authorization-code exchange returned invalid data.") from None
         return self._validate_and_store(payload)
 
@@ -634,7 +634,7 @@ class TwitchUserOAuthClient:
             raise
         except requests.RequestException:
             raise TwitchUserOAuthTransientError("Twitch user token validation failed.") from None
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             raise TwitchUserOAuthError("Twitch user token validation returned invalid data.") from None
         validated_scopes = _validated_scope_set(validated.get("scopes")) if isinstance(validated, dict) else None
         if (not isinstance(validated, dict) or validated.get("client_id") != credentials["client_id"]
