@@ -228,6 +228,41 @@ class CommandRedeemProfileTests(unittest.TestCase):
             self.assertEqual(first, second)
             roll.assert_called_once()
 
+    def test_retry_reuses_roll_when_profile_identity_casing_changes(self):
+        profile = self.profile()
+        renamed_case = dict(profile, id="twitch:123456:command:PP")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "rolls.json"
+            store = EventRollStore(path)
+            with patch("command_redeem_profiles.secrets.randbelow", return_value=7) as roll:
+                first = store.values_for_event(profile, "provider-event-123")
+                second = store.values_for_event(renamed_case, "provider-event-123")
+            self.assertEqual(first, second)
+            roll.assert_called_once()
+            cache = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                list(cache),
+                ["command:twitch:123456:command:pp:provider-event-123"],
+            )
+
+    def test_retry_migrates_legacy_case_sensitive_roll_key(self):
+        profile = self.profile()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "rolls.json"
+            store = EventRollStore(path)
+            legacy_key = "command:" + profile["id"] + ":provider-event-123"
+            path.write_text(json.dumps({legacy_key: {"length": 7}}), encoding="utf-8")
+            changed_case = dict(profile, id="twitch:123456:command:PP")
+            with patch("command_redeem_profiles.secrets.randbelow") as roll:
+                result = store.values_for_event(changed_case, "provider-event-123")
+            self.assertEqual(result, {"length": 7})
+            roll.assert_not_called()
+            cache = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                list(cache),
+                ["command:twitch:123456:command:pp:provider-event-123"],
+            )
+
     def test_retry_rejects_corrupted_or_out_of_range_cached_values(self):
         profile = self.profile()
         with tempfile.TemporaryDirectory() as directory:
