@@ -3603,7 +3603,11 @@ class TwitchEventSubWebSocketClient:
                     os.close(descriptor)
             if len(raw) > 65536:
                 raise ValueError("file_too_large")
-            document = json.loads(raw.decode("utf-8"))
+            document = json.loads(
+                raw.decode("utf-8"),
+                parse_constant=_reject_eventsub_json_constant,
+                object_pairs_hook=_unique_eventsub_json_object,
+            )
             records = document.get("records") if isinstance(document, dict) else None
             schema_version = document.get("schema_version") if isinstance(document, dict) else None
             if (type(schema_version) is not int
