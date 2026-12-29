@@ -2,11 +2,11 @@
 
 **Your stream. Your companion. Your rules.**
 
-LocalCast AI is a self-hosted streaming companion that connects a locally run language model to [Streamer.bot](https://streamer.bot/). It gives you control over the character, model, stream events, viewer memory, permissions and the data your installation keeps.
+LocalCast AI is a self-hosted streaming companion that connects a locally run language model directly to Twitch through the native Twitch API and EventSub. It gives you control over the character, model, stream events, viewer memory, native Actions, permissions and the data your installation keeps.
 
 - **Self-hosted:** run the application on your own hardware.
 - **Local inference:** use GGUF models through [llama.cpp](https://github.com/ggml-org/llama.cpp).
-- **Streamer.bot integration:** connect over its WebSocket server for chat, events and explicitly guarded actions.
+- **Native Twitch integration:** connect Twitch accounts directly through OAuth, EventSub and the Twitch chat API; no external automation bridge is required.
 - **Owner-controlled:** configure the character, event subscriptions, memory, safety controls and runtime from the dashboard.
 - **Persistent:** keep application data and downloaded models in Docker volumes across container rebuilds.
 
@@ -22,7 +22,7 @@ LocalCast AI is a self-hosted streaming companion that connects a locally run la
   - [Open the dashboard](#open-the-dashboard)
   - [Hardware and inference settings](#hardware-and-inference-settings)
   - [Update an installation](#update-an-installation)
-- [Connect Streamerbot](#connect-streamerbot)
+- [Connect Native Twitch](#connect-native-twitch)
 - [Character and chat behaviour](#character-and-chat-behaviour)
 - [Viewer memory](#viewer-memory)
 - [Safety and network access](#safety-and-network-access)
@@ -42,8 +42,8 @@ Before starting, make sure you have:
 - A Linux host with Docker Engine and the Docker Compose plugin **v2.20 or newer**.
 - Git and a shell.
 - An NVIDIA GPU, compatible NVIDIA driver and NVIDIA Container Toolkit only if you want GPU inference or live GPU telemetry; CPU-only inference does not require NVIDIA tooling.
-- Streamer.bot running on a machine the backend container can reach.
-- A Twitch bot account if you want the companion to read and send Twitch chat.
+- A Twitch bot account and broadcaster authorization for live chat, EventSub and channel-scoped features.
+- A Twitch Developer application (Client ID and Client Secret) configured in the dashboard.
 - Sufficient disk space for the application, Docker images and GGUF model files.
 
 GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets you select one or multiple devices, or use CPU-only inference. Only the selected UUIDs are exposed to the llama.cpp container; every unselected GPU remains outside that container. A separate utility-only monitor reads live host GPU telemetry for all devices without granting CUDA compute access to the backend or changing OBS/desktop assignments. GPU monitoring and GPU inference require a working host driver and NVIDIA Container Toolkit; LocalCast AI does not install or change drivers or host GPU assignments.
@@ -71,16 +71,9 @@ GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets
 
    This records GPU names, UUIDs and VRAM metadata for the dashboard when NVIDIA tooling is available. Without `nvidia-smi`, it records an empty inventory and CPU-only setup can continue. It does not assign devices or change host configuration. GPU selection is made later in **System → Hardware and inference settings**; `.env` does not pin a GPU.
 
-4. Configure the Streamer.bot address in `.env`:
+4. No external automation server or Streamer.bot WebSocket configuration is required. Native Twitch credentials and account authorization are configured from the dashboard after the application starts.
 
-   ```dotenv
-   STREAMERBOT_HOST=host.docker.internal
-   STREAMERBOT_PORT=8080
-   ```
-
-   Use the address that is reachable **from inside the backend container**. For a Windows VM on the libvirt default network, the example address is `192.168.122.17`; replace it if your VM has a different address. If Streamer.bot WebSocket authentication is enabled, set `STREAMERBOT_PASSWORD` in `.env`. Do not put this password in a public screenshot, issue or chat message.
-
-    To recover the current live/offline state when LocalCast AI connects after a stream is already underway, configure OBS WebSocket v5 in **System → Connection settings**. Enter the OBS host/IP reachable from the backend container (for example, `host.docker.internal` when OBS runs on the Docker host), the OBS WebSocket port (default `4455`), and optionally the password. The password is stored in a separate owner-only file (`0600`) and is never returned by the API, included in configuration exports/backups, or written to audit logs. Use **Test connection** to verify authentication and read the current stream state without changing OBS. The `OBS_WEBSOCKET_HOST`, `OBS_WEBSOCKET_PORT` and `OBS_WEBSOCKET_PASSWORD` environment variables remain optional deployment-level fallbacks for existing installations; dashboard values take precedence. Enable OBS WebSocket in OBS and allow connections from the backend container's network. If OBS is not configured or unavailable, stream state remains explicitly unknown until a Streamer.bot lifecycle event arrives.
+    To recover the current live/offline state when LocalCast AI connects after a stream is already underway, configure OBS WebSocket v5 in **Stream → Connections**. Enter the OBS host/IP reachable from the backend container (for example, `host.docker.internal` when OBS runs on the Docker host), the OBS WebSocket port (default `4455`), and optionally the password. The password is stored in a separate owner-only file (`0600`) and is never returned by the API, included in configuration exports/backups, or written to audit logs. Use **Test connection** to verify authentication and read the current stream state without changing OBS. The `OBS_WEBSOCKET_HOST`, `OBS_WEBSOCKET_PORT` and `OBS_WEBSOCKET_PASSWORD` environment variables remain optional deployment-level fallbacks for existing installations. Enable OBS WebSocket in OBS and allow connections from the backend container's network. If OBS is not configured or unavailable, stream state remains explicitly unknown until a native Twitch or OBS lifecycle update arrives.
 
 5. Start the deployment:
 
@@ -99,14 +92,14 @@ GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets
 7. In the dashboard:
    - Open **Model Management → Browse repositories** to find a GGUF model.
    - Download it, then select it under **Downloaded models**.
-   - Open **System → Connection settings** to configure Streamer.bot and OBS; use **Streamer.bot → Events & reactions** to choose subscriptions and reactions.
+   - Open **Stream → Connections** to configure Twitch and optional OBS access; use **Stream → Events & reactions** to choose native Twitch subscriptions and reactions.
    - Review **Configuration**, **Control & Safety** and **Monitoring & Maintenance** before enabling any optional behaviour.
 
 The selected model and application settings are stored in persistent Docker volumes. You do not need to put a model download URL or a changing model path into `.env` for normal model changes.
 
 ### Migrating an older desktop installation
 
-The former Tkinter desktop interface and guided installer have been removed. `streamerbot_ai.py` is now a small retired-entrypoint notice; the supported runtime is `webapp.py` plus `headless_runtime.py`. Existing desktop settings and an optional GGUF model can still be imported once into the Docker application with the one-time migration helper.
+The former Tkinter desktop interface and guided installer have been removed. `streamerbot_ai.py` is a retired-entrypoint notice; the supported runtime is `webapp.py` plus `headless_runtime.py`. Existing desktop settings and an optional GGUF model can still be imported once into the Docker application with the one-time migration helper.
 
 1. Check out the stable `main` deployment branch and create/configure `.env` as described above.
 2. Run the helper with the old settings file and, optionally, the existing model file:
@@ -128,7 +121,8 @@ The dashboard is grouped into these workspaces:
 | **Dashboard** | Live service health, bot activity, GPU telemetry, recent runtime logs and recorded actions |
 | **Overview** | Setup status and recovery guidance |
 | **Personality** | Character identity, personality controls and prompt laboratory |
-| **Streamer.bot** | Connection, event subscriptions, guarded actions, commands and triggers |
+| **Stream** | Native Twitch connection, EventSub subscriptions, chat commands and redeems |
+| **Native Actions** | First-party triggers, sub-actions, queues, timers and execution history |
 | **Model Management** | Model downloads, repository browsing, downloaded models and inference overrides |
 | **Viewer Memory** | Viewer profiles, conversation history, facts, provenance and interests |
 | **Configuration** | Hardware and inference settings, advanced settings, profiles, import and export |
@@ -193,35 +187,16 @@ The existing `nr5-data` and `nr5-models` named volumes are intentionally retaine
 
 Do not remove or rename these volumes manually. A future storage migration must explicitly verify the source and destination volumes, preserve ownership and permissions, and provide a rollback path before any old volume is retired.
 
-## Connect Streamer.bot
+## Connect Native Twitch
 
-1. Open Streamer.bot and enable its **WebSocket Server**.
-2. Note the WebSocket host and port. The usual local endpoint is `ws://127.0.0.1:8080/`.
-3. Configure a WebSocket password in Streamer.bot if authentication is enabled.
-4. In LocalCast AI, open **Streamer.bot → Events & reactions**.
-5. Enter the WebSocket endpoint, password (where required) and the Twitch login for the bot account.
-6. Save the connection settings, connect and refresh capabilities.
-7. Review the discovered events and subscriptions. Enable only the event sources you intend to use.
+1. Open **Stream → Connections** and set the Twitch bot account login.
+2. Open **Native Twitch application credentials** and enter the Client ID and Client Secret from your Twitch Developer application.
+3. Use the dashboard authorization controls to authorize the broadcaster and bot identities required by the features you enable.
+4. Save the settings and connect the native Twitch runtime.
+5. Review **Stream → Events & reactions** and enable only the EventSub subscriptions and response behaviours you intend to use.
+6. Review chat-output permissions, Native Actions permissions and Offline Test Mode before enabling live behaviour.
 
-For Docker, use the host/VM address reachable from the backend container, not the container's own loopback address. Set `STREAMERBOT_HOST` and `STREAMERBOT_PORT` in `.env` as described above. A saved dashboard WebSocket URL takes precedence over the environment fallback.
-
-### Optional Streamer.bot command client
-
-The repository includes `streamerbot-command.py` for Streamer.bot commands that call the LocalCast AI chat API directly. Configure the environment inherited by the Streamer.bot process:
-
-- `LOCALCAST_API_URL`: API base URL (defaults to `http://127.0.0.1:8000`).
-- `LOCALCAST_API_TOKEN`: dashboard/API bearer token when token authentication is enabled.
-
-For older command setups, `SAINT_API_URL` and `SAINT_API_TOKEN` remain supported as fallback names; prefer the `LOCALCAST_*` names for new configuration. Keep the token private and ensure the URL is reachable from the machine running Streamer.bot. This command client is optional; the normal dashboard/runtime integration does not require it.
-
-After changing `.env`, recreate the services with:
-
-```bash
-docker compose down
-bash docker-up.sh
-```
-
-This does not delete volumes. Never expose the Streamer.bot WebSocket server directly to the public internet.
+The application connects directly to Twitch. There is no Streamer.bot WebSocket, external command client, or external action executor in the V2.0 runtime. For Docker deployments, Twitch API access must be allowed from the backend container's network. Keep OAuth credentials private and use the dashboard's connection health and EventSub diagnostics when troubleshooting authorization or subscription state.
 
 ## Character and chat behaviour
 
@@ -232,10 +207,10 @@ The addressed-chat runtime:
 - Responds when a viewer mentions the configured bot login or directly replies to the bot.
 - Uses the configured character identity across model changes.
 - Maintains bounded conversation context and handles stream/connection lifecycle boundaries.
-- Sends chat output through Streamer.bot.
+- Sends chat output through the native Twitch chat API.
 - Supports configurable event subscriptions and optional event reactions.
 
-Incoming chat triggering is currently Twitch-based. Event reactions and guarded actions are separate features; they are not automatically enabled just because Streamer.bot capabilities are discovered.
+Incoming chat, channel events and chat output use the native Twitch integration. Native Actions are first-party application workflows and do not require an external automation service.
 
 ## Viewer memory
 
@@ -251,9 +226,9 @@ The extractor is deliberately conservative: it uses explicit, non-sensitive stat
 
 - **Keep port 8000 private.** LAN mode is intended for a trusted home network. Do not forward the dashboard port to the public internet.
 - **Use token mode when appropriate.** Set `WEB_AUTH_MODE=token` in the Compose environment to require the bearer token instead of allowing private-network clients.
-- **Protect `.env`.** It can contain the Streamer.bot password and other private configuration.
+- **Protect `.env`.** It can contain private deployment configuration and authentication secrets.
 - **Keep backups private.** Backups may contain credentials, bearer tokens, viewer notes, audit data and settings.
-- **Review permissions.** Streamer.bot action execution is off by default. It requires explicit enablement, an allowlist, fixed owner-configured arguments, cooldown checks and fresh confirmation for each manual execution.
+- **Review permissions.** Native Action execution is governed by explicit permissions, configured allowlists, safety checks and the emergency stop.
 - **Use the emergency stop when needed.** Review the Control & Safety workspace before enabling outbound behaviour.
 - **Understand the data you retain.** Review viewer-memory and conversation-retention settings and make your community aware of the applicable behaviour.
 
@@ -326,19 +301,18 @@ This mechanism sends chain-head checkpoints, not the full audit log. Continue re
 - Check available disk space and the model's suitability estimate.
 - Review inference-container logs with `docker compose logs --tail=150 llama` if the model fails to load.
 
-### LocalCast AI cannot connect to Streamer.bot
+### LocalCast AI cannot connect to Twitch
 
-- Confirm the Streamer.bot WebSocket server is enabled.
-- Check the host and port from the backend container's network perspective.
-- Check the VM/host firewall and Streamer.bot authentication password.
-- If a WebSocket URL is saved in dashboard settings, check it; it takes precedence over the `.env` fallback.
-- Review the Streamer.bot connection status and backend logs.
+- Confirm the Twitch application Client ID and Client Secret are correct.
+- Re-authorize the broadcaster and bot accounts if their tokens have expired or required scopes changed.
+- Check that the backend container can reach Twitch API and EventSub endpoints.
+- Review Native Twitch connection health, EventSub subscription diagnostics and backend logs.
 
 ### The bot does not reply
 
 - Confirm the bot login is correct.
 - Address the bot by mentioning its configured login or replying directly to one of its messages.
-- Confirm the runtime is started and Streamer.bot is connected.
+- Confirm the runtime is started and the native Twitch connection is healthy.
 - Review event subscriptions, permissions, the emergency-stop state and the Activity/diagnostics views.
 
 ### A change did not take effect
