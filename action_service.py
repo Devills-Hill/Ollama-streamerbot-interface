@@ -1195,7 +1195,7 @@ class NativeActionService:
                 def normalize_line(raw_line):
                     rendered = raw_line
                     if parse_variables:
-                        rendered = re.sub(r"%([A-Za-z_][A-Za-z0-9_.-]{0,63})%", r"${\\1}", rendered)
+                        rendered = re.sub(r"%([A-Za-z_][A-Za-z0-9_.-]{0,63})%", r"${\1}", rendered)
                         rendered = interpolate_template(rendered, context.arguments, context.variables)
                     return _normalize_action_file_line(rendered, auto_type)
                 if kind == "file.read_lines":
