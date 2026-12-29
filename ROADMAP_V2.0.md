@@ -1,3 +1,7 @@
+### P1 Preserve sibling EventSub capabilities after a single revocation
+- Fixed aggregate-only legacy family status handling: revoking one event in a previously enabled multi-event family now retains the known-enabled sibling event states and reports the family as partial instead of incorrectly marking the entire family unavailable.
+- Added a regression covering channel subscription event siblings and broadcaster aggregate health. Test added; execution is pending.
+
 ### P1 Derive EventSub revocation allowlist from the family index
 - Removed the second, manually maintained list of accepted revocation types. The handler now accepts required chat plus keys from the authoritative optional-family reverse index, preventing future event types from being silently omitted or inconsistently classified.
 - Added a source contract and an unknown-type safety regression.
