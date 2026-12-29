@@ -5087,3 +5087,9 @@ class NativeActionService:
 - Corrected the service regression suite's missing module-level `ExecutionContext` import and updated two assertions to inspect the structured outcome's `error` field rather than a nonexistent `message` field.
 - Corrected Twitch identity validation fixtures so the newline, tab and surrogate cases contain the actual invalid characters they are intended to test, rather than literal backslash escape text.
 - These are test-harness corrections only; production identity validation and safety interlocks were not relaxed.
+
+
+### P1 Native Action service terminal-job test polling — December 29, 2026
+
+- Updated Native Action service tests that poll for job completion to request `snapshot(include_completed=True)`. The default snapshot intentionally omits terminal jobs; polling it could miss a fast completion and falsely report that no job was admitted or that a job never reached a terminal state.
+- This is a test-observation correction. Production queue retention and the default active-job diagnostics contract remain unchanged.
