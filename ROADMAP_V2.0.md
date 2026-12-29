@@ -7957,3 +7957,9 @@
 ### Runtime import recovery follow-up
 - Restored the deterministic legacy command-profile identity helper required by the command catalog. This keeps old catalog/profile matching importable while the active provider/runtime work proceeds; it does not add a Streamer.bot connection or runtime integration.
 - Rebuild and import verification are still pending on the deployment host.
+
+
+### Dashboard startup compatibility fix (2026-12-29)
+- Fixed `loadSettings()` dereferencing legacy action-allowlist/cooldown controls that are no longer present in the dashboard HTML. These optional legacy controls are now populated only when mounted, preventing the LAN auto-connect flow from aborting with `Cannot set properties of null (setting 'value')`.
+- Commit: `0e455808788eab1b931b96828ee3fe0d85d73ae6`.
+- Browser verification is still required; `/api/v1/access` was confirmed locally to return HTTP 200 with `{"mode":"lan"}`.
