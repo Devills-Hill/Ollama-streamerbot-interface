@@ -6385,9 +6385,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
         calls = []
-        status = {"connected": True, "user_id": "broadcaster-1", "scopes": []}
+        status = {"connected": True, "user_id": "123456789", "scopes": []}
         adapter = SimpleNamespace(
-            broadcaster_user_id="broadcaster-1",
+            broadcaster_user_id="123456789",
             broadcaster_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: dict(status))),
             get_recent_followers=lambda broadcaster_id, **kwargs: (
                 calls.append((broadcaster_id, kwargs)) or {
@@ -6399,21 +6399,21 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
         try:
             with self.assertRaises(PermissionError):
-                runtime.get_twitch_recent_followers("broadcaster-1")
+                runtime.get_twitch_recent_followers("123456789")
             self.assertEqual(calls, [])
             status["scopes"] = ["moderator:read:followers"]
             result = runtime.get_twitch_recent_followers(
-                "broadcaster-1", first=25, after="opaque-cursor",
+                "123456789", first=25, after="opaque-cursor",
             )
             self.assertEqual(result["total"], 0)
-            self.assertEqual(calls, [("broadcaster-1", {
+            self.assertEqual(calls, [("123456789", {
                 "first": 25, "after": "opaque-cursor",
             })])
             for kwargs in ({"first": True}, {"first": 0}, {"first": 101},
                            {"after": "bad cursor"}, {"after": "bad\\n"}):
                 with self.subTest(kwargs=kwargs):
                     with self.assertRaises(ValueError):
-                        runtime.get_twitch_recent_followers("broadcaster-1", **kwargs)
+                        runtime.get_twitch_recent_followers("123456789", **kwargs)
         finally:
             runtime.native_action_service.shutdown()
 
@@ -6423,9 +6423,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
         calls = []
-        status = {"connected": True, "user_id": "broadcaster-1", "scopes": []}
+        status = {"connected": True, "user_id": "123456789", "scopes": []}
         adapter = SimpleNamespace(
-            broadcaster_user_id="broadcaster-1",
+            broadcaster_user_id="123456789",
             broadcaster_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: dict(status))),
             get_follow_info=lambda broadcaster_id, user_id: (
                 calls.append((broadcaster_id, user_id)) or {"followed_at": "2026-01-01T00:00:00Z"}
@@ -6437,12 +6437,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with patch.object(runtime, "get_twitch_user_profile", return_value=profile):
             try:
                 with self.assertRaises(PermissionError):
-                    runtime.get_twitch_follow_age("broadcaster-1", "viewer")
+                    runtime.get_twitch_follow_age("123456789", "viewer")
                 self.assertEqual(calls, [])
                 status["scopes"] = ["moderator:read:followers"]
-                result = runtime.get_twitch_follow_age("broadcaster-1", "viewer")
+                result = runtime.get_twitch_follow_age("123456789", "viewer")
                 self.assertEqual(result["is_following"], True)
-                self.assertEqual(calls, [("broadcaster-1", "viewer-42")])
+                self.assertEqual(calls, [("123456789", "viewer-42")])
             finally:
                 runtime.native_action_service.shutdown()
 
