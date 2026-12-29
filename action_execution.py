@@ -3369,7 +3369,7 @@ class ActionExecutionEngine:
                                             return int(text_value)
                                         except ValueError:
                                             return value
-                                    if re.fullmatch(r"[+-]?(?:(?:[0-9]+\\.[0-9]*)|(?:\\.[0-9]+))(?:[eE][+-]?[0-9]+)?|[+-]?[0-9]+[eE][+-]?[0-9]+", text_value):
+                                    if re.fullmatch(r"[+-]?(?:(?:[0-9]+\.[0-9]*)|(?:\.[0-9]+))(?:[eE][+-]?[0-9]+)?|[+-]?[0-9]+[eE][+-]?[0-9]+", text_value):
                                         try:
                                             number = float(text_value)
                                             return number if math.isfinite(number) else value
@@ -3377,7 +3377,10 @@ class ActionExecutionEngine:
                                             return value
                                     return value
                                 actual = auto_type(actual)
-                                expected = auto_type(expected)
+                                if operator in {"one_of", "not_one_of"} and isinstance(expected, list):
+                                    expected = [auto_type(item) for item in expected]
+                                else:
+                                    expected = auto_type(expected)
                             else:
                                 actual = actual if isinstance(actual, str) else str(actual)
                                 if operator in {"one_of", "not_one_of"} and isinstance(expected, list):
