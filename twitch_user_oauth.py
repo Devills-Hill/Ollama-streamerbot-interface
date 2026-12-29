@@ -168,6 +168,56 @@ def _read_private_json(path: Path, max_bytes: int) -> dict[str, Any] | None:
                 pass
 
 
+@contextmanager
+def _exclusive_oauth_store_lock(path: Path, *, timeout: float = 5.0):
+    """Serialize bounded transaction-store mutations across web workers."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0)
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        fd = os.open(path, flags, 0o600)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise OSError("OAuth store lock is not a regular file.")
+        os.fchmod(fd, 0o600)
+    except OSError:
+        if "fd" in locals():
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        raise TwitchUserOAuthError(
+            "Twitch authorization storage is busy or unavailable; retry shortly."
+        ) from None
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise TwitchUserOAuthError(
+                        "Twitch authorization storage is busy; retry shortly."
+                    ) from None
+                time.sleep(min(0.05, max(0.0, deadline - time.monotonic())))
+            except OSError:
+                raise TwitchUserOAuthError(
+                    "Twitch authorization storage lock failed; retry shortly."
+                ) from None
+        yield
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+
+
 class TwitchOAuthTransactionStore:
     """Bounded, per-state, single-use OAuth state and PKCE transaction storage."""
 
@@ -179,6 +229,7 @@ class TwitchOAuthTransactionStore:
             raise ValueError("OAuth transaction namespace is invalid.")
         self.prefix = prefix
         self._lock = threading.Lock()
+        self._store_lock_path = self.data_dir / (self.prefix + "store.lock")
 
     def _path_for_state(self, state: str) -> Path:
         digest = hashlib.sha256(state.encode("utf-8")).hexdigest()
@@ -213,7 +264,7 @@ class TwitchOAuthTransactionStore:
         state = secrets.token_urlsafe(32)
         verifier = secrets.token_urlsafe(64)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-        with self._lock:
+        with self._lock, _exclusive_oauth_store_lock(self._store_lock_path):
             active = self._prune_expired_locked()
             if len(active) >= _MAX_PENDING_TRANSACTIONS:
                 raise TwitchUserOAuthError("Too many pending Twitch authorization attempts. Try again shortly.")
@@ -230,7 +281,7 @@ class TwitchOAuthTransactionStore:
                 or not isinstance(session_binding, str) or not 32 <= len(session_binding) <= 256):
             raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
         path = self._path_for_state(state)
-        with self._lock:
+        with self._lock, _exclusive_oauth_store_lock(self._store_lock_path):
             record = _read_private_json(path, _MAX_TRANSACTION_BYTES)
             if not isinstance(record, dict):
                 raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
