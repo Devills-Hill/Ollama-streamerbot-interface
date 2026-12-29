@@ -10949,3 +10949,21 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
             data={"redeemed_at": "2026-12-27T13:00:00+01:00",
                 "reward": {"id": "reward-1", "cost": 100}})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+
+class TwitchStreamMarkerUnicodeParityRegressionTests(unittest.TestCase):
+    def test_stream_marker_description_matches_eventsub_control_policy(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        accepted = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+            data={"description": "Moment\u007f", "position_seconds": 1})
+        rejected = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+            data={"description": "Moment\ud800", "position_seconds": 1})
+        self.assertTrue(matches_trigger(trigger, accepted))
+        self.assertFalse(matches_trigger(trigger, rejected))
+
+    def test_stream_marker_url_rejects_unpaired_surrogate(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+            data={"url": "https://example.com/\ud800", "position_seconds": 1})
+        self.assertFalse(matches_trigger(trigger, event))
