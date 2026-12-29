@@ -2142,6 +2142,23 @@ class NativeDispatchServiceTests(unittest.TestCase):
             self.assertEqual(service.run_one(lambda _: None),
                              (True, "dispatched_to_handler"))
 
+    def test_safe_retry_candidate_finds_grant_beyond_list_limit(self):
+        service = NativeDispatchService()
+        now = time.monotonic()
+        with service._diagnostic_lock:
+            for index in range(125):
+                event_id = f"provider-event-{index:03d}"
+                service._safe_retry_grants[event_id] = (
+                    "command", "twitch:123456:command:pp", now + 300,
+                    {"display_name": "!pp"}, {"kind": "command"},
+                    "rng_failed",
+                )
+        self.assertEqual(len(service.safe_retry_candidates(limit=100)), 100)
+        candidate = service.safe_retry_candidate("provider-event-124")
+        self.assertIsNotNone(candidate)
+        self.assertEqual(candidate["provider_event_id"], "provider-event-124")
+        self.assertEqual(candidate["reason"], "rng_failed")
+
     def test_safe_retry_candidates_only_expose_unexpired_pre_delivery_grants(self):
         service = NativeDispatchService()
         profile = valid_profile(random_values=[{
