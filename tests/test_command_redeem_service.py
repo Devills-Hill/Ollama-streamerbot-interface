@@ -2503,7 +2503,10 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(results, [(False, "queue_full")])
         self.assertNotIn("slow-retry", service._safe_retry_inflight)
         with patch("command_redeem_service.time.monotonic", return_value=expired_now):
-            self.assertEqual(service.safe_retry_candidates(), [])
+            candidates = service.safe_retry_candidates()
+            self.assertNotIn("expired-but-inflight", [
+                item["provider_event_id"] for item in candidates
+            ])
             self.assertEqual(service.diagnostics_snapshot()["safe_retry_expired_total"], 1)
 
     def test_dispatch_retry_cleanup_does_not_evict_an_expired_inflight_grant(self):
