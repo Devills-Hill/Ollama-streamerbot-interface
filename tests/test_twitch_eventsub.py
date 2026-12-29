@@ -3709,6 +3709,39 @@ class TwitchEventSubReconnectReconciliationTests(unittest.TestCase):
 
 
 class TwitchEventSubRecoverySessionFenceTests(unittest.TestCase):
+    def test_optional_registry_merge_rejects_stale_session_id_with_same_generation(self):
+        class Reconciler:
+            def __init__(self):
+                self.calls = 0
+            def reconcile_subscriptions(self, specs, **kwargs):
+                self.calls += 1
+                return {"matched": [], "created": [], "missing": specs}
+
+        reconciler = Reconciler()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=reconciler, on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "replacement-session"
+            client._session_generation = 7
+        spec = {
+            "type": "channel.follow", "version": "2",
+            "condition": {"broadcaster_user_id": "channel-1"},
+            "transport": {"method": "websocket", "session_id": "retired-session"},
+        }
+        client._optional_subscription_specs = {}
+        result = {}
+        client._subscribe_optional(
+            "follows", None, result, desired_specs=[spec],
+            reconciliation_client=reconciler,
+            expected_session_generation=7, session_id="retired-session",
+        )
+        self.assertEqual(reconciler.calls, 0)
+        self.assertEqual(client._optional_subscription_specs, {})
+        self.assertEqual(result, {})
+
+
     def test_optional_reconciliation_does_not_retry_response_after_session_replacement(self):
         client = None
         class ReplacingReconciler:
