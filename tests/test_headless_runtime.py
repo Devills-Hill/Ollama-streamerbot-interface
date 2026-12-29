@@ -3873,6 +3873,16 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "message": {
                     "text": "hello @devills_hill",
                     "message_id": "incoming-message-123",
+                    "fragments": [
+                        {"type": "text", "text": "hello "},
+                        {"type": "mention", "text": "@devills_hill"},
+                    ],
+                    "bits": 17,
+                    "message_type": "text",
+                },
+                "shared_chat": {
+                    "source_broadcaster_user_id": "998877",
+                    "source_message_id": "shared-message-1",
                 },
                 "meta": {
                     "provider": "twitch", "channel_id": "52669597",
@@ -3883,6 +3893,18 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
         runtime._queue_reply.assert_called_once()
         self.assertEqual(runtime._queue_reply.call_args.args[1], "hello @devills_hill")
+        runtime._dispatch_native_action_event.assert_called_once()
+        normalized = runtime._dispatch_native_action_event.call_args.args[0]
+        self.assertEqual(normalized.event_type, "channel.chat.message")
+        self.assertEqual(normalized.data["text"], "hello @devills_hill")
+        self.assertEqual(normalized.data["message_data"]["bits"], 17)
+        self.assertEqual(
+            [fragment["type"] for fragment in normalized.data["message_data"]["fragments"]],
+            ["text", "mention"],
+        )
+        self.assertEqual(normalized.data["shared_chat"]["source_broadcaster_user_id"], "998877")
+        self.assertEqual(normalized.data["message_type"], "text")
+        self.assertNotIn("meta", normalized.data)
 
     def test_ppcheck_result_announcement_never_triggers_chat_reply(self):
         runtime = self.make_runtime()
