@@ -6242,15 +6242,19 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime = self.make_runtime()
         runtime.native_twitch_adapter = Mock()
         try:
-            for kwargs in (
-                {"first": 0}, {"first": 51}, {"first": True},
-                {"status": "PENDING"}, {"after": "bad cursor\n"},
-                {"reward_id": ""},
-            ):
-                with self.subTest(kwargs=kwargs):
+            invalid_queries = (
+                ("reward-1", {"first": 0}),
+                ("reward-1", {"first": 51}),
+                ("reward-1", {"first": True}),
+                ("reward-1", {"status": "PENDING"}),
+                ("reward-1", {"after": "bad cursor\n"}),
+                ("", {}),
+            )
+            for reward_id, kwargs in invalid_queries:
+                with self.subTest(reward_id=reward_id, kwargs=kwargs):
                     with self.assertRaises(ValueError):
                         runtime.list_twitch_custom_reward_redemptions(
-                            "12345", "reward-1", **kwargs,
+                            "12345", reward_id, **kwargs,
                         )
             runtime.native_twitch_adapter.list_custom_reward_redemptions_page.assert_not_called()
         finally:
