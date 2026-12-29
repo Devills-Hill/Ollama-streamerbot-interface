@@ -3418,6 +3418,7 @@ class TwitchEventSubWebSocketClient:
         self._connection_history_storage_failures = 0
         self._connection_history_storage_dirty = False
         self._next_history_storage_retry = 0.0
+        self._connection_history_retry_in_progress = False
         self._last_activity = 0.0
         self._keepalive_timeout = 10
         self._session_id = ""
@@ -3795,12 +3796,18 @@ class TwitchEventSubWebSocketClient:
         # This prevents concurrent worker ticks from scheduling duplicate writes.
         with self._status_lock:
             if (not self._connection_history_storage_dirty
+                    or self._connection_history_retry_in_progress
                     or retry_clock < self._next_history_storage_retry):
                 return False
+            self._connection_history_retry_in_progress = True
         # The persistence method takes its own consistent snapshot. Do not
         # retain the lifecycle lock while waiting for filesystem operations.
-        self._persist_connection_history()
-        return True
+        try:
+            self._persist_connection_history()
+            return True
+        finally:
+            with self._status_lock:
+                self._connection_history_retry_in_progress = False
 
     def _persist_connection_history(self, *, force=False):
         """Persist a consistent state snapshot atomically."""
