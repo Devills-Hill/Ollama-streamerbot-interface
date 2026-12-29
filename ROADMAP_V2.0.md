@@ -6994,3 +6994,8 @@
 ### Native Twitch Helix timeout classification
 - Extended HTTP 408/425 handling across Helix lookups and mutations. Read-only lookups now report transient API unavailability; reward, redemption, prediction, poll, stream-marker/clip and channel-setting mutations preserve ambiguous-outcome semantics and never invite a potentially duplicating retry.
 - Added regression coverage for charity lookup transient handling and custom-reward creation ambiguity. Tests added but not executed.
+
+### Native Twitch application-token outage propagation
+- Application-token acquisition now distinguishes permanent credential rejection from transient HTTP 408/425/429/5xx and network failures via `TwitchTokenTransientError`.
+- Helix translates transient app-token failures into `TwitchHelixTransientError` across its lookup entry points, allowing callers and scheduled work to retry temporary Twitch OAuth outages instead of surfacing them as permanent configuration/authentication faults. Permanent credential errors remain distinct and sanitized.
+- Added token-provider status/network regression tests and a Helix propagation test. Tests added but not executed.
