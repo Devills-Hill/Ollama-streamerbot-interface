@@ -4044,13 +4044,25 @@ class HeadlessRuntimeTests(unittest.TestCase):
     def test_addressed_native_twitch_reply_threads_to_incoming_message(self):
         from provider_contracts import DeliveryResult, ProviderIdentity
 
+        class ReplyTestAdapter:
+            def __init__(self):
+                self.identity = ProviderIdentity("twitch", "twitch", "123456789")
+                self.broadcaster_user_id = "123456789"
+                self.is_connected = True
+                self.send_chat = Mock(return_value=DeliveryResult("twitch", "twitch", "sent"))
+
+            def connect(self):
+                return None
+
+            def disconnect(self):
+                return None
+
+            def capabilities(self):
+                return []
+
         runtime = self.make_runtime()
         runtime.connected.set()
-        adapter = Mock()
-        adapter.identity = ProviderIdentity("twitch", "twitch", "123456789")
-        adapter.broadcaster_user_id = "123456789"
-        adapter.is_connected = True
-        adapter.send_chat.return_value = DeliveryResult("twitch", "twitch", "sent")
+        adapter = ReplyTestAdapter()
         runtime.native_twitch_adapter = adapter
         runtime.provider_registry.register(adapter)
         runtime.connection = Mock()
@@ -4069,15 +4081,27 @@ class HeadlessRuntimeTests(unittest.TestCase):
     def test_rejected_native_chat_delivery_is_not_misreported_as_unknown(self):
         from provider_contracts import DeliveryResult, ProviderIdentity
 
+        class RejectedReplyTestAdapter:
+            def __init__(self):
+                self.identity = ProviderIdentity("twitch", "twitch", "123456789")
+                self.is_connected = True
+                self.send_chat = Mock(return_value=DeliveryResult(
+                    "twitch", "twitch", "rejected",
+                    detail="Twitch rejected the message: drop_reason=automod_held",
+                ))
+
+            def connect(self):
+                return None
+
+            def disconnect(self):
+                return None
+
+            def capabilities(self):
+                return []
+
         runtime = self.make_runtime()
         runtime.connected.set()
-        adapter = Mock()
-        adapter.identity = ProviderIdentity("twitch", "twitch", "123456789")
-        adapter.is_connected = True
-        adapter.send_chat.return_value = DeliveryResult(
-            "twitch", "twitch", "rejected",
-            detail="Twitch rejected the message: drop_reason=automod_held",
-        )
+        adapter = RejectedReplyTestAdapter()
         runtime.native_twitch_adapter = adapter
         runtime.provider_registry.register(adapter)
         runtime.connection = Mock()
