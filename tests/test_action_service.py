@@ -1471,7 +1471,9 @@ class NativeActionServiceTests(unittest.TestCase):
                 ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
                 chat_sender=lambda message, safety: sent,
-                moderation_timeout=lambda user, duration, reason, safety: sent,
+                moderation_timeout=lambda user, duration, reason, safety: (
+                    self.assertEqual((user, duration, reason), ("viewer-42", 60, "test")) or sent
+                ),
                 moderation_action=lambda operation, user, reason, safety: sent,
             )
             try:
