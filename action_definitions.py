@@ -1352,12 +1352,12 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 if operator == "regex_match":
                     if not isinstance(comparison, str) or not comparison or len(comparison) > 256:
                         raise ValueError("Regex Match requires a non-empty pattern of at most 256 characters.")
-                                if re.search(r"\\[1-9]|\(\?[=!<]|\(\?>|\(\?\(", comparison):
+                    if re.search(r"\\[1-9]|\(\?[=!<]|\(\?>|\(\?\(", comparison):
                         raise ValueError("Regex construct is outside the supported safe subset.")
-                                if re.search(r"\)(?:[*+?]|\{[0-9])", comparison):
+                    if re.search(r"\)(?:[*+?]|\{[0-9])", comparison):
                         raise ValueError("Quantified regex groups are not supported.")
-                                pattern = re.sub(r"\(\?<([A-Za-z_][A-Za-z0-9_]*)>", r"(?P<\1>", comparison)
-                                pattern = re.sub(r"\(\?'([A-Za-z_][A-Za-z0-9_]*)'", r"(?P<\1>", pattern)
+                    pattern = re.sub(r"\(\?<([A-Za-z_][A-Za-z0-9_]*)>", r"(?P<\1>", comparison)
+                    pattern = re.sub(r"\(\?'([A-Za-z_][A-Za-z0-9_]*)'", r"(?P<\1>", pattern)
                     try:
                         compiled = re.compile(pattern)
                     except re.error as exc:
