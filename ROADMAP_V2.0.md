@@ -1,3 +1,6 @@
+
+### P0 deployment and verification wording cleanup
+- Removed the retired external integration name from the offline check runner's coverage notice. The P0 regression guard recursively scans deployment scripts, so even stale test-output wording there would violate its zero-reference contract. This is wording-only; tests have not been executed in this remote editing session.
 ### P1 EventSub reconciliation metadata validation
 - Extended the pure reconciliation planner's condition validation with bounded nesting, node count, object/list sizes, key safety, and scalar string length. Added focused regression cases for oversized and deeply nested conditions; tests have not been executed in this remote editing session.
 
