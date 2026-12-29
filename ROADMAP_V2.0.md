@@ -5119,3 +5119,9 @@ class NativeActionService:
 - Redemption lookup now validates the resolved redemption ID after template interpolation, rather than validating only the saved template expression.
 - This prevents a trigger-supplied identity containing control characters from reaching the Twitch lookup callback.
 - Added a regression test proving malformed interpolated identities are rejected before provider I/O; execution on the user's host is pending.
+
+
+### P1 Twitch identity validator syntax correction — December 29, 2026
+
+- Corrected a missing closing parenthesis introduced in the preceding numeric-ID hardening change. The validator edit would otherwise prevent `twitch_moderation.py` from importing; this correction restores valid module syntax.
+- Commit: `af30f4e`. Python tests/import checks have not been executed in this environment.
