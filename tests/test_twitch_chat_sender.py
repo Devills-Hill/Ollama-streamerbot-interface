@@ -572,6 +572,31 @@ class TwitchChatSenderTests(unittest.TestCase):
                 self.assertEqual(result.retry_after_seconds, 1.0)
                 self.assertTrue(sender.cooldown_health()["active"])
 
+    def test_headerless_rate_limits_back_off_progressively_and_reset_after_success(self):
+        sender, session, _ = self.make_sender(
+            FakeResponse(status=429, headers={"Retry-After": "invalid"}),
+        )
+        expected = (1.0, 2.0, 4.0)
+        for delay in expected:
+            with self.subTest(delay=delay):
+                with sender._cooldown_lock:
+                    sender._cooldown_until = 0.0
+                result = sender.send_chat(OutboundMessage("twitch", "hello"))
+                self.assertEqual(result.status, "retryable_failure")
+                self.assertEqual(result.retry_after_seconds, delay)
+        with sender._cooldown_lock:
+            sender._cooldown_until = 0.0
+        session.response = FakeResponse(status=200)
+        delivered = sender.send_chat(OutboundMessage("twitch", "recovered"))
+        self.assertEqual(delivered.status, "sent")
+        with sender._cooldown_lock:
+            self.assertEqual(sender._fallback_rate_limit_delay, 1.0)
+            sender._cooldown_until = 0.0
+        session.response = FakeResponse(status=429, headers={"Retry-After": "invalid"})
+        after_recovery = sender.send_chat(OutboundMessage("twitch", "again"))
+        self.assertEqual(after_recovery.retry_after_seconds, 1.0)
+        self.assertEqual(len(session.calls), 5)
+
     def test_non_twitch_platform_is_rejected(self):
         sender, _, _ = self.make_sender()
         result = sender.send_chat(OutboundMessage("kick", "hello"))
