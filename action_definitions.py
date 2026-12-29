@@ -1357,7 +1357,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                                 if re.search(r"\)(?:[*+?]|\{[0-9])", comparison):
                         raise ValueError("Quantified regex groups are not supported.")
                                 pattern = re.sub(r"\(\?<([A-Za-z_][A-Za-z0-9_]*)>", r"(?P<\1>", comparison)
-                                pattern = re.sub(r"\(\?<([A-Za-z_][A-Za-z0-9_]*)>", r"(?P<\1>", comparison)
+                                pattern = re.sub(r"\(\?'([A-Za-z_][A-Za-z0-9_]*)'", r"(?P<\1>", pattern)
                     try:
                         compiled = re.compile(pattern)
                     except re.error as exc:
