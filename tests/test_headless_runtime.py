@@ -32,7 +32,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 self.assertEqual(runtime._dispatch_native_action_event(
                     event, safety_check=lambda: True, generation=3,
                 ), ["job-1", "job-2"])
-            activity = runtime.snapshot()["activity"]
+            activity = runtime.snapshot()["recent_activity"]
             self.assertEqual(len(activity), 1)
             self.assertEqual(activity[0]["category"], "action")
             self.assertIn("queued 2 action(s)", activity[0]["message"])
