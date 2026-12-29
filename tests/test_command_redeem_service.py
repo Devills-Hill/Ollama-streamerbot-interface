@@ -926,6 +926,28 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertTrue(service.stop_workers(timeout=0.0))
         self.assertFalse(service.worker_shutdown_pending)
 
+    def test_stop_workers_reports_stranded_backlog_after_all_consumers_exit(self):
+        class FinishedWorker:
+            def is_alive(self):
+                return False
+            def join(self, timeout=None):
+                return None
+
+        service = NativeDispatchService()
+        self.assertEqual(service.submit(
+            "stranded-after-crash", valid_profile(), {"kind": "command"}
+        ), (True, "queued"))
+        service._workers = [FinishedWorker()]
+        self.assertFalse(service.stop_workers(timeout=0.0))
+        self.assertTrue(service.worker_shutdown_pending)
+        received = []
+        self.assertEqual(service.start_workers(received.append), 1)
+        deadline = time.monotonic() + 1.0
+        while not received and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertEqual([item.provider_event_id for item in received], ["stranded-after-crash"])
+        self.assertTrue(service.stop_workers(timeout=1.0))
+
     def test_worker_generation_shutdown_pending_excludes_stopped_backlog(self):
         service = NativeDispatchService()
         self.assertEqual(service.submit(
