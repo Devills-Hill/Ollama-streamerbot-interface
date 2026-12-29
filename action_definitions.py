@@ -1347,6 +1347,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                         raise ValueError("Case-insensitive membership values must all be text.")
                 elif isinstance(comparison, (dict, list)):
                     raise ValueError("Condition comparison value must be a JSON scalar.")
+                if operator in {"equals_ignore_case", "not_equals_ignore_case"} and not isinstance(comparison, str):
+                    raise ValueError("Case-insensitive equality requires a text comparison value.")
                 if operator == "regex_match" and (not isinstance(comparison, str) or not comparison or len(comparison) > 256):
                     raise ValueError("Regex Match requires a non-empty pattern of at most 256 characters.")
                 if operator in {"contains_ignore_case", "starts_with_ignore_case", "ends_with_ignore_case"} and (not isinstance(comparison, str) or not comparison):
