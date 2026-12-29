@@ -92,7 +92,7 @@ function applyConfigurationMode(mode,{persist=true}={}){
   const advancedOnlyDrafts={
    "personality-controls":["Personality and response defaults"],
    "character-identity":["Character profile"],
-   "streamerbot-event-settings":["Stream safeguards and proactive behaviour"],
+   "native-twitch-event-settings":["Stream safeguards and proactive behaviour"],
    "system-hardware-and-inference-settings":["Hardware and inference allocation"],
    "system-backup-centre":["Automatic backup schedule"],
    "viewer-profile-editor":["Viewer deletion target (Advanced privacy operation)"],
@@ -883,16 +883,6 @@ $("analytics-delete").onclick=async()=>{
  }
 };
 
-function formatDiscoveredEntries(result,field,label){if(!result||result.status!=="ok")return label+" unavailable. "+(result?.error||"Connect to Streamer.bot and refresh capabilities.");const entries=Array.isArray(result[field])?result[field]:[];if(!entries.length)return "0 "+label.toLowerCase()+" discovered.";const heading=entries.length+" "+label.toLowerCase()+" discovered.";return heading+"\
-\
-"+entries.map((item,index)=>{const title=item.name||item.eventName||item.id||("Entry "+(index+1));return title+"\
-"+JSON.stringify(item,null,2)}).join("\
-\
-").slice(0,60000)}
-let streamerBotCapabilityRefreshBusy=false;
-function renderStreamerBotCapabilityRefreshState(){const button=$("capability-refresh");if(button)button.disabled=true}
-async function refreshStreamerBotCapabilities(){announceStatus("capability-status","Optional Streamer.bot integration is inactive in standalone V2.0. Native Twitch discovery is handled by the Twitch and Commands & Redeems workspaces.");return false}
-async function requestCapabilityRefresh(){announceStatus("capability-status","Native capability inventory is unavailable in standalone V2.0; no connection or request was attempted.");return false}
 
 function searchModels(){return window.LocalCastModelManager.searchModels()}
 function startDirectUrlDownload(url){return window.LocalCastModelManager.startDirectUrlDownload(url)}
@@ -1915,7 +1905,7 @@ function setDashboardUptime(runtime){
 window.setInterval(renderDashboardUptime,1000);
 function dashboardStatus(id,connected,label){const node=$(id);announceStatus(id,label);node.className="status "+(connected?"ok":"bad")}
 function dashboardStatusUnknown(id,label){const node=$(id);announceStatus(id,label);node.className="status"}
-function dashboardEventLabel(event){const labels={runtime_started:"Bot runtime started",runtime_stopped:"Bot runtime stopped",settings_updated:"Settings updated",hardware_settings_saved:"Inference hardware settings saved",action_execution_requested:"Streamer.bot action requested",action_execution_completed:"Streamer.bot action completed",action_execution_failed:"Streamer.bot action failed",emergency_stop_enabled:"Emergency stop enabled",emergency_stop_cleared:"Emergency stop cleared",application_backup_created:"Backup created",application_backup_restored:"Backup restored",configuration_profile_applied:"Configuration profile applied",configuration_imported:"Configuration imported",setup_completed:"Setup marked complete",setup_reopened:"Setup reopened",model_removed:"Model removed",model_parameters_updated:"Model inference settings updated",character_loaded:"Character loaded",character_saved:"Character saved",character_created:"Character created",character_deleted:"Character deleted",viewer_memory_saved:"Viewer memory updated",viewer_memory_deleted:"Viewer memory deleted"};return labels[event]||String(event||"Activity").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase())}
+function dashboardEventLabel(event){const labels={runtime_started:"Bot runtime started",runtime_stopped:"Bot runtime stopped",settings_updated:"Settings updated",hardware_settings_saved:"Inference hardware settings saved",action_execution_requested:"native Action requested",action_execution_completed:"native Action completed",action_execution_failed:"native Action failed",emergency_stop_enabled:"Emergency stop enabled",emergency_stop_cleared:"Emergency stop cleared",application_backup_created:"Backup created",application_backup_restored:"Backup restored",configuration_profile_applied:"Configuration profile applied",configuration_imported:"Configuration imported",setup_completed:"Setup marked complete",setup_reopened:"Setup reopened",model_removed:"Model removed",model_parameters_updated:"Model inference settings updated",character_loaded:"Character loaded",character_saved:"Character saved",character_created:"Character created",character_deleted:"Character deleted",viewer_memory_saved:"Viewer memory updated",viewer_memory_deleted:"Viewer memory deleted"};return labels[event]||String(event||"Activity").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase())}
 function renderDashboardGpuTelemetry(telemetry,selectedUuids=[]){
  window.LocalCastDashboardLive.renderGpuTelemetry(telemetry,selectedUuids,$,announceStatus);
 }
@@ -2402,7 +2392,6 @@ async function unlockDashboard(){
 $("unlock").onclick=unlockDashboard;
 $("token").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();unlockDashboard()}});
 $("refresh").onclick=refresh;
-$("capability-refresh").onclick=requestCapabilityRefresh;
 $("hf-direct-download").onclick=()=>startDirectUrlDownload();
 $("hf-direct-url").addEventListener("paste",event=>{
  const pasted=(event.clipboardData||window.clipboardData)?.getData("text")?.trim()||"";
@@ -3127,7 +3116,7 @@ function acceptStreamEventSettings(snapshot=currentStreamEventSettings()){savedS
 function acceptStreamBehaviourSettings(snapshot=currentStreamBehaviourSettings()){savedStreamBehaviourSettings=snapshot}
 function updateStreamEventSaveState(message){
  const dirty=savedStreamEventSettings!==null&&currentStreamEventSettings()!==savedStreamEventSettings;
- const button=$("save-streamerbot-event-settings"),status=$("event-settings-save-status");
+ const button=$("save-native-twitch-event-settings"),status=$("event-settings-save-status");
  button.disabled=!dirty||streamEventSaveBusy;
  if(status)status.textContent=message||streamEventSaveError||(dirty?"Unsaved event subscription or reaction changes.":savedStreamEventSettings===null?"Event settings have not loaded yet.":"Event subscriptions and reactions saved.");
 }
@@ -3142,9 +3131,9 @@ for(const id of ["deduplicate-events","event-dedup-window","stream-memory-max-to
  $(id).addEventListener("input",()=>{streamBehaviourSaveError="";updateStreamBehaviourSaveState()});
  $(id).addEventListener("change",()=>{streamBehaviourSaveError="";updateStreamBehaviourSaveState()});
 }
-$("save-streamerbot-event-settings").onclick=async()=>{
+$("save-native-twitch-event-settings").onclick=async()=>{
  if(streamEventSaveBusy)return;
- const button=$("save-streamerbot-event-settings");
+ const button=$("save-native-twitch-event-settings");
  if(savedStreamEventSettings===null||currentStreamEventSettings()===savedStreamEventSettings)return;
  const submitted=currentStreamEventSettings(),snapshot=JSON.parse(submitted),previousSavedSnapshot=savedStreamEventSettings;
  streamEventSaveError="";streamEventSaveBusy=true;updateStreamEventSaveState("Saving event subscriptions and reactions…");
@@ -3164,7 +3153,7 @@ $("save-streamerbot-event-settings").onclick=async()=>{
   const previousSnapshot=JSON.parse(savedStreamEventSettings);
   const changedEditorKeys=Object.keys(snapshot).filter(key=>snapshot[key]!==previousSnapshot[key]);
   const applyNotes=[];
-  if(changedEditorKeys.includes("stream-events-json"))applyNotes.push("Event subscriptions take effect after the Streamer.bot runtime reconnects.");
+  if(changedEditorKeys.includes("stream-events-json"))applyNotes.push("Event subscriptions take effect after the native Twitch runtime reconnects.");
   if(changedEditorKeys.some(key=>["event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"].includes(key)))applyNotes.push("Reaction choices, instructions and cooldowns take effect on the next matching event.");
   acceptStreamEventSettings(submitted);
   // Every key in this successful bulk mutation is now explicitly persisted.
@@ -3183,7 +3172,7 @@ $("save-streamerbot-event-settings").onclick=async()=>{
     for(const [id,key] of Object.entries(keys)){if(!settings||typeof settings[key]!=="string")throw new Error("Saved settings did not contain a valid "+key+" value.");canonical[id]=settings[key]}
     savedStreamEventSettings=JSON.stringify(canonical);
     const eventKeys=["stream_events_json","event_response_events_json","event_reaction_guidance_json","event_reaction_cooldowns_json"];savedStreamEventExpectedValues=Object.fromEntries(eventKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));
-    const matches=currentStreamEventSettings()===savedStreamEventSettings;const previous=JSON.parse(previousSavedSnapshot);const changed=Object.keys(canonical).filter(key=>canonical[key]!==previous[key]);const applyNotes=[];if(changed.includes("stream-events-json"))applyNotes.push("Confirmed saved event subscriptions take effect after the Streamer.bot runtime reconnects.");if(changed.some(key=>["event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"].includes(key)))applyNotes.push("Confirmed saved reaction choices, instructions and cooldowns take effect on the next matching event.");streamEventSaveError=error.status===409?"Event subscriptions or reaction settings changed in another editor. This stale save was rejected; canonical settings were refreshed and your draft was preserved. Review before retrying.":"Event-settings save response was unconfirmed: "+error.message+" Canonical settings were reloaded. "+(matches?"Read-back confirms the submitted values are saved. "+applyNotes.join(" "):"Your editor draft differs from the saved values and was preserved; review before retrying.");
+    const matches=currentStreamEventSettings()===savedStreamEventSettings;const previous=JSON.parse(previousSavedSnapshot);const changed=Object.keys(canonical).filter(key=>canonical[key]!==previous[key]);const applyNotes=[];if(changed.includes("stream-events-json"))applyNotes.push("Confirmed saved event subscriptions take effect after the native Twitch runtime reconnects.");if(changed.some(key=>["event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"].includes(key)))applyNotes.push("Confirmed saved reaction choices, instructions and cooldowns take effect on the next matching event.");streamEventSaveError=error.status===409?"Event subscriptions or reaction settings changed in another editor. This stale save was rejected; canonical settings were refreshed and your draft was preserved. Review before retrying.":"Event-settings save response was unconfirmed: "+error.message+" Canonical settings were reloaded. "+(matches?"Read-back confirms the submitted values are saved. "+applyNotes.join(" "):"Your editor draft differs from the saved values and was preserved; review before retrying.");
    }catch(readError){savedStreamEventSettings=null;streamEventSaveError="Event-settings save outcome is unknown: "+error.message+" Settings read-back failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
   }else streamEventSaveError="Event settings were not submitted: "+error.message+" The previous saved baseline and editor draft were retained.";
  }
@@ -3585,7 +3574,7 @@ async function refreshConfigurationOverview(){
    model_reload:"Load/select the model through Model Manager and confirm model readiness; saving this preference does not load a model.",
    model_suitability:"Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware & inference settings.",
    next_inference:"Takes effect on the next model inference request.",
-   next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed.",
+   next_event:"Takes effect when the next matching native Twitch event or queue operation is processed.",
    next_message:"Takes effect on the next outbound message; Offline Test Mode continues to suppress public output.",
    next_proactive_check:"Takes effect on the next proactive-message eligibility check.",
    next_memory_operation:"Takes effect on the next memory read, write or retention operation.",
@@ -3694,7 +3683,7 @@ $("advanced-settings-save").onclick=async()=>{
    model_reload:"Load/select the model through Model Manager and confirm model readiness; saving this preference does not load a model.",
    model_suitability:"Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware & inference settings.",
    next_inference:"Takes effect on the next model inference request.",
-   next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed.",
+   next_event:"Takes effect when the next matching native Twitch event or queue operation is processed.",
    next_message:"Takes effect on the next outbound message; Offline Test Mode continues to suppress public output.",
    next_proactive_check:"Takes effect on the next proactive-message eligibility check.",
    next_memory_operation:"Takes effect on the next memory read, write or retention operation.",
@@ -4960,7 +4949,7 @@ async function refreshSetup({afterMutation=false}={}){
   const result=await api("/api/v1/setup"),nextSetup=result&&result.setup;
   if(!nextSetup||typeof nextSetup.existing_installation!=="boolean"||typeof nextSetup.completed!=="boolean"||typeof nextSetup.completed_at!=="string"||(nextSetup.completed?(!/(?:Z|\+00:00)$/.test(nextSetup.completed_at)||parseStrictDashboardTimestamp(nextSetup.completed_at)===null):nextSetup.completed_at!=="")||typeof nextSetup.non_destructive!=="boolean"||nextSetup.non_destructive!==true||!Array.isArray(nextSetup.steps)||nextSetup.steps.length!==10||nextSetup.steps.some(step=>!step||!["hardware","inference","character","twitch","streamerbot","obs","events","memory","event_preview","offline"].includes(step.id)||typeof step.title!=="string"||!step.title.trim()||!["ready","attention","optional"].includes(step.state)||typeof step.detail!=="string"||typeof step.tab!=="string"||typeof step.required!=="boolean"||step.required!==["inference","character","twitch","streamerbot"].includes(step.id))||new Set(nextSetup.steps.map(step=>step.id)).size!==10||!Array.isArray(nextSetup.warnings)||nextSetup.warnings.some(item=>typeof item!=="string")||typeof nextSetup.note!=="string"||!nextSetup.note.trim()||typeof nextSetup.required_ready!=="boolean"||nextSetup.required_ready!==nextSetup.steps.filter(step=>step.required).every(step=>step.state==="ready")||typeof nextSetup.go_live_ready!=="boolean"||nextSetup.go_live_ready!==(nextSetup.required_ready&&Array.isArray(nextSetup.live_blockers)&&nextSetup.live_blockers.length===0)||!Array.isArray(nextSetup.live_blockers)||nextSetup.live_blockers.some(item=>typeof item!=="string")||nextSetup.warnings.length!==nextSetup.steps.filter(step=>step.required&&step.state!=="ready").length||nextSetup.warnings.some((item,index)=>item!==nextSetup.steps.filter(step=>step.required&&step.state!=="ready")[index].detail)||nextSetup.live_blockers.some((item,index)=>index<nextSetup.warnings.length&&item!==nextSetup.warnings[index]))throw new Error("The setup preflight response has an invalid shape.");
   const fragment=document.createDocumentFragment();
-  const setupOwners={hardware:"system-hardware-and-inference-settings",inference:"model-library-workspace",character:"character-identity",twitch:"system-connection-settings",streamerbot:"system-connection-settings",events:"streamerbot-event-settings",memory:"system-central-permissions-and-outbound-controls",obs:"system-connection-settings",event_preview:"setup-wizard",offline:"system-offline-test-mode"};
+  const setupOwners={hardware:"system-hardware-and-inference-settings",inference:"model-library-workspace",character:"character-identity",twitch:"system-connection-settings",,events:"native-twitch-event-settings",memory:"system-central-permissions-and-outbound-controls",obs:"system-connection-settings",event_preview:"setup-wizard",offline:"system-offline-test-mode"};
   const setupSecondaryOwners={character:[["Open personality defaults","personality-controls"]],events:[["Review event permissions","system-central-permissions-and-outbound-controls"]],memory:[["Open viewer profiles","viewer-profile-editor"]]};
   if(!nextSetup.steps.length){const empty=document.createElement("div");empty.className="empty-state";const message=document.createElement("p");message.className="muted";message.textContent="The setup preflight returned no checklist steps. This is not confirmation that setup is complete; refresh the preflight to retrieve the required and optional checks.";const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.id="setup-empty-retry";retry.textContent="Refresh setup checklist";retry.setAttribute("aria-describedby","setup-status");retry.disabled=setupRefreshBusy||setupMutationBusy;retry.addEventListener("click",()=> $("setup-refresh")?.click());empty.append(message,retry);fragment.appendChild(empty)}
   nextSetup.steps.forEach(step=>{
@@ -4993,10 +4982,10 @@ $("setup-inference-test").onclick=async()=>{
 $("setup-offline-test").onclick=()=>activateTab("safety");
 $("setup-event-preview").onclick=async()=>{
  if(setupPreviewBusy||setupRefreshBusy||setupMutationBusy)return;setupPreviewBusy=true;renderSetupPreviewState();renderSetupOperationState();
- $("setup-event-preview-result").textContent="Generating a synthetic OBS scene-change reaction locally; no event will be sent to Streamer.bot…";announceStatus("setup-event-preview-status","Generating an offline event-reaction preview…");
+ $("setup-event-preview-result").textContent="Generating a synthetic OBS scene-change reaction locally; no event will be sent to Twitch…";announceStatus("setup-event-preview-status","Generating an offline event-reaction preview…");
  try{
   const result=await api("/api/v1/setup",{feedback:false,method:"POST",body:JSON.stringify({action:"offline_event_preview"})});
-  $("setup-event-preview-result").textContent=result.preview+"\n\nEvent: "+result.event_type+" · Scene: "+result.scene_name+"\nNo public output, Streamer.bot action, viewer-history write or live stream-state change occurred.";announceStatus("setup-event-preview-status","Offline event-reaction preview completed. No public output or Streamer.bot action occurred.");
+  $("setup-event-preview-result").textContent=result.preview+"\n\nEvent: "+result.event_type+" · Scene: "+result.scene_name+"\nNo public output, native Action, viewer-history write or live stream-state change occurred.";announceStatus("setup-event-preview-status","Offline event-reaction preview completed. No public output or native Action occurred.");
  }catch(error){$("setup-event-preview-result").textContent="Offline event-reaction preview failed: "+error.message;announceStatus("setup-event-preview-status","Offline event-reaction preview failed: "+error.message)}
  finally{setupPreviewBusy=false;renderSetupPreviewState();renderSetupOperationState()}
 };
@@ -7870,7 +7859,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        group.value=configuredGroupId;
       }).catch(()=>{group.replaceChildren();const unavailable=make("option","Could not load groups — refresh editor");unavailable.value="";group.append(unavailable);if(configuredGroupId){const saved=make("option","Saved group · "+configuredGroupId);saved.value=configuredGroupId;group.append(saved);group.value=configuredGroupId}});
       const confirm=make("input");confirm.type="checkbox";confirm.checked=step.config.confirmation==="CLEAR GROUP MEMBERS";
-      const warning=make("p","Destructive: removes every member from the selected application-owned group. This does not change Streamer.bot-managed groups.","muted");
+      const warning=make("p","Destructive: removes every member from the selected application-owned group. This does not change external-provider-managed groups.","muted");
       row.append(make("label","Application membership group"),group,warning,
        make("label","I understand this permanently clears all members from this group"),confirm);
       readStepConfig=()=>({group_id:group.value,confirmation:confirm.checked?"CLEAR GROUP MEMBERS":""});
@@ -9098,7 +9087,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "membership.group.rename":{purpose:"Renames an application-owned membership group.",settings:"Enter a group ID from membership.group.list and the new name.",requirements:"Requires runtime side-effect authorization; group names must remain unique."},
   "membership.group.add_member":{purpose:"Adds the verified invoking viewer to an application-owned membership group.",settings:"Enter a group ID from membership.group.list. Provider, broadcaster account and viewer identity come from the verified triggering event.",requirements:"Requires runtime side-effect authorization and a complete verified actor identity; arbitrary user IDs are not accepted."},
   "membership.group.remove_member":{purpose:"Removes the verified invoking viewer from an application-owned membership group.",settings:"Enter a group ID from membership.group.list. Provider, broadcaster account and viewer identity come from the verified triggering event.",requirements:"Requires runtime side-effect authorization and a complete verified actor identity; arbitrary user IDs are not accepted."},
-  "membership.group.delete":{purpose:"Deletes an application-owned membership group and all its members.",settings:"Enter a group ID from membership.group.list.",requirements:"Destructive and requires runtime side-effect authorization. This does not modify Streamer.bot-managed groups."},
+  "membership.group.delete":{purpose:"Deletes an application-owned membership group and all its members.",settings:"Enter a group ID from membership.group.list.",requirements:"Destructive and requires runtime side-effect authorization. This does not modify external-provider-managed groups."},
   "sub_counter.get":{purpose:"Reads the durable application-owned subscription counter for a broadcaster/channel.",settings:"Optionally enter a broadcaster/channel ID; otherwise the explicit broadcaster_id or channel_id action argument is used. Publishes subCounter.count, subCounter.rollover and subCounter.rolloverCount.",requirements:"This is a local application counter, not Twitch's current subscriber total. It is not incremented automatically from subscription events."},
   "sub_counter.set":{purpose:"Sets the durable application-owned subscription counter count.",settings:"Enter an optional broadcaster/channel ID and a non-negative integer count or %variable% expression.",requirements:"Requires runtime side-effect authorization. Setting the count does not fabricate Twitch subscriber totals or reset rollover history."},
   "comment":{purpose:"Adds an editor-only annotation to explain an action or section.",settings:"Free-form text up to 2,000 characters.",requirements:"Never writes to logs, chat or external systems; excluded from execution budgets, progress and execution history."},
