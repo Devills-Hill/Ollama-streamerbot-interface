@@ -2516,6 +2516,15 @@ def normalize_chat_notification(frame: dict[str, Any], *,
         if (not isinstance(value, str) or not value.strip() or len(value) > 256
                 or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
             raise TwitchEventSubError("EventSub chat participant profile is incomplete or invalid.")
+    # Preserve Twitch's message subtype separately from the runtime's
+    # generic "chat" message_type. This distinguishes highlighted/sub-only
+    # messages and Power-up effects without changing legacy action semantics.
+    twitch_message_type = event.get("message_type")
+    if twitch_message_type not in {
+        "text", "channel_points_highlighted", "channel_points_sub_only",
+        "power_ups_message_effect",
+    }:
+        raise TwitchEventSubError("EventSub chat message type is invalid.")
     color = event.get("color")
     if color is not None and (not isinstance(color, str) or len(color) > 16
                               or (color and (len(color) != 7 or not color.startswith("#")
@@ -2581,6 +2590,7 @@ def normalize_chat_notification(frame: dict[str, Any], *,
             "broadcaster_user_name": broadcaster_name,
             "bot_user_id": bot_user_id,
             "message_type": "chat",
+            "twitch_message_type": twitch_message_type,
             "roles": sorted(roles),
             "badges": safe_badges,
             "color": color,
