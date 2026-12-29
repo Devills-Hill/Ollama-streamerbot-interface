@@ -2106,6 +2106,49 @@ class NativeDispatchServiceTests(unittest.TestCase):
             "operator-retry-2", profile, {"kind": "command"}),
             (False, "safe_retry_not_authorized"))
 
+    def test_dedupe_health_updates_are_serialized_across_concurrent_operations(self):
+        class BlockingDedupeStore:
+            def __init__(self):
+                self.claim_started = threading.Event()
+                self.allow_claim_failure = threading.Event()
+                self.release_started = threading.Event()
+
+            def claim(self, event_id):
+                if event_id == "failing-claim":
+                    self.claim_started.set()
+                    self.allow_claim_failure.wait(2)
+                    raise OSError("claim failed")
+                self.release_started.set()
+                return True
+
+            def release(self, event_id):
+                return True
+
+            def snapshot(self):
+                return {"revision": 1, "retained": 0, "retention_limit": 10}
+
+        store = BlockingDedupeStore()
+        service = NativeDispatchService(dedupe_store=store)
+        profile = valid_profile()
+        results = []
+        first = threading.Thread(target=lambda: results.append(
+            service.submit("failing-claim", profile, {"kind": "command"})))
+        second = threading.Thread(target=lambda: results.append(
+            service.submit("successful-claim", profile, {"kind": "command"})))
+        first.start()
+        self.assertTrue(store.claim_started.wait(1))
+        second.start()
+        # The second store operation cannot overwrite health while the first
+        # operation is unresolved; release the failing operation first.
+        store.allow_claim_failure.set()
+        first.join(2)
+        second.join(2)
+        self.assertFalse(first.is_alive())
+        self.assertFalse(second.is_alive())
+        self.assertIn((False, "durable_dedupe_unavailable"), results)
+        self.assertIn((True, "queued"), results)
+        self.assertEqual(service.diagnostics_snapshot()["dedupe_status"], "healthy")
+
     def test_queue_rejection_retries_transient_durable_claim_release(self):
         class FlakyDedupeStore:
             def __init__(self):
