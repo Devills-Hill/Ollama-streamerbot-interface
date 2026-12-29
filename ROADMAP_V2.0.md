@@ -1,3 +1,7 @@
+### P1 Align Poll and Goal bounds with EventSub normalization
+- Tightened Poll filter bounds to the normalizer's 500-million aggregate and 100-million per-choice limits. Goal amounts now match the normalizer's 1-billion limit, and Goal type text accepts the documented 128-character range instead of incorrectly rejecting values above 64 characters. Empty Goal descriptions remain valid.
+- Added Goal boundary regression cases and canonical Poll fixtures. Tests added/updated; execution remains pending.
+
 ### P1 Poll schema parity and Goal optional-description compatibility
 - Completed Poll router/normalizer parity: the action boundary now enforces the exact 2–5 choice EventSub shape, canonical counters and voting structures, consistent totals, lifecycle status/timestamps and nullable end winner semantics. Poll bounds reflect the normalizer's actual limits.
 - Preserved the normalizer's valid empty Goal description contract (empty descriptions are permitted by Twitch EventSub); router validation does not impose a stricter non-empty requirement.
