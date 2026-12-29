@@ -4087,6 +4087,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     data={
                         "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
                         "tier": "1000", "is_gift": is_gift,
+                        **({"is_prime": True, "is_free_trial": False}
+                           if event_type == "channel.subscribe" else {}),
                         **({"total": 1, "is_anonymous": False}
                            if event_type == "channel.subscription.gift" else {}),
                         **({"cumulative_months": 2, "duration_months": 1,
@@ -4099,6 +4101,12 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 self.assertEqual(details["event_type"], event_type)
                 self.assertEqual(details["notice_type"], notice_type)
                 self.assertIs(details["is_gift"], is_gift)
+                if event_type == "channel.subscribe":
+                    self.assertIs(details["is_prime"], True)
+                    self.assertIs(details["is_free_trial"], False)
+                else:
+                    self.assertNotIn("is_prime", details)
+                    self.assertNotIn("is_free_trial", details)
                 self.assertIs(details["is_upgrade"], is_upgrade)
                 self.assertIs(
                     details["is_resubscription_notice"], event_type == "channel.subscription.message"
@@ -4112,6 +4120,33 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 )
                 self.assertEqual(details[participant_key], "viewer-1")
                 self.assertEqual(details["actor_identity"]["actor_id"], "viewer-1")
+
+    def test_prime_and_free_trial_flags_are_boolean_and_subscribe_only(self):
+        from provider_contracts import NormalizedEvent
+        base = {
+            "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+            "tier": "1000", "is_gift": False,
+        }
+        cases = (
+            ("channel.subscribe", {"is_prime": "true"}),
+            ("channel.subscribe", {"is_free_trial": 1}),
+            ("channel.subscription.end", {"is_prime": True}),
+            ("channel.subscription.gift", {"is_free_trial": False}),
+        )
+        for index, (event_type, extra) in enumerate(cases):
+            with self.subTest(event_type=event_type, extra=extra):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="channel-1", account_id="channel-1",
+                    actor_id="viewer-1", occurred_at="2026-12-28T12:10:00Z",
+                    delivery_id=f"sub-flag-invalid-{index}",
+                    data={**base, **extra, **(
+                        {"total": 1, "is_anonymous": False}
+                        if event_type == "channel.subscription.gift" else {}
+                    )},
+                )
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(event)
 
     def test_resubscription_notice_requires_cumulative_and_duration_months(self):
         from provider_contracts import NormalizedEvent
