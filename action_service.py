@@ -4989,6 +4989,8 @@ class NativeActionService:
                         "oldest_unacknowledged_age_seconds": round(max(unacknowledged_ages, default=0.0), 3),
                         "status_counts": status_counts,
                     }
+                    if invocation_recovery["status"] == "unavailable":
+                        degraded_reasons.append("invocation_journal_diagnostics_unavailable")
                     if interrupted:
                         degraded_reasons.append("interrupted_invocations_pending_review")
             except BaseException:
