@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
-from action_service import NativeActionService, _twitch_delivery_confirmed, _valid_pinned_chat_read_result, _valid_twitch_record_list, _valid_twitch_schedule
+from action_service import NativeActionService, _twitch_delivery_confirmed, _valid_pinned_chat_read_result, _valid_twitch_record_list, _valid_twitch_schedule, _valid_twitch_channel_info
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 
 
@@ -49,6 +49,29 @@ class NativeActionServiceTests(unittest.TestCase):
         self.assertFalse(_valid_twitch_schedule({"segments": [{}] * 26, "cursor": None}))
         self.assertFalse(_valid_twitch_schedule({"segments": [], "cursor": "x" * 513}))
         self.assertFalse(_valid_twitch_schedule([]))
+
+    def test_twitch_channel_metadata_must_match_and_be_bounded(self):
+        from types import SimpleNamespace
+
+        valid = SimpleNamespace(
+            broadcaster_id="123", broadcaster_name="Streamer", broadcaster_language="en",
+            game_id="42", game_name="Game", title="Live", delay=0, tags=["tag"],
+            content_classification_labels=[], is_branded_content=False,
+        )
+        self.assertTrue(_valid_twitch_channel_info(valid, "123"))
+        self.assertFalse(_valid_twitch_channel_info(valid, "999"))
+        self.assertFalse(_valid_twitch_channel_info(
+            SimpleNamespace(**{**vars(valid), "delay": True}), "123"
+        ))
+        self.assertFalse(_valid_twitch_channel_info(
+            SimpleNamespace(**{**vars(valid), "is_branded_content": 0}), "123"
+        ))
+        self.assertFalse(_valid_twitch_channel_info(
+            SimpleNamespace(**{**vars(valid), "title": "x" * 501}), "123"
+        ))
+        self.assertFalse(_valid_twitch_channel_info(
+            SimpleNamespace(**{**vars(valid), "tags": ["x" * 65]}), "123"
+        ))
 
     def test_native_twitch_action_delivery_requires_twitch_provider_and_platform(self):
         from provider_contracts import DeliveryResult
