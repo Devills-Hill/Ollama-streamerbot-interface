@@ -9,7 +9,7 @@ class CapabilityManifestTests(unittest.TestCase):
         manifest = build_capability_manifest(
             {"chat_output_enabled": True, "action_execution_enabled": True,
              "action_allowlist_json": '["safe"]', "offline_mode": False},
-            {"connected": True}, {"connected": True}, {"connected": True},
+            {"connected": True},
             {"status": "ready", "capabilities": {"obs": True}}, True,
         )
         items = {item["id"]: item for item in manifest["capabilities"]}
@@ -57,7 +57,7 @@ class CapabilityManifestTests(unittest.TestCase):
 
     def test_native_twitch_capability_uses_first_party_runtime_not_external_discovery(self):
         manifest = build_capability_manifest(
-            {"offline_mode": False}, {"connected": True}, {"connected": False},
+            {"offline_mode": False}, {"connected": True},
             {"connected": True}, {"status": "inactive", "capabilities": {}}, False,
         )
         items = {item["id"]: item for item in manifest["capabilities"]}
@@ -70,7 +70,7 @@ class CapabilityManifestTests(unittest.TestCase):
         manifest = build_capability_manifest(
             {"chat_output_enabled": False, "offline_mode": False,
              "stream_events_json": "{}", "event_response_events_json": "{}"},
-            {"connected": False}, {"connected": False}, {"connected": False},
+            {"connected": False},
             {"status": "disconnected", "capabilities": {}}, False,
         )
         items = {item["id"]: item for item in manifest["capabilities"]}
@@ -86,7 +86,7 @@ class CapabilityManifestTests(unittest.TestCase):
     def test_disabled_capabilities_are_not_reported_as_failures(self):
         manifest = build_capability_manifest(
             {"chat_output_enabled": True, "offline_mode": False},
-            {"connected": True}, {"connected": True}, {"connected": True},
+            {"connected": True},
             {"status": "ready", "capabilities": {}}, False,
         )
         items = {item["id"]: item for item in manifest["capabilities"]}
@@ -101,7 +101,7 @@ class CapabilityManifestTests(unittest.TestCase):
                 "stream_events_json": '{"events": [' + ','.join('1' for _ in range(600)) + ']}',
                 "event_response_events_json": '{"events": [' + ','.join('1' for _ in range(600)) + ']}',
             },
-            {"connected": True}, {"connected": True}, {"connected": True},
+            {"connected": True},
             {"status": "ready", "capabilities": {str(i): True for i in range(10000)}}, False,
         )
         items = {item["id"]: item for item in manifest["capabilities"]}
@@ -112,7 +112,7 @@ class CapabilityManifestTests(unittest.TestCase):
     def test_malformed_nested_settings_json_does_not_break_manifest(self):
         manifest = build_capability_manifest(
             {"offline_mode": False, "stream_events_json": "{", "event_response_events_json": "[]"},
-            {"connected": False}, {"connected": False}, {"connected": False},
+            {"connected": False},
             {"status": "unknown", "capabilities": []}, False,
         )
         self.assertEqual(manifest["discovered_capability_names"], [])
