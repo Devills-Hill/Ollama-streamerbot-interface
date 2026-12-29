@@ -887,6 +887,43 @@ class NativeDispatchServiceTests(unittest.TestCase):
         release_first.set()
         self.assertTrue(service.stop_workers(timeout=2))
 
+    def test_worker_shutdown_drains_same_profile_backlog_after_active_handler(self):
+        service = NativeDispatchService()
+        first_started = threading.Event()
+        release_first = threading.Event()
+        handled = []
+        handled_lock = threading.Lock()
+
+        def handler(envelope):
+            if envelope.provider_event_id == "drain-first":
+                first_started.set()
+                self.assertTrue(release_first.wait(3))
+            with handled_lock:
+                handled.append(envelope.provider_event_id)
+
+        profile = valid_profile()
+        self.assertEqual(service.start_workers(handler, workers=2), 2)
+        self.assertEqual(service.submit(
+            "drain-first", profile, {"kind": "command"}), (True, "queued"))
+        self.assertTrue(first_started.wait(2))
+        self.assertEqual(service.submit(
+            "drain-second", profile, {"kind": "command"}), (True, "queued"))
+
+        stop_result = []
+        stopper = threading.Thread(
+            target=lambda: stop_result.append(service.stop_workers(timeout=3)))
+        stopper.start()
+        # Shutdown must remain in its drain phase while the first handler owns
+        # the profile and the second event remains queued.
+        time.sleep(0.05)
+        self.assertTrue(stopper.is_alive())
+        release_first.set()
+        stopper.join(timeout=3)
+        self.assertFalse(stopper.is_alive())
+        self.assertEqual(stop_result, [True])
+        self.assertCountEqual(handled, ["drain-first", "drain-second"])
+        self.assertEqual(service.queue.size, 0)
+
     def test_managed_workers_dispatch_admitted_events_and_stop_cleanly(self):
         service = NativeDispatchService()
         received = []
