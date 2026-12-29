@@ -619,6 +619,13 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                     status="fulfilled", delivery_id="d", updated_at="bad" + chr(0xD800),
                 )
 
+    def test_invalid_utf8_state_is_rejected_as_controlled_validation_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            path.write_bytes(b'{"schema_version":6,"invalid":"\\xff"}')
+            with self.assertRaisesRegex(ValueError, "invalid UTF-8"):
+                TwitchRedemptionStatusStore(path).snapshot()
+
     def test_deeply_nested_json_is_rejected_as_invalid_state(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "state.json"
