@@ -485,7 +485,25 @@ class TwitchChatSender:
                 delivery_id = None
             return DeliveryResult("twitch", "twitch", "sent", delivery_id=delivery_id)
         if result.get("is_sent") is False:
-            return DeliveryResult("twitch", "twitch", "rejected",
-                                  detail="Twitch did not send the chat message.")
+            # Helix returns HTTP 200 even when chat policy drops a message.
+            # Preserve the structured drop reason in a bounded, sanitized
+            # diagnostic so operators can distinguish AutoMod, slow mode,
+            # follower-only mode, duplicate suppression, and other causes.
+            drop_reason = result.get("drop_reason")
+            detail = "Twitch did not send the chat message."
+            if isinstance(drop_reason, dict):
+                code = drop_reason.get("code")
+                reason_message = drop_reason.get("message")
+                if isinstance(code, str) and re.fullmatch(r"[a-z0-9_]{1,64}", code):
+                    detail += " Reason: " + code + "."
+                if isinstance(reason_message, str):
+                    safe_message = " ".join(
+                        "".join(char for char in reason_message
+                                if ord(char) >= 32 and ord(char) != 127
+                                and not 0xD800 <= ord(char) <= 0xDFFF).split()
+                    )[:160]
+                    if safe_message:
+                        detail += " " + safe_message
+            return DeliveryResult("twitch", "twitch", "rejected", detail=detail)
         return DeliveryResult("twitch", "twitch", "unknown",
                               detail="Twitch delivery acknowledgement did not confirm the outcome.")
