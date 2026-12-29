@@ -2133,10 +2133,8 @@ class WebRuntimeControlTests(unittest.TestCase):
             records = [json.loads(line) for line in audit_path.read_text(encoding="utf-8").splitlines()]
             self.assertEqual([record["event"] for record in records], ["stream_context_cleared"])
 
-    def test_action_execution_endpoint_returns_permission_denied_cleanly(self):
+    def test_retired_external_action_execution_endpoint_is_not_registered(self):
         base = self._server()
-        runtime = Mock()
-        runtime.execute_allowed_action.side_effect = PermissionError("Action execution is disabled.")
         request = urllib.request.Request(
             base + "/api/v1/actions/execute",
             data=json.dumps({
@@ -2149,32 +2147,9 @@ class WebRuntimeControlTests(unittest.TestCase):
                 "Content-Type": "application/json",
             },
         )
-        with patch("webapp.get_runtime", return_value=runtime), patch("webapp.append_audit_event"):
-            with self.assertRaises(urllib.error.HTTPError) as caught:
-                urllib.request.urlopen(request, timeout=2)
-        self.assertEqual(caught.exception.code, 403)
-        self.assertIn("disabled", caught.exception.read().decode("utf-8"))
-
-    def test_action_execution_endpoint_reports_transport_failure_as_unavailable(self):
-        base = self._server()
-        runtime = Mock()
-        runtime.execute_allowed_action.side_effect = ConnectionError("Streamer.bot disconnected.")
-        request = urllib.request.Request(
-            base + "/api/v1/actions/execute",
-            data=json.dumps({
-                "action_id": "safe-action-id",
-                "confirmation": "RUN safe-action-id",
-            }).encode("utf-8"),
-            method="POST",
-            headers={
-                "Authorization": "Bearer " + webapp.TOKEN,
-                "Content-Type": "application/json",
-            },
-        )
-        with patch("webapp.get_runtime", return_value=runtime), patch("webapp.append_audit_event"):
-            with self.assertRaises(urllib.error.HTTPError) as caught:
-                urllib.request.urlopen(request, timeout=2)
-        self.assertEqual(caught.exception.code, 503)
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 404)
 
     def test_command_reply_resolves_username_over_streamerbot_and_records_same_rng_value(self):
         base = self._server()
@@ -2737,7 +2712,7 @@ class WebBackupCentreTests(unittest.TestCase):
                 permissions = json.loads(response.read())["permissions"]
         self.assertFalse(permissions["chat_output"]["enabled"])
         self.assertEqual(permissions["event_reactions"]["selected_event_count"], 1)
-        self.assertEqual(permissions["streamerbot_actions"]["allowlisted_action_count"], 1)
+        self.assertEqual(permissions["native_actions"]["allowlisted_action_count"], 1)
 
 
     def test_profile_apply_uses_model_aware_hardware_validation(self):
