@@ -148,6 +148,17 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         self.assertEqual(active, [])
         self.assertFalse(path.exists())
 
+    def test_transaction_creation_recovers_from_corrupt_pending_state(self):
+        store = TwitchOAuthTransactionStore(self.root, clock=self.clock)
+        stale = store.create(session_binding="g" * 48)
+        corrupt_path = store._path_for_state(stale["state"])
+        corrupt_path.write_text('{"state":', encoding="utf-8")
+
+        replacement = store.create(session_binding="h" * 48)
+
+        self.assertFalse(corrupt_path.exists())
+        self.assertTrue(store._path_for_state(replacement["state"]).is_file())
+
     def test_transaction_consume_rejects_out_of_range_expiry_record(self):
         store = TwitchOAuthTransactionStore(self.root, clock=self.clock)
         transaction = store.create(session_binding="f" * 48)
