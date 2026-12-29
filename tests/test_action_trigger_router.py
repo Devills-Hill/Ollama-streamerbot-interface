@@ -8780,7 +8780,18 @@ class TwitchPollVotingPayloadValidationTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.poll.progress",
             channel_id="100", account_id="100", actor_id=None,
             occurred_at="2026-12-27T12:00:00Z", delivery_id="poll-voting-validation",
-            data={"broadcaster_user_id": "100", **data},
+            data={
+                "broadcaster_user_id": "100", "id": "poll-1", "title": "Choose",
+                "status": "ACTIVE", "started_at": "2026-12-27T12:00:00Z",
+                "ends_at": "2026-12-27T12:05:00Z", "total_votes": 0,
+                "bits_voting": {"is_enabled": False, "amount_per_vote": 0},
+                "channel_points_voting": {"is_enabled": False, "amount_per_vote": 0},
+                "choices": [
+                    {"id": "a", "title": "A", "votes": 0, "channel_points_votes": 0, "bits_votes": 0},
+                    {"id": "b", "title": "B", "votes": 0, "channel_points_votes": 0, "bits_votes": 0},
+                ],
+                **data,
+            },
         )
 
     def test_poll_rejects_malformed_voting_configuration(self):
