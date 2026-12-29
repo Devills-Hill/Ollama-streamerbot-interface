@@ -1543,6 +1543,30 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertTrue(store.has_delivery(event.delivery_id))
             self.assertNotIn(event.delivery_id, adapter._pending_redemption_deliveries)
 
+    def test_redemption_recovery_health_counts_overlapping_memory_and_journal_once(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption",
+                channel_id="123", account_id="123", actor_id="viewer-1",
+                occurred_at="2026-12-29T10:00:00Z",
+                delivery_id="overlapping-recovery-id",
+                data={"redemption_id": "overlap-redemption", "status": "unfulfilled",
+                      "reward": {"id": "456", "title": "Bonus", "cost": 100}},
+            )
+            adapter._redemption_status_store.stage_pending_delivery(
+                kind="creation", broadcaster_id="123",
+                redemption_id="overlap-redemption", reward_id="456",
+                status="unfulfilled", delivery_id=event.delivery_id,
+                updated_at=event.occurred_at,
+            )
+            adapter._pending_redemption_deliveries[event.delivery_id] = event
+            self.assertEqual(adapter.redemption_delivery_recovery_health()["pending"], 1)
+            health = adapter.retry_pending_redemption_recovery()
+            self.assertEqual(health["pending"], 0)
+            self.assertEqual(health["failed"], 0)
+
     def test_redemption_recovery_health_counts_successful_journal_replay(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
