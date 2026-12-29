@@ -1,3 +1,7 @@
+### P1 Native Action case-insensitive condition operators
+- Added Unicode-aware `contains_ignore_case`, `starts_with_ignore_case` and `ends_with_ignore_case` condition operators.
+- Reuses original-character case-fold boundary matching so a single `s` cannot match half of `ß`'s `ss` fold; list membership behavior for existing `contains` remains unchanged. Added focused condition regressions; tests have not yet been executed.
+
 ### P1 Native Action Unicode case-insensitive text matching parity
 - Applied original-character boundary checks to case-insensitive Text Contains, Starts With and Ends With, matching Text Replace's full Unicode case-fold behavior.
 - Prevents partial matches inside multi-character folds (for example, matching s against sharp-s), while preserving whole-fold matches. Added focused executor regression coverage; tests have not yet been executed.
