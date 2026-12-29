@@ -7846,3 +7846,8 @@
 ### Native Actions global sub-action identity
 - Definition validation now tracks sub-action IDs across the complete nested action tree, preventing collisions between siblings and nested branches.
 - Added regression coverage for a nested/sibling collision. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions case-insensitive sub-action identity
+- Sub-action ID uniqueness now uses case-folded identifiers, matching trigger-ID uniqueness and preventing case-only collisions.
+- Added regression coverage for differently-cased duplicate IDs. Tests have not been executed in this remote GitHub editing session.
