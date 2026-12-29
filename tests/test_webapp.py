@@ -103,25 +103,20 @@ class StandaloneNativeTwitchSettingsTests(unittest.TestCase):
         self.assertIs(migrated["native_twitch_viewer_lookup_enabled"], True)
         self.assertEqual(migrated["stream_url"], "ws://legacy:8080/")
 
-    def test_streamerbot_screens_are_inactive_optional_integration(self):
+    def test_external_streamerbot_panels_and_capability_routes_are_removed(self):
         root = Path(__file__).resolve().parents[1] / "web"
         html = (root / "index.html").read_text(encoding="utf-8")
         script = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         backend = (root.parent / "webapp.py").read_text(encoding="utf-8")
-        for panel in ("streamerbot-guarded-actions", "streamerbot-discovery"):
-            start = html.index(f'id="{panel}"')
-            section_start = html.rfind("<section", 0, start)
-            section_end = html.index("</section>", start)
-            section = html[section_start:section_end]
-            self.assertIn("Optional integration · inactive in standalone V2.0", section)
-            self.assertIn("<fieldset disabled", section)
-        self.assertIn("Optional Streamer.bot actions", html)
-        self.assertIn("Optional Streamer.bot discovery", html)
-        self.assertIn("Optional Streamer.bot discovery · inactive", html)
-        self.assertIn("Streamer.bot discovery is unavailable in standalone V2.0", script)
-        self.assertNotIn('api("/api/v1/streamerbot/capabilities/refresh"', script)
-        self.assertIn('self.send_json(410, {', backend)
-        self.assertIn("Streamer.bot discovery is inactive in standalone V2.0.", backend)
+        self.assertNotIn('id="streamerbot-guarded-actions"', html)
+        self.assertNotIn('id="streamerbot-discovery"', html)
+        self.assertNotIn("Optional Streamer.bot actions", html)
+        self.assertNotIn("Optional Streamer.bot discovery", html)
+        self.assertNotIn("refreshStreamerBotCapabilities", script)
+        self.assertNotIn('self.path == "/api/v1/streamerbot/capabilities"', backend)
+        self.assertNotIn("/api/v1/streamerbot/capabilities/refresh", backend)
+        self.assertIn('self.path == "/api/v1/actions/native/execute"', backend)
+        self.assertNotIn('self.path == "/api/v1/actions/execute"', backend)
 
     def test_dashboard_exposes_native_twitch_and_no_streamerbot_connection_editor(self):
         root = Path(__file__).resolve().parents[1] / "web"
