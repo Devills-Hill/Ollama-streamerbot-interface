@@ -6750,6 +6750,29 @@ class TwitchEventSubWebSocketClient:
             # just like successful attempts. Persist after releasing the status
             # lock so diagnostics survive restart without holding lifecycle state.
             self._persist_connection_history()
+        except BaseException:
+            # Fatal adapter exceptions escape to the worker boundary. Release
+            # this required-contract claim first so reconnect cannot inherit a
+            # permanently running retry slot.
+            with self._status_lock:
+                current_retry = self._required_chat_retry_state
+                if (session_id == self._session_id
+                        and session_generation == self._session_generation
+                        and type(current_retry) is dict
+                        and current_retry.get("_claim_token") is retry_claim):
+                    attempts = min(5, self._safe_retry_attempts(retry) + 1)
+                    if self._stop.is_set():
+                        state, deadline = "stopped", 0.0
+                    elif attempts >= 5:
+                        state, deadline = "exhausted", 0.0
+                    else:
+                        state, deadline = "scheduled", now + min(30.0 * (2 ** attempts), 900.0)
+                    self._required_chat_retry_state = {
+                        "attempts": attempts,
+                        "next_retry_at": deadline,
+                        "status": state,
+                    }
+            raise
 
     @staticmethod
     def _validated_optional_recovery_outcomes(repaired, due_specs):
