@@ -3444,7 +3444,8 @@ class NativeTwitchProviderAdapter:
                 raise RuntimeError("Twitch recent-subscriber lookup returned an invalid record.")
             user_id, login, name = item.get("user_id"), item.get("user_login"), item.get("user_name")
             tier, is_gift = item.get("tier"), item.get("is_gift")
-            if (not isinstance(user_id, str) or re.fullmatch(r"[0-9]{1,32}", user_id) is None
+            if (item.get("broadcaster_id") != broadcaster_id
+                    or not isinstance(user_id, str) or re.fullmatch(r"[0-9]{1,32}", user_id) is None
                     or user_id in seen or not isinstance(login, str)
                     or re.fullmatch(r"[A-Za-z0-9_]{1,25}", login) is None
                     or not isinstance(name, str) or not 1 <= len(name) <= 100
