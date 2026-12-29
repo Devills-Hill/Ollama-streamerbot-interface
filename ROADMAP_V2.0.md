@@ -1,3 +1,7 @@
+### P1 Exhaustive Native Twitch trigger provider boundary
+- Promoted the Twitch-only Native Action trigger catalogue to a module-level immutable contract and added an exhaustive regression test that iterates every Twitch-native trigger type, selects a routed EventSub event, and verifies foreign-provider events are rejected. This closes the gap where the existing hand-picked provider-boundary test could omit newly added trigger types.
+- Focused test added; execution is pending.
+
 ### P1 Native pay-it-forward trigger enforces Twitch provider identity
 - Extended the Twitch-only provider boundary to `channel.subscription.pay_it_forward`, a dedicated trigger routed from native Twitch chat-notification events. It previously could match an identically named event from another provider.
 - Added a foreign-provider regression case. Test added; execution is pending.
