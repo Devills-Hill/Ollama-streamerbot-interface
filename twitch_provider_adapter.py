@@ -2413,6 +2413,13 @@ class NativeTwitchProviderAdapter:
         if not isinstance(required_history, list):
             required_history = []
 
+        def bounded_count(value: object, maximum: int = 100_000) -> int:
+            return value if type(value) is int and 0 <= value <= maximum else 0
+
+        def count(name: str, maximum: int = 1_000_000_000) -> int:
+            value = notifications.get(name)
+            return value if type(value) is int and 0 <= value <= maximum else 0
+
         storage = snapshot.get("connection_history_storage")
         if not isinstance(storage, dict):
             storage = {}
@@ -2422,13 +2429,6 @@ class NativeTwitchProviderAdapter:
         storage_dirty = storage.get("dirty") is True
         storage_retry_pending = storage.get("retry_pending") is True
         storage_failures = bounded_count(storage.get("failures"), 2**31 - 1)
-
-        def bounded_count(value: object, maximum: int = 100_000) -> int:
-            return value if type(value) is int and 0 <= value <= maximum else 0
-
-        def count(name: str, maximum: int = 1_000_000_000) -> int:
-            value = notifications.get(name)
-            return value if type(value) is int and 0 <= value <= maximum else 0
 
         raw_overflow = notifications.get("pending_admission_overflow_by_type")
         overflow_by_type = {}
