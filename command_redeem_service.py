@@ -559,14 +559,17 @@ class NativeDispatchService:
             if worker is current_thread:
                 continue
             worker.join(max(0.0, deadline - time.monotonic()))
-        stopped = all(not worker.is_alive() for worker in workers)
+        threads_stopped = all(not worker.is_alive() for worker in workers)
         with self._worker_lock:
             self._workers = [worker for worker in workers if worker.is_alive()]
-            if stopped:
+            if threads_stopped:
                 self._worker_draining = False
                 self._worker_handler = None
                 self._worker_permission_resolver = None
-        return stopped
+        # A dead consumer generation is not a successful drain if it left
+        # admitted work behind. Keep the queue visible to the caller so startup
+        # can explicitly create a replacement generation without losing events.
+        return threads_stopped and self.queue.size == 0
 
     def submit(self, provider_event_id: str, raw_profile: Any,
                context: Any) -> tuple[bool, str]:
