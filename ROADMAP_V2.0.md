@@ -1,3 +1,7 @@
+### P1 Align moderation event timestamp routing with EventSub normalization
+- Ban/unban and Unban Request Action matching now uses the shared RFC3339 validator, accepting valid timezone offsets and rejecting invalid calendar/time values consistently with EventSub normalization.
+- Added timezone-offset regression cases. Tests have not yet been executed.
+
 ### P1 Align Shield Mode timestamp routing with EventSub normalization
 - Native Shield Mode Action matching now uses the shared RFC3339 validator for start/end timestamps, accepting valid timezone offsets and rejecting malformed calendar/time values consistently with EventSub normalization.
 - Added offset timestamp regressions for begin and end notifications. Tests have not yet been executed.
