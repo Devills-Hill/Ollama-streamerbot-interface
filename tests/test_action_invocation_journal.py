@@ -1419,6 +1419,29 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             self.assertEqual(restored["records"][0]["status"], "interrupted")
             self.assertNotEqual(active.read_bytes(), original_active)
 
+    def test_fatal_active_backup_read_error_survives_fatal_descriptor_close(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            active_bytes = active.read_bytes()
+            real_close = os.close
+            calls = {"count": 0}
+
+            def close_then_fail(fd):
+                calls["count"] += 1
+                real_close(fd)
+                if calls["count"] == 1:
+                    raise KeyboardInterrupt("secondary close failure")
+
+            with patch.object(journal_module.os, "read", side_effect=SystemExit("primary backup read failure")), \
+                 patch.object(journal_module.os, "close", side_effect=close_then_fail):
+                with self.assertRaisesRegex(SystemExit, "primary backup read failure"):
+                    journal_module._preserve_active_journal_snapshot(
+                        active, root, hashlib.sha256(active_bytes).hexdigest())
+            recovery = root / "journal-recovery"
+            self.assertEqual([path.name for path in recovery.iterdir()], [evidence["filename"]])
+            self.assertEqual(active.read_bytes(), active_bytes)
+
     def test_active_journal_growth_during_backup_is_bounded_and_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
