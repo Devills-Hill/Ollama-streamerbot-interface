@@ -5260,7 +5260,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         trigger = (
             {"should_trigger": False}
             if is_command_invocation
-            else evaluate_chat_trigger(text, bot_login, reply)
+            else evaluate_chat_trigger(text, bot_login, reply, data.get("message_fragments"))
         )
         if trigger["should_trigger"]:
             incoming_message_id = message.get("message_id")
