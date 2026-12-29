@@ -7699,7 +7699,8 @@ class Handler(BaseHTTPRequestHandler):
                 if (type(event_id) is not str or not 1 <= len(event_id) <= 256
                         or event_id != event_id.strip()
                         or any(ord(char) < 32 or ord(char) == 127
-                               or 0xD800 <= ord(char) <= 0xDFFF for char in event_id)):
+                               or 0xD800 <= ord(char) <= 0xDFFF for char in event_id)
+                        or len(event_id.encode("utf-8", errors="strict")) > 256):
                     raise ValueError("Provider event identity is invalid.")
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
