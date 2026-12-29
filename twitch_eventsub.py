@@ -6903,9 +6903,10 @@ class TwitchEventSubWebSocketClient:
             # Optional recovery is best-effort; it must not tear down chat.
             pass
         finally:
-            with self._status_lock:
-                if self._optional_recovery_thread is threading.current_thread():
-                    self._optional_recovery_thread = None
+            # Keep the completed Thread object published. Callers can then
+            # join it even during the tiny interval between the worker's last
+            # state update and actual thread termination. The scheduler already
+            # replaces a completed worker after checking is_alive().
             # stop() may be called re-entrantly by an integration running on
             # this worker. In that case stop() cannot join the current thread;
             # complete the final state transition after this worker exits.
