@@ -1825,6 +1825,21 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 }},
             }, runtime.session_generation)
             self.assertEqual(runtime.reply_queue.qsize(), 0)
+
+            # Invalid persisted prefixes fall back to the documented default
+            # instead of making every otherwise valid command unrecognizable.
+            runtime.settings_provider = lambda: {
+                "offline_mode": False, "twitch_command_prefix": "invalid",
+            }
+            profile["display_name"] = "!hello"
+            profile["id"] = "twitch:12345:command:hello"
+            runtime._handle_event({
+                **event, "delivery_id": "eventsub-delivery-4",
+                "data": {**event["data"], "message": {
+                    "text": "!hello", "message_id": "chat-message-4",
+                }},
+            }, runtime.session_generation)
+            self.assertEqual(runtime.command_redeem_dispatch.queue.size, 1)
         finally:
             runtime.native_action_service.shutdown()
             runtime.command_redeem_dispatch.stop_workers(timeout=0)
