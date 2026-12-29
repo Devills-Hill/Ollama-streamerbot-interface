@@ -8112,7 +8112,7 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         retry = client._optional_retry_state[key]
         self.assertEqual(retry["status"], "scheduled")
         self.assertEqual(retry["attempts"], 1)
-        self.assertEqual(retry["next_retry_at"], 153.5)
+        self.assertEqual(retry["next_retry_at"], 183.5)
         self.assertNotIn("_claim_token", retry)
 
     def test_successful_optional_recovery_history_keeps_prior_attempt_count(self):
