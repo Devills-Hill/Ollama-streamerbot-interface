@@ -1,3 +1,7 @@
+### P1 Stream Marker creator-name Unicode parity follow-up
+- Fixed the remaining display-name mismatch: Native Action routing now accepts DEL like EventSub's `_safe_eventsub_text`, while still rejecting C0 controls and unpaired surrogates.
+- Added a regression assertion for embedded newline rejection. Tests have not yet been executed.
+
 ### P1 RFC3339 timestamp case parity
 - Updated the shared Native Action timestamp validator to accept lowercase RFC3339 `t` and `z` markers, matching EventSub's timestamp normalizer.
 - Added Stream Marker regression coverage for lowercase UTC and lowercase `t` with numeric offsets. Tests have not yet been executed.
