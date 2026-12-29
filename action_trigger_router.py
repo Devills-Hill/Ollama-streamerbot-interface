@@ -1579,6 +1579,8 @@ class NativeActionTriggerRouter:
                 identity_valid = (
                     _is_twitch_user_id(actor_id)
                     and _is_twitch_user_id(broadcaster_id)
+                    and _is_twitch_user_id(event.actor_id)
+                    and event.actor_id == actor_id
                     and isinstance(event.channel_id, str)
                     and event.channel_id == broadcaster_id
                 )
@@ -3846,6 +3848,8 @@ class NativeActionTriggerRouter:
                     identity_valid = (
                         _is_twitch_user_id(actor_id)
                         and _is_twitch_user_id(broadcaster_id)
+                        and _is_twitch_user_id(event.actor_id)
+                        and event.actor_id == actor_id
                         and isinstance(event.channel_id, str)
                         and event.channel_id == broadcaster_id
                     )
