@@ -831,6 +831,36 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(diagnostics["worker_error_count"], 1)
         self.assertEqual(diagnostics["worker_health"], "degraded")
 
+    def test_managed_workers_serialize_same_profile_without_dropping_events(self):
+        service = NativeDispatchService()
+        first_started = threading.Event()
+        release_first = threading.Event()
+        completed = []
+        completed_lock = threading.Lock()
+
+        def handler(envelope):
+            if envelope.provider_event_id == "same-profile-first":
+                first_started.set()
+                self.assertTrue(release_first.wait(2))
+            with completed_lock:
+                completed.append(envelope.provider_event_id)
+
+        self.assertEqual(service.start_workers(handler, workers=2), 2)
+        profile = valid_profile()
+        self.assertEqual(service.submit(
+            "same-profile-first", profile, {"kind": "command"}), (True, "queued"))
+        self.assertTrue(first_started.wait(2))
+        self.assertEqual(service.submit(
+            "same-profile-second", profile, {"kind": "command"}), (True, "queued"))
+        # The second worker may dequeue the event, but must wait for the first
+        # profile transaction rather than consume it as gate.in_flight.
+        release_first.set()
+        deadline = time.monotonic() + 2
+        while len(completed) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertTrue(service.stop_workers(timeout=2))
+        self.assertCountEqual(completed, ["same-profile-first", "same-profile-second"])
+
     def test_managed_workers_dispatch_admitted_events_and_stop_cleanly(self):
         service = NativeDispatchService()
         received = []
