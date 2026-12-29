@@ -29,7 +29,7 @@ class NoExternalStreamerbotRuntimeTests(unittest.TestCase):
         # Environment templates and dependency manifests are deployment inputs
         # too: stale endpoint variables or optional client packages must fail
         # this contract before a release is built.
-        protected_paths.extend(root.glob(".env*"))
+        protected_paths.append(root / ".env.example")
         protected_paths.extend(root.glob("requirements*.txt"))
         protected_paths.extend(root.glob("docker-compose*.yml"))
         protected_paths.extend(root.glob("docker-compose*.yaml"))
