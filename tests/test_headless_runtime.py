@@ -3976,11 +3976,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "userName": "Viewer",
                 },
                 "message": {
-                    "text": "hello @devills_hill",
+                    "text": "hello there",
                     "message_id": "incoming-message-123",
                     "fragments": [
-                        {"type": "text", "text": "hello "},
-                        {"type": "mention", "text": "@devills_hill"},
+                        {"type": "text", "text": "hello there"},
+                        {"type": "mention", "text": "@devills_hill",
+                         "user_id": "52669597", "user_login": "devills_hill"},
                     ],
                     "bits": 17,
                     "message_type": "text",
@@ -3997,11 +3998,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
         }, 0)
 
         runtime._queue_reply.assert_called_once()
-        self.assertEqual(runtime._queue_reply.call_args.args[1], "hello @devills_hill")
+        self.assertEqual(runtime._queue_reply.call_args.args[1], "hello there")
         runtime._dispatch_native_action_event.assert_called_once()
         normalized = runtime._dispatch_native_action_event.call_args.args[0]
         self.assertEqual(normalized.event_type, "channel.chat.message")
-        self.assertEqual(normalized.data["text"], "hello @devills_hill")
+        self.assertEqual(normalized.data["text"], "hello there")
         self.assertEqual(normalized.data["message_data"]["bits"], 17)
         self.assertEqual(
             [fragment["type"] for fragment in normalized.data["message_data"]["fragments"]],
