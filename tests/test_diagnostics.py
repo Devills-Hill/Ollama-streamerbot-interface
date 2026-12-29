@@ -18,7 +18,6 @@ class DiagnosticsTests(unittest.TestCase):
                     {"provider": "kick", "platform": "kick", "state": "registered", "last_operation": {"unexpected": "object"}},
                 ]},
                 llama={"connected": False, "reachable": False, "state": "unavailable", "models": []},
-                streamerbot={"connected": False},
                 capabilities={"status": "unknown", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
@@ -56,7 +55,6 @@ class DiagnosticsTests(unittest.TestCase):
                     "handled_events": 3, "replies_sent": 1,
                 },
                 llama={"connected": True, "reachable": True, "state": "ready", "models": ["private-model-id"]},
-                streamerbot={"connected": False, "target": "host.docker.internal:8080", "error": "secret"},
                 capabilities={"status": "failed", "capabilities": {"GetInfo": {"status": "ok", "error": "secret"}}},
                 data_dir=root, model_dir=root, audit_file=audit,
             )
@@ -78,12 +76,11 @@ class DiagnosticsTests(unittest.TestCase):
                 result = build_diagnostics(
                     runtime={"running": True, "connected": True},
                     llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                    streamerbot={"connected": True, "target": "host:8080"},
                     capabilities=malformed,
                     data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 )
-                self.assertEqual(result["components"]["streamerbot_capabilities"]["state"], "unknown")
-                self.assertEqual(result["components"]["streamerbot_capabilities"]["endpoints"], {})
+                self.assertEqual(result["components"]["native_provider_capabilities"]["state"], "unknown")
+                self.assertEqual(result["components"]["native_provider_capabilities"]["endpoints"], {})
 
     def test_diagnostics_gpu_source_rejects_unrecognized_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -91,7 +88,6 @@ class DiagnosticsTests(unittest.TestCase):
             result = build_diagnostics(
                 runtime={"running": True, "connected": True},
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 hardware={"hardware": {"gpu": {
@@ -110,7 +106,6 @@ class DiagnosticsTests(unittest.TestCase):
                 result = build_diagnostics(
                     runtime={"running": True, "connected": True},
                     llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                    streamerbot={"connected": True, "target": "host:8080"},
                     capabilities={"status": "ready", "capabilities": {}},
                     data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                     hardware={"hardware": {"gpu": {"available": True, "source": invalid_source}}},
@@ -123,7 +118,6 @@ class DiagnosticsTests(unittest.TestCase):
             result = build_diagnostics(
                 runtime={"running": True, "connected": True},
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 hardware={"desired": {
@@ -145,7 +139,6 @@ class DiagnosticsTests(unittest.TestCase):
                          "conversation_context_characters": 1200,
                          "stream_memory_topics": 3, "transcript_bytes": 4096},
                 llama={"connected": True, "reachable": True, "state": "ready", "models": ["secret-model-name"]},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 hardware={"hardware": {
@@ -176,7 +169,6 @@ class DiagnosticsTests(unittest.TestCase):
             result = build_diagnostics(
                 runtime={"running": True, "connected": True},
                 llama={"connected": True, "reachable": True, "state": "ready", "models": ["private-model"]},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 analytics={"period_days": 14, "totals": {
@@ -200,7 +192,6 @@ class DiagnosticsTests(unittest.TestCase):
             result = build_diagnostics(
                 runtime={"running": True, "connected": True},
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 analytics={"totals": {
@@ -220,7 +211,6 @@ class DiagnosticsTests(unittest.TestCase):
             result = build_diagnostics(
                 runtime={"running": True, "connected": True},
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 analytics={"totals": {
@@ -241,7 +231,6 @@ class DiagnosticsTests(unittest.TestCase):
             result = build_diagnostics(
                 runtime={"running": True, "connected": True, "offline_mode": False},
                 llama={"connected": True, "reachable": True, "state": "ready", "models": ["model"]},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
@@ -268,7 +257,7 @@ class DiagnosticsTests(unittest.TestCase):
                         },
                     }],
                 },
-                llama={"connected": False}, streamerbot={"connected": False},
+                llama={"connected": False},
                 capabilities={"status": "unknown", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
@@ -323,7 +312,6 @@ class DiagnosticsTests(unittest.TestCase):
                     "transcript_bytes": 2048,
                 },
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {
                     "GetInfo": {"status": "ok"},
                     "private name with spaces": {"status": "secret-status"},
@@ -343,7 +331,7 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(runtime["capability_status"], "unknown")
             self.assertNotIn("private-value", json.dumps(result))
             self.assertEqual(result["inference_metrics"]["period_days"], 14)
-            self.assertEqual(result["components"]["streamerbot_capabilities"]["endpoints"], {"GetInfo": "ok"})
+            self.assertEqual(result["components"]["native_provider_capabilities"]["endpoints"], {"GetInfo": "ok"})
 
 
 
@@ -361,7 +349,6 @@ class DiagnosticsTests(unittest.TestCase):
             result = build_diagnostics(
                 runtime={"running": True, "connected": True},
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 analytics={"totals": {
@@ -379,7 +366,6 @@ class DiagnosticsTests(unittest.TestCase):
                 runtime={"running": True, "connected": True,
                          "last_error": "RuntimeError: failed", "last_error_at": "token=private-value"},
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
@@ -396,7 +382,6 @@ class DiagnosticsTests(unittest.TestCase):
             result = build_diagnostics(
                 runtime={"running": True, "connected": True},
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 hardware={"hardware": {
@@ -418,7 +403,6 @@ class DiagnosticsTests(unittest.TestCase):
                 result = build_diagnostics(
                     runtime={"running": True, "connected": True},
                     llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                    streamerbot={"connected": True, "target": "host:8080"},
                     capabilities={"status": "ready", "capabilities": {}},
                     data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 )
@@ -437,7 +421,6 @@ class DiagnosticsTests(unittest.TestCase):
                 result = build_diagnostics(
                     runtime={"running": True, "connected": True},
                     llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                    streamerbot={"connected": True, "target": "host:8080"},
                     capabilities={"status": "ready", "capabilities": {}},
                     data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 )
@@ -455,7 +438,6 @@ class DiagnosticsTests(unittest.TestCase):
                 result = build_diagnostics(
                     runtime={"running": True, "connected": True},
                     llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                    streamerbot={"connected": True, "target": "host:8080"},
                     capabilities={"status": "ready", "capabilities": {}},
                     data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 )
@@ -473,7 +455,6 @@ class DiagnosticsTests(unittest.TestCase):
                 result = build_diagnostics(
                     runtime={"running": True, "connected": True},
                     llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                    streamerbot={"connected": True, "target": "host:8080"},
                     capabilities={"status": "ready", "capabilities": {}},
                     data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 )
@@ -493,7 +474,6 @@ class DiagnosticsTests(unittest.TestCase):
                     result = build_diagnostics(
                         runtime={"running": True, "connected": True},
                         llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                        streamerbot={"connected": True, "target": "host:8080"},
                         capabilities={"status": "ready", "capabilities": {}},
                         data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                     )
@@ -510,7 +490,6 @@ class DiagnosticsTests(unittest.TestCase):
                 result = build_diagnostics(
                     runtime={"running": True, "connected": True},
                     llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                    streamerbot={"connected": True, "target": "host:8080"},
                     capabilities={"status": "ready", "capabilities": {}},
                     data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 )
@@ -524,7 +503,6 @@ class DiagnosticsTests(unittest.TestCase):
             result = build_diagnostics(
                 runtime={"running": True, "connected": True},
                 llama={"connected": True, "reachable": True, "state": "ready"},
-                streamerbot={"connected": True},
                 capabilities={},
                 data_dir=root, model_dir=root,
                 action_scheduler={
@@ -562,7 +540,6 @@ class DiagnosticsTests(unittest.TestCase):
                     "event_queue_pressure": "saturated", "overflow_dropped_events": 7,
                 },
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
@@ -585,7 +562,6 @@ class DiagnosticsTests(unittest.TestCase):
                          "event_consumer_errors": 3,
                          "last_error": "RuntimeError: token=private-value"},
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
@@ -608,7 +584,6 @@ class DiagnosticsTests(unittest.TestCase):
                     },
                 },
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
@@ -650,7 +625,6 @@ if __name__ == "__main__":
                     ],
                 },
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
@@ -694,7 +668,6 @@ if __name__ == "__main__":
                     ],
                 },
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
-                streamerbot={"connected": True, "target": "host:8080"},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
