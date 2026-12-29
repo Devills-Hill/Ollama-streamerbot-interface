@@ -5158,3 +5158,10 @@ class NativeActionService:
 
 - Improved the chat-reply definition validator's fail-closed error so it reports only the unsupported configuration key names (never their values). This is diagnostic instrumentation for the save/read round-trip failure exposed by the Native Action service suite; it is not a completion claim.
 - Remaining verification: rerun the focused native chat-reply tests and use the reported key names to correct the schema or the stale fixture at the source. Keep the existing strict reply-parent identity checks intact.
+
+
+### P1 Native threaded chat reply definition round-trip — December 29, 2026
+
+- Fixed a production schema idempotency defect: the first validation pass normalized every chat output with `platform: "twitch"`, but the second validation pass for `chat.reply` rejected that same normalized field. As a result, a saved reply action could not be loaded for execution.
+- The reply validator now accepts only Twitch as the platform, normalizes it consistently, and allows the normalized field on subsequent reads. Existing verified-parent-message requirements remain unchanged.
+- Regression verification: rerun the two `native_chat_reply` service tests after pulling this commit; live Twitch delivery remains unverified.
