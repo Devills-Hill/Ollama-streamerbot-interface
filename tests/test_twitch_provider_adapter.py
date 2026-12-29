@@ -1498,6 +1498,48 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertIsNone(retry["last_error"])
             self.assertIsNotNone(retry["last_attempt_at"])
 
+    def test_in_memory_redemption_admission_is_retried_after_ledger_write_failure(self):
+        with tempfile.TemporaryDirectory() as root:
+            received = []
+            adapter = self.make_adapter(
+                root, callback=received.append, broadcaster_user_id="123",
+            )
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption",
+                channel_id="123", account_id="123", actor_id="viewer-1",
+                occurred_at="2026-12-29T10:00:00Z",
+                delivery_id="eventsub-ledger-write-retry",
+                data={"redemption_id": "ledger-write-retry", "status": "unfulfilled",
+                      "reward": {"id": "456", "title": "Bonus", "cost": 100}},
+            )
+            store = adapter._redemption_status_store
+            original_stage = store.stage_pending_delivery
+            attempts = []
+
+            def fail_once_then_stage(**kwargs):
+                attempts.append(1)
+                if len(attempts) == 1:
+                    raise OSError("simulated durable write failure")
+                return original_stage(**kwargs)
+
+            with patch.object(store, "stage_pending_delivery", side_effect=fail_once_then_stage):
+                with self.assertRaisesRegex(OSError, "simulated durable write failure"):
+                    adapter._receive_normalized_event(event)
+                self.assertEqual(received, [event])
+                self.assertIn(event.delivery_id, adapter._pending_redemption_deliveries)
+
+                # EventSub checkpoints callback exceptions as ambiguous terminal
+                # outcomes; local reconciliation must finish persistence without
+                # invoking the runtime admission callback a second time.
+                adapter._recover_pending_redemption_deliveries()
+
+            self.assertEqual(received, [event])
+            self.assertEqual(len(attempts), 2)
+            self.assertEqual(store.get("123", "ledger-write-retry")["status"], "unfulfilled")
+            self.assertTrue(store.has_delivery(event.delivery_id))
+            self.assertNotIn(event.delivery_id, adapter._pending_redemption_deliveries)
+
     def test_redemption_recovery_health_counts_successful_journal_replay(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
