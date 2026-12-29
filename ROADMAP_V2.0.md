@@ -7297,4 +7297,6 @@
 - `_connect()` now closes a newly created WebSocket if configuring its read timeout fails, preventing an unregistered transport from leaking before lifecycle ownership is published. Added a focused regression test; it has not been executed in this remote editing session.
 
 ### P0 External Streamer.bot integration regression coverage
+- Audited the active dashboard HTML and replaced remaining external-product references in help text and preview descriptions with neutral wording; expanded the regression guard to cover `web/index.html`. Legacy browser-storage aliases and recovery-export schema identifiers remain solely for compatibility and are not network integrations. Test execution remains pending.
+
 - Expanded the retired-integration guard from four hand-picked files to every top-level production Python module, shell script and YAML deployment file. The intentionally retired `streamerbot_ai.py` compatibility stub remains excluded; historical reference material is not runtime code. This makes new external integration references in active backend/deployment surfaces fail the focused regression test. Test execution remains pending.
