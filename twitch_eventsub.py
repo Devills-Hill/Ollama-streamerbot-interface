@@ -4282,6 +4282,7 @@ class TwitchEventSubWebSocketClient:
             optional_recovery_history_archive = [dict(item) for item in self._optional_recovery_history_archive[-128:]]
             required_chat_recovery_history = [dict(item) for item in self._required_chat_recovery_history[-32:]]
             session_generation = self._session_generation
+            connection_history = [dict(item) for item in self._connection_history[-64:]]
             # Opaque claim tokens are scheduler-internal ownership markers.
             # Never expose them through diagnostics or persistence snapshots.
             optional_retry_state = {
@@ -4305,6 +4306,33 @@ class TwitchEventSubWebSocketClient:
                 (name, tuple(copy.deepcopy(specs)))
                 for name, (_, specs) in self._optional_subscription_specs.items()
             )
+        # Derive current session/outage duration from the last persisted
+        # transition. A duration is unavailable when no trustworthy transition
+        # timestamp exists (for example, history was disabled or is empty).
+        connection_duration = {
+            "state": state,
+            "state_since": None,
+            "state_duration_seconds": None,
+            "session_uptime_seconds": None,
+            "outage_duration_seconds": None,
+        }
+        latest_connection = connection_history[-1] if connection_history else None
+        if isinstance(latest_connection, dict) and latest_connection.get("to") == state:
+            state_since = latest_connection.get("at")
+            try:
+                parsed_state_since = datetime.fromisoformat(state_since)
+                if parsed_state_since.tzinfo is None:
+                    parsed_state_since = parsed_state_since.replace(tzinfo=timezone.utc)
+                duration = max(0.0, (datetime.now(timezone.utc) - parsed_state_since.astimezone(timezone.utc)).total_seconds())
+                if math.isfinite(duration) and duration <= 315360000:
+                    connection_duration["state_since"] = state_since
+                    connection_duration["state_duration_seconds"] = round(duration, 1)
+                    if state == "connected":
+                        connection_duration["session_uptime_seconds"] = round(duration, 1)
+                    else:
+                        connection_duration["outage_duration_seconds"] = round(duration, 1)
+            except (TypeError, ValueError, OverflowError):
+                pass
         subscription_inventory = {"desired": 1, "enabled": 0, "unavailable": 0, "unknown": 0}
         required_state = required_subscription_status.get("status")
         if required_state == "enabled":
@@ -4561,6 +4589,7 @@ class TwitchEventSubWebSocketClient:
             "connection_health": connection_health,
             "connection_transition_count": self._connection_transition_count,
             "connection_history": [dict(item) for item in self._connection_history[-32:]],
+            "connection_duration": connection_duration,
             "connection_history_storage": {
                 "status": self._connection_history_storage_status,
                 "error": self._connection_history_storage_error,
