@@ -468,3 +468,7 @@
 ### Runtime diagnostics — expose cached native capability details
 - Added the runtime snapshot's `capabilities` mapping alongside `capability_status`. The dashboard/diagnostic snapshot now exposes the same bounded capability details maintained by the runtime, including an empty mapping when provider capability discovery fails, instead of raising a missing-key error for consumers that inspect the advertised status.
 - Capability discovery remains isolated from connection state: a capability failure does not mark a healthy provider disconnected. Regression execution is pending on the host; no live Twitch verification is claimed.
+
+### Native chat action context credential scrubbing
+- Fixed a credential-leak boundary in normalized Twitch chat events sent to Native Actions. Provider context is now detached and recursively scrubbed of access/refresh/ID tokens, authorization values, client secrets, passwords and secret fields before the event is dispatched; ordinary chat, reply metadata, badges, roles and message fragments remain available.
+- Expanded the regression to place credentials inside both reply and user context and assert they are absent after normalization. Host execution is pending; this is not live Twitch verification.
