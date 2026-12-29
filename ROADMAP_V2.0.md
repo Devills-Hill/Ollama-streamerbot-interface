@@ -1,3 +1,8 @@
+### Remove unreachable legacy provider startup and correct Native Actions evidence
+- Deleted the unreachable Streamer.bot WebSocket startup implementation after the runtime's unconditional native Twitch startup return. The active start path now has no legacy host/port/password resolution or Streamer.bot handshake/subscription startup branch.
+- Corrected Native Actions capability evidence to the actual `action_service.py` implementation and `tests/test_action_execution.py` suite.
+- Compatibility adapter imports and isolated fallback helpers remain temporarily because residual output/normalization paths still reference their types; removing them requires the next focused runtime refactor. Tests not executed in this remote editing session.
+
 ### Correct native Twitch capability implementation evidence
 - The native Twitch capability now points to `twitch_provider_adapter.py` and its dedicated adapter tests, rather than the retired `streamerbot_connection.py` transport and tests. Capability support evidence now reflects the actual first-party Twitch implementation.
 
