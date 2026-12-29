@@ -2028,6 +2028,34 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(captured[0]["user"], "original-viewer")
         self.assertEqual(captured[0]["input"], "hello")
 
+    def test_operator_safe_retry_accepts_casefold_equivalent_profile_identity(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        context = {"kind": "command"}
+        self.assertEqual(service.submit(
+            "operator-retry-casefold", profile, context), (True, "queued"))
+        self.assertEqual(service.run_one(
+            lambda _: self.fail("RNG failure occurs before handler")),
+            (True, "dispatched_to_handler"))
+
+        # Build a legitimate safe grant directly: the profile identity contract
+        # is case-insensitive, matching DispatchGate and the keyed queue scheduler.
+        service._safe_retry_grants["operator-retry-casefold"] = (
+            profile["kind"], profile["id"], time.monotonic() + 60,
+            profile, context, "rng_failed",
+        )
+        repaired_profile = dict(profile)
+        repaired_profile["id"] = profile["id"].swapcase()
+        captured = []
+        service.submit = lambda event_id, retry_profile, retry_context: (
+            captured.append((event_id, retry_profile, retry_context)) or (True, "queued")
+        )
+        self.assertEqual(service.retry_safe_delivery(
+            "operator-retry-casefold", repaired_profile),
+            (True, "queued"))
+        self.assertEqual(captured[0][1]["id"], repaired_profile["id"])
+        self.assertNotIn("operator-retry-casefold", service._safe_retry_grants)
+
     def test_operator_safe_retry_rejects_profile_mismatch_and_ambiguous_failures(self):
         service = NativeDispatchService()
         profile = valid_profile()
