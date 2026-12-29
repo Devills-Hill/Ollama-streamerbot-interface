@@ -178,6 +178,9 @@ class NativeDispatchService:
         self.dedupe_store = dedupe_store
         self._history_error = False
         self._dedupe_error = False
+        # Serialize store operations with health-state updates. Without this,
+        # one worker's successful claim can erase another worker's failure.
+        self._dedupe_status_lock = threading.RLock()
         self._worker_lock = threading.RLock()
         self._workers: list[threading.Thread] = []
         self._worker_stop = threading.Event()
@@ -373,12 +376,13 @@ class NativeDispatchService:
         dedupe_snapshot = None
         dedupe_status = "disabled"
         if self.dedupe_store is not None:
-            try:
-                dedupe_snapshot = self.dedupe_store.snapshot()
-                dedupe_status = "degraded" if self._dedupe_error else "healthy"
-            except Exception:
-                self._dedupe_error = True
-                dedupe_status = "degraded"
+            with self._dedupe_status_lock:
+                try:
+                    dedupe_snapshot = self.dedupe_store.snapshot()
+                    dedupe_status = "degraded" if self._dedupe_error else "healthy"
+                except Exception:
+                    self._dedupe_error = True
+                    dedupe_status = "degraded"
         # Capture lifecycle state under its owning lock before taking the
         # diagnostics lock. Never nest these locks: worker paths may update
         # diagnostics after releasing the lifecycle lock.
@@ -594,16 +598,17 @@ class NativeDispatchService:
         """Release a pre-handler claim, retrying one ambiguous/transient failure."""
         if self.dedupe_store is None:
             return True
-        released = False
-        for _attempt in range(2):
-            try:
-                released = self.dedupe_store.release(provider_event_id) is True
-            except Exception:
-                released = False
-            if released:
-                break
-        self._dedupe_error = not released
-        return released
+        with self._dedupe_status_lock:
+            released = False
+            for _attempt in range(2):
+                try:
+                    released = self.dedupe_store.release(provider_event_id) is True
+                except Exception:
+                    released = False
+                if released:
+                    break
+            self._dedupe_error = not released
+            return released
 
     def _submit_locked(self, provider_event_id: str, raw_profile: Any,
                context: Any) -> tuple[bool, str]:
@@ -644,20 +649,20 @@ class NativeDispatchService:
         # is corrupt or unavailable, fail closed rather than risk replay.
         claimed = False
         if self.dedupe_store is not None:
-            try:
-                claimed = self.dedupe_store.claim(provider_event_id)
-            except DedupeCapacityError:
-                # Capacity exhaustion is an explicit admission backpressure,
-                # not store corruption. Preserve all prior claims and reject
-                # new deliveries until retention is deliberately expanded.
+            with self._dedupe_status_lock:
+                try:
+                    claimed = self.dedupe_store.claim(provider_event_id)
+                except DedupeCapacityError:
+                    # Capacity exhaustion is explicit backpressure, not store
+                    # corruption. Preserve existing replay protection.
+                    self._dedupe_error = False
+                    return False, "durable_dedupe_capacity_exhausted"
+                except Exception:
+                    self._dedupe_error = True
+                    return False, "durable_dedupe_unavailable"
                 self._dedupe_error = False
-                return False, "durable_dedupe_capacity_exhausted"
-            except Exception:
-                self._dedupe_error = True
-                return False, "durable_dedupe_unavailable"
-            self._dedupe_error = False
-            if not claimed:
-                return False, "duplicate"
+                if not claimed:
+                    return False, "duplicate"
         accepted, reason = self.queue.submit(provider_event_id, profile, context)
         if not accepted and reason == "invalid_envelope":
             reason = "invalid_context"
