@@ -2429,6 +2429,17 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             reply = next(item for item in capabilities if item.name == "chat.reply")
             self.assertEqual(reply.state, "supported")
 
+    def test_missing_optional_follow_scope_does_not_block_chat_startup(self):
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth()
+            oauth.store.status.return_value["scopes"] = ["user:read:chat", "user:write:chat"]
+            socket = FakeSocket()
+            adapter = self.make_adapter(root, socket=socket, oauth=oauth)
+            adapter.connect()
+            self.assertEqual(socket.started, 1)
+            self.assertTrue(adapter.is_connected)
+            adapter.disconnect()
+
     def test_connect_starts_eventsub_only_after_bot_scope_validation(self):
         with tempfile.TemporaryDirectory() as root:
             socket = FakeSocket()
