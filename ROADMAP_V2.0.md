@@ -1,3 +1,7 @@
+### P1 Stream Marker filter range parity
+- Extended Native Action minimum/maximum position filters to the full Twitch EventSub `position_seconds` range (0 through 2^31−1), matching normalized event payloads.
+- Added upper-bound filter regression coverage. Tests have not yet been executed.
+
 ### P1 Stream Marker payload-bound parity
 - Native Stream Marker Action routing now accepts the full EventSub `position_seconds` range (0 through 2^31−1), rather than imposing an unrelated one-day ceiling.
 - Added boundary regression coverage. Tests have not yet been executed.
