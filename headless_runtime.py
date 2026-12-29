@@ -4575,17 +4575,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _handle_event(self, event: dict[str, Any], generation: int) -> None:
         source = str(event.get("source") or "")
         event_type = str(event.get("type") or "")
-        data = event.get("data") or {}
-        if source.casefold() == "command" and event_type.casefold() == "triggered":
-            if isinstance(data, dict):
-                self._observe_native_command_event(data)
-            else:
-                self._log("Native Command.Triggered event rejected: data was not an object.")
-            return
-        # Reject malformed event envelopes before Twitch-specific routing calls .get().
+        data = event.get("data", {})
+        # Preserve a missing payload as an empty compatibility envelope, but
+        # do not let falsy malformed values (None, [], "", 0) masquerade as {}.
         if not isinstance(data, dict):
             self._dropped_events += 1
             self._log("Runtime rejected an event whose data payload was not an object.")
+            return
+        if source.casefold() == "command" and event_type.casefold() == "triggered":
+            self._observe_native_command_event(data)
             return
         offline_mode = self.settings_provider().get("offline_mode") is True
         if not isinstance(data, dict) or (data.get("isTest") is True and not offline_mode):
