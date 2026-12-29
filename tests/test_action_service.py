@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
-from action_service import NativeActionService, _twitch_delivery_confirmed, _valid_pinned_chat_read_result
+from action_service import NativeActionService, _twitch_delivery_confirmed, _valid_pinned_chat_read_result, _valid_twitch_record_list, _valid_twitch_schedule
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 
 
@@ -36,6 +36,19 @@ class NativeActionServiceTests(unittest.TestCase):
         self.assertFalse(_valid_pinned_chat_read_result({"found": "true"}))
         self.assertFalse(_valid_pinned_chat_read_result([]))
         self.assertFalse(_valid_pinned_chat_read_result({}))
+
+    def test_twitch_lookup_collections_are_bounded_and_structurally_valid(self):
+        self.assertTrue(_valid_twitch_record_list([{"id": "1"}]))
+        self.assertTrue(_valid_twitch_record_list([]))
+        self.assertFalse(_valid_twitch_record_list(None))
+        self.assertFalse(_valid_twitch_record_list([{"id": "1"}, "invalid"]))
+        self.assertFalse(_valid_twitch_record_list([{}] * 101))
+        self.assertTrue(_valid_twitch_schedule({"segments": [], "cursor": None}))
+        self.assertTrue(_valid_twitch_schedule({"segments": [{"id": "1"}], "cursor": "next"}))
+        self.assertFalse(_valid_twitch_schedule({"segments": [None], "cursor": None}))
+        self.assertFalse(_valid_twitch_schedule({"segments": [{}] * 26, "cursor": None}))
+        self.assertFalse(_valid_twitch_schedule({"segments": [], "cursor": "x" * 513}))
+        self.assertFalse(_valid_twitch_schedule([]))
 
     def test_native_twitch_action_delivery_requires_twitch_provider_and_platform(self):
         from provider_contracts import DeliveryResult
