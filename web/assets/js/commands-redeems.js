@@ -399,8 +399,8 @@ async function selectItem(item,existing){
  let identity=$("commands-redeems-identity");
  if(!identity){identity=document.createElement("p");identity.id="commands-redeems-identity";identity.className="muted";$("commands-redeems-editor-title").insertAdjacentElement("afterend",identity);}
  const accountId=profile.account_id||(nativeBroadcasterId&&item.id.startsWith("twitch:"+nativeBroadcasterId+":")?nativeBroadcasterId:"");
- const provider=profile.identity_provider||(item.id.startsWith("twitch:")?"twitch":item.id.startsWith("streamerbot:")?"streamerbot":"legacy");
- const scope=profile.identity_scope||(accountId?"account_scoped":provider==="streamerbot"?"instance_scoped":"legacy_unscoped");
+ const provider=profile.identity_provider||(item.id.startsWith("twitch:")?"twitch":"legacy");
+ const scope=profile.identity_scope||(accountId?"account_scoped":"legacy_unscoped");
  identity.textContent="Identity · "+provider+" · "+(accountId?"account "+accountId:"unscoped legacy identity")+" · "+scope;
  identity.dataset.scope=scope;
  const readiness=profileReadiness.find(item=>item.kind===profile.kind&&item.profile_id===profile.id);
