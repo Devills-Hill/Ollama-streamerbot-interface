@@ -59,3 +59,32 @@ def test_reply_to_another_user_does_not_trigger_even_when_thread_root_is_bot():
     assert result["is_reply_to_bot"] is False
     assert result["is_reply_to_viewer"] is True
     assert result["should_trigger"] is False
+
+def test_twitch_typed_mention_fragment_triggers_when_plain_text_has_no_login():
+    result = evaluate_chat_trigger(
+        "hello there", "localcastbot", {},
+        [{"type": "text", "text": "hello "},
+         {"type": "mention", "text": "@LocalCastBot", "user_id": "123",
+          "user_login": "LocalCastBot", "user_name": "LocalCastBot"},
+         {"type": "text", "text": " how are you?."}],
+    )
+    assert result["mentioned"] is True
+    assert result["should_trigger"] is True
+
+
+def test_twitch_mention_fragment_does_not_match_another_user_or_plain_text():
+    fragments = [
+        {"type": "mention", "text": "@localcastbot2", "user_login": "localcastbot2"},
+    ]
+    result = evaluate_chat_trigger("@someone else", "localcastbot", {}, fragments)
+    assert result["mentioned"] is False
+    assert result["should_trigger"] is False
+
+
+def test_non_mention_fragment_with_bot_text_does_not_trigger():
+    result = evaluate_chat_trigger(
+        "ordinary text", "localcastbot", {},
+        [{"type": "text", "text": "@localcastbot"}],
+    )
+    assert result["mentioned"] is False
+    assert result["should_trigger"] is False
