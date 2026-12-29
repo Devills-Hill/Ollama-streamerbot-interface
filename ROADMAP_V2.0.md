@@ -8398,3 +8398,10 @@
 - Fixed `_generate_and_send` so a settings-provider exception or non-mapping result no longer escapes the reply worker before inference with only a generic worker-level failure. The runtime now fails closed, records `authorization_blocked`, records delivery-failure usage, and exposes a concise activity/log reason.
 - Added a focused regression test covering both thrown and invalid settings results; it asserts inference is never invoked and the runtime generation flag remains clear.
 - Commits: `113ebbb` (runtime), `ab65784` (test). Tests not executed.
+
+
+### P1 Reply-queue settings admission guard — December 29, 2026
+
+- Fixed `_queue_reply` to reject admission when the authoritative settings refresh raises or returns a non-dictionary. Previously this boundary could throw on the event-processing path (or fail later on `.get`), interrupting handling of the incoming chat event without a clear queue rejection.
+- The rejection now records `authorization_blocked`, delivery-failure usage, activity and a bounded log reason. Added regression coverage for both failure shapes.
+- Commits: `73406f2` (runtime), `fb96932` (test). Tests not executed.
