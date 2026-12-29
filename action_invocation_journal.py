@@ -2796,7 +2796,10 @@ def _restore_journal_evidence_unlocked(directory: str | Path, active_path: str |
             replacement_completed = True
             if os.name == "posix":
                 os.fsync(target_directory_fd)
-        except Exception as exc:
+        except BaseException as exc:
+            # Fatal host/process exceptions must follow the same transactional
+            # cleanup path as ordinary I/O failures; never strand an unpublished
+            # restore image beside the active journal.
             if replacement_completed:
                 raise JournalRestoreDurabilityUncertain(
                     filename, restored_sha256, active_backup
@@ -2804,7 +2807,7 @@ def _restore_journal_evidence_unlocked(directory: str | Path, active_path: str |
             if descriptor_open:
                 try:
                     os.close(fd)
-                except OSError:
+                except BaseException:
                     pass
                 descriptor_open = False
             try:
@@ -2813,7 +2816,7 @@ def _restore_journal_evidence_unlocked(directory: str | Path, active_path: str |
                     os.fsync(target_directory_fd)
             except FileNotFoundError:
                 pass
-            except OSError as cleanup_exc:
+            except BaseException as cleanup_exc:
                 raise JournalRestoreTemporaryCleanupError(
                     temp_name, type(exc).__name__, type(cleanup_exc).__name__
                 ) from exc
