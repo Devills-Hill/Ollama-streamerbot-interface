@@ -2553,7 +2553,7 @@ class NativeActionTriggerRouter:
             if "user_name" in event.data and (
                     not isinstance(event.data["user_name"], str)
                     or not event.data["user_name"].strip() or len(event.data["user_name"]) > 100
-                    or any(ord(char) < 32 or ord(char) == 127 for char in event.data["user_name"])):
+                    or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in event.data["user_name"])):
                 return False
             if "description" in event.data and (
                     not isinstance(description, str) or len(description) > 140
