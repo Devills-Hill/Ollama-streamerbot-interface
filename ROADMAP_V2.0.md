@@ -7507,3 +7507,8 @@
 ### P1 Enforce Ad Break EventSub envelope identity
 - Native Ad Break routing now requires the normalized account identity to match the broadcaster and the optional actor identity to match the requester. It rejects missing/mismatched requester actors and unexpected actors when Twitch omits requester identity.
 - Added focused regression coverage for broadcaster-account and optional requester-actor consistency. Tests have not yet been executed.
+
+
+### P1 Enforce Guest Star EventSub envelope identity
+- Guest Star Action routing now requires the normalized account to match the broadcaster and validates actor identity against the event contract: guest for guest updates, host for session end, and no actor for session begin/settings updates.
+- Added regression coverage for broadcaster-account and lifecycle actor consistency. Tests have not yet been executed.
