@@ -621,6 +621,19 @@ class ProviderRegistry:
                                     "active": cooldown_active and cooldown_remaining > 0,
                                     "remaining_seconds": round(float(cooldown_remaining), 1),
                                 }
+                        metrics = candidate.get("chat_delivery_metrics")
+                        if isinstance(metrics, dict):
+                            metric_names = (
+                                "attempts", "sent", "rejected", "retryable_failure",
+                                "permanent_failure", "unknown",
+                            )
+                            values = {name: metrics.get(name) for name in metric_names}
+                            if (all(type(value) is int and 0 <= value <= 2147483647
+                                    for value in values.values())
+                                    and values["attempts"] == sum(
+                                        values[name] for name in metric_names[1:]
+                                    )):
+                                detail["chat_delivery_metrics"] = values
                         recovery_history = candidate.get("required_chat_recovery_history")
                         if isinstance(recovery_history, list) and len(recovery_history) <= 32:
                             safe_history = []
