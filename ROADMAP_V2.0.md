@@ -8522,3 +8522,10 @@
 - The final interlock continues to require current chat-output permission, correct Twitch destination, non-offline mode, the caller's live safety check, and an inactive emergency stop.
 - Added a regression test proving the action toggle is ignored only for the explicit command/redeem path and remains required for Native Actions.
 - Verification: code and regression test committed on `develop`; host pytest execution remains pending.
+
+### P1 Runtime regression-test contract alignment — December 29, 2026
+
+- Updated runtime safety tests to exercise the current Native Twitch provider adapter and native action safety interlocks rather than the retired Streamer.bot `execute_allowed_action` / websocket-request surface.
+- Corrected test fixtures to provide required normalized-event timestamps and delivery IDs, the required model endpoint, and the current `recent_activity` snapshot field.
+- Reworked the emergency-stop serialization test to block at the real provider `send_chat` boundary and return a confirmed Twitch `DeliveryResult`; this preserves the side-effect serialization assertion against the current transport.
+- Verification: test updates committed on `develop`; host pytest execution remains pending.
