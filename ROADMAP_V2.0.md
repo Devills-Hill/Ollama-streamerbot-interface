@@ -8501,3 +8501,10 @@
 - Native Twitch command, reward-redemption, and redemption-status admission failures previously produced only runtime log lines (and command misses could be silent in the dashboard). Added a bounded `dispatch_admission_failed` output diagnostic plus recent-activity records for rejected command/redeem operations. Duplicate status updates remain quiet; ambiguous command/profile misses are now visible to the operator. This is admission visibility, not proof of provider delivery.
 - Added regression assertions for command admission rejection diagnostics and activity.
 - Commits: `2f86820` (runtime), `97d3fc1` (test). Tests not executed.
+
+### P0 Runtime shutdown command-subscription retry cleanup — December 29, 2026
+
+- Restored the missing `_reset_command_subscription_retry()` lifecycle method invoked by `HeadlessChatbotRuntime._stop_locked()`.
+- Shutdown now detaches and cancels any pending retry timer and resets the retry-attempt counter before the provider session is invalidated, preventing a stale retry from crossing Stop/Start.
+- Added a focused regression test for timer cancellation and state reset.
+- Verification: code and regression test committed on `develop`; host pytest execution remains pending.
