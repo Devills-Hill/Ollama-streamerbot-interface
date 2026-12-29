@@ -28,6 +28,20 @@ class HeadlessRuntimeTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+    def test_event_without_data_keeps_empty_envelope_compatibility(self):
+        runtime = self.make_runtime()
+        try:
+            before_dropped = runtime._dropped_events
+            before_handled = runtime._handled_events
+            runtime._handle_event(
+                {"source": "Twitch", "type": "UnknownEvent"},
+                runtime.session_generation,
+            )
+            self.assertEqual(runtime._dropped_events, before_dropped)
+            self.assertEqual(runtime._handled_events, before_handled)
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_action_dispatch_records_bounded_activity_only_after_admission(self):
         from provider_contracts import NormalizedEvent
 
