@@ -3620,6 +3620,38 @@ class TwitchEventSubRequiredContractPublicationTests(unittest.TestCase):
 
 
 class TwitchEventSubOptionalGenerationTests(unittest.TestCase):
+    def test_optional_reconciliation_preserves_safe_http_rejection_code(self):
+        from twitch_eventsub import TwitchEventSubError
+
+        class RejectingReconciler:
+            def reconcile_subscriptions(self, specs, *, session_id):
+                error = TwitchEventSubError("provider rejection")
+                error.safe_diagnostic = "http_403"
+                raise error
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+        )
+        client._session_generation = 3
+        result = {}
+        client._subscribe_optional(
+            "follows", None, result,
+            desired_specs=[{
+                "type": "channel.follow", "version": "2",
+                "condition": {"broadcaster_user_id": "channel-1"},
+                "transport": {"method": "websocket", "session_id": "session-1"},
+            }],
+            reconciliation_client=RejectingReconciler(), session_id="session-1",
+            expected_session_generation=3,
+        )
+        self.assertEqual(
+            result["follows"]["channel.follow"]["reason"], "http_403",
+        )
+        self.assertEqual(
+            client.optional_subscription_status["follows"]["reason"], "http_403",
+        )
+
     def test_optional_registration_owns_deep_copied_contracts(self):
         class Reconciler:
             def reconcile_subscriptions(self, specs, *, session_id):
