@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 from contextlib import contextmanager
+import fcntl
 import hashlib
 import json
 import math
@@ -509,9 +510,49 @@ class TwitchUserOAuthClient:
             raise TwitchUserOAuthTransientError(
                 "Twitch user token refresh is busy; retry shortly."
             )
+        lock_fd = None
         try:
+            self.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            lock_path = self.store.path.with_name(self.store.path.name + ".lock")
+            flags = os.O_CREAT | os.O_RDWR
+            if hasattr(os, "O_NOFOLLOW"):
+                flags |= os.O_NOFOLLOW
+            try:
+                lock_fd = os.open(lock_path, flags, 0o600)
+                lock_stat = os.fstat(lock_fd)
+                if not stat.S_ISREG(lock_stat.st_mode):
+                    raise OSError("OAuth lock is not a regular file.")
+                os.fchmod(lock_fd, 0o600)
+            except OSError:
+                if lock_fd is not None:
+                    os.close(lock_fd)
+                    lock_fd = None
+                raise TwitchUserOAuthTransientError(
+                    "Twitch user token storage is busy or unavailable; retry shortly."
+                ) from None
+            deadline = time.monotonic() + lock_timeout
+            while True:
+                try:
+                    fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= deadline:
+                        raise TwitchUserOAuthTransientError(
+                            "Twitch user token refresh is busy; retry shortly."
+                        ) from None
+                    time.sleep(min(0.05, max(0.0, deadline - time.monotonic())))
+                except OSError:
+                    raise TwitchUserOAuthTransientError(
+                        "Twitch user token storage lock failed; retry shortly."
+                    ) from None
             yield
         finally:
+            if lock_fd is not None:
+                try:
+                    fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                except OSError:
+                    pass
+                os.close(lock_fd)
             self._refresh_lock.release()
 
     def _get_valid_access_token(self, *, timeout=_TIMEOUT, timeout_provider=None) -> str:
