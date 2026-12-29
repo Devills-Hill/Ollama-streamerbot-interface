@@ -411,5 +411,14 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
                 missing_startup_modules(root, ("webapp.py",))
 
 
+    def test_standalone_compose_does_not_inject_streamerbot_configuration(self):
+        compose = (Path(__file__).resolve().parents[1] / "docker-compose.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("STREAMERBOT_HOST", compose)
+        self.assertNotIn("STREAMERBOT_PORT", compose)
+        self.assertNotIn("STREAMERBOT_PASSWORD", compose)
+
+
 if __name__ == "__main__":
     unittest.main()
