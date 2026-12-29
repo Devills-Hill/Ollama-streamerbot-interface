@@ -3501,6 +3501,9 @@ class ConditionalContainsAutoTypeDisabledTests(unittest.TestCase):
             ([7, "other"], 7, "matched"),
             ([7, "other"], "7", "matched"),
             ([8, "other"], 7, "not-matched"),
+            ([True, None, 7], "True", "matched"),
+            ([True, None, 7], "None", "matched"),
+            ([True, None, 7], "7", "matched"),
         ):
             observed.clear()
             definition = action([{
