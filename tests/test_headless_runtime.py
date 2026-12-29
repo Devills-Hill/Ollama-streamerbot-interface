@@ -193,8 +193,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "text": "hello everyone",
                     "message_id": "message-ordinary-1",
                     "fragments": [{"type": "text", "text": "hello everyone"}],
-                    "bits": 100,
-                    "bits": 0, "message_type": "text",
+                    "bits": 100, "message_type": "text",
                 },
                 "user": {
                     "userId": "viewer-1", "userLogin": "viewer",
