@@ -37,4 +37,6 @@ def test_broadcaster_oauth_identity_never_overrides_configured_chat_bot_login():
 
     assert resolve_bot_login("saint_prototype_nr5", "devills_hill") == "saint_prototype_nr5"
     assert resolve_bot_login("@ConfiguredBot", None) == "configuredbot"
-    assert resolve_bot_login("", "devills_hill") == ""
+    assert resolve_bot_login("", "Devills_Hill") == "devills_hill"
+    assert resolve_bot_login(None, "@Devills_Hill") == "devills_hill"
+    assert resolve_bot_login("", None) == ""
