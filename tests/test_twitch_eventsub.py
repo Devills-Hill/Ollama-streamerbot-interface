@@ -3219,6 +3219,20 @@ class TwitchEventSubOptionalGenerationTests(unittest.TestCase):
 
 
 class TwitchEventSubBroadcasterAggregateStateTests(unittest.TestCase):
+    def test_initial_health_inventory_includes_every_optional_eventsub_family(self):
+        from twitch_eventsub import BROADCASTER_EVENTSUB_HEALTH_FAMILIES
+        expected = {
+            "chat_notifications", "stream_lifecycle", "follows", "raids",
+            "reward_redemptions", "channel_subscriptions", "channel_updates",
+            "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips",
+            "shield_mode", "suspicious_users", "unban_requests", "warnings",
+            "chat_clears", "chat_message_delete", "chat_message_moderation",
+            "cheers", "hype_train", "polls", "predictions", "goals", "charity",
+            "stream_markers", "shared_chat", "shoutouts", "guest_star", "automod_messages",
+        }
+        self.assertEqual(set(BROADCASTER_EVENTSUB_HEALTH_FAMILIES), expected)
+
+class TwitchEventSubBroadcasterAggregateStateTests(unittest.TestCase):
     def test_initial_health_inventory_includes_all_optional_broadcaster_families(self):
         from twitch_eventsub import BROADCASTER_EVENTSUB_HEALTH_FAMILIES
         client = TwitchEventSubWebSocketClient(
