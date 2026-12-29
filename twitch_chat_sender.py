@@ -129,7 +129,7 @@ class TwitchChatSender:
                         ValueError("Non-standard JSON numeric constant.")
                     ),
                 )
-        except (OSError, ValueError, UnicodeError, TypeError):
+        except (OSError, ValueError, UnicodeError, TypeError, RecursionError):
             return self._empty_delivery_metrics()
         finally:
             if descriptor >= 0:
