@@ -1100,7 +1100,7 @@ class TwitchRedemptionRecoveryDiagnosticsTests(unittest.TestCase):
             ), "recorded")
             self.assertEqual(store.get("123", "redemption-uuid")["reward_id"], reward_id)
             store.save_reconciliation_checkpoint(
-                reward_id, ["redemption-uuid"], next_offset=1,
+                reward_id=reward_id, redemption_ids=["redemption-uuid"], next_offset=1,
             )
             self.assertEqual(store.reconciliation_cursor(reward_id), 1)
             self.assertEqual(store.apply_update(
