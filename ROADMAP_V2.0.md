@@ -5152,3 +5152,9 @@ class NativeActionService:
 - Hardened five successful-response parsers (raid acceptance, blocked-term creation, AutoMod settings, Shield Mode, and permanent ban) to classify Python JSON recursion failures as unverified/unknown outcomes. A bounded 16 KiB response can still be deeply nested enough to trigger RecursionError; that exception previously escaped the delivery contract after a side effect may have completed.
 - Added a regression using a deeply nested permanent-ban acknowledgement and asserted an unknown result plus response cleanup.
 - Commits: ed82d39 (runtime), 716ddbc (test). Tests not executed in this environment.
+
+
+### P1 Chat reply definition round-trip diagnostics — December 29, 2026
+
+- Improved the chat-reply definition validator's fail-closed error so it reports only the unsupported configuration key names (never their values). This is diagnostic instrumentation for the save/read round-trip failure exposed by the Native Action service suite; it is not a completion claim.
+- Remaining verification: rerun the focused native chat-reply tests and use the reported key names to correct the schema or the stale fixture at the source. Keep the existing strict reply-parent identity checks intact.
