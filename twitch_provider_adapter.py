@@ -1945,11 +1945,26 @@ class NativeTwitchProviderAdapter:
                 "remaining_seconds": round(float(remaining), 1),
             }
 
+        def chat_delivery_metrics() -> dict[str, int]:
+            reader = getattr(self._chat_sender, "delivery_health", None)
+            try:
+                raw = reader() if callable(reader) else {}
+            except BaseException:
+                raw = {}
+            names = ("attempts", "sent", "rejected", "retryable_failure",
+                     "permanent_failure", "unknown")
+            result = {}
+            for name in names:
+                value = raw.get(name) if isinstance(raw, dict) else None
+                result[name] = value if type(value) is int and 0 <= value <= 2147483647 else 0
+            return result
+
         websocket = self._websocket
         diagnostic_reader = getattr(websocket, "diagnostics", None)
         if not callable(diagnostic_reader):
             return {
                 "chat_delivery_cooldown": chat_delivery_cooldown(),
+                "chat_delivery_metrics": chat_delivery_metrics(),
                 "transport": "eventsub",
                 "state": "unavailable",
                 "worker_alive": False,
@@ -1965,6 +1980,7 @@ class NativeTwitchProviderAdapter:
         except BaseException:
             return {
                 "chat_delivery_cooldown": chat_delivery_cooldown(),
+                "chat_delivery_metrics": chat_delivery_metrics(),
                 "transport": "eventsub",
                 "state": "unavailable",
                 "worker_alive": False,
@@ -2015,6 +2031,7 @@ class NativeTwitchProviderAdapter:
             legacy_error = close_error_types[0]
         return {
             "chat_delivery_cooldown": chat_delivery_cooldown(),
+                "chat_delivery_metrics": chat_delivery_metrics(),
             "transport": "eventsub",
             "state": state,
             "worker_alive": snapshot.get("worker_alive") is True,
