@@ -2311,6 +2311,30 @@ class NativeActionTriggerRouter:
             directional_id = "to_broadcaster_user_id" if kind == "create" else "from_broadcaster_user_id"
             if not _is_twitch_user_id(event.data.get(directional_id)):
                 return False
+            if kind == "create":
+                required_fields = {
+                    "moderator_user_id", "moderator_user_login", "moderator_user_name",
+                    "to_broadcaster_user_id", "to_broadcaster_user_login",
+                    "to_broadcaster_user_name", "started_at",
+                }
+                forbidden_fields = {
+                    "from_broadcaster_user_id", "from_broadcaster_user_login",
+                    "from_broadcaster_user_name",
+                }
+            else:
+                required_fields = {
+                    "from_broadcaster_user_id", "from_broadcaster_user_login",
+                    "from_broadcaster_user_name", "started_at",
+                }
+                forbidden_fields = {
+                    "moderator_user_id", "moderator_user_login", "moderator_user_name",
+                    "to_broadcaster_user_id", "to_broadcaster_user_login",
+                    "to_broadcaster_user_name", "cooldown_ends_at",
+                    "target_cooldown_ends_at",
+                }
+            if (not required_fields.issubset(event.data)
+                    or any(key in event.data for key in forbidden_fields)):
+                return False
             for id_key, login_key in (
                     ("broadcaster_user_id", "broadcaster_user_login"),
                     ("from_broadcaster_user_id", "from_broadcaster_user_login"),
