@@ -3575,6 +3575,27 @@ class ConditionalAutoTypeListParityTests(unittest.TestCase):
         self.assertEqual(self._run_condition(["true"], "contains", True), ["matched"])
         self.assertEqual(self._run_condition(["8"], "contains", 7), ["not-matched"])
 
+    def test_membership_candidates_expand_variable_tokens(self):
+        registry = SubActionExecutorRegistry()
+        observed = []
+        registry.register("record", lambda config, context, cancel: observed.append(config["value"]))
+        for operator, candidates, expected in (
+            ("one_of", ["%needle%", "other"], "matched"),
+            ("not_one_of", ["other", "%needle%"], "not-matched"),
+        ):
+            observed.clear()
+            definition = action([{
+                "id": "condition", "type": "condition", "enabled": True,
+                "config": {"source": "variable", "name": "target",
+                           "operator": operator, "auto_type": False, "value": candidates},
+                "children": [step("yes", "record", {"value": "matched"})],
+                "else_children": [step("no", "record", {"value": "not-matched"})],
+            }])
+            result = ActionExecutionEngine(registry).execute(
+                definition, context=ExecutionContext(variables={"target": "hello", "needle": "hello"}))
+            self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+            self.assertEqual(observed, [expected])
+
     def test_auto_type_is_applied_to_each_membership_candidate(self):
         self.assertEqual(self._run_condition("7", "one_of", ["7"]), ["matched"])
         self.assertEqual(self._run_condition("true", "one_of", ["true"]), ["matched"])
