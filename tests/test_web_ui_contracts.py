@@ -39,6 +39,9 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('"type": item.get("type", "")[:160]', adapter)
         self.assertIn('"status": item.get("status", "")[:40]', adapter)
         self.assertIn('"family": item.get("family", "")[:80]', adapter)
+        self.assertIn('"recovery_action":', adapter)
+        self.assertIn('"resolved": item.get("resolved") is True', adapter)
+        self.assertIn('"retry": {', adapter)
         raw_index = (root / "web/index.html").read_text(encoding="utf-8")
         self.assertIn("native-twitch-health.js?v=20261229-revocation-payload-3", raw_index)
 
