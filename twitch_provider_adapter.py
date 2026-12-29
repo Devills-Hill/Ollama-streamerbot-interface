@@ -2041,7 +2041,7 @@ class NativeTwitchProviderAdapter:
                     "last_success_at": (datetime.now().astimezone().isoformat()
                                         if failed == 0 else
                                         self._redemption_recovery_health["last_success_at"]),
-                    "pending": recovery["remaining"] + pending_memory,
+                    "pending": self._pending_redemption_delivery_count(),
                     "recovered": recovered,
                     "failed": failed,
                     "failure_types": failure_types,
@@ -2050,31 +2050,32 @@ class NativeTwitchProviderAdapter:
             return recovered
         except Exception as exc:
             try:
-                pending = len(self._redemption_status_store.pending_deliveries())
+                pending = self._pending_redemption_delivery_count()
             except Exception:
                 pending = None
-            with self._event_delivery_lock:
-                pending_memory = len(self._pending_redemption_deliveries)
             with self._redemption_recovery_lock:
                 self._redemption_recovery_health.update({
                     "last_attempt_at": attempted_at,
-                    "pending": (pending + pending_memory
-                                if pending is not None else None),
+                    "pending": pending,
                     "failed": max(1, self._redemption_recovery_health["failed"]),
                     "failure_types": {type(exc).__name__[:64]: 1},
                     "last_error": type(exc).__name__[:64],
                 })
             return 0
 
+    def _pending_redemption_delivery_count(self) -> int:
+        """Count unique pending IDs across durable and in-memory recovery state."""
+        durable_ids = set(self._redemption_status_store.pending_deliveries())
+        with self._event_delivery_lock:
+            memory_ids = set(self._pending_redemption_deliveries)
+        return len(durable_ids | memory_ids)
+
     def redemption_delivery_recovery_health(self) -> dict:
         """Return a detached, identity-free recovery diagnostic snapshot."""
         with self._redemption_recovery_lock:
             snapshot = copy.deepcopy(self._redemption_recovery_health)
         try:
-            durable_pending = len(self._redemption_status_store.pending_deliveries())
-            with self._event_delivery_lock:
-                memory_pending = len(self._pending_redemption_deliveries)
-            snapshot["pending"] = durable_pending + memory_pending
+            snapshot["pending"] = self._pending_redemption_delivery_count()
         except Exception as exc:
             snapshot["pending"] = None
             snapshot["last_error"] = type(exc).__name__[:64]
