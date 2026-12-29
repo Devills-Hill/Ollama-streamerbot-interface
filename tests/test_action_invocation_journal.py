@@ -1491,6 +1491,29 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             self.assertEqual(backups[0].read_bytes(), active_bytes)
             self.assertEqual(active.read_bytes(), active_bytes)
 
+    def test_fatal_backup_descriptor_close_retains_complete_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            active_bytes = active.read_bytes()
+            real_close = os.close
+            calls = {"count": 0}
+
+            def close_then_fail(fd):
+                calls["count"] += 1
+                real_close(fd)
+                if calls["count"] == 1:
+                    raise SystemExit("fatal backup close failure")
+
+            with patch.object(journal_module.os, "close", side_effect=close_then_fail):
+                with self.assertRaises(journal_module.JournalRestoreBackupDurabilityUncertain) as raised:
+                    journal_module._preserve_active_journal_snapshot(
+                        active, root, hashlib.sha256(active_bytes).hexdigest())
+            backup = root / "journal-recovery" / raised.exception.filename
+            self.assertEqual(backup.read_bytes(), active_bytes)
+            self.assertEqual(raised.exception.sha256, hashlib.sha256(active_bytes).hexdigest())
+            self.assertEqual(active.read_bytes(), active_bytes)
+
     def test_directory_fsync_failure_retains_complete_backup_as_uncertain_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
