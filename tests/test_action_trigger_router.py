@@ -1313,6 +1313,9 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 arguments = matches[0][1].arguments.snapshot()
                 self.assertEqual(arguments["actor_id"], actor_id)
                 self.assertEqual(arguments["event"]["actor_id"], actor_id)
+                self.assertIsNone(arguments["actor_identity"])
+                self.assertIsNone(arguments["event"]["actor_identity"])
+                self.assertIsNone(arguments["event_meta"]["actor_identity"])
 
     def test_explicit_account_identity_is_available_to_action_context(self):
         event = NormalizedEvent(
@@ -1331,6 +1334,12 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(arguments["broadcaster_id"], "100")
         self.assertEqual(arguments["broadcaster_login"], "channel_login")
         self.assertEqual(arguments["broadcaster_name"], "Channel Name")
+        identity = arguments["actor_identity"]
+        self.assertEqual(identity["provider"], "twitch")
+        self.assertEqual(identity["account_id"], "account-1")
+        self.assertEqual(identity["actor_id"], "actor-1")
+        self.assertEqual(arguments["event"]["actor_identity"], identity)
+        self.assertEqual(arguments["event_meta"]["actor_identity"], identity)
         self.assertEqual(arguments["event"]["broadcaster_id"], "100")
         self.assertEqual(arguments["event"]["broadcaster_login"], "channel_login")
         self.assertEqual(arguments["event"]["broadcaster_name"], "Channel Name")
