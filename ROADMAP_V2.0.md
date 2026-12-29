@@ -7154,3 +7154,8 @@
 - `_set_state()` correctly published transitions under the lifecycle lock and wrote history outside it, but a slow history write allowed a reconnect to replace the session before the old transition called `on_status`. The retired worker could then publish a stale `connected`/`subscribing` status into runtime/UI observers after the replacement had taken ownership.
 - Session-scoped state transitions now revalidate the exact expected session ID/generation and readiness after persistence and before invoking observers. A superseded transition remains in bounded history but returns `False` and does not notify observers. Non-session lifecycle transitions retain existing behavior.
 - Added a regression test that replaces the session during the persistence hook and verifies the stale observer callback is suppressed. Tests added, not executed.
+
+### EventSub `subscribing` state is now owned by the initializing session
+- Lifecycle audit found `_subscribe()` published `subscribing` through an unscoped `_set_state()` call immediately after incrementing the session generation. If an older initialization resumed after a replacement, it could publish stale subscription progress and notify observers even though later reconciliation calls were correctly generation-fenced.
+- `_set_state()` now supports an explicit `allow_unready_session` mode for the one legitimate pre-readiness transition. `_subscribe()` supplies its exact session ID/generation when publishing `subscribing`; ownership is rechecked after persistence before observers are called. All other session-scoped transitions still require a ready session.
+- Added regression coverage for replacement during persistence while the session is still initializing. Tests added, not executed.
