@@ -6547,6 +6547,39 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertNotIn("delivery-success", client._notification_pending_admissions)
         self.assertIn("delivery-remains", client._notification_pending_admissions)
 
+    def test_manual_notification_retry_persists_each_terminal_result_before_next_callback(self):
+        client = self.make_client()
+        client._notification_pending_admission_batch_size = 2
+        for key in ("delivery-first", "delivery-second"):
+            client._notification_pending_admissions[key] = (
+                {"data": {"message": key}},
+                hashlib.sha256(key.encode("utf-8")).hexdigest(),
+            )
+        with client._status_lock:
+            client._session_id = "session"
+            client._session_generation = 7
+            client._session_ready = True
+        callback_count = []
+        persistence_observations = []
+        def on_event(event):
+            callback_count.append(event["data"]["message"])
+            return True
+        def persist():
+            persistence_observations.append((
+                len(callback_count),
+                tuple(client._notification_pending_admissions),
+            ))
+        client.on_event = on_event
+        client._persist_connection_history = persist
+        result = client.retry_pending_notification_admissions()
+        self.assertEqual(result, {
+            "retried": 2, "pending": 0, "reason": "completed",
+        })
+        self.assertEqual(persistence_observations, [
+            (1, ("delivery-second",)),
+            (2, ()),
+        ])
+
     def test_manual_notification_retry_reports_batch_limit(self):
         client = self.make_client()
         client._notification_pending_admission_batch_size = 1
