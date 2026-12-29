@@ -7987,3 +7987,8 @@
 - Added a focused regression test for sanitized inventory HTTP diagnostics.
 - Commits: `a978f65160a1d3aae125eaafdb7600bccf0a609f` (runtime diagnostic) and `5e8c1199550cb22c152db6d012baf03db509fd48` (test).
 - Tests have not yet been executed. Deploy this diagnostic build to identify the precise Twitch inventory failure before changing OAuth or subscription behavior.
+
+### P0 Native Twitch EventSub inventory diagnostics refinement (2026-12-29)
+- Split the generic inventory-record failure into bounded, non-sensitive stages for record shape, transport, condition, metadata, transport method and session identity. This narrows the failing Twitch response field without logging provider payloads or credentials.
+- Added focused regression coverage for each reported validation stage. Tests have not been executed in this remote GitHub editing session.
+- Commits: `f33b6392e4544f2158593703e6b510932f92b2a1` (runtime) and `8d5489b9f8233383df58f860a84372daa6335283` (tests).
