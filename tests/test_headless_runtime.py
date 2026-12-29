@@ -421,6 +421,34 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime._offline_outputs, [])
         self.assertEqual(runtime._output_diagnostics[-1]["reason"], "authorization_blocked")
 
+    def test_queued_chat_settings_refresh_failure_is_diagnosed_before_inference(self):
+        for provider in (
+            lambda: (_ for _ in ()).throw(RuntimeError("private settings detail")),
+            lambda: ["invalid", "settings"],
+        ):
+            with self.subTest(provider=provider):
+                runtime = self.make_runtime()
+                runtime._llama_inference = Mock(
+                    side_effect=AssertionError("inference must not run without verified settings")
+                )
+                runtime.settings_provider = provider
+
+                runtime._generate_and_send(
+                    "Viewer", "hello @localcastbot", {}, runtime.session_generation,
+                    viewer_id="viewer-1",
+                )
+
+                runtime._llama_inference.assert_not_called()
+                self.assertEqual(runtime._output_diagnostics[-1]["status"], "permanent_failure")
+                self.assertEqual(runtime._output_diagnostics[-1]["reason"], "authorization_blocked")
+                self.assertTrue(any(
+                    "settings could not be verified" in item["message"]
+                    or "settings are invalid" in item["message"]
+                    for item in runtime.snapshot()["recent_activity"]
+                ))
+                self.assertFalse(runtime._generation_active)
+                runtime.native_action_service.shutdown()
+
     def test_runtime_snapshot_includes_obs_transport_health(self):
         runtime = self.make_runtime()
         expected = {
