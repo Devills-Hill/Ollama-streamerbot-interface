@@ -6976,3 +6976,7 @@
 - Corrected the native Twitch bot-token refresh path to classify HTTP 408 (Request Timeout) and 425 (Too Early) as transient, retryable failures, matching the existing authorization-code exchange and revocation behavior. Previously these responses were surfaced as permanent authorization errors even though the saved rotating refresh grant remained valid.
 - Applied the same classification to EventSub subscription creation and subscription inventory reads. This lets lifecycle/reconciliation retry transient upstream responses rather than treating them as permanent failures.
 - Added focused regression cases for both status codes across OAuth refresh, EventSub subscription creation, and EventSub inventory reads. Tests were added but not executed in this remote GitHub editing session.
+
+### Preserve ambiguous Twitch chat delivery outcomes
+- Native chat POST responses with HTTP 408 or 425 now produce an `unknown` delivery result instead of a permanent failure. Once a send has begun, neither response is treated as proof that Twitch did not accept the message; automatic retries could otherwise create duplicate chat messages.
+- Added regression coverage asserting the sender makes only one request and reports unknown for both statuses. Tests were added but not executed in this remote GitHub editing session.
