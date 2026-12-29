@@ -1,3 +1,9 @@
+### P0 Twitch provider adapter import blocker — December 29, 2026
+
+- Fixed a malformed string literal in channel-point redemption input validation that prevented `twitch_provider_adapter.py` from importing. Because `headless_runtime.py` imports this adapter, the syntax error blocked collection of the runtime regression suite.
+- Control-character validation now explicitly permits tab, carriage return and newline while rejecting other C0 control characters.
+- The addressed-chat runtime regression test has not yet been rerun; syntax repair is committed, but runtime behavior remains unverified.
+
 ### P0 Native Twitch addressed-chat reply routing — December 29, 2026
 
 - Fixed an unbound local in the ordinary chat path: the handler used `message_data` for fragments and the incoming message ID without first binding it from the EventSub payload.
