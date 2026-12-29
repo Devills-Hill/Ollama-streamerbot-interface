@@ -2516,9 +2516,17 @@ class ActionDefinitionStore:
             raise ValueError("Stored action definitions are unreadable.") from exc
         if len(encoded) > MAX_ACTION_STORE_FILE_BYTES:
             raise ValueError("Stored action definitions exceed the supported file size.")
+        def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+            result: dict[str, Any] = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError("Stored action definitions contain duplicate JSON object keys.")
+                result[key] = value
+            return result
+
         try:
-            raw = json.loads(encoded.decode("utf-8"))
-        except (UnicodeError, json.JSONDecodeError) as exc:
+            raw = json.loads(encoded.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
+        except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
             raise ValueError("Stored action definitions are unreadable.") from exc
         if (not isinstance(raw, dict) or type(raw.get("schema_version")) is not int
                 or raw.get("schema_version") != ACTION_STORE_SCHEMA_VERSION
