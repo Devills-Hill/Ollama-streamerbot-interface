@@ -8446,3 +8446,10 @@
 - Fixed the post-inference settings refresh in the event-reaction worker. If settings storage failed or returned a non-dictionary after generation, the worker previously fell into a generic exception path; it now records `authorization_blocked`, records a clear cancellation activity/log, and never reaches outbound delivery. The in-flight reservation remains released by `finally`.
 - Added an asynchronous regression test that allows event generation, then fails the final settings read and asserts no delivery occurs.
 - Commits: `7974308` (runtime), `4922e86` (test). Tests not executed.
+
+
+### P1 Proactive worker settings lifecycle guard — December 29, 2026
+
+- Hardened both proactive-worker settings reads. A transient failure or invalid value during the five-second polling loop now skips that poll instead of terminating the background worker. If the post-inference authorization refresh fails, the generated message is cancelled with an `authorization_blocked` diagnostic and activity record before delivery.
+- Added regression coverage for polling survival and final-delivery cancellation.
+- Commits: `099f5e5` (runtime), `63a3a6e` (test). Tests not executed.
