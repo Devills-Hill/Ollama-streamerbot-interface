@@ -7992,3 +7992,8 @@
 - Split the generic inventory-record failure into bounded, non-sensitive stages for record shape, transport, condition, metadata, transport method and session identity. This narrows the failing Twitch response field without logging provider payloads or credentials.
 - Added focused regression coverage for each reported validation stage. Tests have not been executed in this remote GitHub editing session.
 - Commits: `f33b6392e4544f2158593703e6b510932f92b2a1` (runtime) and `8d5489b9f8233383df58f860a84372daa6335283` (tests).
+
+### P0 Native Twitch condition validation diagnostics (2026-12-29)
+- EventSub inventory condition validation now distinguishes malformed condition structure, unsafe keys/values, and non-string or malformed account IDs. Diagnostics expose only a fixed category, never Twitch condition values.
+- Added regression coverage for non-string account IDs and field-format failures. Tests have not been executed.
+- Commits: `472e7f7fb68f2f9a9d04c240671ffc027023063f` (runtime), `130b1a92910f0942cf4e8c03b41a08c76ed4f392` (tests).
