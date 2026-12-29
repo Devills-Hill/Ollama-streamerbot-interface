@@ -5754,8 +5754,8 @@ class NativeTwitchRedemptionRecoveryBoundaryTests(unittest.TestCase):
             )
             adapter.list_custom_reward_redemptions_page = Mock(return_value={
                 "redemptions": [{
-                    "id": "redemption-1", "reward_id": "other-reward",
-                    "status": "UNFULFILLED",
+                    "id": "redemption-1", "broadcaster_id": "channel-1",
+                    "reward_id": "other-reward", "status": "UNFULFILLED",
                 }],
                 "next_cursor": "",
             })
@@ -5769,6 +5769,25 @@ class NativeTwitchRedemptionRecoveryBoundaryTests(unittest.TestCase):
             )
 
 
+    def test_recovery_rejects_record_for_different_broadcaster(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="123",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            adapter.list_custom_reward_redemptions_page = Mock(return_value={
+                "redemptions": [{
+                    "id": "redemption-1", "broadcaster_id": "999",
+                    "reward_id": "456", "status": "UNFULFILLED",
+                }],
+                "next_cursor": "",
+            })
+            adapter._redemption_status_store.record_confirmed_status = Mock()
+            with self.assertRaisesRegex(ConnectionError, "mismatched identity or state"):
+                adapter.recover_custom_reward_redemption("456", "redemption-1")
+            adapter._redemption_status_store.record_confirmed_status.assert_not_called()
+
     def test_recovery_rejects_duplicate_records_even_when_identity_matches(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = NativeTwitchProviderAdapter(
@@ -5776,7 +5795,7 @@ class NativeTwitchRedemptionRecoveryBoundaryTests(unittest.TestCase):
                 on_event=lambda event: None, oauth_client=FakeOAuth(),
                 websocket_client=FakeSocket(), chat_sender=Mock(),
             )
-            record = {"id": "redemption-1", "reward_id": "456", "status": "UNFULFILLED"}
+            record = {"id": "redemption-1", "broadcaster_id": "123", "reward_id": "456", "status": "UNFULFILLED"}
             adapter.list_custom_reward_redemptions_page = Mock(return_value={
                 "redemptions": [record, dict(record)], "next_cursor": "",
             })
