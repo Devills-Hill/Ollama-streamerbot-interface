@@ -7877,6 +7877,10 @@
 - Added focused regression coverage for NaN, positive Infinity and negative Infinity at document and nested levels. Tests have not yet been executed in this remote editing session.
 
 
+### P1 Command/redeem profile persistence Windows compatibility
+- ProfileStore now fsyncs its parent directory only on POSIX, matching the existing EventRollStore behavior. Windows still flushes the temporary file and atomically replaces the destination without attempting an unsupported directory open.
+- Added a Windows-mode regression asserting that only the file descriptor is fsynced and the profile document is committed. Tests have not yet been executed in this remote editing session.
+
 ### P1 Command/redeem profile storage directory protection
 - ProfileStore now creates private parent directories with mode 0700, verifies the resolved parent is a real directory owned by the service account, and rejects symlink parents before opening its cross-process lock. POSIX directories are normalized to private permissions.
 - Added regression coverage for permission normalization and symlink-parent rejection. Tests have not yet been executed in this remote editing session.
