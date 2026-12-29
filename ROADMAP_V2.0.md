@@ -1,3 +1,7 @@
+### P1 Verify broadcaster identity throughout redemption history recovery
+- Helix redemption list parsing now requires each record's `broadcaster_id` to match the configured broadcaster and preserves that identity in normalized records. Ambiguous-mutation recovery independently rechecks it before committing a confirmed status.
+- Added cross-broadcaster recovery regression coverage and updated existing recovery fixtures. Tests added; execution is pending.
+
 ### P1 Bind Helix redemption mutation acknowledgements to broadcaster
 - Redemption status PATCH acknowledgements must now echo the configured broadcaster ID in addition to the redemption ID, reward ID and requested status before local state is committed. A response for another broadcaster can no longer be mistaken for a confirmed mutation.
 - Added a cross-broadcaster acknowledgement rejection regression and updated valid response fixtures. Test added; execution is pending.
