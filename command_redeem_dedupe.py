@@ -127,6 +127,7 @@ class DurableDispatchDedupeStore:
             raise ValueError("Durable deduplication store is invalid.") from exc
         records = value.get("fingerprints") if isinstance(value, dict) else None
         if (not isinstance(value, dict)
+                or set(value) != {"schema_version", "revision", "fingerprints"}
                 or isinstance(value.get("schema_version"), bool)
                 or not isinstance(value.get("schema_version"), int)
                 or value.get("schema_version") != SCHEMA_VERSION
