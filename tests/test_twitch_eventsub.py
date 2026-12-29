@@ -3682,8 +3682,11 @@ class TwitchEventSubReconnectReconciliationTests(unittest.TestCase):
                 return FakeSocket()
             def _welcome(self, sock, **kwargs):
                 return ("initial-session" if "old_socket" not in kwargs else "handoff-session", 10)
-            def _serve(self, sock):
+            def _serve(self, sock, **ownership):
                 self.serve_count += 1
+                self.assertEqual(ownership["expected_session_id"],
+                                 "initial-session" if self.serve_count == 1 else "handoff-session")
+                self.assertEqual(ownership["expected_session_generation"], self._session_generation)
                 if self.serve_count == 1:
                     raise _ReconnectRequested(reconnect_url)
                 self._stop.set()
