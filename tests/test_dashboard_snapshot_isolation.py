@@ -70,7 +70,10 @@ class DashboardSnapshotIsolationTests(unittest.TestCase):
         deadline = time.monotonic() + 1
         while time.monotonic() < deadline:
             with webapp._DASHBOARD_SNAPSHOT_LOCK:
-                if webapp._DASHBOARD_SNAPSHOT_CACHE.get("captured_at"):
+                if (
+                    webapp._DASHBOARD_SNAPSHOT_CACHE.get("llama", {}).get("state") == "ready"
+                    and not webapp._DASHBOARD_SNAPSHOT_REFRESHING
+                ):
                     break
             time.sleep(0.01)
         self.assertEqual(webapp._DASHBOARD_SNAPSHOT_CACHE["llama"]["state"], "ready")
