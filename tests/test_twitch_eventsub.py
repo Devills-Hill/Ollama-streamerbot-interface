@@ -10216,6 +10216,19 @@ class TwitchPredictionEventSubTests(unittest.TestCase):
                 "outcomes":[{"id":"blue","title":"Blue","color":"BLUE","users":5,"channel_points":120},
                             {"id":"pink","title":"Pink","color":"PINK","users":3,"channel_points":60}]}}}
 
+    def test_prediction_top_predictor_login_must_be_valid_twitch_login(self):
+        from twitch_eventsub import normalize_prediction_notification, TwitchEventSubError
+        frame = self.prediction_frame("channel.prediction.end")
+        frame["payload"]["event"].update({
+            "locked_at": "2026-12-27T00:05:00Z",
+            "ended_at": "2026-12-27T00:06:00Z",
+            "winning_outcome_id": "blue",
+            "top_predictors": [{"user_id": "456", "user_login": "bad login",
+                "user_name": "Bad Login", "channel_points_used": 10,
+                "channel_points_won": 20}],
+        })
+        with self.assertRaises(TwitchEventSubError):
+            normalize_prediction_notification(frame, broadcaster_user_id="123")
     def test_prediction_rejects_non_string_outcome_color(self):
         from twitch_eventsub import normalize_prediction_notification, TwitchEventSubError
         frame=self.prediction_frame("channel.prediction.begin")
