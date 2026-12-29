@@ -141,6 +141,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         normalized = runtime._dispatch_native_action_event.call_args.args[0]
         self.assertEqual(normalized.event_type, "channel.chat.message")
         self.assertEqual(normalized.delivery_id, "ordinary-chat-1")
+        self.assertEqual(normalized.data["broadcaster_user_id"], "broadcaster-1")
         self.assertEqual(normalized.data["text"], "hello everyone")
         self.assertEqual(normalized.data["message_data"]["bits"], 100)
         runtime.native_action_service.shutdown()
