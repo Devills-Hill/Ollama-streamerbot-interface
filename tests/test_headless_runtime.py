@@ -5120,6 +5120,57 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._proactive_worker()
         self.assertFalse(runtime.proactive_eligible.call_args.args[5])
 
+    def test_proactive_worker_survives_settings_read_failures_and_blocks_delivery(self):
+        class StopAfterOneCheck:
+            def __init__(self):
+                self.checks = 0
+            def wait(self, _timeout):
+                self.checks += 1
+                return self.checks > 1
+
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.last_chat_activity = time.monotonic() - 1000
+        runtime.stream_topic_counts["robotics"] = 1
+        runtime._background_shutdown = StopAfterOneCheck()
+        runtime.settings_provider = lambda: (_ for _ in ()).throw(
+            RuntimeError("private settings backend detail")
+        )
+        runtime._proactive_worker()
+        self.assertTrue(any(
+            "settings could not be verified" in line
+            for line in runtime.snapshot()["recent_logs"]
+        ))
+
+        settings = {
+            "proactive_enabled": True, "chat_output_enabled": True,
+            "stream_memory_enabled": True,
+        }
+        calls = {"count": 0}
+        def provider():
+            calls["count"] += 1
+            if calls["count"] == 1:
+                return settings
+            raise RuntimeError("private settings backend detail")
+
+        runtime._background_shutdown = StopAfterOneCheck()
+        runtime.settings_provider = provider
+        runtime.proactive_eligible = Mock(return_value=True)
+        with patch.object(runtime, "_generate_proactive", return_value="A useful observation."), \
+             patch.object(runtime, "_send_runtime_message") as send:
+            runtime._proactive_worker()
+
+        send.assert_not_called()
+        diagnostic = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual(diagnostic["kind"], "proactive")
+        self.assertEqual(diagnostic["reason"], "authorization_blocked")
+        self.assertTrue(any(
+            "could not be verified before delivery" in item["message"]
+            for item in runtime.snapshot()["recent_activity"]
+        ))
+        runtime.native_action_service.shutdown()
+
     def test_proactive_send_is_cancelled_when_chat_activity_changes(self):
         runtime = self.make_runtime()
         runtime.connected.set()
