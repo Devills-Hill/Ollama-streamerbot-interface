@@ -5230,15 +5230,31 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_reward_redemption_update_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             else:
                 # Forward-compatible EventSub servers may deliver event types
-                # this runtime does not yet normalize. Ignore their payloads,
-                # but expose bounded metadata so operators can spot missing support.
+                # this runtime does not yet normalize. They are still valid
+                # transport activity and must refresh the keepalive deadline.
+                # Sample the injected clock before taking lifecycle locks.
+                activity_timestamp = None
+                if update_activity:
+                    try:
+                        sampled_activity = self._clock()
+                        if (not isinstance(sampled_activity, bool)
+                                and isinstance(sampled_activity, (int, float))
+                                and math.isfinite(sampled_activity)):
+                            activity_timestamp = float(sampled_activity)
+                    except Exception:
+                        activity_timestamp = None
+                # Ignore unknown payloads, but expose bounded metadata so
+                # operators can spot missing support without retaining payloads.
                 with self._notification_lock:
-                    if expected_session_id is not None:
-                        with self._status_lock:
-                            if (self._stop.is_set()
-                                    or self._session_id != expected_session_id
-                                    or self._session_generation != expected_session_generation):
-                                return
+                    with self._status_lock:
+                        if (self._stop.is_set()
+                                or (expected_session_id is not None and (
+                                    self._session_id != expected_session_id
+                                    or self._session_generation != expected_session_generation
+                                ))):
+                            return
+                        if activity_timestamp is not None:
+                            self._last_activity = activity_timestamp
                     self._notification_unsupported += 1
                     self._notification_last_unsupported_type = (
                         subscription_type if isinstance(subscription_type, str) else "unknown"
