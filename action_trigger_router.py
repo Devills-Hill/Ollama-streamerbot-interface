@@ -12,6 +12,7 @@ import re
 import shlex
 import threading
 from typing import Any, Mapping
+from urllib.parse import urlsplit
 
 from action_execution import ExecutionContext
 from provider_contracts import NormalizedEvent
@@ -2525,6 +2526,22 @@ class NativeActionTriggerRouter:
                 return False
             if "created_at" in event.data and not _is_rfc3339_timestamp(event.data["created_at"]):
                 return False
+            marker_url = event.data.get("url")
+            if marker_url is not None:
+                if (not isinstance(marker_url, str) or not marker_url
+                        or len(marker_url) > 2048
+                        or any(ord(char) < 32 or ord(char) == 127 for char in marker_url)
+                        or not marker_url.startswith("https://")):
+                    return False
+                try:
+                    url_parts = urlsplit(marker_url)
+                    url_port = url_parts.port
+                except (TypeError, ValueError):
+                    return False
+                if (not url_parts.hostname or url_parts.username is not None
+                        or url_parts.password is not None or url_parts.fragment
+                        or url_port not in (None, 443)):
+                    return False
             if "user_id" in event.data and not _is_twitch_user_id(event.data["user_id"]):
                 return False
             if "user_login" in event.data and (
