@@ -8775,7 +8775,7 @@ class TwitchPollEventSubPayloadParityTests(unittest.TestCase):
             "channel.poll.end", ended_at="2026-12-27T12:06:00Z")))
         self.assertTrue(matches_trigger(trigger, self._event(
             "channel.poll.end", ended_at="2026-12-27T12:06:00Z", winning_vote_id=None)))
-        self.assertTrue(matches_trigger(trigger, self._event(
+        self.assertFalse(matches_trigger(trigger, self._event(
             "channel.poll.end", ended_at="2026-12-27T12:06:00Z",
             winning_vote_id=None, status="TERMINATED")))
 
