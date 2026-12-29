@@ -1,3 +1,8 @@
+### P1 Complete Stream Marker Unicode text parity
+- Extended EventSub's C0-control/unpaired-surrogate text policy to marker IDs and optional creator display names, in addition to descriptions and URLs.
+- Corrected the prior Unicode regression fixtures to use the router's actual normalized EventSub event type and broadcaster envelope, and added DEL/surrogate boundary assertions.
+- Tests have not yet been executed.
+
 ### P1 Stream Marker Unicode text parity
 - Aligned Native Action URL and description validation with EventSub's Unicode policy: C0 controls and unpaired UTF-16 surrogates are rejected, while DEL is treated consistently.
 - Added regression coverage for DEL and unpaired surrogates. Tests have not yet been executed.
