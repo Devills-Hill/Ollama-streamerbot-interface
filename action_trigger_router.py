@@ -1578,7 +1578,19 @@ class NativeActionTriggerRouter:
                 if "founder" in effective_roles:
                     effective_roles.add("subscriber")
                 if not effective_roles:
-                    effective_roles.add("viewer")
+                    # An empty badge list means viewer only when the EventSub
+                    # actor and broadcaster identities are valid and channel-
+                    # scoped. Missing identity is unknown, not an ordinary viewer.
+                    actor_id = event.data.get("user_id")
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    identity_valid = (
+                        _is_twitch_user_id(actor_id)
+                        and _is_twitch_user_id(broadcaster_id)
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    if identity_valid:
+                        effective_roles.add("viewer")
                 for key in ("required_roles", "excluded_roles"):
                     if key not in config:
                         continue
