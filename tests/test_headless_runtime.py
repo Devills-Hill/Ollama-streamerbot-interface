@@ -5609,6 +5609,44 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(any("identical reaction is already in progress" in line for line in logs))
 
 
+    def test_event_reaction_worker_rejects_unavailable_settings_before_inference(self):
+        settings = {
+            "bot_login": "localcastbot",
+            "stream_url": "ws://host.docker.internal:8080/",
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+        }
+        calls = {"count": 0}
+        def settings_provider():
+            calls["count"] += 1
+            if calls["count"] == 1:
+                return settings
+            raise RuntimeError("private settings backend detail")
+
+        runtime = self.make_runtime()
+        runtime.settings_provider = settings_provider
+        runtime.connected.set()
+        runtime.stream_live.set()
+        with patch.object(runtime, "_generate_event_reaction") as generate:
+            runtime._maybe_react_to_event(
+                "Twitch", "Follow", runtime.session_generation, {"user": "FixtureViewer"},
+            )
+            deadline = time.monotonic() + 2
+            while runtime.event_reaction_in_flight and time.monotonic() < deadline:
+                time.sleep(0.01)
+
+        generate.assert_not_called()
+        diagnostic = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual(diagnostic["kind"], "event")
+        self.assertEqual(diagnostic["reason"], "authorization_blocked")
+        self.assertFalse(runtime.event_reaction_in_flight)
+        self.assertTrue(any(
+            "current settings could not be verified" in item["message"]
+            for item in runtime.snapshot()["recent_activity"]
+        ))
+        runtime.native_action_service.shutdown()
+
     def test_event_reaction_permission_revoked_during_generation_blocks_delivery(self):
         allowed = {
             "bot_login": "localcastbot",
