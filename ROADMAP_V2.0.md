@@ -1,3 +1,11 @@
+### Correction — Native Twitch chat fragment recursion boundary — December 29, 2026
+
+- Reviewing the 1,200-level regression against the full public mapper revealed that the earlier serialization-only handler was not the first failing operation: `normalized_twitch_event_to_runtime()` deep-copies mapped event data before fragment serialization, and that copy itself can raise `RecursionError`. The previous entry overstated the reachability of its handler.
+- Added a catch at the actual deep-copy boundary and normalize the failure to a bounded `ValueError` ("supported nesting depth"). Updated the regression assertion to verify this public-boundary result. The inner fragment serializer also retains its own recursion normalization for nesting that reaches that stage.
+- Source, regression and roadmap are present on `develop`; tests remain unexecuted in this environment.
+- Status: IMPLEMENTED — NOT VERIFIED.
+- Commits: `9544956` (public mapper boundary), `ab50e16` (assertion).
+
 ### P1 Native Twitch chat fragment recursion validation — December 29, 2026
 
 - The normalized chat-event mapper validates a bounded list of message fragments and serializes it to enforce the aggregate UTF-8 size limit. An emote/cheermote/mention metadata object can contain extra nested JSON fields; sufficiently deep nesting caused `json.dumps` to raise `RecursionError`, which previously escaped the mapper instead of producing its documented invalid-fragments `ValueError`.
