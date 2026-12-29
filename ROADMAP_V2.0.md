@@ -1,3 +1,7 @@
+### P1 Native Action random-group traversal budget
+- Random groups now send all unselected branches through one skipped-branch traversal, sharing a single visit/record budget. This closes a work-amplification path where many comment-only unselected siblings each received a fresh budget.
+- Added a 5,000-branch regression that counts sibling visits and verifies the configured execution bound. Tests have not yet been executed.
+
 ### P1 Native Action loop-frame metadata validation
 - Sequence execution now checks that the active loop-frame entry is a mapping before reading its signal. Malformed caller-supplied metadata no longer raises an attribute error or interrupts an otherwise valid action.
 - Added malformed-frame regression coverage. Tests have not yet been executed.
