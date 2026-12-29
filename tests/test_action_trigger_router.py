@@ -11089,3 +11089,40 @@ class TwitchEventSubRfc3339CaseParityRegressionTests(unittest.TestCase):
                 "id": "marker-1", "description": "Moment",
                 "created_at": "2026-12-27t13:00:00+01:00", "position_seconds": 10})
         self.assertTrue(matches_trigger(trigger, event))
+
+class TwitchRewardRedemptionRequiredPayloadParityTests(unittest.TestCase):
+    def _event(self, data):
+        return NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption", channel_id="100", account_id="100",
+            actor_id="123456789", occurred_at="2026-12-23T12:20:00Z",
+            delivery_id="reward-required-fields", data=data)
+
+    def _complete(self):
+        return {
+            "redemption_id": "redemption-123",
+            "broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
+            "broadcaster_user_name": "Broadcaster",
+            "user_id": "123456789", "user_login": "viewer_login",
+            "user_name": "Viewer", "user_input": "", "status": "unfulfilled",
+            "redeemed_at": "2026-12-23T12:20:00Z",
+            "reward": {"id": "reward-1", "title": "VIP", "prompt": "", "cost": 250},
+        }
+
+    def test_reward_redemption_requires_every_normalized_top_level_field(self):
+        trigger = {"type": "channel.reward_redemption", "enabled": True, "config": {}}
+        complete = self._complete()
+        self.assertTrue(matches_trigger(trigger, self._event(complete)))
+        for missing in complete:
+            data = dict(complete)
+            data.pop(missing)
+            with self.subTest(missing=missing):
+                self.assertFalse(matches_trigger(trigger, self._event(data)))
+
+    def test_reward_redemption_requires_complete_reward_definition(self):
+        trigger = {"type": "channel.reward_redemption", "enabled": True, "config": {}}
+        for missing in ("id", "title", "prompt", "cost"):
+            data = self._complete()
+            data["reward"] = dict(data["reward"])
+            data["reward"].pop(missing)
+            with self.subTest(missing=missing):
+                self.assertFalse(matches_trigger(trigger, self._event(data)))
