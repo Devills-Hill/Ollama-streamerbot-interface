@@ -11261,8 +11261,10 @@ class NativeTwitchEventSubToNativeActionPipelineTests(unittest.TestCase):
                 "broadcaster_user_name": "Channel", "chatter_user_id": "200",
                 "chatter_user_login": "viewer", "chatter_user_name": "Viewer",
                 "message_id": "chat-message-1",
+                "message_type": "power_ups_gigantified_emote",
                 "message": {"text": "hello Kappa @viewer", "fragments": fragments},
-                "first_message": True, "badges": [],
+                "first_message": True,
+                "badges": [{"set_id": "subscriber", "id": "1", "info": "12"}],
                 "cheer": {"bits": 100},
                 "reply": {
                     "parent_message_id": "parent-message-1",
@@ -11290,6 +11292,7 @@ class NativeTwitchEventSubToNativeActionPipelineTests(unittest.TestCase):
             delivery_id=runtime_event["delivery_id"],
             data={
                 "message": message["text"], "message_data": message,
+                "message_id": message["message_id"],
                 "user_id": user["userId"], "user_login": user["userLogin"],
                 "user_name": user["userName"], "roles": user["roles"],
                 "badges": user["badges"],
@@ -11309,6 +11312,9 @@ class NativeTwitchEventSubToNativeActionPipelineTests(unittest.TestCase):
         self.assertEqual(arguments["bits"], 100)
         self.assertIs(arguments["firstMessage"], True)
         self.assertEqual(arguments["messageType"], "chat")
+        self.assertEqual(arguments["twitchMessageType"], "power_ups_gigantified_emote")
+        self.assertEqual(arguments["msgId"], "chat-message-1")
+        self.assertEqual(arguments["role"], 1)
         self.assertEqual(arguments["replyParentMessageId"], "parent-message-1")
         self.assertEqual(arguments["replyParentUserId"], "300")
         self.assertEqual(arguments["replyParentUserLogin"], "parent")
