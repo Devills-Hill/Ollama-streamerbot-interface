@@ -1,3 +1,8 @@
+### P1 AutoMod normalized payload completeness
+- Native Action routing now requires the common broadcaster, moderator, and user identities plus message ID/body for both AutoMod hold and decision events.
+- Hold events require `held_at`, category and level, and reject decision status; decision events require `approved`/`denied` and reject hold-only fields.
+- Added regression coverage for missing normalized fields and cross-direction field contamination; hardened malformed status and message text handling. Tests have not yet been executed.
+
 ### P1 AutoMod level validation parity
 - Raised the Native Action AutoMod level ceiling from 4 to 100, matching EventSub's documented normalized range.
 - Hold events now reject missing/malformed category or level values and levels outside 0–100; moderation context projection uses the same range.
