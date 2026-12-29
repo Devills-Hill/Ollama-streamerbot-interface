@@ -5562,9 +5562,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             r"^\s*" + re.escape(command_prefix) + r"[a-z0-9_-]+(?:\s|$)",
             text, re.IGNORECASE,
         ))
+        # PP-check's generated result line is a bot-facing announcement, not a
+        # viewer prompt. Twitch may attach reply metadata to that announcement,
+        # so suppress these two exact output/template shapes before trigger
+        # evaluation while leaving ordinary replies to the bot untouched.
+        pp_check_result_announcement = any(re.fullmatch(
+            pattern, text.strip(), re.IGNORECASE,
+        ) for pattern in (
+            r"[a-z0-9_]{1,25}\s+has\s+a\s+\d{1,2}\s+cm\s+long\s+pp[!.]?",
+            r"[a-z0-9_]{1,25}\s+their\s+pp\s+\(pp means penis but we never say that\)\s+measures out at\s+\d{1,2}\s+cm long make a joke about it!?",
+        ))
+        if pp_check_result_announcement:
+            self._log("PP-check result announcement ignored.")
         trigger = (
             {"should_trigger": False}
-            if is_command_invocation
+            if is_command_invocation or pp_check_result_announcement
             else evaluate_chat_trigger(text, bot_login, reply, message_data.get("fragments"))
         )
         if trigger["should_trigger"]:
