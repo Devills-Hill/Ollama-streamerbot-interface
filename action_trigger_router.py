@@ -4654,6 +4654,13 @@ class NativeActionTriggerRouter:
                         elif event.event_type == "channel.reward_redemption_update":
                             action_arguments["redemptionStatusUpdated"] = True
                             action_arguments["redemptionEventType"] = "update"
+                            status_updated_at = event.data.get("status_updated_at") or event.occurred_at
+                            if isinstance(status_updated_at, str) and len(status_updated_at) <= 64:
+                                action_arguments.update({
+                                    "redemptionStatusUpdatedAt": status_updated_at,
+                                    "statusUpdatedAt": status_updated_at,
+                                    "status_updated_at": status_updated_at,
+                                })
                         redeemed_at = event.data.get("redeemed_at")
                         if isinstance(redeemed_at, str) and len(redeemed_at) <= 64:
                             action_arguments.update({
