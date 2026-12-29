@@ -7476,6 +7476,16 @@ class NativeTwitchGuestStarMappingTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.guest_star_guest.update")
         self.assertEqual(mapped["delivery_id"], "guest-delivery-1")
 
+    def test_guest_star_empty_slot_preserves_null_actor(self):
+        mapped = normalized_twitch_event_to_runtime(self._event(
+            "channel.guest_star_guest.update", {
+                "broadcaster_user_id": "channel-1", "session_id": "session-1",
+                "guest_user_id": None, "guest_user_login": None,
+                "guest_user_name": None, "slot_id": "2", "state": "removed",
+            }))
+        self.assertIsNone(mapped["data"]["actor_id"])
+        self.assertNotIn("guest", mapped["data"])
+
     def test_guest_star_guest_update_requires_valid_guest_identity(self):
         for guest_id in (None, "guest-1", "", 200):
             data = {
