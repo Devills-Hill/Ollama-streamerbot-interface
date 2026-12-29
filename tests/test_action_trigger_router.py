@@ -5471,6 +5471,10 @@ class TwitchChatMessageModerationTriggerTests(unittest.TestCase):
         trigger = action("held", "channel.chat.message_moderation",
             config={"event_types": ["hold"], "user_id": "200", "message_contains": "awaiting"})
         self.assertEqual(len(router.route(held, [trigger])), 1)
+        self.assertEqual(router.route(held, [
+            action("null-event-types", "channel.chat.message_moderation",
+                   config={"event_types": None})
+        ]), [])
         updated = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.chat.user_message_update", channel_id="100", account_id="100",
             actor_id="200", occurred_at="2026-12-27T12:01:00Z", delivery_id="updated-1",
