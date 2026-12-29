@@ -3424,6 +3424,11 @@ class ActionExecutionEngine:
                                     raise TypeError("Membership condition requires a list.")
                                 found = any(type(actual) is type(item) and actual == item for item in expected)
                                 matched = found if operator == "one_of" else not found
+                            elif operator in {"one_of_ignore_case", "not_one_of_ignore_case"}:
+                                if not isinstance(actual, str) or not isinstance(expected, list) or any(not isinstance(item, str) for item in expected):
+                                    raise TypeError("Case-insensitive membership requires text and a list of text values.")
+                                found = any(actual.casefold() == item.casefold() for item in expected)
+                                matched = found if operator == "one_of_ignore_case" else not found
                             elif operator in {"contains", "contains_ignore_case"}:
                                 if operator == "contains_ignore_case":
                                     if not isinstance(actual, str) or not isinstance(expected, str):
