@@ -45,8 +45,12 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         self.assertEqual(context["first_message_timestamp"], timestamp)
 
     def test_first_message_timestamp_requires_valid_timezone_aware_iso8601(self):
-        for value in ("https://example.com", "not-a-timestamp",
-                      "2026-12-26T20:15:30", "2026-12-26"):
+        for value in (
+            "https://example.com", "not-a-timestamp", "2026-12-26T20:15:30",
+            "2026-12-26", "2026-12-26 20:15:30Z",
+            "2026-W52-6T20:15:30Z", "2026-12-26T20:15:30+01:00:00",
+            "2026-12-26T20:15:30,5Z",
+        ):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_command_triggered(self.event(FirstMessageTimestamp=value))
         with self.assertRaises(ValueError):
