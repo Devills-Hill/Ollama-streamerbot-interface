@@ -8258,3 +8258,10 @@
 - Queue rejection now records an accurate activity outcome and a specific bounded runtime log reason for disabled chat output, emergency stop, stale session, or a full queue.
 - This closes a misleading observability gap in the EventSub-to-reply pipeline; it does not claim that inference or Twitch delivery succeeded.
 - Tests have not been executed in this environment.
+
+### Addressed-chat worker failure visibility — December 29, 2026
+- Reply-worker preflight now records explicit outcomes when queued work is discarded because the runtime is stopping, Twitch is disconnected, or the session generation is stale.
+- Exceptions escaping settings refresh, inference orchestration, or reply processing now appear in both the chat activity timeline and runtime log, rather than only a generic worker log.
+- The inference entry boundary also logs stale-session and disconnected-provider exits.
+- This improves diagnosis of replies accepted by the queue but not processed. It does not imply Ollama inference or Twitch delivery succeeded.
+- Tests have not been executed in this remote editing session.
