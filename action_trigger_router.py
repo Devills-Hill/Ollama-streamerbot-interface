@@ -3604,6 +3604,17 @@ class NativeActionTriggerRouter:
             event.provider == "twitch"
             and event.data.get("broadcaster_user_id") == event.channel_id
         )
+        actor_identity_context = (
+            {
+                "provider": event.actor_identity.provider,
+                "platform": event.actor_identity.platform,
+                "account_id": event.actor_identity.account_id,
+                "actor_id": event.actor_identity.user_id,
+                "key": event.actor_identity.key,
+            }
+            if event.actor_identity is not None else None
+        )
+        event_payload["actor_identity"] = actor_identity_context
         event_payload["broadcaster_login"] = (
             event.data.get("broadcaster_user_login") if broadcaster_matches_channel else None
         )
@@ -3620,6 +3631,7 @@ class NativeActionTriggerRouter:
             "channel_id": event.channel_id,
             "account_id": event.account_id,
             "actor_id": event.actor_id,
+            "actor_identity": actor_identity_context,
             "broadcaster_id": (
                 event.channel_id if event.provider == "twitch" else None
             ),
@@ -3667,16 +3679,7 @@ class NativeActionTriggerRouter:
             # Carry the canonical shared identity contract into execution.
             # Unlike the compatibility account_id above, this is present only
             # when the event supplied an authoritative account_id and actor_id.
-            "actor_identity": (
-                {
-                    "provider": event.actor_identity.provider,
-                    "platform": event.actor_identity.platform,
-                    "account_id": event.actor_identity.account_id,
-                    "actor_id": event.actor_identity.user_id,
-                    "key": event.actor_identity.key,
-                }
-                if event.actor_identity is not None else None
-            ),
+            "actor_identity": actor_identity_context,
             "occurred_at": event.occurred_at,
             "delivery_id": event.delivery_id,
         }
