@@ -1,3 +1,7 @@
+### Align Commands/Redeems eligibility inspection with admission capacity
+- Dispatch eligibility inspection now mirrors the reservation gate's bounded profile and per-user state capacity checks. It reports `capacity` when every existing entry is protected by an in-flight reservation, rather than showing a false eligible state immediately before admission is rejected.
+- The inspection path remains read-only and still permits admission when a committed/unreserved entry can be evicted. Added focused regression coverage for profile and user capacity. Tests added but not executed in this remote GitHub editing session.
+
 ## V2.0 PRIORITY RESET — STREAMER.BOT REMOVAL + NATIVE TWITCH FIRST
 
 **This priority order supersedes the historical completion log below.** The V2.0 MVP is now explicitly a standalone application with native Twitch integration. Streamer.bot is not a dependency, runtime, control plane, or supported integration.
