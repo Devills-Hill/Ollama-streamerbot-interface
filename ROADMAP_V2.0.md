@@ -5278,3 +5278,10 @@ class NativeActionService:
 - Updated both tests to provide a deterministic model ID and assert the intended inference/response-extraction calls occur. Production error classification and model discovery behavior are unchanged.
 - Host verification is pending; this correction does not claim successful Ollama connectivity or live Twitch delivery.
 - Commit: 27b9359 (tests).
+
+
+### P1 Addressed-chat empty-response test uses canonical activity field — December 29, 2026
+
+- The next fail-fast traceback reached the intended empty-response branch and confirmed its diagnostic, but the test then indexed `snapshot()["activity"]`. The runtime snapshot exposes the bounded activity timeline as `recent_activity`; other tests and the dashboard already use that canonical field.
+- Corrected the regression assertion to read `recent_activity`. No production behavior was changed.
+- Development-host verification remains pending; no full-suite or live Twitch success is inferred.
