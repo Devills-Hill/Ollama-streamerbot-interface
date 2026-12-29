@@ -5254,3 +5254,10 @@ class NativeActionService:
 - Added focused service regressions for `%variable%` expansion in both single-line and multi-line file reads, including the ordering of interpolation before automatic type normalization.
 - These tests cover the corrected replacement-string escaping in the native file reader. Host execution is pending; no passing status is inferred from the commit.
 - Commit: b75e1e1 (tests).
+
+
+### P1 Native Action multiline file-read regression fixture correction — December 29, 2026
+
+- Corrected the new multi-line file-read regression fixture to write an actual newline between records. The prior fixture used a literal backslash followed by `n in the file, so the reader correctly returned one string and the test incorrectly expected two parsed lines.
+- Production file parsing was not changed for this test-fixture defect. The focused regression must be rerun on the development host; no pass is inferred from this commit.
+- Commit: bfd3d9a (test).
