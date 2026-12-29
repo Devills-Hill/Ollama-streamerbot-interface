@@ -493,7 +493,7 @@ class ActionInvocationJournal:
             finally:
                 try:
                     stream.close()
-                except OSError as close_exc:
+                except BaseException as close_exc:
                     if read_error is not None:
                         raise read_error from close_exc
                     raise
@@ -504,7 +504,7 @@ class ActionInvocationJournal:
             if fd >= 0:
                 try:
                     os.close(fd)
-                except OSError as close_exc:
+                except BaseException as close_exc:
                     if raw_fd_error is not None:
                         raise raw_fd_error from close_exc
                     raise
