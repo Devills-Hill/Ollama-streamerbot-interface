@@ -5,6 +5,7 @@ provider payloads, subscribe to events, or bypass application safety controls.
 """
 from __future__ import annotations
 
+import math
 import threading
 import time
 from contextlib import contextmanager
@@ -608,6 +609,18 @@ class ProviderRegistry:
                             "socket_close_error_types": close_error_types,
                             "shutdown_detail": shutdown_detail,
                         }
+                        cooldown = candidate.get("chat_delivery_cooldown")
+                        if isinstance(cooldown, dict):
+                            cooldown_active = cooldown.get("active")
+                            cooldown_remaining = cooldown.get("remaining_seconds")
+                            if (type(cooldown_active) is bool
+                                    and type(cooldown_remaining) in {int, float}
+                                    and math.isfinite(cooldown_remaining)
+                                    and 0 <= cooldown_remaining <= 86400):
+                                detail["chat_delivery_cooldown"] = {
+                                    "active": cooldown_active and cooldown_remaining > 0,
+                                    "remaining_seconds": round(float(cooldown_remaining), 1),
+                                }
                         recovery_history = candidate.get("required_chat_recovery_history")
                         if isinstance(recovery_history, list) and len(recovery_history) <= 32:
                             safe_history = []
