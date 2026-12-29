@@ -8252,3 +8252,9 @@
 - Native Helix chat sends now retain Twitch's structured `drop_reason.code` and a bounded, control-character-sanitized reason message when HTTP 200 reports `is_sent=false`. This distinguishes AutoMod holds, chat-mode restrictions, duplicate suppression and other platform drops in runtime delivery diagnostics instead of collapsing them into a generic rejection.
 - Added focused sender regression cases for valid and malformed drop-reason payloads.
 - Implementation and tests committed; tests have **not** been executed in this environment.
+
+### Addressed-chat queue observability — December 29, 2026
+- The incoming chat handler no longer reports a reply as queued before checking whether queue insertion succeeded.
+- Queue rejection now records an accurate activity outcome and a specific bounded runtime log reason for disabled chat output, emergency stop, stale session, or a full queue.
+- This closes a misleading observability gap in the EventSub-to-reply pipeline; it does not claim that inference or Twitch delivery succeeded.
+- Tests have not been executed in this environment.
