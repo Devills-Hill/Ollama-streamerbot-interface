@@ -7468,13 +7468,32 @@ class NativeTwitchGuestStarMappingTests(unittest.TestCase):
         mapped = normalized_twitch_event_to_runtime(self._event(
             "channel.guest_star_guest.update", {
                 "broadcaster_user_id": "channel-1", "session_id": "session-1",
-                "guest_user_id": "guest-1", "guest_user_login": "guest",
+                "guest_user_id": "200", "guest_user_login": "guest",
                 "guest_user_name": "Guest", "slot_id": "2", "state": "ready",
             }))
         self.assertEqual(mapped["type"], "GuestStarGuestUpdated")
-        self.assertEqual(mapped["data"]["guest_user_id"], "guest-1")
+        self.assertEqual(mapped["data"]["guest_user_id"], "200")
         self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.guest_star_guest.update")
         self.assertEqual(mapped["delivery_id"], "guest-delivery-1")
+
+    def test_guest_star_guest_update_requires_valid_guest_identity(self):
+        for guest_id in (None, "guest-1", "", 200):
+            data = {
+                "broadcaster_user_id": "channel-1", "session_id": "session-1",
+                "guest_user_id": guest_id,
+            }
+            with self.subTest(guest_id=guest_id), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self._event(
+                    "channel.guest_star_guest.update", data))
+
+    def test_guest_star_session_end_requires_valid_host_identity(self):
+        for host_id in (None, "host-1", "", 200):
+            data = {"broadcaster_user_id": "channel-1", "session_id": "session-1"}
+            if host_id is not None:
+                data["host_user_id"] = host_id
+            with self.subTest(host_id=host_id), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self._event(
+                    "channel.guest_star_session.end", data))
 
     def test_guest_star_settings_event_does_not_require_session(self):
         mapped = normalized_twitch_event_to_runtime(self._event(
