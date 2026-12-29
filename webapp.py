@@ -2190,7 +2190,35 @@ def read_recent_audit_events(limit: int = 80) -> list[dict]:
     return list(reversed(events))
 
 
-def dashboard_activity_snapshot() -> dict:
+# Dashboard polling must never perform provider, inference or host-telemetry work
+# on a Waitress request thread. A single background refresh owns those reads;
+# requests receive the last complete snapshot immediately, even if a dependency
+# becomes stuck. The first response is a useful, explicitly pending baseline.
+_DASHBOARD_SNAPSHOT_LOCK = threading.Lock()
+_DASHBOARD_SNAPSHOT_CACHE = {
+    "captured_at": None,
+    "llama": {"connected": False, "reachable": False, "state": "checking", "models": [], "detail": "Dashboard diagnostics are being collected."},
+    "runtime": {
+        "running": False, "connected": False, "stream_live": False,
+        "stream_state": "unknown", "recent_logs": [], "recent_activity": [],
+    },
+    "gpu_telemetry": {
+        "status": "unavailable", "captured_at": None, "age_seconds": None,
+        "system": {"cpu_utilization_pct": None, "memory_utilization_pct": None,
+                   "memory_used_mb": None, "memory_total_mb": None,
+                   "metrics": {"cpu": {"status": "unavailable", "age_seconds": None},
+                               "memory": {"status": "unavailable", "age_seconds": None}}},
+        "gpus": [],
+    },
+    "inference_gpu_uuids": [],
+    "inference_hardware": {"backend_mode": "unknown", "tuning_mode": "unknown"},
+    "audit": [],
+}
+_DASHBOARD_SNAPSHOT_REFRESHING = False
+_DASHBOARD_SNAPSHOT_REFRESHED_MONOTONIC = 0.0
+
+
+def _build_dashboard_activity_snapshot() -> dict:
     with RUNTIME_LOCK:
         runtime = RUNTIME
     try:
@@ -2215,6 +2243,44 @@ def dashboard_activity_snapshot() -> dict:
         "inference_hardware": inference_hardware,
         "audit": read_recent_audit_events(),
     }
+
+
+def _refresh_dashboard_activity_snapshot() -> None:
+    global _DASHBOARD_SNAPSHOT_CACHE, _DASHBOARD_SNAPSHOT_REFRESHING
+    global _DASHBOARD_SNAPSHOT_REFRESHED_MONOTONIC
+    try:
+        snapshot = _build_dashboard_activity_snapshot()
+        with _DASHBOARD_SNAPSHOT_LOCK:
+            _DASHBOARD_SNAPSHOT_CACHE = snapshot
+            _DASHBOARD_SNAPSHOT_REFRESHED_MONOTONIC = time.monotonic()
+    except Exception:
+        LOG.exception("Dashboard background snapshot refresh failed.")
+    finally:
+        with _DASHBOARD_SNAPSHOT_LOCK:
+            _DASHBOARD_SNAPSHOT_REFRESHING = False
+
+
+def dashboard_activity_snapshot() -> dict:
+    """Return a cached dashboard view and refresh diagnostics off request threads."""
+    global _DASHBOARD_SNAPSHOT_REFRESHING
+    with _DASHBOARD_SNAPSHOT_LOCK:
+        if not _DASHBOARD_SNAPSHOT_REFRESHING:
+            _DASHBOARD_SNAPSHOT_REFRESHING = True
+            try:
+                threading.Thread(
+                    target=_refresh_dashboard_activity_snapshot,
+                    name="dashboard-snapshot-refresh",
+                    daemon=True,
+                ).start()
+            except RuntimeError:
+                _DASHBOARD_SNAPSHOT_REFRESHING = False
+        result = dict(_DASHBOARD_SNAPSHOT_CACHE)
+        result["refreshing"] = _DASHBOARD_SNAPSHOT_REFRESHING
+        result["snapshot_age_seconds"] = (
+            max(0.0, time.monotonic() - _DASHBOARD_SNAPSHOT_REFRESHED_MONOTONIC)
+            if _DASHBOARD_SNAPSHOT_REFRESHED_MONOTONIC else None
+        )
+    return result
 
 
 def read_viewer_memory() -> dict:
