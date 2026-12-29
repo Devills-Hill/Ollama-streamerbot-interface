@@ -1,3 +1,7 @@
+### P1 Native stream lifecycle triggers enforce Twitch provider identity
+- Added `stream.online` and `stream.offline` to the Native Action router's Twitch-only trigger boundary. These EventSub-backed trigger types previously bypassed the provider check, allowing an event from another provider to activate Twitch stream lifecycle Actions if it reused the same event name.
+- Added regression coverage for both foreign-provider event types. Test added; execution is pending.
+
 ### P1 Native EventSub-to-Action route parity guard
 - Added a regression contract that derives every declared EventSub event type from the native EventSub catalogue and requires an explicit entry in the Native Action trigger routing table. New subscription families can no longer be normalized and dispatched by EventSub while silently lacking an Action route. The contract accounts for Twitch reward redemption wire names being normalized to the application's stable internal event names before routing.
 - Commits: `3ee250b`, `850960f`. Test added; execution is pending.
