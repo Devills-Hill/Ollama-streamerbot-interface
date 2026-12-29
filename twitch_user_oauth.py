@@ -618,9 +618,20 @@ class TwitchUserOAuthClient:
             raise TwitchUserOAuthError(
                 "Twitch refreshed a different account; reconnect the bot account."
             )
+        try:
+            now = self.clock()
+            if (isinstance(now, bool) or not isinstance(now, (int, float))
+                    or not math.isfinite(now) or now < 0
+                    or now > 253402300799 - expires):
+                raise ValueError("Invalid OAuth clock value.")
+            expires_at = int(now) + expires
+        except Exception:
+            raise TwitchUserOAuthTransientError(
+                "Twitch user token expiry could not be established; retry shortly."
+            ) from None
         record = {
             "access_token": access, "refresh_token": refresh,
-            "expires_at": int(self.clock()) + expires,
+            "expires_at": expires_at,
             "scopes": sorted(validated_scopes),
             "user_id": validated["user_id"], "login": validated["login"],
         }
