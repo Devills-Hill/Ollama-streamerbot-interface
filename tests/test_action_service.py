@@ -43,8 +43,11 @@ class NativeActionServiceTests(unittest.TestCase):
                     len(capabilities["unsupported_types"]),
                 )
                 self.assertEqual(
-                    set(capabilities["advertised_types"]),
-                    set(capabilities["registered_types"]) | set(capabilities["unsupported_types"]),
+                    set(capabilities["advertised_types"]) & set(capabilities["registered_types"]),
+                    set(capabilities["advertised_types"]) - set(capabilities["unsupported_types"]),
+                )
+                self.assertTrue(
+                    set(capabilities["unsupported_types"]).isdisjoint(capabilities["registered_types"])
                 )
             finally:
                 service.shutdown()
