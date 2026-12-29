@@ -700,6 +700,13 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertEqual(json.loads(body), {"error": "Authentication required"})
 
 
+    def test_native_twitch_workspace_has_no_retired_streamerbot_tab_identity(self):
+        html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="tab-stream"', html)
+        self.assertIn('aria-labelledby="tab-stream"', html)
+        self.assertNotIn('tab-streamerbot', html)
+
+
     def test_live_dashboard_ui_contains_operational_sections_and_refresh(self):
         root = Path(__file__).resolve().parents[1] / "web"
         html = (root / "index.html").read_text(encoding="utf-8")
