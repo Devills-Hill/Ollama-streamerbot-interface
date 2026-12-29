@@ -1700,7 +1700,7 @@ class NativeActionTriggerRouter:
                     return False
             for key in ("minimum_level", "maximum_level", "minimum_total", "maximum_total"):
                 value = config.get(key)
-                if key in config and (isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10_000_000_000):
+                if key in config and (isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 500_000_000):
                     return False
             for minimum_key, maximum_key in (("minimum_level", "maximum_level"),
                                              ("minimum_total", "maximum_total")):
@@ -1772,7 +1772,7 @@ class NativeActionTriggerRouter:
                             or not isinstance(item_type, str)
                             or item_type not in {"bits", "subscription", "other"}
                             or isinstance(total, bool) or not isinstance(total, int)
-                            or not 0 <= total <= 10_000_000_000):
+                            or not 0 <= total <= 500_000_000):
                         return False
                     return (
                         ("contribution_user_id" not in config or item_user_id == user_id)
@@ -2689,7 +2689,7 @@ class NativeActionTriggerRouter:
             for key in ("minimum_amount", "maximum_amount"):
                 value = config.get(key)
                 if key in config and (isinstance(value, bool) or not isinstance(value, int)
-                        or not 0 <= value <= 10_000_000_000):
+                        or not 0 <= value <= 100_000_000):
                     return False
             if ("minimum_amount" in config and "maximum_amount" in config
                     and config["minimum_amount"] > config["maximum_amount"]):
@@ -3011,69 +3011,79 @@ class NativeActionTriggerRouter:
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id):
                 return False
-            for timestamp_field in ("started_at", "ends_at", "ended_at"):
-                timestamp_value = event.data.get(timestamp_field)
-                if timestamp_value is not None and not _is_rfc3339_timestamp(timestamp_value):
+            poll_id, poll_title = event.data.get("id"), event.data.get("title")
+            if (not isinstance(poll_id, str) or not poll_id or len(poll_id) > 256
+                    or any(ord(char) < 32 or ord(char) == 127 for char in poll_id)
+                    or not isinstance(poll_title, str) or not poll_title or len(poll_title) > 500
+                    or any(ord(char) < 32 or ord(char) == 127 for char in poll_title)):
+                return False
+            expected_statuses = {"ACTIVE"} if kind in {"begin", "progress"} else {"COMPLETED", "ARCHIVED"}
+            if event.data.get("status") not in expected_statuses:
+                return False
+            if "status" in config and event.data["status"] != config["status"]:
+                return False
+            for timestamp_field in ("started_at", "ends_at"):
+                if not _is_rfc3339_timestamp(event.data.get(timestamp_field)):
                     return False
-            kind = event.event_type.rsplit(".", 1)[-1]
-            kinds = config.get("event_types")
-            if kinds is not None and (
-                    not _valid_unique_string_options(kinds, {"begin", "progress", "end"})
-                    or kind not in kinds):
+            started = datetime.fromisoformat(event.data["started_at"].replace("Z", "+00:00"))
+            ends = datetime.fromisoformat(event.data["ends_at"].replace("Z", "+00:00"))
+            if ends < started:
                 return False
-            if "status" in event.data and (
-                    not isinstance(event.data["status"], str)
-                    or event.data["status"] not in {"ACTIVE", "COMPLETED", "ARCHIVED"}):
-                return False
-            if "status" in config and (not isinstance(config["status"], str) or config["status"] not in {"ACTIVE","COMPLETED","ARCHIVED"} or event.data.get("status") != config["status"]):
+            if kind == "end":
+                if not _is_rfc3339_timestamp(event.data.get("ended_at")):
+                    return False
+                ended = datetime.fromisoformat(event.data["ended_at"].replace("Z", "+00:00"))
+                if ended < started:
+                    return False
+                if "winning_vote_id" not in event.data:
+                    return False
+                winner = event.data["winning_vote_id"]
+                if winner is not None and (not isinstance(winner, str) or not winner
+                        or len(winner) > 256 or any(ord(char) < 32 or ord(char) == 127 for char in winner)):
+                    return False
+            elif any(field in event.data for field in ("ended_at", "winning_vote_id")):
                 return False
             for voting_field in ("bits_voting", "channel_points_voting"):
-                if voting_field in event.data:
-                    voting = event.data[voting_field]
-                    if not isinstance(voting, Mapping):
-                        return False
-                    enabled, amount = voting.get("is_enabled"), voting.get("amount_per_vote")
-                    if (not isinstance(enabled, bool) or isinstance(amount, bool)
-                            or not isinstance(amount, int) or not 0 <= amount <= 1_000_000
-                            or (enabled and amount < 1) or (not enabled and amount != 0)
-                            or set(voting) != {"is_enabled", "amount_per_vote"}):
-                        return False
-            if "total_votes" in event.data:
-                total_votes = event.data["total_votes"]
-                if (isinstance(total_votes, bool) or not isinstance(total_votes, int)
-                        or not 0 <= total_votes <= 10_000_000_000):
+                voting = event.data.get(voting_field)
+                if not isinstance(voting, Mapping):
                     return False
-            if "choices" in event.data:
-                event_choices = event.data["choices"]
-                if not isinstance(event_choices, list) or len(event_choices) > 100:
+                enabled, amount = voting.get("is_enabled"), voting.get("amount_per_vote")
+                if (not isinstance(enabled, bool) or isinstance(amount, bool)
+                        or not isinstance(amount, int) or not 0 <= amount <= 1_000_000
+                        or (enabled and amount < 1) or (not enabled and amount != 0)
+                        or set(voting) != {"is_enabled", "amount_per_vote"}):
                     return False
-                for event_choice in event_choices:
-                    if not isinstance(event_choice, Mapping):
-                        return False
-                    if "id" in event_choice and (
-                            not isinstance(event_choice["id"], str) or not event_choice["id"]
-                            or len(event_choice["id"]) > 256
-                            or any(ord(char) < 32 or ord(char) == 127 for char in event_choice["id"])):
-                        return False
-                    if "title" in event_choice and (
-                            not isinstance(event_choice["title"], str) or not event_choice["title"]
-                            or len(event_choice["title"]) > 100
-                            or any(ord(char) < 32 or ord(char) == 127 for char in event_choice["title"])):
-                        return False
-                    for vote_field in ("votes", "channel_points_votes", "bits_votes"):
-                        if vote_field in event_choice:
-                            vote_count = event_choice[vote_field]
-                            if (isinstance(vote_count, bool) or not isinstance(vote_count, int)
-                                    or not 0 <= vote_count <= 10_000_000_000):
-                                return False
-                    if ("channel_points_votes" in event_choice and "bits_votes" in event_choice
-                            and "votes" in event_choice
-                            and event_choice["channel_points_votes"] + event_choice["bits_votes"]
-                            > event_choice["votes"]):
-                        return False
-            if ("choices" in event.data and "total_votes" in event.data
-                    and all(isinstance(item, Mapping) and "votes" in item for item in event.data["choices"])
-                    and sum(item["votes"] for item in event.data["choices"]) != event.data["total_votes"]):
+            total_votes = event.data.get("total_votes")
+            if (isinstance(total_votes, bool) or not isinstance(total_votes, int)
+                    or not 0 <= total_votes <= 500_000_000):
+                return False
+            event_choices = event.data.get("choices")
+            if not isinstance(event_choices, list) or not 2 <= len(event_choices) <= 5:
+                return False
+            choice_ids, choice_total = set(), 0
+            for event_choice in event_choices:
+                if not isinstance(event_choice, Mapping):
+                    return False
+                choice_id, choice_title = event_choice.get("id"), event_choice.get("title")
+                if (not isinstance(choice_id, str) or not choice_id or len(choice_id) > 256
+                        or any(ord(char) < 32 or ord(char) == 127 for char in choice_id)
+                        or choice_id in choice_ids
+                        or not isinstance(choice_title, str) or not choice_title or len(choice_title) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in choice_title)
+                        or set(event_choice) != {"id", "title", "votes", "channel_points_votes", "bits_votes"}):
+                    return False
+                choice_ids.add(choice_id)
+                counts = [event_choice.get(field) for field in ("votes", "channel_points_votes", "bits_votes")]
+                if any(isinstance(value, bool) or not isinstance(value, int)
+                       or not 0 <= value <= 100_000_000 for value in counts):
+                    return False
+                votes, points, bits = counts
+                if points + bits > votes:
+                    return False
+                choice_total += votes
+            if choice_total != total_votes:
+                return False
+            if kind == "end" and event.data["winning_vote_id"] is not None and event.data["winning_vote_id"] not in choice_ids:
                 return False
             for key in ("minimum_votes", "maximum_votes"):
                 value = config.get(key)
