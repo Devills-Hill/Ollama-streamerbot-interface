@@ -1,3 +1,8 @@
+### P1 Shoutout direction-specific payload parity
+- Native Action routing now requires all normalized fields for sent and received shoutouts, including participant logins/display names and `started_at`.
+- Rejects fields that EventSub normalization forbids for the opposite shoutout direction (sent-only moderator/target/cooldown data on received events, and received-only sender data on sent events).
+- Added required-field and cross-direction regression coverage. Tests have not yet been executed.
+
 ### P1 Require complete normalized Stream Marker payloads
 - Native Action routing now requires marker `id`, `description`, `position_seconds`, and `created_at`, matching the EventSub normalizer's required fields rather than accepting incomplete hand-built events.
 - Updated valid routing fixtures and added a regression test for each missing required field. Tests have not yet been executed.
