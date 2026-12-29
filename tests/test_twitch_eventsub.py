@@ -855,6 +855,32 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(diagnostics["callback_errors"], 1)
         self.assertEqual(len(calls), 1)
 
+    def test_fatal_retry_callback_error_is_not_masked_by_checkpoint_failure(self):
+        from unittest.mock import patch
+
+        def callback(_event):
+            raise SystemExit("original callback failure")
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=callback,
+        )
+        key = "twitch:fatal-retry-callback"
+        client._notification_pending_admissions[key] = (
+            {"data": {"message": "queued"}},
+            hashlib.sha256(key.encode("utf-8")).hexdigest(),
+        )
+        with patch.object(
+            client, "_persist_connection_history",
+            side_effect=KeyboardInterrupt("checkpoint failure"),
+        ):
+            with self.assertRaisesRegex(SystemExit, "original callback failure"):
+                client._retry_pending_notification_admissions(
+                    session_id=None, session_generation=client._session_generation,
+                )
+        self.assertEqual(client._notification_callback_errors, 1)
+        self.assertNotIn(key, client._notification_pending_admissions)
+
     def test_pending_retry_payload_survives_callback_mutation_and_rejection(self):
         seen = []
         def callback(event):
