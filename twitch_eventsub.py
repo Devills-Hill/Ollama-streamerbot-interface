@@ -2340,7 +2340,7 @@ def normalize_shared_chat_raid_notification(frame: dict[str, Any], *,
         notice_data = {}
         notice_fields = (
             "sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade",
-            "prime_paid_upgrade", "pay_it_forward", "unraid", "announcement",
+            "prime_paid_upgrade", "pay_it_forward", "community_pay_it_forward", "unraid", "announcement",
             "bits_badge_tier", "charity_donation", "watch_streak", "modiversary",
             "gifted_drops_summary", "raid", "shared_chat_sub", "shared_chat_resub",
             "shared_chat_sub_gift", "shared_chat_community_sub_gift",
