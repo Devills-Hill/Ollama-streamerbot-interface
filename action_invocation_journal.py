@@ -2421,13 +2421,13 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
                 != (info.st_ino, info.st_size, info.st_mtime_ns)
                 or len(payload) != info.st_size):
             raise ValueError("Active journal changed while its backup was created.")
-    except Exception as exc:
+    except BaseException as exc:
         source_error = exc
         raise
     finally:
         try:
             os.close(source_fd)
-        except OSError as close_exc:
+        except BaseException as close_exc:
             if source_error is not None:
                 raise source_error from close_exc
             raise
