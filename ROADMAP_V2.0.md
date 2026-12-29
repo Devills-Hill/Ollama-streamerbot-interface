@@ -8301,3 +8301,9 @@
 - Corrected the chat handler to pass the nested fragment list into trigger evaluation. This fixes the handoff between the provider adapter and the addressed-chat policy.
 - Added a provider-mapper contract test that maps a normalized EventSub chat event and confirms the typed mention reaches trigger evaluation.
 - Tests have not been executed; remote GitHub edits only.
+
+### Addressed-chat runtime message scope fix — December 29, 2026
+- End-to-end handler tracing found the final trigger branch referenced a local named `message`, although this handler had only constructed the validated `message_data` envelope. That raised `NameError` on addressed messages before queue admission, preventing inference and Twitch delivery.
+- The trigger now reads validated fragments and the incoming message ID from `message_data`. The envelope is initialized for all provider routes so compatibility events cannot raise an unbound-local error either.
+- Commits: `3787c16` (use the validated message envelope), `a79818c` (initialize it for every route).
+- Tests have not been executed; remote GitHub editing only.
