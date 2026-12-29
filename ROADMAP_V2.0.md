@@ -1,3 +1,7 @@
+### P1 Keep redemption ordering comparisons within RFC3339
+- Timestamp ordering now refuses Python ISO-8601 extensions and only compares values that pass the durable store's strict timezone-aware RFC3339 validator. This keeps stale-event and Helix reconciliation decisions aligned with the accepted Twitch wire format.
+- Added regression coverage for space/week-date/lowercase/offset-seconds variants and valid fractional-second ordering. Tests added; execution is pending.
+
 ### P1 Bind redemption reconciliation records to the configured broadcaster
 - Native Helix reconciliation now verifies each returned record's `broadcaster_id` as well as its redemption ID and reward ID before applying any page results. A cross-channel response fails closed and leaves the durable reconciliation checkpoint available for retry.
 - Added cross-broadcaster rejection coverage and updated valid reconciliation fixtures. Tests added; execution is pending.
