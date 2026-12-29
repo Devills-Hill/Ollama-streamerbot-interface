@@ -7574,6 +7574,18 @@ class TwitchEventSubWebSocketClient:
                             callback_error_seen = True
                             self._remember_notification_delivery(delivery_key, fingerprint)
                             batch_outcome = "callback_error"
+                        except BaseException:
+                            # Fatal host exceptions still have ambiguous side
+                            # effects. Mark this delivery terminal and checkpoint
+                            # it before propagating to the worker restart boundary.
+                            persist_outcome = True
+                            self._notification_pending_admissions.pop(delivery_key, None)
+                            self._notification_callback_errors += 1
+                            self._notification_rejected += 1
+                            self._notification_retry_last_outcome = "callback_error"
+                            self._remember_notification_delivery(delivery_key, fingerprint)
+                            batch_outcome = "callback_error"
+                            raise
                         else:
                             if admitted is False:
                                 self._notification_retry_last_outcome = "backpressured"
