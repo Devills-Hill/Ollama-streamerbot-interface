@@ -11173,3 +11173,58 @@ class TwitchFollowIdentityProjectionRegressionTests(unittest.TestCase):
         self.assertEqual(arguments["user"], "Viewer")
         self.assertEqual(arguments["userName"], "viewer")
         self.assertEqual(arguments["userType"], "twitch")
+
+class TwitchAutoModNormalizedPayloadCompletenessTests(unittest.TestCase):
+    def _data(self):
+        return {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
+            "broadcaster_user_name": "Broadcaster",
+            "moderator_user_id": "300", "moderator_user_login": "moderator",
+            "moderator_user_name": "Moderator",
+            "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+            "message_id": "message-123", "message": {"text": "held message"},
+            "held_at": "2026-12-29T12:00:00Z", "level": 2, "category": "SPAM",
+        }
+
+    def _route(self, event_type, data):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type=event_type, channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-29T12:00:00Z",
+            delivery_id="automod-completeness", data=data)
+        trigger_type = ("twitch.automod.message.hold" if event_type == "automod.message.hold"
+                        else "twitch.automod.message.update")
+        return NativeActionTriggerRouter().route(event, [action("automod-complete", trigger_type)])
+
+    def test_hold_requires_all_normalized_fields(self):
+        complete = self._data()
+        self.assertEqual(len(self._route("automod.message.hold", complete)), 1)
+        for missing in complete:
+            data = dict(complete)
+            data.pop(missing)
+            with self.subTest(missing=missing):
+                self.assertEqual(self._route("automod.message.hold", data), [])
+
+    def test_decision_requires_common_fields_and_decision_status(self):
+        complete = self._data()
+        for key in ("held_at", "level", "category"):
+            complete.pop(key)
+        complete["status"] = "approved"
+        self.assertEqual(len(self._route("automod.message.update", complete)), 1)
+        for missing in ("broadcaster_user_login", "moderator_user_name", "user_login",
+                        "message_id", "message", "status"):
+            data = dict(complete)
+            data.pop(missing)
+            with self.subTest(missing=missing):
+                self.assertEqual(self._route("automod.message.update", data), [])
+
+    def test_hold_and_decision_reject_opposite_direction_fields(self):
+        hold = self._data()
+        hold["status"] = "approved"
+        self.assertEqual(self._route("automod.message.hold", hold), [])
+        decision = self._data()
+        decision.pop("held_at")
+        decision.pop("level")
+        decision.pop("category")
+        decision["status"] = "approved"
+        decision["category"] = "SPAM"
+        self.assertEqual(self._route("automod.message.update", decision), [])
