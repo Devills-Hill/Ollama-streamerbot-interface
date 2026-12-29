@@ -2451,7 +2451,8 @@ def normalize_chat_notification(frame: dict[str, Any], *,
             raise TwitchEventSubError("EventSub chat fragment is invalid.")
         fragment_type = fragment.get("type")
         fragment_text = fragment.get("text")
-        if (fragment_type not in {"text", "cheermote", "emote", "mention"}
+        if (not isinstance(fragment_type, str)
+                or fragment_type not in {"text", "cheermote", "emote", "mention"}
                 or not _safe_eventsub_text(fragment_text, maximum=4096, allow_empty=True)):
             raise TwitchEventSubError("EventSub chat fragment type or text is invalid.")
         # Retain Twitch's typed fragment metadata (emote IDs, cheermote tier,
