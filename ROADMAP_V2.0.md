@@ -8273,3 +8273,9 @@
 - No delivery retry was added: inference and provider outcomes remain non-retriable automatically to avoid duplicate public messages.
 - Tests have not been executed in this remote editing session.
 - Follow-up correction: registered both new inference/empty-response reason codes in the bounded output-diagnostic allowlist, so the dashboard retains their true cause instead of normalizing them to generic provider rejection.
+
+### Addressed-chat inference regression coverage — December 29, 2026
+- Added focused tests proving Ollama inference exceptions produce the typed `ollama_inference_failed` diagnostic and a privacy-safe activity entry.
+- Added focused coverage proving empty model output is reported separately as `empty_model_response`.
+- Verified the runtime snapshot exposes both the bounded output diagnostics and recent activity consumed by the dashboard API.
+- Tests were added but not executed; repository changes were made through the remote GitHub connector without a local checkout.
