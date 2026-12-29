@@ -469,7 +469,7 @@ class NativeActionServiceTests(unittest.TestCase):
             )
             try:
                 service.points_store.get_balance = lambda *args: 42
-                context = ExecutionContext(arguments={"platform": "twitch", "actor_id": "viewer-a"})
+                context = ExecutionContext(arguments={"provider": "twitch", "platform": "twitch", "account_id": "123456", "actor_id": "viewer-a"})
                 lookup = service.executors.get("points.get")(
                     {"definition_id": "credits"}, context, threading.Event(),
                 )
@@ -2840,7 +2840,7 @@ class NativeModerationBanExecutorTests(unittest.TestCase):
             if operation == "moderation.ban":
                 item["triggers"] = [{"id": "ban-command", "type": "chat.command", "enabled": True,
                     "config": {"command": "!ban"}}]
-            item["subactions"] = [{"id": "step-" + operation, "type": operation, "enabled": True,
+            item["subactions"] = [{"id": "step-" + operation.replace(".", "-"), "type": operation, "enabled": True,
                 "name": operation, "config": config}]
             store.save(item, 0)
             calls = []
