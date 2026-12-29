@@ -62,13 +62,15 @@ class TwitchRedemptionStatusStore:
     @staticmethod
     def _compare_timestamps(incoming: str, previous: str) -> int | None:
         """Compare timezone-aware ISO timestamps; return None when unordered."""
-        if not incoming or not previous:
+        if (not cls._valid_timestamp(incoming)
+                or not cls._valid_timestamp(previous)
+                or not incoming or not previous):
             return None
         try:
             incoming_value = (incoming[:-1] + "+00:00"
-                              if incoming.endswith(("Z", "z")) else incoming)
+                              if incoming.endswith("Z") else incoming)
             previous_value = (previous[:-1] + "+00:00"
-                              if previous.endswith(("Z", "z")) else previous)
+                              if previous.endswith("Z") else previous)
             incoming_time = datetime.fromisoformat(incoming_value)
             previous_time = datetime.fromisoformat(previous_value)
             if (incoming_time.tzinfo is None or incoming_time.utcoffset() is None
