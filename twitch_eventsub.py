@@ -3548,7 +3548,11 @@ class TwitchEventSubWebSocketClient:
         self._optional_recovery_history = []
         self._optional_recovery_history_archive = []
         self._required_chat_recovery_history = []
-        self._retry_scheduler_metrics = {"required_runs": 0, "optional_runs": 0, "alternations": 0, "last_queue": ""}
+        self._retry_scheduler_metrics = {
+            "required_runs": 0, "optional_runs": 0, "alternations": 0,
+            "optional_worker_errors": 0, "last_optional_worker_error": "",
+            "last_queue": "",
+        }
         self.on_event = on_event
         self.on_status = on_status or (lambda state, detail="": None)
         self._factory = websocket_factory
@@ -6905,9 +6909,14 @@ class TwitchEventSubWebSocketClient:
                 max_families=1, expected_session_id=session_id,
                 expected_session_generation=session_generation,
             )
-        except Exception:
+        except Exception as exc:
             # Optional recovery is best-effort; it must not tear down chat.
-            pass
+            # Keep unexpected worker-boundary failures visible in health data.
+            with self._status_lock:
+                self._retry_scheduler_metrics["optional_worker_errors"] += 1
+                self._retry_scheduler_metrics["last_optional_worker_error"] = (
+                    type(exc).__name__[:80]
+                )
         finally:
             # Keep the completed Thread object published. Callers can then
             # join it even during the tiny interval between the worker's last
