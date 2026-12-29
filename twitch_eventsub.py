@@ -2624,8 +2624,14 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
             elif isinstance(current, list):
                 if len(current) > 4096:
                     raise ValueError("An EventSub condition list is too large.")
-                pending.extend((value, depth + 1) for value in current
-                               if isinstance(value, (dict, list)))
+                for value in current:
+                    if isinstance(value, (dict, list)):
+                        pending.append((value, depth + 1))
+                    elif (isinstance(value, str) and len(value) > 4096
+                          or value is not None
+                          and (not isinstance(value, (str, int, float, bool))
+                               or (isinstance(value, float) and not math.isfinite(value)))):
+                        raise ValueError("An EventSub condition is not JSON-compatible.")
 
     desired_by_key = {}
     for spec in desired:
