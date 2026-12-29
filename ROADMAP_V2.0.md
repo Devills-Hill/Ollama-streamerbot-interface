@@ -7791,3 +7791,8 @@
 
 ### Native Actions While iteration-limit parity
 - Runtime While validation now accepts the same 1–1000 iteration range as action-definition schema validation (previously runtime incorrectly capped loops at 100). Updated invalid-boundary coverage and added a maximum-limit acceptance regression. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions While configuration validation parity
+- Runtime now requires the While comparison value, rejects unsupported configuration fields, and enforces the schema's trimmed non-empty 64-character variable/argument name constraint. This closes a runtime-only path where a missing value was silently treated as null and malformed definitions could execute.
+- Added regression coverage for missing values, extra fields, whitespace-only names and overlong names. Tests have not been executed in this remote GitHub editing session.
