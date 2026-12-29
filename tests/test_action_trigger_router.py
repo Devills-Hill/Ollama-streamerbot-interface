@@ -2744,6 +2744,42 @@ class TwitchCharityCurrencyFilterValidationTests(unittest.TestCase):
             "channel.charity", config={"currency": "USD"})])), 1)
 
 
+class TwitchGoalPayloadCompletenessTests(unittest.TestCase):
+    def _event(self, event_type="channel.goal.progress", **overrides):
+        data = {
+            "broadcaster_user_id": "100", "id": "goal-1", "type": "follower",
+            "description": "Followers", "current_amount": 50, "target_amount": 100,
+            "started_at": "2026-12-27T12:00:00Z",
+        }
+        data.update(overrides)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="goal-completeness",
+            data=data,
+        )
+
+    def test_goal_requires_complete_normalized_fields(self):
+        trigger = {"type": "channel.goal", "config": {}}
+        required = ("id", "type", "description", "current_amount", "target_amount", "started_at")
+        for field in required:
+            event = self._event()
+            event.data.pop(field)
+            with self.subTest(field=field):
+                self.assertFalse(matches_trigger(trigger, event))
+        self.assertTrue(matches_trigger(trigger, self._event()))
+
+    def test_goal_end_requires_ordered_end_timestamp(self):
+        trigger = {"type": "channel.goal", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event("channel.goal.end")))
+        self.assertFalse(matches_trigger(trigger, self._event(
+            "channel.goal.end", ended_at="2026-12-27T11:59:59Z")))
+        self.assertTrue(matches_trigger(trigger, self._event(
+            "channel.goal.end", ended_at="2026-12-27T12:00:01Z")))
+        self.assertFalse(matches_trigger(trigger, self._event(
+            "channel.goal.progress", ended_at="2026-12-27T12:00:01Z")))
+
+
 class TwitchGoalTypeFilterValidationTests(unittest.TestCase):
     def test_goal_type_filter_rejects_empty_oversized_and_control_values(self):
         router = NativeActionTriggerRouter()
@@ -2751,7 +2787,7 @@ class TwitchGoalTypeFilterValidationTests(unittest.TestCase):
             event_type="channel.goal.progress", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="goal-type-validation",
-            data={"type": "follower", "current_amount": 50, "target_amount": 100})
+            data={"id": "goal-1", "type": "follower", "description": "Followers", "current_amount": 50, "target_amount": 100, "started_at": "2026-12-27T12:00:00Z"})
         for invalid in ("", "x" * 65, "follower\\n", "follower\\x7f", None, 42):
             with self.subTest(goal_type=repr(invalid)):
                 self.assertEqual(router.route(event, [action("reject",
@@ -8732,7 +8768,7 @@ class TwitchPollPredictionGoalPayloadScopeRegressionTests(unittest.TestCase):
             payload.update({"outcomes": [{"id": "outcome-1", "title": "Yes",
                 "channel_points": 100, "users": 2}]})
         else:
-            payload.update({"type": "follower", "current_amount": 10, "target_amount": 100})
+            payload.update({"id": "goal-1", "type": "follower", "description": "Followers", "current_amount": 10, "target_amount": 100, "started_at": "2026-12-27T12:00:00Z"})
         if data:
             payload.update(data)
         return NormalizedEvent(provider="twitch", event_type=f"{trigger_type}.{suffix}",
