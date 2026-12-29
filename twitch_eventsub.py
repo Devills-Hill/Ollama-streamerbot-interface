@@ -5309,6 +5309,16 @@ class TwitchEventSubWebSocketClient:
                             "status": "scheduled",
                         }
                         self._optional_retry_wakeup.set()
+                    else:
+                        # A permission/removal revocation supersedes any
+                        # previously scheduled maintenance retry. Do not let
+                        # stale beta-maintenance work hammer the API.
+                        previous_retry = self._required_chat_retry_state
+                        attempts = self._safe_retry_attempts(previous_retry)
+                        self._required_chat_retry_state = {
+                            "attempts": attempts, "next_retry_at": 0.0,
+                            "status": "blocked",
+                        }
                 else:
                     current_family = self.optional_subscription_status.get(family, {})
                     event_states = (
@@ -5343,12 +5353,22 @@ class TwitchEventSubWebSocketClient:
                     # Only beta maintenance is expected to clear without an
                     # operator permission/configuration change. Other revocations
                     # remain manually retryable without hammering Helix.
+                    retry_key = (family, revoked_type)
                     if retry_deadline is not None:
-                        self._optional_retry_state[(family, revoked_type)] = {
+                        self._optional_retry_state[retry_key] = {
                             "attempts": 0, "next_retry_at": retry_deadline,
                             "status": "scheduled",
                         }
                         self._optional_retry_wakeup.set()
+                    else:
+                        # A new authorization/removal revocation invalidates
+                        # any older scheduled retry for this exact contract.
+                        previous_retry = self._optional_retry_state.get(retry_key, {})
+                        self._optional_retry_state[retry_key] = {
+                            "attempts": self._safe_retry_attempts(previous_retry),
+                            "next_retry_at": 0.0,
+                            "status": "blocked",
+                        }
                 if family in BROADCASTER_EVENTSUB_HEALTH_FAMILIES:
                     broadcaster_states = [
                         self.optional_subscription_status.get(name, {}).get("status")
