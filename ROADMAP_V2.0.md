@@ -8468,3 +8468,9 @@
 - The final `_native_command_output_safety_check` also read settings unguarded. It now fails closed and records a clear diagnostic instead of allowing a settings-store exception to escape the final outbound interlock.
 - Added regression tests for both actual execution and final safety-check boundaries. This corrects the earlier roadmap claim: prior command execution coverage did not prove the actual path was guarded.
 - Commits: `8bd3a0d` (execution), `d9cf6cf` (execution test), `675aacc` (final interlock), `189e08a` (interlock test). Tests not executed.
+
+
+### P0 Native Twitch unmatched-command inference isolation — December 29, 2026
+- Corrected the native Twitch chat routing boundary: a message recognized as a command prefix but not admitted to an enabled command/redeem profile is now logged and terminated at command dispatch. It can no longer fall through into addressed chat/Ollama inference (including when the message replies to the bot).
+- Added a regression proving an unmatched native Twitch command never enters the ordinary chat reply queue.
+- Code and regression committed on `develop`; execution of the new test is pending operator-side test environment verification. No live Twitch workflow is claimed.
