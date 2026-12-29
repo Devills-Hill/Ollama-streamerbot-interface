@@ -1446,6 +1446,46 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(client._notification_unsupported, 1)
         self.assertEqual(client._notification_last_unsupported_type, "channel.future.event")
 
+    def test_stale_session_unknown_notification_is_not_counted(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "replacement-session"
+            client._session_generation = 12
+        client._handle_frame(
+            {"metadata": {
+                "message_type": "notification",
+                "subscription_type": "channel.future.event",
+            }, "payload": {"event": {}}},
+            update_activity=False,
+            expected_session_id="retired-session",
+            expected_session_generation=11,
+        )
+        self.assertEqual(client._notification_unsupported, 0)
+        self.assertEqual(client._notification_last_unsupported_type, "")
+
+    def test_current_session_unknown_notification_is_counted(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "active-session"
+            client._session_generation = 3
+        client._handle_frame(
+            {"metadata": {
+                "message_type": "notification",
+                "subscription_type": "channel.future.event",
+            }, "payload": {"event": {}}},
+            update_activity=False,
+            expected_session_id="active-session",
+            expected_session_generation=3,
+        )
+        self.assertEqual(client._notification_unsupported, 1)
+        self.assertEqual(client._notification_last_unsupported_type, "channel.future.event")
+
     def test_parse_validates_json_envelope_and_frame_size(self):
         parsed = parse_eventsub_frame(json.dumps(self.frame()))
         self.assertEqual(parsed["metadata"]["message_id"], "delivery-1")
