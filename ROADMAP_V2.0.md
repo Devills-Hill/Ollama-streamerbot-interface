@@ -410,3 +410,6 @@
 
 ### Ad-break event-reaction fixture identity
 - Corrected the ad-break action/reaction regression fixture to include the explicit `meta.account_id` binding required by native action dispatch. Production continues to fail closed rather than infer an account identity from the broadcaster/channel ID.
+
+### Ad-break reaction fixture consistency
+- Updated the expected event-reaction payload in the ad-break pipeline regression to include the same explicit account binding present in the dispatched provider envelope. The test now checks the complete unchanged reaction payload rather than omitting a field supplied by the fixture.
