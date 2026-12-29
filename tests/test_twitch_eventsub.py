@@ -327,6 +327,52 @@ class TwitchEventSubInventoryDiagnosticTests(unittest.TestCase):
         self.assertNotIn("private", str(caught.exception))
 
 
+class TwitchEventSubTypeFilteredInventoryTests(unittest.TestCase):
+    def test_inventory_requests_server_side_subscription_type_filter(self):
+        class InventorySession:
+            def __init__(self):
+                self.params = None
+            def get(self, url, **kwargs):
+                self.params = kwargs["params"]
+                return FakeResponse(status=200, payload={"data": [], "pagination": {}})
+        session = InventorySession()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=session,
+        )
+        self.assertEqual(client.list_subscriptions(
+            subscription_type="channel.chat.message",
+        ), [])
+        self.assertEqual(session.params["type"], "channel.chat.message")
+        self.assertEqual(session.params["first"], "100")
+
+    def test_single_type_reconciliation_does_not_fetch_unrelated_inventory(self):
+        class InventorySession:
+            def __init__(self):
+                self.params = None
+            def get(self, url, **kwargs):
+                self.params = kwargs["params"]
+                return FakeResponse(status=200, payload={"data": [], "pagination": {}})
+            def post(self, url, **kwargs):
+                body = kwargs["json"]
+                return FakeResponse(status=202, payload={"data": [{
+                    "id": "chat-sub", "type": body["type"], "version": body["version"],
+                    "status": "enabled", "condition": body["condition"],
+                    "transport": {"method": "websocket", "session_id": "session-1"},
+                }]})
+        session = InventorySession()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=session,
+        )
+        desired = [{
+            "type": "channel.chat.message", "version": "1",
+            "condition": {"broadcaster_user_id": "52669597", "user_id": "52669597"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }]
+        result = client.reconcile_subscriptions(desired, session_id="session-1")
+        self.assertEqual(session.params["type"], "channel.chat.message")
+        self.assertEqual(result["created"][0]["type"], "channel.chat.message")
+
+
 class TwitchEventSubReconciliationShutdownTests(unittest.TestCase):
     def test_inventory_pagination_stops_before_requesting_next_page(self):
         stop = {"value": False}
