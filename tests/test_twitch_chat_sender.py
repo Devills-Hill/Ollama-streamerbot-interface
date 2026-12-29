@@ -160,6 +160,30 @@ class TwitchChatSenderTests(unittest.TestCase):
             self.assertEqual(result.status, "sent")
             self.assertEqual(sender.delivery_health()["sent"], 1)
 
+    def test_failed_local_metrics_write_does_not_hide_sibling_worker_totals(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "twitch-chat-delivery-metrics.json"
+            first = TwitchChatSender(
+                "client-1", FakeTokens(), "channel-1",
+                session=FakeSession(), metrics_path=path,
+            )
+            def fail_metrics(_status):
+                raise OSError("metrics disk unavailable")
+            first._persist_delivery_metrics = fail_metrics
+            first.send_chat(OutboundMessage("twitch", "unpersisted one"))
+            first.send_chat(OutboundMessage("twitch", "unpersisted two"))
+
+            sibling = TwitchChatSender(
+                "client-1", FakeTokens(), "channel-1",
+                session=FakeSession(), metrics_path=path,
+            )
+            sibling.send_chat(OutboundMessage("twitch", "durable sibling"))
+
+            self.assertEqual(first.delivery_health(), {
+                "attempts": 1, "sent": 1, "rejected": 0,
+                "retryable_failure": 0, "permanent_failure": 0, "unknown": 0,
+            })
+
     def test_unexpected_metrics_persistence_error_cannot_override_confirmed_send(self):
         sender, session, _ = self.make_sender()
         def fail_metrics(status):
