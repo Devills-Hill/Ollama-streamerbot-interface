@@ -1,3 +1,7 @@
+### P1 EventSub dispatch coverage guard
+- Added a focused regression contract that enumerates the supported native EventSub event-family constants and verifies each is explicitly referenced by the WebSocket notification dispatcher. This guards against adding a subscription/normalizer family without wiring it into live notification dispatch.
+- The check was committed but not executed in this remote editing session; exact-HEAD regression acceptance remains pending.
+
 ### P0 external integration regression guard
 - Added a focused source-level regression test asserting that the active headless runtime, web application, native Twitch adapter and Docker Compose deployment contain no external Streamer.bot references.
 - A targeted HEAD audit of those four shipped surfaces found no remaining references. The only remaining repository paths named for the retired product are the notice-only legacy entrypoint and the historical reference audit archive; these are not runtime integrations.
