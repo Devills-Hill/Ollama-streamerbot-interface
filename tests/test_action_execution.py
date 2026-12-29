@@ -3492,6 +3492,19 @@ class ConditionalExistenceOperatorTests(unittest.TestCase):
                 self.assertEqual(calls, expected)
 
 
+class ConditionalTokenExpansionTypeGuardTests(unittest.TestCase):
+    def test_non_list_non_text_comparison_value_does_not_break_expansion(self):
+        registry = SubActionExecutorRegistry()
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "target",
+                       "operator": "equals", "auto_type": True, "value": 7},
+            "children": [], "else_children": [],
+        }])
+        context = ExecutionContext(variables={"target": 7})
+        result = ActionExecutionEngine(registry).execute(definition, context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+
 class ConditionalRegexCaptureFreshnessTests(unittest.TestCase):
     def test_later_regex_clears_captures_not_defined_by_its_pattern(self):
         registry = SubActionExecutorRegistry()
