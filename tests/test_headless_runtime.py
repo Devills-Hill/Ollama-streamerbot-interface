@@ -1698,7 +1698,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(runtime._native_action_safety_check(generation))
         runtime.session_generation += 1
         self.assertFalse(runtime._native_action_safety_check(generation))
-        self.assertFalse(runtime._native_action_safety_check(runtime.session_generation))
+        # A fresh generation remains authorized while its own live session is
+        # connected; the stale generation must not inherit that authorization.
+        self.assertTrue(runtime._native_action_safety_check(runtime.session_generation))
         runtime.stream_live.clear()
         self.assertFalse(runtime._native_action_safety_check(runtime.session_generation))
         runtime.native_action_service.shutdown()
