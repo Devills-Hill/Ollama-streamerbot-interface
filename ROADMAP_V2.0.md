@@ -1,3 +1,9 @@
+### P1 Native Actions condition global resolver process-control propagation — December 30, 2026
+
+- Audited the condition execution path after confirming membership and runtime safety resolvers already preserve process-control exceptions. Two persisted-global resolver boundaries still caught `BaseException`: global condition-name lookup and `%token%`/`~token~` expansion. A resolver-triggered `KeyboardInterrupt` or `SystemExit` was therefore silently converted into an ordinary missing-value condition failure instead of reaching the worker/runtime shutdown boundary.
+- Both resolver boundaries now catch `Exception`, preserving normal operational fail-closed behavior while allowing process-control exceptions to propagate. Added focused regressions for `KeyboardInterrupt` during global-name lookup and `SystemExit(17)` during expected-value token expansion.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_action_execution.ConditionalGlobalResolverProcessControlTests`, followed by `python -m unittest tests.test_action_execution`.
+
 ### P1 Native Actions skipped-branch history budget accounting — December 30, 2026
 
 - Found that `record_skipped()` calculated its remaining output budget by subtracting both `counter[0]` and `len(records)`. Executed steps already contribute to both values, so every prior executed step was charged twice and valid skipped-branch history was truncated even when the overall result remained under `max_steps`.
