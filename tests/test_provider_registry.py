@@ -1369,6 +1369,11 @@ class ProviderRegistryCloseDiagnosticSchemaTests(unittest.TestCase):
                 "state_duration_seconds": 20.0, "session_uptime_seconds": 20.0,
                 "outage_duration_seconds": None,
             },
+            connection_reliability={
+                "sample_sessions": 2, "sample_outages": 2, "history_window": 6,
+                "average_session_uptime_seconds": 10.0,
+                "average_outage_seconds": 15.0, "longest_outage_seconds": 20.0,
+            },
             connection_history_storage={"status": "healthy", "failures": 0, "dirty": False},
         )
         registry.register(adapter)
@@ -1377,10 +1382,16 @@ class ProviderRegistryCloseDiagnosticSchemaTests(unittest.TestCase):
         self.assertEqual(detail["connection_transition_count"], 42)
         self.assertEqual(detail["connection_duration"]["session_uptime_seconds"], 20.0)
         self.assertIsNone(detail["connection_duration"]["outage_duration_seconds"])
+        self.assertEqual(detail["connection_reliability"]["sample_sessions"], 2)
+        self.assertEqual(detail["connection_reliability"]["average_outage_seconds"], 15.0)
         adapter.diagnostics.return_value = self.make_diagnostics(
             connection_duration={"state": [], "session_uptime_seconds": 10**100},
         )
         self.assertNotIn("connection_duration", registry.health_snapshot()[0]["adapter_diagnostics"])
+        adapter.diagnostics.return_value = self.make_diagnostics(
+            connection_reliability={"sample_sessions": -1, "sample_outages": 0, "history_window": 1},
+        )
+        self.assertNotIn("connection_reliability", registry.health_snapshot()[0]["adapter_diagnostics"])
         self.assertEqual(detail["connection_history_storage"], {
             "status": "healthy", "failures": 0, "dirty": False,
         })
