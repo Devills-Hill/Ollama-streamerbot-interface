@@ -2523,6 +2523,7 @@ class TwitchSuspiciousUserIdentityNormalizationTests(unittest.TestCase):
         self.assertEqual(len(router.route(event, [action("match",
             "channel.suspicious_user", config={"user_id": "200",
             "user_login": "suspiciousviewer"})])), 1)
+        self.assertEqual(router.route(event, [action("null-types", "channel.suspicious_user", config={"event_types": None})]), [])
         for config in ({"user_id": "２00"}, {"user_id": "200x"},
                        {"user_login": "invalid login"}, {"user_login": "x" * 26},
                        {"user_login": "another"}):
@@ -4553,6 +4554,7 @@ class TwitchPredictionTriggerTests(unittest.TestCase):
         router=NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event,[action("prediction","channel.prediction",config={
             "event_types":["end"],"winning_outcome_id":"blue","minimum_points":100})])),1)
+        self.assertEqual(router.route(event, [action("null-types", "channel.prediction", config={"event_types": None})]), [])
         self.assertEqual(router.route(event,[action("prediction-low","channel.prediction",config={"minimum_users":6})]),[])
 
 
@@ -4650,6 +4652,7 @@ class TwitchGoalTriggerTests(unittest.TestCase):
         router=NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event,[action("goal","channel.goal",config={
             "event_types":["progress"],"goal_type":"follower","minimum_progress_percent":70})])),1)
+        self.assertEqual(router.route(event, [action("null-types", "channel.goal", config={"event_types": None})]), [])
         self.assertEqual(router.route(event,[action("goal-low","channel.goal",config={"minimum_progress_percent":80})]),[])
 
 
@@ -4756,6 +4759,7 @@ class TwitchCharityTriggerTests(unittest.TestCase):
         router=NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event,[action("charity","channel.charity",config={
             "event_types":["donate"],"currency":"USD","minimum_amount":2000})])),1)
+        self.assertEqual(router.route(event, [action("null-types", "channel.charity", config={"event_types": None})]), [])
         self.assertEqual(router.route(event,[action("charity-low","channel.charity",config={"minimum_amount":3000})]),[])
 
 
@@ -4885,6 +4889,7 @@ class NativeShoutoutTriggerTests(unittest.TestCase):
         router=NativeActionTriggerRouter()
         event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.shoutout.create",channel_id="123",account_id="123",actor_id="123",occurred_at="2026-12-27T00:00:00Z",delivery_id="shoutout-trigger-1",data={"viewer_count":50,"to_broadcaster_user_id":"456","to_broadcaster_user_login":"targetchannel"})
         self.assertEqual(len(router.route(event,[action("match","channel.shoutout",config={"event_types":["create"],"minimum_viewers":40,"to_broadcaster_user_id":"456","to_broadcaster_user_login":"targetchannel"})])),1)
+        self.assertEqual(router.route(event, [action("null-types", "channel.shoutout", config={"event_types": None})]), [])
         self.assertEqual(router.route(event,[action("wrong-viewers","channel.shoutout",config={"minimum_viewers":51}),action("wrong-kind","channel.shoutout",config={"event_types":["receive"]}),action("wrong-target","channel.shoutout",config={"to_broadcaster_user_id":"789"}),action("wrong-login","channel.shoutout",config={"to_broadcaster_user_login":"otherchannel"})]),[])
 
 
@@ -4945,6 +4950,7 @@ class NativeSharedChatTriggerTests(unittest.TestCase):
         matching=action("match","channel.shared_chat",config={"event_types":["update"],
             "host_broadcaster_user_id":"456","minimum_participants":2})
         self.assertEqual(len(router.route(event,[matching])),1)
+        self.assertEqual(router.route(event, [action("null-types", "channel.shared_chat", config={"event_types": None})]), [])
         rejected=[action("kind","channel.shared_chat",config={"event_types":["begin"]}),
                   action("host","channel.shared_chat",config={"host_broadcaster_user_id":"789"}),
                   action("count","channel.shared_chat",config={"minimum_participants":3})]
@@ -5185,6 +5191,7 @@ class TwitchUnbanRequestActionTriggerTests(unittest.TestCase):
         definition = [action("unban", "channel.unban_request", config={
             "event_types": ["create"], "status": "pending", "user_id": "300", "message_contains": "UNBAN"})]
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(event, [action("null-types", "channel.unban_request", config={"event_types": None})]), [])
         definition[0]["triggers"][0]["config"]["event_types"] = ["resolve"]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
 
