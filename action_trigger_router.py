@@ -2260,7 +2260,7 @@ class NativeActionTriggerRouter:
                 return False
             if "participants" in event.data:
                 participants_payload = event.data["participants"]
-                if (not isinstance(participants_payload, list) or len(participants_payload) > 100
+                if (not isinstance(participants_payload, list) or not participants_payload or len(participants_payload) > 100
                         or any(not isinstance(item, Mapping)
                                or ("broadcaster_user_id" in item
                                    and not _is_twitch_user_id(item["broadcaster_user_id"]))
