@@ -4029,13 +4029,22 @@ class NativeTwitchProviderAdapter:
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             raise ConnectionError("Twitch application credentials are unavailable.")
-        response = requests.request(
-            "DELETE", "https://api.twitch.tv/helix/channel_points/custom_rewards",
-            params={"broadcaster_id": self.broadcaster_user_id, "id": reward_id},
-            headers={"Authorization": "Bearer " + token,
-                     "Client-Id": credentials["client_id"]},
-            timeout=(5, 15), stream=True,
-        )
+        try:
+            response = requests.request(
+                "DELETE", "https://api.twitch.tv/helix/channel_points/custom_rewards",
+                params={"broadcaster_id": self.broadcaster_user_id, "id": reward_id},
+                headers={"Authorization": "Bearer " + token,
+                         "Client-Id": credentials["client_id"]},
+                timeout=(5, 15), stream=True,
+            )
+        except requests.Timeout:
+            raise ConnectionError(
+                "Twitch reward deletion timed out; its outcome may be unknown."
+            ) from None
+        except requests.RequestException:
+            raise ConnectionError(
+                "Twitch reward deletion could not reach the API; its outcome may be unknown."
+            ) from None
         try:
             if response.status_code != 204:
                 raise ConnectionError("Twitch reward deletion was not confirmed.")
