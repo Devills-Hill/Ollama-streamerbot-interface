@@ -2453,9 +2453,8 @@ class NativeTwitchProviderAdapter:
                 outcome_counts[record["result"]] += 1
         def latest_recovery(records: list[object]) -> dict[str, object]:
             for record in reversed(records[-32:]):
-                if not isinstance(record, dict) or record.get("result") not in {
-                    "recovered", "failed", "blocked",
-                }:
+                if (not isinstance(record, dict) or not isinstance(record.get("result"), str)
+                    or record["result"] not in {"recovered", "failed", "blocked"}):
                     continue
                 at = record.get("recorded_at", record.get("at"))
                 if (isinstance(at, bool) or not isinstance(at, (int, float))
