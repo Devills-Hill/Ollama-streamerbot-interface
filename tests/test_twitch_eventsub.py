@@ -1076,7 +1076,7 @@ class TwitchEventSubTests(unittest.TestCase):
             ("channel.subscription.end", "user_name"),
         ):
             frame = self._subscription_frame(event_type)
-            frame["payload"]["event"][field] = "unsafe\\nvalue"
+            frame["payload"]["event"][field] = "unsafe\nvalue"
             with self.subTest(event_type=event_type, field=field):
                 with self.assertRaises(TwitchEventSubError):
                     normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
@@ -1087,7 +1087,7 @@ class TwitchEventSubTests(unittest.TestCase):
             normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
 
         frame = self._subscription_frame("channel.subscription.gift")
-        frame["payload"]["event"]["gifter_user_login"] = "unsafe\\nlogin"
+        frame["payload"]["event"]["gifter_user_login"] = "unsafe\nlogin"
         with self.assertRaises(TwitchEventSubError):
             normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
 
@@ -1245,7 +1245,7 @@ class TwitchEventSubTests(unittest.TestCase):
             target = invalid_text["payload"]["event"]
             for part in field_path[:-1]:
                 target = target[part]
-            target[field_path[-1]] = "unsafe\\ntext"
+            target[field_path[-1]] = "unsafe\ntext"
             with self.subTest(field_path=field_path), self.assertRaises(TwitchEventSubError):
                 normalize_reward_redemption_notification(
                     invalid_text, broadcaster_user_id="channel-1",
@@ -1694,7 +1694,7 @@ class TwitchEventSubTests(unittest.TestCase):
                      "payload": {"event": {"broadcaster_user_id": "channel-1", "notice_type": "shared_chat_raid",
                                  "shared_chat_raid": {"user_id": "raider-1", "user_login": "raider",
                                      "user_name": "Raider", "viewer_count": 37}}}}
-            frame["payload"]["event"]["shared_chat_raid"][field] = "raider\\nspoof"
+            frame["payload"]["event"]["shared_chat_raid"][field] = "raider\nspoof"
             with self.subTest(field=field), self.assertRaises(TwitchEventSubError):
                 normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
 
@@ -2167,7 +2167,7 @@ class TwitchEventSubTests(unittest.TestCase):
             "transport": {"method": "websocket", "session_id": "s"},
         }
         for field, invalid in (
-            ("type", "channel.raid\\n"),
+            ("type", "channel.raid\n"),
             ("type", "x" * 129),
             ("version", "v" * 33),
         ):
@@ -2184,11 +2184,11 @@ class TwitchEventSubTests(unittest.TestCase):
             "transport": {"method": "websocket", "session_id": "s"},
         }
         for field, invalid in (
-            ("id", "sub-1\\n"),
+            ("id", "sub-1\n"),
             ("id", "x" * 257),
             ("type", "x" * 129),
             ("version", "v" * 33),
-            ("status", "enabled\\x00"),
+            ("status", "enabled\x00"),
         ):
             with self.subTest(inventory_field=field, invalid=invalid):
                 with self.assertRaises(ValueError):
@@ -2749,7 +2749,7 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
 
     def test_welcome_rejects_control_characters_in_session_id(self):
         frame = self.welcome()
-        frame["payload"]["session"]["id"] = "session-1\\ninvalid"
+        frame["payload"]["session"]["id"] = "session-1\ninvalid"
         sock = FakeSocket([(websocket.ABNF.OPCODE_TEXT, json.dumps(frame))])
         with self.assertRaises(TwitchEventSubError):
             self.client._welcome(sock)
@@ -2888,7 +2888,7 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         for field in ("from_broadcaster_user_login", "from_broadcaster_user_name",
                       "to_broadcaster_user_login", "to_broadcaster_user_name"):
             frame = __import__("copy").deepcopy(base)
-            frame["payload"]["event"][field] = "bad\\nidentity"
+            frame["payload"]["event"][field] = "bad\nidentity"
             with self.subTest(field=field), self.assertRaises(TwitchEventSubError):
                 normalize_raid_notification(frame, broadcaster_user_id="channel-1")
 
@@ -3069,7 +3069,7 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             "wss://user@eventsub.wss.twitch.tv/ws",
             "wss://eventsub.wss.twitch.tv/other",
             "wss://eventsub.wss.twitch.tv/ws#fragment",
-            "wss://eventsub.wss.twitch.tv/ws\\n",
+            "wss://eventsub.wss.twitch.tv/ws\n",
         ):
             frame = {
                 "metadata": {"message_id": "reconnect-invalid", "message_type": "session_reconnect"},
@@ -6486,7 +6486,7 @@ class TwitchFollowDeliveryIdentityBoundaryTests(unittest.TestCase):
                 "message_type": "notification",
                 "subscription_type": "channel.follow",
                 "subscription_version": "2",
-                "message_id": "delivery\\nforged",
+                "message_id": "delivery\nforged",
             },
             "payload": {"event": {
                 "broadcaster_user_id": "123",
@@ -6562,7 +6562,7 @@ class TwitchEventSubDeliveryIdentityAllNormalizersTests(unittest.TestCase):
                         "message_type": "notification",
                         "subscription_type": event_type,
                         "subscription_version": version,
-                        "message_id": "bad\\ndelivery-id",
+                        "message_id": "bad\ndelivery-id",
                     },
                     "payload": {},
                 }
@@ -9148,7 +9148,7 @@ class TwitchBanEventSubContractTests(unittest.TestCase):
 
     def test_ban_subscription_rejects_invalid_broadcaster_or_session(self):
         for broadcaster, session in (("", "session-1"), ("channel-1", ""),
-                                     ("１２３", "session-1"), ("channel-1", "bad\\n-session")):
+                                     ("１２３", "session-1"), ("channel-1", "bad\n-session")):
             with self.subTest(broadcaster=broadcaster, session=session):
                 with self.assertRaises(ValueError):
                     build_ban_subscription(
