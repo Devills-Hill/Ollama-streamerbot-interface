@@ -171,6 +171,30 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     CommandRedeemHistoryStore(path).snapshot()
 
+    def test_history_rejects_unknown_document_and_record_fields(self):
+        valid_record = {
+            "kind": "command", "profile_id": "command:one",
+            "outcome": "admitted", "event_fingerprint": "a" * 24,
+            "occurred_at": "2026-01-01T00:00:00Z",
+        }
+        cases = [
+            ({
+                "schema_version": 1, "revision": 0, "retention_limit": 10,
+                "records": [], "unexpected": "metadata",
+            }),
+            ({
+                "schema_version": 1, "revision": 0, "retention_limit": 10,
+                "records": [{**valid_record, "unexpected": "metadata"}],
+            }),
+        ]
+        for document in cases:
+            with self.subTest(document=document), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "history.json"
+                path.write_text(json.dumps(document), encoding="utf-8")
+                path.chmod(0o600)
+                with self.assertRaises(ValueError):
+                    CommandRedeemHistoryStore(path).snapshot()
+
     def test_invalid_history_does_not_partially_apply_retention_setting(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.json"
