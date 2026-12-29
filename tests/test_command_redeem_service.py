@@ -28,7 +28,7 @@ def valid_profile(**updates):
 
 class NativeDispatchServiceTests(unittest.TestCase):
     def test_twitch_command_prefix_normalization_matches_dispatch_contract(self):
-        for invalid in ("", "invalid", "two words", "!", "é", "a" * 9, None, 7):
+        for invalid in ("", "invalid", "two words", "é", "a" * 9, None, 7):
             with self.subTest(value=invalid):
                 self.assertEqual(normalize_twitch_command_prefix(invalid), "!")
         for valid in ("!", "?", "!!", "$", "~"):
