@@ -11228,3 +11228,46 @@ class TwitchAutoModNormalizedPayloadCompletenessTests(unittest.TestCase):
         decision["status"] = "approved"
         decision["category"] = "SPAM"
         self.assertEqual(self._route("automod.message.update", decision), [])
+
+class TwitchSubscriptionIdentityParityRegressionTests(unittest.TestCase):
+    def _event(self, event_type, data, actor_id="200"):
+        return NormalizedEvent(provider="twitch", platform="twitch",
+            event_type=event_type, channel_id="100", account_id="100",
+            actor_id=actor_id, occurred_at="2026-12-29T12:00:00Z",
+            delivery_id="subscription-identity-parity", data=data)
+
+    def test_subscriber_lifecycle_requires_complete_identity_and_matching_actor(self):
+        data = {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
+            "broadcaster_user_name": "Broadcaster", "user_id": "200",
+            "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
+            "is_gift": False,
+        }
+        trigger = action("subscription", "channel.subscription")
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(self._event("channel.subscribe", data), [trigger])), 1)
+        for missing in ("broadcaster_user_login", "broadcaster_user_name",
+                        "user_login", "user_name"):
+            invalid = dict(data)
+            invalid.pop(missing)
+            with self.subTest(missing=missing):
+                self.assertEqual(router.route(self._event("channel.subscribe", invalid), [trigger]), [])
+        self.assertEqual(router.route(self._event("channel.subscribe", data, actor_id="999"), [trigger]), [])
+
+    def test_anonymous_gift_requires_no_actor_and_valid_gift_count(self):
+        data = {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
+            "broadcaster_user_name": "Broadcaster", "user_id": None,
+            "user_login": None, "user_name": None, "tier": "1000",
+            "is_anonymous": True, "total": 3, "cumulative_total": 10,
+        }
+        trigger = action("subscription", "channel.subscription")
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(self._event("channel.subscription.gift", data, actor_id=None), [trigger])), 1)
+        self.assertEqual(router.route(self._event("channel.subscription.gift", data, actor_id="200"), [trigger]), [])
+        for invalid_total in (0, -1, 10_000_001, True):
+            invalid = dict(data)
+            invalid["total"] = invalid_total
+            with self.subTest(total=invalid_total):
+                self.assertEqual(router.route(self._event("channel.subscription.gift", invalid, actor_id=None), [trigger]), [])
+
