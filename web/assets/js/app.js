@@ -915,7 +915,23 @@ function renderOutputDiagnostics(runtime){
   const platform=typeof item?.platform==="string"?item.platform:"unknown platform";
   const status=typeof item?.status==="string"?item.status:"unknown";
   const reason=typeof item?.reason==="string"?item.reason:"unknown";
-  return timestamp+" · "+kind+" · "+platform+" · "+status+" · "+reason;
+  const reasonLabels={
+   ollama_inference_failed:"AI model inference failed",
+   empty_model_response:"AI model returned an empty response",
+   authorization_blocked:"Output blocked by permissions or settings",
+   provider_disconnected:"Chat provider disconnected",
+   provider_unsupported:"Chat destination is unsupported",
+   provider_rejected:"Chat provider rejected the message",
+   provider_retryable_failure:"Temporary chat provider failure",
+   provider_permanent_failure:"Permanent chat provider failure",
+   provider_unknown_outcome:"Chat delivery outcome unknown",
+   provider_exception:"Chat provider raised an error",
+   provider_capability_exception:"Chat provider capability check failed",
+   provider_invalid_delivery_result:"Chat provider returned an invalid result",
+   provider_changed_before_delivery:"Chat provider changed before delivery",
+   provider_confirmed:"Chat provider confirmed delivery"
+  };
+  return timestamp+" · "+kind+" · "+platform+" · "+status+" · "+(reasonLabels[reason]||reason);
  }).join("\n");
 }
 function renderProviderRegistryHealth(runtime){
