@@ -2147,6 +2147,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertFalse(second.is_alive())
         self.assertIn((False, "durable_dedupe_unavailable"), results)
         self.assertIn((True, "queued"), results)
+        self.assertEqual(service.diagnostics_snapshot()["dedupe_status"], "degraded")
         self.assertEqual(service.diagnostics_snapshot()["dedupe_status"], "healthy")
 
     def test_queue_rejection_retries_transient_durable_claim_release(self):
