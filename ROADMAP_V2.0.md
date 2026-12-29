@@ -599,3 +599,7 @@
 
 ### Native command reply threading regression fixture
 - The first-chunk reply-threading test constructed its execution envelope with `SimpleNamespace` but omitted the standard-library import, causing collection-time execution to fail before exercising production behavior. Added the missing test import; no runtime behavior or reply-threading contract changed.
+
+
+### Native non-command chat fixture correction
+- The exactly-once native-action dispatch regression contained duplicate `bits` keys (`100` followed by `0`) in one Python dictionary. Python correctly retained the latter, contradicting the assertion that the normalized payload preserved 100 bits. Removed the accidental duplicate and kept the intended 100-bit fixture. Production normalization is unchanged.
