@@ -6941,20 +6941,22 @@ class TwitchEventSubWebSocketClient:
             current = self._optional_recovery_thread
             if current is not None and current.is_alive():
                 return False
-            worker = threading.Thread(
-                target=self._run_optional_recovery_worker,
-                args=(session_id, session_generation),
-                name="twitch-eventsub-optional-recovery",
-                daemon=True,
-            )
-            self._optional_recovery_thread = worker
+            worker = None
             try:
+                worker = threading.Thread(
+                    target=self._run_optional_recovery_worker,
+                    args=(session_id, session_generation),
+                    name="twitch-eventsub-optional-recovery",
+                    daemon=True,
+                )
+                self._optional_recovery_thread = worker
                 worker.start()
             except BaseException:
-                # A failed Thread.start() never enters the worker's finally
-                # block. Roll back its publication so diagnostics and future
-                # scheduling do not mistake an unstarted thread for active work.
-                if self._optional_recovery_thread is worker:
+                # Construction/start failures never enter the worker's finally
+                # block. Roll back publication so future scheduling and health
+                # diagnostics cannot mistake a nonexistent worker for active work.
+                if (worker is not None
+                        and self._optional_recovery_thread is worker):
                     self._optional_recovery_thread = None
                 return False
             self._retry_scheduler_metrics["optional_runs"] += 1
