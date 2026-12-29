@@ -6203,7 +6203,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # lock so stale queued work never consumes model time in the new session.
         with self._lock:
             if generation != self.session_generation:
-                return
+                return ""
         if not self.connected.is_set():
             return ""
         traits = {
@@ -6393,7 +6393,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # Offline Test Mode may change while inference is finishing. Serialize
             # transcript capture with settings writes and public outbound effects.
             with OUTBOUND_EFFECT_LOCK:
-                current_settings = self.settings_provider()
+                try:
+                    current_settings = self.settings_provider()
+                except BaseException as exc:
+                    self._record_output_diagnostic("chat", "twitch", "permanent_failure", "authorization_blocked")
+                    self._record_usage(record_delivery_failure, len(chunks))
+                    self._log(f"Outbound chat reply suppressed because current settings could not be verified ({type(exc).__name__}).")
+                    return ""
+                if not isinstance(current_settings, dict):
+                    self._record_output_diagnostic("chat", "twitch", "permanent_failure", "authorization_blocked")
+                    self._record_usage(record_delivery_failure, len(chunks))
+                    self._log("Outbound chat reply suppressed because current settings are invalid.")
+                    return ""
                 if current_settings.get("offline_mode") is True:
                     with self._lock:
                         session_current = (
@@ -6545,7 +6556,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # in flight. Never let that old generation repopulate cleared history.
             if generation != self.session_generation:
                 self._log("Reply completed after context was cleared; conversation history was not restored.")
-                return
+                return ""
             if send_to_chat and not offline_mode:
                 self._replies_sent += 1
         # Offline output is transient and must not enter persistent channel or
