@@ -39,9 +39,9 @@ def _parse_rfc3339_timestamp(value: str) -> datetime:
 EVENT_TRIGGER_TYPES = {
     "channel.chat.message": {"chat.message", "chat.command"},
     "channel.follow": {"channel.follow"},
-    "channel.subscribe": {"channel.subscription", "channel.subscription.gift_subscription"},
+    "channel.subscribe": {"channel.subscription", "channel.subscription.gift_subscription", "channel.chat.notification"},
     "channel.subscription.gift": {"channel.subscription", "channel.chat.notification", "channel.subscription.gift_bomb"},
-    "channel.subscription.message": {"channel.subscription"},
+    "channel.subscription.message": {"channel.subscription", "channel.chat.notification"},
     "channel.subscription.end": {"channel.subscription"},
     "channel.subscription.community_gift": {"channel.subscription", "channel.chat.notification"},
     "channel.subscription.gift_upgrade": {"channel.subscription", "channel.chat.notification"},
