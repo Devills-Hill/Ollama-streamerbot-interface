@@ -1,3 +1,7 @@
+### P1 Ad Break lowercase RFC3339 timestamp parity
+- Fixed chronology parsing after RFC3339 validation so lowercase `t`/`z` timestamps are accepted consistently for `started_at` and both cooldown fields.
+- Added an end-to-end Native Action routing regression covering lowercase markers across all three timestamps. Tests have not yet been executed.
+
 ### P1 Subscription optional metadata parity
 - Aligned Native Action validation with EventSub for optional subscription booleans (`is_free_trial`, `is_prime`, `gifter_is_sub_tenure`).
 - Optional gifter identity is now validated as a complete ID/login/display-name tuple; subscriber tenure cannot be true without that identity.
