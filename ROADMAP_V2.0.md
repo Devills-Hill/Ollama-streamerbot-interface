@@ -8535,3 +8535,10 @@
 - Corrected regression assertions for the current `VariableLookup` contract: absent arguments/variables are represented by `found=False`, not by a `None` return value.
 - Updated the action-service tests only; execution-variable behavior remains unchanged.
 - Verification: test updates committed on `develop`; host pytest execution remains pending.
+
+
+### P1 Dispatch retry-after input validation — December 29, 2026
+
+- Fixed a provider-data trust-boundary issue in `NativeDispatchService._record_diagnostic`: retryable delivery results could supply malformed, non-finite, negative, or extremely large `retry_after_seconds` values. Direct float conversion could raise during post-handler bookkeeping and escape the dispatch outcome path. Diagnostics now accept only finite non-negative numeric values and cap the displayed delay at one hour; malformed values are ignored.
+- Added regression coverage for strings, booleans, negative values, NaN, infinity, huge integers, and upper-bound clamping.
+- Commits: `c9cbdf6` (service), `2f014c0` (test). Tests not executed.
