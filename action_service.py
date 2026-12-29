@@ -473,7 +473,7 @@ class NativeActionService:
                 return StepExecutionOutcome("Moderation target or runtime authorization is unavailable.")
             final_safety_check = execution_safety_check(context, cancellation, safety_check)
             try:
-                rendered_reason = interpolate_template(reason, context)
+                rendered_reason = interpolate_template(reason, context.arguments, context.variables)
                 if not final_safety_check():
                     return StepExecutionOutcome("Runtime safety interlocks no longer permit moderation.")
                 result = self.moderation_timeout(actor_id, duration, rendered_reason, final_safety_check)
