@@ -458,3 +458,7 @@
 
 ### Provider capability failure fixture contract
 - Updated the capability-discovery failure regression adapter to implement the complete structural `ProviderAdapter` lifecycle contract (`connect`, `disconnect`, and `send_chat`). The test continues to inject a fatal exception specifically from `capabilities()`; registry admission is no longer bypassed by an invalid adapter fixture.
+
+### Runtime diagnostics — expose cached native capability details
+- Added the runtime snapshot's `capabilities` mapping alongside `capability_status`. The dashboard/diagnostic snapshot now exposes the same bounded capability details maintained by the runtime, including an empty mapping when provider capability discovery fails, instead of raising a missing-key error for consumers that inspect the advertised status.
+- Capability discovery remains isolated from connection state: a capability failure does not mark a healthy provider disconnected. Regression execution is pending on the host; no live Twitch verification is claimed.
