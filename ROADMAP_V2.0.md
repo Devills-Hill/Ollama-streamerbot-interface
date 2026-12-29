@@ -1,3 +1,8 @@
+### P1 Derive EventSub revocation allowlist from the family index
+- Removed the second, manually maintained list of accepted revocation types. The handler now accepts required chat plus keys from the authoritative optional-family reverse index, preventing future event types from being silently omitted or inconsistently classified.
+- Added a source contract and an unknown-type safety regression.
+- Tests added; execution is pending.
+
 ### P1 Centralize EventSub revocation routing
 - Replaced the inline revocation-family conditional chain with an explicit reverse index, preserving required-chat revocations on their dedicated path.
 - Added an exhaustive contract asserting every optional revocation type maps to the correct aggregate-health family and that the family set matches the authoritative health inventory.
