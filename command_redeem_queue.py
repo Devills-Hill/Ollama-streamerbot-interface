@@ -10,6 +10,7 @@ import copy
 import math
 import queue
 import threading
+import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -133,7 +134,7 @@ class BoundedDispatchQueue:
         if not callable(processor) or not callable(profile_key):
             raise ValueError("processor and profile_key must be callable.")
         timeout = _bounded_timeout(timeout)
-        deadline = __import__("time").monotonic() + timeout
+        deadline = time.monotonic() + timeout
         envelope = None
         claimed_key = None
         with self._queue.not_empty:
