@@ -8058,3 +8058,9 @@
 - Fixed the concurrency test's completion wait: it previously exited as soon as it saw the pre-existing baseline timestamp, before the background refresh had completed. It now waits for the refreshed `llama.state` and worker completion.
 - The first host execution exposed this test synchronization bug; rerun the focused test after pulling this commit. No production dashboard behavior was changed.
 - Commit: `090ce072302b9e9dd4084be5d7377a52b6bd119d`.
+
+
+### Dashboard request pressure diagnostics (2026-12-29)
+- Reduced the browser API request concurrency ceiling from eight to four so initial panel refresh bursts are less aggressive against the backend.
+- Added WSGI request occupancy and duration telemetry. Slow requests (>=1s), and requests arriving while at least eight requests are active, now log method, path (without query values), status, duration and active counts. Streaming responses remain counted until closed, allowing long-lived worker occupancy to be distinguished from slow route dispatch.
+- This is diagnostic instrumentation plus client-side load shedding; it does not claim the Waitress queue issue is resolved. Use the resulting log lines to identify the actual slow endpoint before tuning workers or changing route behavior.
