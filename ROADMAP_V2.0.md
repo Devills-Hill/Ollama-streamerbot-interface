@@ -7963,3 +7963,8 @@
 - Fixed `loadSettings()` dereferencing legacy action-allowlist/cooldown controls that are no longer present in the dashboard HTML. These optional legacy controls are now populated only when mounted, preventing the LAN auto-connect flow from aborting with `Cannot set properties of null (setting 'value')`.
 - Commit: `0e455808788eab1b931b96828ee3fe0d85d73ae6`.
 - Browser verification is still required; `/api/v1/access` was confirmed locally to return HTTP 200 with `{"mode":"lan"}`.
+
+### Dashboard navigation runtime fix (2026-12-29)
+- Removed obsolete dirty-state and save-busy checks for the retired legacy action allowlist/cooldown editor. Their state variables no longer exist, and evaluating the navigation guard raised `ReferenceError: savedActionSettings is not defined`, preventing every tab change.
+- The current native Actions workspace remains intact; this only removes references to the retired settings editor.
+- Commit: `807671ac7f506ee8ab5af7ddf4266889c1c2d9f8`. Browser verification is pending deployment.
