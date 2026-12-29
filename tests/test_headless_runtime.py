@@ -4521,6 +4521,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.stream_live.set()
         runtime._queue_reply = Mock()
         runtime._dispatch_native_action_event = Mock()
+        # This regression is specifically about resolving the authenticated
+        # bot login for addressed-chat routing. Keep command/redeem admission
+        # outside its scope, as in the other native addressed-chat tests.
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
+            return_value=(False, "not_a_command")
+        )
         bot_status = {
             "connected": True, "user_id": "52669597", "login": "devills_hill",
         }
