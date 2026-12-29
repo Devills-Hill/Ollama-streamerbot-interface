@@ -1,3 +1,7 @@
+### P1 Native Action case-insensitive string condition validation
+- Case-insensitive Contains, Starts With and Ends With now reject empty search values instead of treating them as unconditional matches.
+- Added focused regression coverage for all three operators; tests have not yet been executed.
+
 ### P1 Native Action case-insensitive membership conditions
 - Added `one_of_ignore_case` and `not_one_of_ignore_case` for text values and lists of text values, using Unicode case-fold equality.
 - Invalid non-text operands fail closed; existing type-sensitive membership operators are unchanged. Added focused regression coverage; tests have not yet been executed.
