@@ -1377,6 +1377,10 @@ class ProviderRegistryCloseDiagnosticSchemaTests(unittest.TestCase):
         self.assertEqual(detail["connection_transition_count"], 42)
         self.assertEqual(detail["connection_duration"]["session_uptime_seconds"], 20.0)
         self.assertIsNone(detail["connection_duration"]["outage_duration_seconds"])
+        adapter.diagnostics.return_value = self.make_diagnostics(
+            connection_duration={"state": [], "session_uptime_seconds": 10**100},
+        )
+        self.assertNotIn("connection_duration", registry.health_snapshot()[0]["adapter_diagnostics"])
         self.assertEqual(detail["connection_history_storage"], {
             "status": "healthy", "failures": 0, "dirty": False,
         })
