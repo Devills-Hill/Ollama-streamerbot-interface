@@ -4596,7 +4596,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "user_id": user.get("userId"),
                                 "user_login": user.get("userLogin"),
                                 "user_name": user.get("userName"),
-                                "user_login": user.get("userLogin"),
                                 "roles": user.get("roles", []),
                             },
                         )
