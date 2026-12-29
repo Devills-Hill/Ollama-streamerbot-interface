@@ -1,3 +1,7 @@
+### P0 Native Twitch EventSub failure diagnostics
+- EventSub inventory and subscription creation now attach bounded, non-sensitive failure categories for HTTP rejection, authentication, malformed inventory stages, and response-contract mismatches. Provider response bodies, headers, tokens, and raw URLs remain excluded.
+- Added focused regression coverage for HTTP 401 and malformed inventory payloads. Tests have not yet been executed; use the new dashboard diagnostic after refreshing runtime status to identify and correct the underlying Twitch API rejection.
+
 ### P1 EventSub frame metadata text validation
 - The WebSocket frame parser now rejects control characters and unpaired surrogates in message type, delivery ID, subscription type, and subscription version metadata before routing or exposing unsupported-type telemetry.
 - Added focused parser regressions for unsafe metadata and valid notification compatibility. Tests have not yet been executed.
