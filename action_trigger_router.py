@@ -1072,12 +1072,8 @@ class NativeActionTriggerRouter:
                             or any(ord(char) < 32 or ord(char) == 127 for char in name)):
                         return False
             for timestamp_key in ("banned_at", "ends_at"):
-                if timestamp_key in event.data and event.data[timestamp_key] is not None and (
-                        not isinstance(event.data[timestamp_key], str)
-                        or len(event.data[timestamp_key]) > 64
-                        or not re.fullmatch(
-                            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
-                            event.data[timestamp_key], flags=re.ASCII)):
+                if timestamp_key in event.data and event.data[timestamp_key] is not None and not _is_rfc3339_timestamp(
+                        event.data[timestamp_key]):
                     return False
             if "is_permanent" in event.data and type(event.data["is_permanent"]) is not bool:
                 return False
@@ -1842,11 +1838,7 @@ class NativeActionTriggerRouter:
                 return False
             for key in ("created_at", "resolved_at"):
                 value = event.data.get(key)
-                if value is not None and (
-                        not isinstance(value, str) or len(value) > 64
-                        or not re.fullmatch(
-                            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
-                            value, flags=re.ASCII)):
+                if value is not None and not _is_rfc3339_timestamp(value):
                     return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
