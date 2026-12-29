@@ -158,9 +158,9 @@ class BoundedDispatchQueue:
         try:
             try:
                 return True, processor(envelope)
-            except BaseException:
-                # A processor failure is represented as an empty result; callers
-                # decide retry policy while this queue always completes bookkeeping.
+            except Exception:
+                # Ordinary processor failures are represented as an empty result;
+                # process-control exceptions propagate after queue bookkeeping.
                 return True, None
         finally:
             with self._lock:
