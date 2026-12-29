@@ -663,7 +663,7 @@ class NativeDispatchService:
             provider, platform = event.provider, event.platform
             event_type, channel_id = event.event_type, event.channel_id
             account_id, delivery_id, data = event.account_id, event.delivery_id, event.data
-            normalized_actor_id = event.actor_id
+            normalized_actor_id = getattr(event, "actor_id", None)
         except (AttributeError, TypeError):
             return False, "invalid_normalized_event"
         if (provider != "twitch" or platform != "twitch"
