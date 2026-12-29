@@ -4133,7 +4133,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
         self.assertTrue(any(
             "AI model" in item["message"]
-            for item in runtime.snapshot()["activity"]
+            for item in runtime.snapshot()["recent_activity"]
         ))
         self.assertNotIn("private model detail", repr(runtime.snapshot()))
         runtime.native_action_service.shutdown()
