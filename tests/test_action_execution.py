@@ -3493,15 +3493,14 @@ class ConditionalExistenceOperatorTests(unittest.TestCase):
 
 
 class LoopFrameMetadataValidationTests(unittest.TestCase):
-    def test_malformed_loop_frame_metadata_does_not_crash_execution(self):
+    def test_loop_control_rejects_malformed_frame_entry_without_crashing(self):
         registry = SubActionExecutorRegistry()
-        observed = []
-        registry.register("record", lambda config, context, cancel: observed.append(config["value"]))
-        definition = action([step("run", "record", {"value": "executed"})])
+        definition = action([step("break", "logic.loop-break", {})])
         context = ExecutionContext(metadata={"_native_action_loop_frames": ["invalid-frame"]})
         result = ActionExecutionEngine(registry).execute(definition, context=context)
-        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
-        self.assertEqual(observed, ["executed"])
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertIn("Loop control is only valid", result.error or "")
+
 
 class ConditionalSkippedBranchTelemetryTests(unittest.TestCase):
     def test_condition_comment_only_branch_has_a_visit_budget(self):
