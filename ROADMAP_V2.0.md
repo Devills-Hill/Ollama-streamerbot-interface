@@ -1,3 +1,8 @@
+### Native Actions editor capability feedback — December 29, 2026
+- The workflow editor now retrieves the runtime executor capability inventory and labels each unregistered sub-action inline. The warning clarifies that the definition can be saved but execution will stop at that step.
+- Capability lookup is asynchronous and cached for the editor session; unavailable capability data does not block editing.
+- UI implementation committed; browser/runtime tests have not been executed in this environment.
+
 ### P1 Native Action executor capability visibility — December 29, 2026
 - Added a runtime capability inventory separating the sub-action types accepted by the persisted definition/editor schema from the types registered with executable native handlers.
 - Added authenticated `GET /api/v1/actions/capabilities`; clients can now show unsupported operations explicitly instead of treating a saveable definition as executable. The inventory also reports registered types outside the advertised schema for audit visibility.
