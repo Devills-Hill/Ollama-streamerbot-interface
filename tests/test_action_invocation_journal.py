@@ -3255,6 +3255,23 @@ class JournalWriteRawDescriptorCleanupTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 os.fstat(captured[0][0])
 
+    def test_fchmod_error_is_not_masked_by_fatal_raw_descriptor_close(self):
+        real_close = os.close
+        calls = {"count": 0}
+
+        def close_then_fail(fd):
+            calls["count"] += 1
+            real_close(fd)
+            if calls["count"] == 1:
+                raise SystemExit("secondary raw descriptor close failure")
+
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "invocations.json")
+            with patch.object(journal_module.os, "fchmod", side_effect=OSError("primary fchmod failure")), \
+                 patch.object(journal_module.os, "close", side_effect=close_then_fail):
+                with self.assertRaisesRegex(OSError, "primary fchmod failure"):
+                    journal._write(journal._empty())
+
     def test_fchmod_failure_closes_raw_temp_descriptor(self):
         self._exercise_setup_failure(
             patch.object(journal_module.os, "fchmod", side_effect=OSError("injected fchmod failure"))
