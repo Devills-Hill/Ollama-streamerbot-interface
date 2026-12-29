@@ -5340,6 +5340,10 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["connection_duration"]["session_uptime_seconds"], 18.5)
             self.assertIsNone(result["connection_duration"]["outage_duration_seconds"])
             self.assertEqual(result["connection_history_storage"]["status"], "healthy")
+            adapter._websocket.diagnostics.return_value = {
+                "connection_duration": {"state": [], "session_uptime_seconds": 1},
+            }
+            self.assertNotIn("connection_duration", adapter.diagnostics())
 
     def test_adapter_diagnostics_include_aggregate_chat_delivery_metrics(self):
         with tempfile.TemporaryDirectory() as root:
