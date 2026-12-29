@@ -8,6 +8,20 @@ from command_redeem_history import CommandRedeemHistoryStore
 
 
 class CommandRedeemHistoryStoreTests(unittest.TestCase):
+    def test_history_rejects_symlinked_storage_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            actual = root / "actual"
+            actual.mkdir()
+            linked = root / "linked"
+            try:
+                linked.symlink_to(actual, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("Directory symlinks are unavailable on this platform")
+            store = CommandRedeemHistoryStore(linked / "history.json")
+            with self.assertRaises(OSError):
+                store.snapshot()
+
     def test_history_persists_only_profile_and_hashed_delivery_identity(self):
         with tempfile.TemporaryDirectory() as directory:
             store = CommandRedeemHistoryStore(Path(directory) / "history.json")
