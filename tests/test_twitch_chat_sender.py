@@ -135,6 +135,9 @@ class TwitchChatSenderTests(unittest.TestCase):
                 worker.join(timeout=10)
             self.assertTrue(all(not worker.is_alive() for worker in workers))
             self.assertEqual(errors, [])
+            # A long-lived worker must observe writes committed after its
+            # constructor loaded the original empty metrics snapshot.
+            self.assertEqual(senders[0].delivery_health()["attempts"], 40)
             persisted = TwitchChatSender(
                 "client-1", FakeTokens(), "channel-1",
                 session=FakeSession(), metrics_path=path,
