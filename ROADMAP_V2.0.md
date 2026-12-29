@@ -6958,3 +6958,11 @@
 - Removed the retired external-provider setup navigation: the setup checklist now validates the native Twitch connection step, directs Twitch/OBS/events to the Stream workspace, and no longer expects a Streamer.bot setup step. Dashboard setup validation and setup API step identities were aligned.
 
 - Replaced the old disabled-screen regression with acceptance checks that the external capability/guarded-action panels and their backend endpoints are absent while the native Action execution route remains. Tests were updated but not executed.
+
+
+## 2026-12-29 — Remove external provider runtime and diagnostics modules
+- Deleted the obsolete Streamer.bot WebSocket transport, protocol, provider adapter, action/request policies, external data/diagnostics helpers, and the drop-in command client.
+- Removed their dedicated transport, protocol, fixture-replay, diagnostics and command-client test suites plus the synthetic external-provider fixtures/simulator and legacy event-support guide. Native Twitch EventSub and Native Actions remain the supported implementations.
+- Removed inactive external-provider status from dashboard activity and health responses; setup preflight, capability-manifest inputs and diagnostics no longer accept or report an external Streamer.bot connection. Native provider health and capability summaries remain.
+- Renamed runtime lifecycle timestamp fields to native Twitch, removed old provider arguments from setup/capability/diagnostic builders, and updated focused tests for the new native-only contracts.
+- Tests were updated but not executed; repository edits were made remotely through GitHub.
