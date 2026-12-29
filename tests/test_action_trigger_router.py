@@ -4112,6 +4112,26 @@ class TwitchAutoModIdentityFilterTests(unittest.TestCase):
                     "twitch.automod.message.hold", config=config)]), [])
 
 
+class TwitchAutoModLevelParityRegressionTests(unittest.TestCase):
+    def _event(self, level):
+        return NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="automod.message.hold", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id=f"automod-level-{level}",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "category": "SPAM", "level": level, "message": {"text": "hello"}})
+
+    def test_hold_level_accepts_eventsub_upper_bound(self):
+        trigger = action("automod-level-max", "twitch.automod.message.hold", config={"level": 100})
+        self.assertEqual(len(NativeActionTriggerRouter().route(self._event(100), [trigger])), 1)
+
+    def test_hold_level_rejects_values_outside_eventsub_bounds(self):
+        for level in (-1, 101, True):
+            with self.subTest(level=level):
+                trigger = action("automod-level-invalid", "twitch.automod.message.hold")
+                self.assertEqual(NativeActionTriggerRouter().route(self._event(level), [trigger]), [])
+
+
 class TwitchAutoModTriggerTests(unittest.TestCase):
     def test_automod_hold_and_decision_triggers_match_native_event_contract(self):
         router = NativeActionTriggerRouter()
@@ -4134,6 +4154,7 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="automod.message.hold",
             channel_id="100", actor_id="200", occurred_at=None, delivery_id="automod-text-filters",
             data={"broadcaster_user_id": "100", "user_id": "200",
+                  "category": "SPAM", "level": 1,
                   "message": {"text": "Please stop spamming now"}},
         )
         for index, config in enumerate((
