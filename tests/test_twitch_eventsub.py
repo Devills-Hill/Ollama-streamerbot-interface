@@ -2122,6 +2122,26 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["message_id"], "chat-message-1")
         self.assertEqual(event.data["user"], "viewer")
 
+    def test_chat_notification_maps_documented_chatter_first_time_flag(self):
+        for value in (True, False):
+            with self.subTest(value=value):
+                frame = self.frame()
+                frame["payload"]["event"]["chatter_is_first_time"] = value
+                event = normalize_chat_notification(
+                    frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                )
+                self.assertIs(event.data["first_message"], value)
+
+    def test_chat_notification_rejects_non_boolean_chatter_first_time_flag(self):
+        for value in ("true", 1, [], {}):
+            with self.subTest(value=value):
+                frame = self.frame()
+                frame["payload"]["event"]["chatter_is_first_time"] = value
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_chat_notification(
+                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    )
+
     def test_chat_notification_preserves_typed_message_fragments(self):
         frame = self.frame()
         fragments = [
