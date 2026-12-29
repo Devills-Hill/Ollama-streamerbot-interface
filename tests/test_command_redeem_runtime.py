@@ -33,6 +33,17 @@ class DispatchGateTests(unittest.TestCase):
         self.assertTrue(gate.evaluate(profile(), {}, now=1)[0])
 
 
+    def test_evaluate_reports_lost_reservation_instead_of_accepting_unaccounted_event(self):
+        gate = DispatchGate()
+        original_commit = gate.commit
+        gate.commit = lambda _token: False
+        accepted, reason = gate.evaluate(profile(), {}, now=100)
+        self.assertFalse(accepted)
+        self.assertEqual(reason, "reservation_lost")
+        # A failed commit must not leave the profile permanently in flight.
+        gate.commit = original_commit
+        self.assertEqual(gate.evaluate(profile(), {}, now=101), (True, "accepted"))
+
     def test_dispatch_commits_only_after_handler_succeeds(self):
         gate = DispatchGate()
         p = profile(cooldown_seconds=10, rate_limit_per_minute=1)
