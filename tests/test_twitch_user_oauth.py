@@ -452,6 +452,33 @@ class TwitchUserTokenStoreTests(unittest.TestCase):
             self.store.read()
 
 
+    def test_direct_save_waits_for_cross_worker_refresh_lock(self):
+        lock_path = self.store.path.with_name(self.store.path.name + ".lock")
+        started = threading.Event()
+        completed = threading.Event()
+        errors = []
+
+        def save():
+            started.set()
+            try:
+                self.store.save(self.record)
+            except Exception as exc:
+                errors.append(exc)
+            finally:
+                completed.set()
+
+        with _exclusive_oauth_store_lock(lock_path):
+            worker = threading.Thread(target=save)
+            worker.start()
+            self.assertTrue(started.wait(timeout=1))
+            self.assertFalse(completed.wait(timeout=0.15))
+        worker.join(timeout=3)
+        self.assertFalse(worker.is_alive())
+        self.assertTrue(completed.is_set())
+        self.assertEqual(errors, [])
+        self.assertEqual(self.store.read()["access_token"], self.record["access_token"])
+
+
     def test_direct_clear_waits_for_cross_worker_refresh_lock(self):
         self.store.save(self.record)
         lock_path = self.store.path.with_name(self.store.path.name + ".lock")
