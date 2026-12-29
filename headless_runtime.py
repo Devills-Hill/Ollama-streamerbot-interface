@@ -6400,11 +6400,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                     reply_parent_message_id if index == 0 else None
                                 ),
                             ))
-                            self._record_output_diagnostic("chat", platform, getattr(delivery, "status", "unknown"), "provider_confirmed" if getattr(delivery, "status", None) == "sent" else "provider_rejected")
-                            if delivery.status != "sent":
-                                raise RuntimeError(
-                                    f"Chat delivery was not confirmed ({delivery.status})."
+                            delivery_status = getattr(delivery, "status", "unknown")
+                            self._record_output_diagnostic(
+                                "chat", platform, delivery_status,
+                                "provider_confirmed" if delivery_status == "sent" else "provider_rejected",
+                            )
+                            if delivery_status != "sent":
+                                self._record_usage(record_delivery_failure)
+                                self._log(
+                                    "Native chat reply was rejected by the provider "
+                                    f"({str(delivery_status)[:48]}); automatic retry suppressed."
                                 )
+                                return ""
                         except BaseException as exc:
                             self._record_output_diagnostic("chat", platform, "unknown", "provider_exception")
                             # Provider acceptance may have happened before a
