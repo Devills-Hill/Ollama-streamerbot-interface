@@ -50,12 +50,18 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
             "2026-12-26", "2026-12-26 20:15:30Z",
             "2026-W52-6T20:15:30Z", "2026-12-26T20:15:30+01:00:00",
             "2026-12-26T20:15:30,5Z",
+            "2026-12-26T20:15:30\\x5Z",
         ):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_command_triggered(self.event(FirstMessageTimestamp=value))
         with self.assertRaises(ValueError):
             validate_command_triggered(self.event(FirstMessageTimestamp="x" * 101))
-        for value in ("2026-12-26T20:15:30Z", "2026-12-26T21:15:30+01:00"):
+        for value in (
+            "2026-12-26T20:15:30Z",
+            "2026-12-26T21:15:30+01:00",
+            "2026-12-26T20:15:30.5Z",
+            "2026-12-26T20:15:30.123456+01:00",
+        ):
             with self.subTest(value=value):
                 self.assertEqual(
                     build_command_context(self.event(FirstMessageTimestamp=value))[
