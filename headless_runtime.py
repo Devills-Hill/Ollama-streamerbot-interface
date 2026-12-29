@@ -47,7 +47,8 @@ def _provider_event_json_string_size(value: str) -> int:
 
 _SENSITIVE_PROVIDER_FIELD_NAMES = frozenset({
     "access_token", "refreshtoken", "refresh_token", "id_token",
-    "authorization", "client_secret", "clientsecret", "password",
+    "authorization", "proxy_authorization", "client_secret", "clientsecret",
+    "api_key", "x_api_key", "cookie", "set_cookie", "password",
     "passwd", "secret", "token",
 })
 
