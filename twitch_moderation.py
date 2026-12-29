@@ -54,10 +54,16 @@ def _authorized_moderator_id_for_scope(oauth_client, required_scope: str | tuple
     return moderator_id
 
 
+class _ModerationTokenTransientError(RuntimeError):
+    """The moderator OAuth grant is temporarily unavailable before HTTP dispatch."""
+
+
 def _moderation_access_token(oauth_client) -> str | None:
     """Acquire a usable token before issuing any moderation side effect."""
     try:
         token = oauth_client.get_valid_access_token()
+    except TwitchUserOAuthTransientError:
+        raise _ModerationTokenTransientError from None
     except Exception:
         return None
     return token if isinstance(token, str) and token.strip() else None
@@ -135,6 +141,9 @@ class TwitchModerationClient:
                 timeout=_TIMEOUT,
                 stream=True,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Timeout result is unknown; automatic retry is unsafe.")
         except requests.RequestException:
@@ -204,6 +213,9 @@ class TwitchModerationClient:
                          "Client-Id": credentials["client_id"]},
                 timeout=_TIMEOUT, stream=True,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown",
                                   detail="Shoutout outcome is unknown; automatic retry is unsafe.")
@@ -278,6 +290,9 @@ class TwitchModerationClient:
                          "Client-Id": credentials["client_id"]},
                 timeout=_TIMEOUT, stream=True,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown",
                                   detail="Raid request outcome is unknown; automatic retry is unsafe.")
@@ -336,6 +351,9 @@ class TwitchModerationClient:
             if token is None: return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Broadcaster access token is unavailable.")
             response = self.session.delete("https://api.twitch.tv/helix/raids", params={"broadcaster_id": self.broadcaster_user_id},
                 headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"]}, timeout=_TIMEOUT, stream=True)
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout: return DeliveryResult("twitch", "twitch", "unknown", detail="Raid cancellation outcome is unknown; check Twitch before retrying.")
         except requests.RequestException: return DeliveryResult("twitch", "twitch", "unknown", detail="Raid cancellation outcome is unknown; check Twitch before retrying.")
         try:
@@ -389,6 +407,9 @@ class TwitchModerationClient:
                 headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
                 json={"message": message.strip(), "color": color}, timeout=_TIMEOUT, stream=True,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Announcement outcome is unknown; automatic retry is unsafe.")
         except requests.RequestException:
@@ -446,6 +467,9 @@ class TwitchModerationClient:
                 headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"]},
                 timeout=_TIMEOUT, stream=True,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Chat deletion outcome is unknown; automatic retry is unsafe.")
         except requests.RequestException:
@@ -501,6 +525,9 @@ class TwitchModerationClient:
                 headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"]},
                 timeout=_TIMEOUT, stream=True,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Chat clear outcome is unknown; automatic retry is unsafe.")
         except requests.RequestException:
@@ -549,6 +576,9 @@ class TwitchModerationClient:
                 headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"]},
                 timeout=_TIMEOUT, stream=True,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Pinned-message read timed out.")
         except requests.RequestException:
@@ -681,6 +711,9 @@ class TwitchModerationClient:
                 headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"]},
                 timeout=_TIMEOUT, stream=True,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Pinned-message mutation outcome is unknown; automatic retry is unsafe.")
         except requests.RequestException:
@@ -760,6 +793,9 @@ class TwitchModerationClient:
                     headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
                     json={"text": value}, timeout=_TIMEOUT, stream=True,
                 )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Blocked term update outcome is unknown; automatic retry is unsafe.")
         except requests.RequestException:
@@ -842,6 +878,9 @@ class TwitchModerationClient:
                 json={"user_id": moderator_id, "msg_id": message_id, "action": action},
                 timeout=_TIMEOUT, stream=True,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod decision outcome is unknown; automatic retry is unsafe.")
         except requests.RequestException:
@@ -907,6 +946,9 @@ class TwitchModerationClient:
                 headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
                 json=settings, timeout=_TIMEOUT, stream=True,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod settings outcome is unknown; automatic retry is unsafe.")
         except requests.RequestException:
@@ -966,6 +1008,9 @@ class TwitchModerationClient:
                 headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
                 json={"is_active": enabled}, timeout=_TIMEOUT, stream=True,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Shield Mode update outcome is unknown; automatic retry is unsafe.")
         except requests.RequestException:
@@ -1027,6 +1072,9 @@ class TwitchModerationClient:
                 json={"slow_mode": enabled, **({"slow_mode_wait_time": wait_time} if enabled else {})},
                 timeout=_TIMEOUT, stream=True,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Slow mode update outcome is unknown; automatic retry is unsafe.")
         except requests.RequestException:
@@ -1076,6 +1124,9 @@ class TwitchModerationClient:
                 headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"]},
                 timeout=_TIMEOUT, stream=True, allow_redirects=False,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Chat color update outcome is unknown; automatic retry is unsafe.")
         except requests.RequestException:
@@ -1137,6 +1188,9 @@ class TwitchModerationClient:
                 headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
                 json=payload, timeout=_TIMEOUT, stream=True,
             )
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Chat mode update outcome is unknown; automatic retry is unsafe.")
         except requests.RequestException:
@@ -1200,6 +1254,9 @@ class TwitchModerationClient:
                 )
             else:
                 response = self.session.delete(url, headers=headers, timeout=_TIMEOUT, stream=True)
+        except _ModerationTokenTransientError:
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch moderator authorization is temporarily unavailable.")
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Moderation result is unknown; automatic retry is unsafe.")
         except requests.RequestException:
