@@ -2206,6 +2206,20 @@ class TwitchEventSubTests(unittest.TestCase):
             self.assertFalse(_validate_eventsub_condition_account_ids({"threshold": invalid}))
         self.assertTrue(_validate_eventsub_condition_account_ids({"threshold": 1.5}))
 
+    def test_inventory_condition_validator_bounds_depth_nodes_and_scalar_size(self):
+        from twitch_eventsub import _validate_eventsub_condition_account_ids
+        nested = {}
+        cursor = nested
+        for _ in range(34):
+            cursor["nested"] = {}
+            cursor = cursor["nested"]
+        self.assertFalse(_validate_eventsub_condition_account_ids(nested))
+        self.assertFalse(_validate_eventsub_condition_account_ids({"items": [{}] * 4097}))
+        self.assertFalse(_validate_eventsub_condition_account_ids({"value": "x" * 4097}))
+        self.assertTrue(_validate_eventsub_condition_account_ids({
+            "nested": {"broadcaster_user_id": "123", "threshold": 1.5},
+        }))
+
     def test_reconciliation_planner_rejects_non_finite_condition_numbers(self):
         from twitch_eventsub import plan_subscription_reconciliation
         for invalid in (float("nan"), float("inf"), float("-inf")):
