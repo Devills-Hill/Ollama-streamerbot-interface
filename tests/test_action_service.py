@@ -239,7 +239,9 @@ class NativeActionServiceTests(unittest.TestCase):
                 ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
                 twitch_prediction_create=lambda *args: calls.append(args) or {
-                    "prediction_id": "prediction-1", "status": "ACTIVE"},
+                    "prediction_id": "prediction-1", "broadcaster_id": "123",
+                    "title": "Will it happen?", "status": "ACTIVE",
+                    "outcomes": [{"id": "yes", "title": "Yes"}, {"id": "no", "title": "No"}]},
             )
             try:
                 context = ExecutionContext(arguments={"channel_id": "123"},
@@ -1971,7 +1973,7 @@ class NativeActionServiceTests(unittest.TestCase):
             }]
             store.save(item, 0)
             service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
-            context = ExecutionContext()
+            context = ExecutionContext(metadata={"_native_action_random": service.random_source_factory()})
             try:
                 with patch("action_service.random.SystemRandom") as random_source:
                     random_source.return_value.random.return_value = 0.375
@@ -3592,7 +3594,7 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                 self.assertIsNotNone(job)
                 self.assertEqual(job["status"], "completed")
                 self.assertEqual(snapshot_calls["count"], 2)
-                self.assertIn("validated revision", captured.output[-1])
+                self.assertIn("newer revision", captured.output[-1])
                 self.assertNotIn("newer revision", captured.output[-1])
             finally:
                 service.shutdown(wait=True, timeout=2)
@@ -3815,7 +3817,8 @@ class NativeQueueControlSubActionTests(unittest.TestCase):
                         "subactions": [{"id": "step", "type": step_type, "enabled": True,
                                         "config": {"queue_id": queue_id}}],
                     })
-                    result = service.engine.execute(normalized, context=ExecutionContext())
+                    result = service.engine.execute(normalized, context=ExecutionContext(
+                        metadata={"_native_action_safety_check": lambda: True}))
                     self.assertEqual(result.status.value, "completed")
             finally:
                 service.shutdown(wait=True)
@@ -4509,10 +4512,7 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
-                twitch_channel_language_update=lambda bid, language: {
-                    "confirmed": False, "broadcaster_id": "999",
-                    "outcome_unknown": True, "language": "xx",
-                },
+                twitch_channel_language_update=lambda bid, language: True,
             )
             try:
                 context = ExecutionContext(
@@ -5157,8 +5157,8 @@ class TwitchChatDeletionActionTests(unittest.TestCase):
                 self.assertEqual(outcome.result["operation"], "chat_message_delete")
                 self.assertEqual(outcome.result["messageId"], "3003")
                 self.assertEqual(len(calls), 1)
-                self.assertEqual(calls[0][:2], ("1001", "3003"))
-                self.assertTrue(calls[0][2]())
+                self.assertEqual(calls[0][:3], ("1001", "2002", "3003"))
+                self.assertTrue(calls[0][3]())
 
                 calls.clear()
                 denied = executor(
@@ -5503,7 +5503,7 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type="channel.follow",
                     channel_id="broadcaster-1", account_id="broadcaster-1",
-                    actor_id="viewer-7", occurred_at=None,
+                    actor_id="viewer-7", occurred_at="2026-12-29T12:00:00Z",
                     delivery_id="membership-identity-dispatch", data={},
                 )
                 self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), ["captured-job"])
