@@ -3933,6 +3933,9 @@ class NativeActionTriggerRouter:
                         and isinstance(event.channel_id, str)
                         and event.channel_id == broadcaster_id
                     )
+                    tier = event.data.get("tier")
+                    if not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}:
+                        return False
                     if (not broadcaster_valid or event.account_id != broadcaster_id
                             or not all(isinstance(event.data.get(key), str)
                                        and event.data[key].strip()
@@ -3975,6 +3978,22 @@ class NativeActionTriggerRouter:
                         cumulative = event.data.get("cumulative_total")
                         if (cumulative is not None and
                                 (type(cumulative) is not int or cumulative < gifts or cumulative > 10_000_000)):
+                            return False
+                    if subscription_subtype in {"channel.subscribe", "channel.subscription.end"}:
+                        if not isinstance(event.data.get("is_gift"), bool):
+                            return False
+                    elif subscription_subtype == "channel.subscription.message":
+                        cumulative = event.data.get("cumulative_months")
+                        duration = event.data.get("duration_months")
+                        streak = event.data.get("streak_months")
+                        message = event.data.get("message")
+                        if (type(cumulative) is not int or not 1 <= cumulative <= 10_000_000
+                                or type(duration) is not int or not 1 <= duration <= 10_000_000
+                                or (streak is not None and
+                                    (type(streak) is not int or not 0 <= streak <= cumulative))
+                                or not isinstance(message, Mapping)
+                                or not isinstance(message.get("text"), str)
+                                or len(message["text"]) > 5000):
                             return False
                     actor_valid = _is_twitch_user_id(actor_id)
                     anonymous_community_gift = (
