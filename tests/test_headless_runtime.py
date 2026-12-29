@@ -6352,7 +6352,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with patch.object(runtime, "get_twitch_user_profile", side_effect=resolve_profile):
             try:
                 with self.assertRaisesRegex(ConnectionError, "provider changed"):
-                    runtime.get_twitch_follow_age("broadcaster-1", "viewer")
+                    runtime.get_twitch_follow_age("123456789", "viewer")
                 self.assertEqual(calls, [])
             finally:
                 runtime.native_action_service.shutdown()
