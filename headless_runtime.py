@@ -3666,31 +3666,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log(f"Optional event reaction worker could not start: {type(exc).__name__}.")
 
     def _active_provider_adapter(self):
-        """Return the selected provider adapter, adopting legacy connections only in compatibility mode."""
+        """Return only the native Twitch adapter; external provider fallbacks are retired."""
         with self._lock:
-            if self.native_twitch_adapter is not None:
-                return self.native_twitch_adapter
-            if self.provider_adapter is not None:
-                return self.provider_adapter
-            connection = self.connection
-            if connection is None:
-                return None
-            adapter = StreamerBotProviderAdapter(
-                connection,
-                instance_id=f"runtime-output-{self._connection_generation}",
-                on_event=lambda _event: None,
-                on_log=self._log,
-            )
-            self.provider_adapter = adapter
-            try:
-                self.provider_registry.register(adapter)
-            except ValueError:
-                # A concurrent caller may already have registered this same adapter identity.
-                existing = self.provider_registry.get(adapter.identity)
-                if existing is not adapter:
-                    self.provider_adapter = existing
-                    return existing
-            return adapter
+            return self.native_twitch_adapter
 
     def _active_provider_adapter_is_current(self, expected: Any) -> bool:
         """Fail closed if the selected provider changed during output authorization."""
