@@ -4404,7 +4404,9 @@ class NativeActionTriggerRouter:
                     notice = event.data.get("notice_data", event.data.get("notice"))
                     if isinstance(notice, Mapping):
                         notice_fields = {}
-                        if notice_type == "unraid":
+                        if notice_type == "raid":
+                            notice_fields["isRaid"] = True
+                        elif notice_type == "unraid":
                             notice_fields["isUnraid"] = True
                         if notice_type in {
                                 "pay_it_forward", "community_pay_it_forward",
