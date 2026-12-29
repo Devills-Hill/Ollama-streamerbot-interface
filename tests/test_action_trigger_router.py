@@ -1318,10 +1318,36 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="100", account_id="account-1", actor_id="actor-1",
-            occurred_at=None, delivery_id="delivery-account", data={"text": "hello"},
+            occurred_at=None, delivery_id="delivery-account",
+            data={
+                "text": "hello", "broadcaster_user_id": "100",
+                "broadcaster_user_login": "channel_login",
+                "broadcaster_user_name": "Channel Name",
+            },
         )
         matches = NativeActionTriggerRouter().route(event, [action("account", "chat.message")])
-        self.assertEqual(matches[0][1].lookup("account_id").value, "account-1")
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertEqual(arguments["account_id"], "account-1")
+        self.assertEqual(arguments["broadcaster_id"], "100")
+        self.assertEqual(arguments["broadcaster_login"], "channel_login")
+        self.assertEqual(arguments["broadcaster_name"], "Channel Name")
+
+    def test_broadcaster_names_are_not_trusted_when_payload_id_disagrees(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", account_id="account-1", actor_id="actor-1",
+            occurred_at=None, delivery_id="delivery-spoofed-broadcaster",
+            data={
+                "text": "hello", "broadcaster_user_id": "999",
+                "broadcaster_user_login": "impostor",
+                "broadcaster_user_name": "Impostor",
+            },
+        )
+        matches = NativeActionTriggerRouter().route(event, [action("account", "chat.message")])
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertEqual(arguments["broadcaster_id"], "100")
+        self.assertIsNone(arguments["broadcaster_login"])
+        self.assertIsNone(arguments["broadcaster_name"])
 
     def test_unmatched_delivery_does_not_consume_deduplication_identity(self):
         router = NativeActionTriggerRouter()
