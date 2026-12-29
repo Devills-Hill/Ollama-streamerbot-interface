@@ -3569,7 +3569,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, inspect_local_model(model_path))
         elif urlsplit(self.path).path == "/api/v1/models/parameters":
             active_model = selected_model_path(DATA_DIR, os.environ.get("MODEL_FILE", ""))
-            metadata = inspect_local_model(active_model) if active_model else None
+            # GGUF inspection can read large model metadata. Reuse the
+            # background hardware snapshot's inspection instead of rescanning
+            # the model on every settings-tab request.
+            hardware_snapshot = hardware_dashboard_snapshot()
+            metadata = hardware_snapshot.get("selected_model")
+            if not isinstance(metadata, dict) or metadata.get("path") != active_model:
+                metadata = None
             self.send_json(200, {
                 "model": active_model,
                 "parameters": read_model_parameters(DATA_DIR, active_model) if active_model else {},
