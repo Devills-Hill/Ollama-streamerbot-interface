@@ -2768,6 +2768,11 @@ class TwitchGoalPayloadCompletenessTests(unittest.TestCase):
             with self.subTest(field=field):
                 self.assertFalse(matches_trigger(trigger, event))
         self.assertTrue(matches_trigger(trigger, self._event()))
+        self.assertTrue(matches_trigger(trigger, self._event(description="")))
+        self.assertFalse(matches_trigger(trigger, self._event(current_amount=1_000_000_001)))
+        self.assertFalse(matches_trigger(trigger, self._event(target_amount=1_000_000_001)))
+        self.assertTrue(matches_trigger(trigger, self._event(type="x" * 128)))
+
 
     def test_goal_end_requires_ordered_end_timestamp(self):
         trigger = {"type": "channel.goal", "config": {}}
@@ -2788,7 +2793,7 @@ class TwitchGoalTypeFilterValidationTests(unittest.TestCase):
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="goal-type-validation",
             data={"id": "goal-1", "type": "follower", "description": "Followers", "current_amount": 50, "target_amount": 100, "started_at": "2026-12-27T12:00:00Z"})
-        for invalid in ("", "x" * 65, "follower\\n", "follower\\x7f", None, 42):
+        for invalid in ("", "x" * 129, "follower\\n", "follower\\x7f", None, 42):
             with self.subTest(goal_type=repr(invalid)):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.goal", config={"goal_type": invalid})]), [])
