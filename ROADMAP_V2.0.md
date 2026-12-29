@@ -1,3 +1,7 @@
+### P1 Native Action case-insensitive condition schema safeguards
+- Action-definition validation now rejects empty comparison values for case-insensitive Contains, Starts With and Ends With, matching runtime behavior and preventing actions that can only fail during execution.
+- Added schema regressions for all three operators. Tests have not yet been executed.
+
 ### P1 Native Action condition schema parity
 - Updated action-definition validation to accept the case-insensitive Contains/Starts With/Ends With and One Of/Not One Of operators already implemented by the runtime.
 - Case-insensitive membership lists are capped at 100 entries and require text-only values; added schema regression coverage. Tests have not yet been executed.
