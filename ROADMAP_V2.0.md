@@ -1,3 +1,9 @@
+### P1 Commands & Redeems safe-retry API rejects unencodable event IDs — December 30, 2026
+
+- Followed the safe-retry request path from JSON payload validation to `safe_retry_candidate()`. The service rejects lone Unicode surrogate code points because they cannot be UTF-8 encoded for the event fingerprint, but the HTTP route's earlier validation checked only ASCII controls and DEL. A JSON-escaped lone surrogate therefore passed the API boundary and raised `ValueError` during direct lookup, escaping the route and becoming an internal-server-error response instead of a client validation error.
+- The API now applies the same surrogate rejection before invoking dispatch. Added a route regression ensuring this validation precedes exact grant lookup.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_webapp.CommandRedeemSafeRetryProfileRefreshApiTests.test_safe_retry_rejects_surrogate_event_id_before_dispatch_lookup`, followed by `python -m unittest tests.test_webapp.CommandRedeemSafeRetryProfileRefreshApiTests`.
+
 ### P1 Commands & Redeems safe-retry API lookup beyond bounded candidate list — December 30, 2026
 
 - Traced the history retry action through the authenticated API into `NativeDispatchService`. The API searched `safe_retry_candidates(limit=100)` for the requested event ID. That method deliberately returns only the 100 soonest-expiring candidates; with more than 100 retained grants, a valid candidate omitted from the list could not be retried even when its exact event ID and grant were valid.
