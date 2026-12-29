@@ -175,7 +175,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "timestamp": "2026-12-28T12:00:00Z",
             "delivery_id": "chat-context-1",
             "data": {
-                "message": {"text": "hello", "message_id": "message-1"},
+                "message": {
+                    "text": "hello", "message_id": "message-1",
+                    "fragments": [{"type": "text", "text": "hello"}],
+                    "bits": 42, "message_type": "text",
+                },
+                "shared_chat": True,
                 "reply": {
                     "parentMessageId": "parent-1",
                     "parentUserId": "viewer-parent",
@@ -206,6 +211,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIsInstance(normalized, NormalizedEvent)
         self.assertEqual(normalized.event_type, "channel.chat.message")
         self.assertEqual(normalized.data["reply"]["parentMessageId"], "parent-1")
+        self.assertEqual(normalized.data["message_data"]["fragments"][0]["text"], "hello")
+        self.assertEqual(normalized.data["message_data"]["bits"], 42)
+        self.assertEqual(normalized.data["message_type"], "text")
+        self.assertTrue(normalized.data["shared_chat"])
+        self.assertEqual(normalized.data["user"]["userLogin"], "viewer")
+        self.assertNotIn("meta", normalized.data)
         self.assertEqual(normalized.data["reply_data"]["parent_message_id"], "parent-1")
         self.assertEqual(normalized.data["badges"], [{"set_id": "vip", "id": "1"}])
         self.assertEqual(normalized.data["roles"], ["vip", "subscriber"])
