@@ -7233,3 +7233,7 @@
 ### Direct OAuth token writes serialize with refresh and disconnect across workers
 - The previous cross-worker coordination covered direct `clear()` calls, but public `TwitchUserTokenStore.save()` still wrote using only its instance-local thread lock. A direct save from another worker could replace the rotating refresh-token pair during refresh/revocation or restore credentials after a disconnect.
 - Public `save()` now acquires the same bounded shared filesystem lock as refresh and clear. OAuth client internals already holding that lock use `_save_locked()` to avoid nested lock acquisition. Added a concurrency regression test proving an independent direct save blocks until the shared lock is released, then persists normally. Test added, not executed.
+
+### OAuth refresh lock descriptors are close-on-exec
+- The shared token-store lock helper already opened its lock descriptor with `O_CLOEXEC`, but the client's refresh/revoke guard maintained a duplicate lock-opening path without that flag. If the process spawned a child while holding the refresh lock, the child could inherit the descriptor and keep the inter-process lock alive after the parent released it, causing other workers to report a false busy condition until the child exited.
+- Added `O_CLOEXEC` to the refresh/revoke lock open flags and a focused regression test that captures the flags used by `_refresh_guard()`. Test added, not executed.
