@@ -641,7 +641,7 @@ class NativeDispatchService:
             try:
                 self.history_store.append(profile, provider_event_id, outcome)
                 self._history_error = False
-            except BaseException:
+            except Exception:
                 self._history_error = True
         return accepted, reason
 
@@ -1216,6 +1216,6 @@ class NativeDispatchService:
                     self.history_store.append(processed_profile, result_event_id or "",
                                               str(result) if str(result) in {"dispatched_to_handler", "handler_failed", "output_blocked", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed", "queue_dedupe_release_failed", "dispatch_internal_error"} else "suppressed")
                     self._history_error = False
-                except BaseException:
+                except Exception:
                     self._history_error = True
         return result == "dispatched_to_handler", str(result)
