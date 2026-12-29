@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 from provider_contracts import NormalizedEvent, OutboundMessage, ProviderIdentity
 from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twitch_event_to_runtime
 from twitch_user_oauth import TwitchUserOAuthTransientError
+from chat_trigger_policy import evaluate_chat_trigger
 
 
 class NativeTwitchCanonicalRuntimeActorTests(unittest.TestCase):
@@ -8379,3 +8380,30 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "query is invalid"):
                         adapter.list_custom_reward_redemptions_page(reward_id)
 
+class NativeTwitchMentionRoutingContractTests(unittest.TestCase):
+    def test_eventsub_mention_fragment_survives_runtime_mapping_and_triggers(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-29T12:00:00Z", delivery_id="chat-delivery-1",
+            data={
+                "message": "hello there",
+                "message_id": "chat-message-1",
+                "message_fragments": [
+                    {"type": "text", "text": "hello "},
+                    {"type": "mention", "text": "@LocalCastBot",
+                     "user_id": "bot-1", "user_login": "LocalCastBot",
+                     "user_name": "LocalCastBot"},
+                ],
+                "user_id": "viewer-1", "user_login": "viewer",
+                "user_name": "Viewer", "roles": [],
+            },
+        )
+        runtime_event = normalized_twitch_event_to_runtime(event)
+        runtime_message = runtime_event["data"]["message"]
+        self.assertEqual(runtime_message["fragments"][1]["user_login"], "LocalCastBot")
+        result = evaluate_chat_trigger(
+            runtime_message["text"], "localcastbot",
+            runtime_event["data"]["reply"], runtime_message["fragments"],
+        )
+        self.assertTrue(result["should_trigger"])
