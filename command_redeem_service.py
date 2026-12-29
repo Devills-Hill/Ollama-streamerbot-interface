@@ -379,8 +379,21 @@ class NativeDispatchService:
             with self._dedupe_status_lock:
                 try:
                     dedupe_snapshot = self.dedupe_store.snapshot()
+                    if type(dedupe_snapshot) is not dict:
+                        raise ValueError("Invalid durable dedupe snapshot.")
+                    revision = dedupe_snapshot.get("revision")
+                    retained = dedupe_snapshot.get("retained")
+                    retention_limit = dedupe_snapshot.get("retention_limit")
+                    valid_counter = lambda value: (
+                        type(value) is int and value >= 0
+                    )
+                    if (not valid_counter(revision)
+                            or not valid_counter(retained)
+                            or type(retention_limit) is not int
+                            or retention_limit < 1 or retained > retention_limit):
+                        raise ValueError("Invalid durable dedupe snapshot.")
                     dedupe_status = "degraded" if self._dedupe_error else "healthy"
-                    # A successful read verifies the store is accessible again.
+                    # A valid read verifies the store is accessible again.
                     # Keep this snapshot degraded if any operation failed since
                     # the previous health check; clear the latch for the next one.
                     self._dedupe_error = False
