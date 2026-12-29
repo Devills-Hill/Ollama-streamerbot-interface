@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 from twitch_credentials import save_twitch_credentials
 from twitch_user_oauth import (
     OPTIONAL_MODERATOR_SCOPES, OPTIONAL_BROADCASTER_SCOPES, REQUIRED_BROADCASTER_SCOPES, REQUIRED_CHAT_SCOPES, REQUESTED_BROADCASTER_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient,
-    TwitchUserOAuthError, TwitchUserOAuthTransientError, TwitchUserTokenStore, TOKEN_URL, VALIDATE_URL,\n    _atomic_private_json,
+    TwitchUserOAuthError, TwitchUserOAuthTransientError, TwitchUserTokenStore, TOKEN_URL, VALIDATE_URL,\n    _atomic_private_json, _read_private_json,
 )
 
 
@@ -55,6 +55,22 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.clock = Mock(return_value=1000)
+
+    def test_private_json_read_preserves_primary_fdopen_error_when_close_fails(self):
+        target = self.root / "oauth-state.json"
+        target.write_text('{"state":"opaque"}', encoding="utf-8")
+        real_close = os.close
+        closed = []
+        def close_then_raise(fd):
+            real_close(fd)
+            closed.append(fd)
+            raise OSError("descriptor cleanup failed")
+        with patch("twitch_user_oauth.os.fdopen", side_effect=RuntimeError("fdopen failed")), \
+                patch("twitch_user_oauth.os.close", side_effect=close_then_raise):
+            with self.assertRaisesRegex(RuntimeError, "fdopen failed"):
+                _read_private_json(target, 4096)
+        self.assertEqual(len(closed), 1)
+
 
     def test_atomic_oauth_json_survives_directory_descriptor_close_error(self):
         target = self.root / "oauth-state.json"
