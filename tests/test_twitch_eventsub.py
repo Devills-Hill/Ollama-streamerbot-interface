@@ -1190,7 +1190,7 @@ class TwitchEventSubTests(unittest.TestCase):
                 "user_name": "Viewer", "id": "redemption-1",
                 "status": "fulfilled", "user_input": "",
                 "redeemed_at": "2026-12-26T12:00:00Z",
-                "reward": {"id": "reward-1", "title": "Hydrate",
+                "reward": {"id": "12345", "title": "Hydrate",
                            "prompt": "", "cost": 100},
             }},
         }
@@ -1221,7 +1221,7 @@ class TwitchEventSubTests(unittest.TestCase):
                 "user_name": "Viewer", "id": "redemption-1",
                 "status": "unfulfilled", "user_input": "",
                 "redeemed_at": "2026-12-26T12:00:00Z",
-                "reward": {"id": "reward-1", "title": "Hydrate",
+                "reward": {"id": "12345", "title": "Hydrate",
                            "prompt": "", "cost": 100},
             }},
         }
@@ -1248,7 +1248,7 @@ class TwitchEventSubTests(unittest.TestCase):
                 "user_login": "viewer", "user_name": "Viewer", "id": "redemption-1",
                 "status": "unfulfilled", "user_input": "",
                 "redeemed_at": "2026-12-26T12:00:00Z",
-                "reward": {"id": "reward-1", "title": "Reward", "prompt": "", "cost": 1},
+                "reward": {"id": "12345", "title": "Reward", "prompt": "", "cost": 1},
             }},
         }
         event = normalize_reward_redemption_notification(frame, broadcaster_user_id="channel-1")
@@ -1270,7 +1270,7 @@ class TwitchEventSubTests(unittest.TestCase):
                 "user_login": "viewer", "user_name": "Viewer",
                 "id": "redemption-1", "status": "unfulfilled",
                 "user_input": "hello", "redeemed_at": "2026-12-23T12:15:00Z",
-                "reward": {"id": "reward-1", "title": "Say hello", "prompt": "Type a greeting", "cost": 100},
+                "reward": {"id": "12345", "title": "Say hello", "prompt": "Type a greeting", "cost": 100},
             }},
         }
         event = normalize_reward_redemption_notification(frame, broadcaster_user_id="channel-1")
@@ -1291,7 +1291,7 @@ class TwitchEventSubTests(unittest.TestCase):
             normalize_reward_redemption_notification(frame, broadcaster_user_id="other")
         broken = dict(frame)
         broken["payload"] = {"event": dict(frame["payload"]["event"], reward={
-            "id": "reward-1", "title": "Say hello", "prompt": "Type a greeting", "cost": True,
+            "id": "12345", "title": "Say hello", "prompt": "Type a greeting", "cost": True,
         })}
         with self.assertRaises(TwitchEventSubError):
             normalize_reward_redemption_notification(broken, broadcaster_user_id="channel-1")
@@ -1318,6 +1318,38 @@ class TwitchEventSubTests(unittest.TestCase):
                     invalid_timestamp, broadcaster_user_id="channel-1",
                 )
 
+    def test_reward_redemption_enforces_runtime_field_limits(self):
+        from twitch_eventsub import REWARD_REDEMPTION_TYPE, normalize_reward_redemption_notification
+        frame = {
+            "metadata": {"message_id": "redeem-bounds", "message_type": "notification",
+                         "subscription_type": REWARD_REDEMPTION_TYPE,
+                         "subscription_version": "1"},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer", "id": "redemption-1",
+                "status": "unfulfilled", "user_input": "x" * 500,
+                "redeemed_at": "2026-12-24T12:15:00Z",
+                "reward": {"id": "12345", "title": "Reward", "prompt": "", "cost": 10},
+            }},
+        }
+        event = normalize_reward_redemption_notification(frame, broadcaster_user_id="channel-1")
+        self.assertEqual(len(event.data["user_input"]), 500)
+        invalid_cases = (
+            ("user_input", "x" * 501),
+            ("id", "r" * 65),
+            ("reward_id", "not-numeric"),
+            ("reward_id", "9" * 65),
+        )
+        for field, value in invalid_cases:
+            invalid = json.loads(json.dumps(frame))
+            if field == "reward_id":
+                invalid["payload"]["event"]["reward"]["id"] = value
+            else:
+                invalid["payload"]["event"][field] = value
+            with self.subTest(field=field, value_length=len(value)), self.assertRaises(TwitchEventSubError):
+                normalize_reward_redemption_notification(invalid, broadcaster_user_id="channel-1")
+
     def test_reward_redemption_update_notification_is_normalized(self):
         from twitch_eventsub import (
             REWARD_REDEMPTION_UPDATE_TYPE,
@@ -1332,7 +1364,7 @@ class TwitchEventSubTests(unittest.TestCase):
                 "user_login": "viewer", "user_name": "Viewer",
                 "id": "redemption-1", "status": "fulfilled",
                 "user_input": "hello", "redeemed_at": "2026-12-24T12:15:00Z",
-                "reward": {"id": "reward-1", "title": "Say hello", "prompt": "", "cost": 100},
+                "reward": {"id": "12345", "title": "Say hello", "prompt": "", "cost": 100},
             }},
         }
         event = normalize_reward_redemption_update_notification(
@@ -1362,7 +1394,7 @@ class TwitchEventSubTests(unittest.TestCase):
                 "user_login": "viewer", "user_name": "Viewer", "id": "redemption-1",
                 "status": "fulfilled", "user_input": "",
                 "redeemed_at": "2026-12-24T12:15:00Z",
-                "reward": {"id": "reward-1", "title": "Reward", "prompt": "", "cost": 10},
+                "reward": {"id": "12345", "title": "Reward", "prompt": "", "cost": 10},
             }},
         }
         for status in ("unfulfilled", None, "pending"):
@@ -3080,7 +3112,7 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
                 "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
                 "user_login": "viewer", "user_name": "Viewer", "id": "redemption-1",
                 "status": "unfulfilled", "user_input": "", "redeemed_at": "2026-12-23T12:15:00Z",
-                "reward": {"id": "reward-1", "title": "Hello", "prompt": "", "cost": 100},
+                "reward": {"id": "12345", "title": "Hello", "prompt": "", "cost": 100},
             }},
         }
         self.client._handle_frame(frame)
@@ -11210,7 +11242,7 @@ class TwitchRewardRedemptionLifecycleOrderingTests(unittest.TestCase):
                 "user_name": "Viewer", "id": "redemption-1",
                 "status": "fulfilled", "user_input": "",
                 "redeemed_at": "2026-12-26T12:00:00Z",
-                "reward": {"id": "reward-1", "title": "Hydrate",
+                "reward": {"id": "12345", "title": "Hydrate",
                            "prompt": "", "cost": 100},
             }},
         }
