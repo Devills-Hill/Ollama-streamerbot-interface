@@ -869,6 +869,45 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(diagnostics["worker_error_count"], 1)
         self.assertEqual(diagnostics["worker_health"], "degraded")
 
+    def test_successful_sibling_dispatch_does_not_mask_fatal_worker_exit(self):
+        service = NativeDispatchService()
+        first_started = threading.Event()
+        allow_fatal_exit = threading.Event()
+        completed = []
+        original_run_one = service.run_one
+        first_call_lock = threading.Lock()
+        first_call = [True]
+
+        def controlled_run_one(handler, **kwargs):
+            with first_call_lock:
+                should_fail = first_call[0]
+                first_call[0] = False
+            if should_fail:
+                first_started.set()
+                self.assertTrue(allow_fatal_exit.wait(2))
+                raise SystemExit("worker exited unexpectedly")
+            return original_run_one(handler, **kwargs)
+
+        service.run_one = controlled_run_one
+        self.assertEqual(service.start_workers(
+            lambda envelope: completed.append(envelope.provider_event_id),
+            workers=2), 2)
+        profile = valid_profile()
+        self.assertEqual(service.submit(
+            "worker-lost-first", profile, {"kind": "command"}), (True, "queued"))
+        self.assertTrue(first_started.wait(1))
+        self.assertEqual(service.submit(
+            "worker-sibling-success", profile, {"kind": "command"}), (True, "queued"))
+        allow_fatal_exit.set()
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline and "worker-sibling-success" not in completed:
+            time.sleep(0.01)
+        self.assertIn("worker-sibling-success", completed)
+        diagnostics = service.diagnostics_snapshot()
+        self.assertEqual(diagnostics["worker_count"], 1)
+        self.assertEqual(diagnostics["worker_health"], "degraded")
+        self.assertTrue(service.stop_workers(timeout=2))
+
     def test_managed_workers_serialize_same_profile_without_dropping_events(self):
         service = NativeDispatchService()
         first_started = threading.Event()
