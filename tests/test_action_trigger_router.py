@@ -9897,7 +9897,10 @@ class CanonicalEventMetadataContextTests(unittest.TestCase):
             occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-settings-context-1",
             data={
                 "broadcaster_user_id": "100", "slot_count": 4,
-                "meta": {"custom_adapter_field": "preserved", "event_type": "stale"},
+                "meta": {
+                    "custom_adapter_field": "preserved", "event_type": "stale",
+                    "actor_id": "spoofed-actor", "broadcaster_id": "999",
+                },
             },
         )
         matches = router.route(event, [
@@ -9910,11 +9913,14 @@ class CanonicalEventMetadataContextTests(unittest.TestCase):
             "event_type": "channel.guest_star_settings.update",
             "delivery_id": "guest-settings-context-1",
             "channel_id": "100", "account_id": "100",
+            "actor_id": None, "broadcaster_id": "100",
             "custom_adapter_field": "preserved",
         }
         self.assertEqual(arguments["event_meta"], expected)
         self.assertEqual(arguments["event"]["meta"], expected)
         self.assertEqual(arguments["event"]["slot_count"], 4)
+        self.assertIsNone(arguments["event"]["actor_id"])
+        self.assertEqual(arguments["event"]["broadcaster_id"], "100")
         self.assertEqual(arguments["event_type"], "channel.guest_star_settings.update")
 
     def test_custom_event_trigger_rejects_unbounded_or_controlled_names(self):
