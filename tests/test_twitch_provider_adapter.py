@@ -6503,10 +6503,10 @@ class NativeTwitchSuspiciousUserIdentityValidationTests(unittest.TestCase):
 class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
     def test_pay_it_forward_notices_expose_validated_gifter_identity(self):
         cases = (
-            ("pay_it_forward", {
+            ("pay_it_forward", {"pay_it_forward": {
                 "gifter_is_anonymous": False, "gifter_user_id": "gifter-1",
                 "gifter_user_login": "gifter", "gifter_user_name": "Gifter",
-            }, "gifter-1"),
+            }}, "gifter-1"),
             ("community_pay_it_forward", {
                 "community_pay_it_forward": {
                     "gifter_is_anonymous": False, "gifter_user_id": "gifter-2",
