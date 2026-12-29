@@ -7522,3 +7522,7 @@
 ### Channel Update and Hype Train envelope identity
 - Native Action routing now requires channel update and Hype Train events to match the broadcaster in both channel and account scope and rejects unexpected actor identities.
 - Added regression coverage for account and actor mismatches on both event families. Tests have not yet been executed in this remote editing session.
+
+### Reject malformed AutoMod held timestamps without crashing Action routing
+- Native AutoMod context previously called `len()` before checking the `held_at` value type. A null, numeric or structured timestamp could therefore raise during Action context construction and interrupt delivery processing.
+- Timestamp exposure now checks for a string before length and RFC3339 validation. Added regression cases for null, numeric, list and object values; tests have not been executed in this remote editing session.
