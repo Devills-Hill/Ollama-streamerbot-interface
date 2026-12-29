@@ -1195,6 +1195,13 @@ class ActionDefinitionTests(unittest.TestCase):
                 ActionDefinitionStore(path).snapshot()
 
 
+    def test_action_config_normalizes_unencodable_unicode(self):
+        definition = sample_action()
+        definition["subactions"][0]["config"] = {"invalid": chr(0xD800)}
+        with self.assertRaisesRegex(ValueError, "JSON-compatible values"):
+            validate_action_definition(definition)
+
+
     def test_action_config_normalizes_excessive_json_nesting(self):
         nested = []
         current = nested
