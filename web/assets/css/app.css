@@ -846,3 +846,24 @@ html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none
 .native-action-context-menu__empty{padding:10px;color:#aaa}
 #actions-editor #actions-triggers,#actions-editor #actions-subactions{min-height:90px}
 #actions-editor #actions-triggers:focus-within,#actions-editor #actions-subactions:focus-within{outline:1px solid #56718a}
+
+/* Connection workspace: present every settings group and field as a
+   full-width row instead of nested multi-column form grids. */
+#system-connection-settings .connection-settings-grid,
+#system-connection-settings .connection-settings-grid > .grid,
+#system-connection-settings .obs-connection-fields,
+#system-connection-settings .grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+#system-connection-settings .connection-settings-grid > section,
+#system-connection-settings .connection-settings-grid > .card {
+  width: 100%;
+  min-width: 0;
+}
+#system-connection-settings .connection-settings-grid input,
+#system-connection-settings .connection-settings-grid select,
+#system-connection-settings .connection-settings-grid textarea {
+  width: 100%;
+  min-width: 0;
+}
+
