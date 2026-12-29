@@ -102,6 +102,29 @@ class ProviderRegistryTests(unittest.TestCase):
         adapter.diagnostics.return_value["pending_socket_close_count"] = -1
         self.assertNotIn("adapter_diagnostics", registry.health_snapshot()[0])
 
+    def test_health_snapshot_projects_only_valid_chat_delivery_cooldown(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        adapter.diagnostics.return_value = self.make_diagnostics()
+        adapter.diagnostics.return_value["chat_delivery_cooldown"] = {
+            "active": True, "remaining_seconds": 12.34,
+        }
+        registry.register(adapter)
+        detail = registry.health_snapshot()[0]["adapter_diagnostics"]
+        self.assertEqual(detail["chat_delivery_cooldown"], {
+            "active": True, "remaining_seconds": 12.3,
+        })
+        for malformed in (
+            {"active": "true", "remaining_seconds": 12},
+            {"active": True, "remaining_seconds": float("nan")},
+            {"active": True, "remaining_seconds": 86401},
+            {"active": False, "remaining_seconds": -1},
+        ):
+            with self.subTest(malformed=malformed):
+                adapter.diagnostics.return_value["chat_delivery_cooldown"] = malformed
+                detail = registry.health_snapshot()[0]["adapter_diagnostics"]
+                self.assertNotIn("chat_delivery_cooldown", detail)
+
     def test_health_snapshot_projects_only_valid_required_chat_retry_diagnostics(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
