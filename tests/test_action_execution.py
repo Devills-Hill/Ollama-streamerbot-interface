@@ -4389,6 +4389,22 @@ class NativeActionFlowControlTests(unittest.TestCase):
 
 
 class RandomGroupSkippedHistoryTests(unittest.TestCase):
+    def test_random_group_does_not_swallow_process_control_exceptions(self):
+        class InterruptingChoice:
+            def choices(self, population, *, weights, k):
+                raise KeyboardInterrupt()
+
+        registry = SubActionExecutorRegistry()
+        registry.register("test", lambda config, context, cancel: None)
+        context = ExecutionContext(metadata={"_native_action_random": InterruptingChoice()})
+        definition = action([{
+            "id": "random-group", "type": "group", "enabled": True,
+            "config": {"random": True},
+            "children": [step("candidate", "test", {})],
+        }])
+        with self.assertRaises(KeyboardInterrupt):
+            ActionExecutionEngine(registry).execute(definition, context=context)
+
     def test_many_comment_only_unselected_branches_share_one_visit_budget(self):
         class CountingChildren(list):
             iterations = []
