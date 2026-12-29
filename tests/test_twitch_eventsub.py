@@ -2992,6 +2992,47 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(observations, [False])
         self.assertEqual(len(self.client._subscription_revocations), 1)
 
+    def test_access_revocation_blocks_previously_scheduled_optional_retry(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        key = ("follows", FOLLOW_EVENT_TYPE)
+        client._optional_retry_state[key] = {
+            "attempts": 2, "next_retry_at": 1234.0, "status": "scheduled",
+        }
+        client._handle_frame({
+            "metadata": {"message_id": "revoke-access-after-maintenance", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": FOLLOW_EVENT_TYPE, "status": "authorization_revoked",
+            }},
+        })
+        retry = client._optional_retry_state[key]
+        self.assertEqual(retry["status"], "blocked")
+        self.assertEqual(retry["next_retry_at"], 0.0)
+        self.assertEqual(retry["attempts"], 2)
+
+    def test_beta_maintenance_revocation_replaces_blocked_retry_with_schedule(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            clock=lambda: 100.0,
+        )
+        key = ("follows", FOLLOW_EVENT_TYPE)
+        client._optional_retry_state[key] = {
+            "attempts": 3, "next_retry_at": 0.0, "status": "blocked",
+        }
+        client._handle_frame({
+            "metadata": {"message_id": "revoke-beta-maintenance", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": FOLLOW_EVENT_TYPE, "status": "beta_maintenance",
+            }},
+        })
+        retry = client._optional_retry_state[key]
+        self.assertEqual(retry["status"], "scheduled")
+        self.assertEqual(retry["attempts"], 0)
+        self.assertEqual(retry["next_retry_at"], 130.0)
+
     def test_duplicate_revocation_delivery_does_not_reset_retry_or_duplicate_audit(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
