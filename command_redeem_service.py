@@ -802,7 +802,12 @@ class NativeDispatchService:
             and type(item.get("kind")) is str and item["kind"] == "command"
             and type(item.get("id")) is str and item["id"] == canonical_id
             and type(item.get("display_name")) is str
-            and item["display_name"].strip().casefold() == command.casefold()
+            and 1 <= len(item["display_name"]) <= 160
+            and item["display_name"] == item["display_name"].strip()
+            and not any(ord(char) < 32 or ord(char) == 127
+                        or 0xD800 <= ord(char) <= 0xDFFF
+                        for char in item["display_name"])
+            and item["display_name"].casefold() == command.casefold()
         ]
         if len(matches) != 1:
             return False, "unmatched_or_ambiguous"
