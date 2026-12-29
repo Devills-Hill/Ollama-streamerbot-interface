@@ -13,6 +13,17 @@ class CommandRedeemDashboardTests(unittest.TestCase):
             encoding="utf-8"
         )
 
+    def test_discovered_commands_use_native_account_scoped_profile_identity(self):
+        self.assertIn(
+            'return "twitch:"+nativeBroadcasterId+":command:"+slug;',
+            self.source,
+        )
+        self.assertIn(
+            'return "legacy:command-name:"+slug+',
+            self.source,
+        )
+        self.assertNotIn('return "streamerbot:command-name:', self.source)
+
     def test_profile_rows_render_retry_safety_classification(self):
         self.assertIn('safe_after_repair:"safe to retry after repair"', self.source)
         self.assertIn('manual_review:"manual review before retry"', self.source)
