@@ -2379,7 +2379,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertEqual(normalized.actor_id, "requesting-moderator")
             self.assertEqual(normalized.channel_id, "channel-1")
             self.assertEqual(normalized.delivery_id, "ad-break-delivery")
-            self.assertEqual(normalized.data["lengthSeconds"], 90)
+            self.assertEqual(normalized.data["duration_seconds"], 90)
+            self.assertEqual(normalized.data["requester_user_id"], "requesting-moderator")
+            self.assertNotIn("lengthSeconds", normalized.data)
             self.assertNotIn("meta", normalized.data)
         finally:
             runtime.native_action_service.shutdown()
