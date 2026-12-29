@@ -4182,7 +4182,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type="channel.chat.message",
                     channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
-                    data={"message": "hello", "user_id": "viewer-1",
+                    data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1",
                           "message_fragments": [fragment]},
                 )
                 mapped = normalized_twitch_event_to_runtime(event)
@@ -4202,10 +4202,25 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type="channel.chat.message",
                     channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
-                    data={"message": "hello", "user_id": "viewer-1",
+                    data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1",
                           "message_fragments": [fragment]},
                 )
                 with self.assertRaisesRegex(ValueError, "fragment"):
+                    normalized_twitch_event_to_runtime(event)
+
+    def test_normalized_chat_event_requires_safe_message_identity(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+
+        for message_id in (None, "", 42, "bad\\nidentity", "x" * 257, "\\ud800"):
+            with self.subTest(message_id=repr(message_id)):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.chat.message",
+                    channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+                    data={"message": "hello", "message_id": message_id,
+                          "user_id": "viewer-1"},
+                )
+                with self.assertRaisesRegex(ValueError, "message identity"):
                     normalized_twitch_event_to_runtime(event)
 
     def test_normalized_chat_event_rejects_incomplete_or_invalid_reply_context(self):
@@ -4232,7 +4247,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type="channel.chat.message",
                     channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
-                    data={"message": "hello", "user_id": "viewer-1", "reply": reply},
+                    data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1", "reply": reply},
                 )
                 with self.assertRaisesRegex(ValueError, "reply context"):
                     normalized_twitch_event_to_runtime(event)
@@ -4243,7 +4258,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
-            data={"message": "hello", "user_id": "viewer-1"},
+            data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1"},
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["data"]["reply"], {})
@@ -4254,7 +4269,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="channel-1", account_id="channel-1",
-            data={"message": "hello", "user_id": "viewer-1",
+            data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1",
                   "twitch_message_type": "whisper", "roles": []},
         )
         with self.assertRaisesRegex(ValueError, "message type"):
@@ -4266,7 +4281,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="channel-1", account_id="channel-1",
-            data={"message": "hello", "user_id": "viewer-1",
+            data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1",
                   "chatter_is_first_time": "false", "roles": []},
         )
         with self.assertRaisesRegex(ValueError, "first-message flag"):
@@ -4279,7 +4294,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="channel-1", account_id="channel-1",
             actor_id="different-viewer", delivery_id="actor-mismatch",
-            data={"message": "hello", "user_id": "viewer-1", "roles": []},
+            data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1", "roles": []},
         )
         with self.assertRaisesRegex(ValueError, "actor does not match"):
             normalized_twitch_event_to_runtime(event)
@@ -4392,7 +4407,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
-            data={"message": "hello", "user_id": "viewer-1", "user_login": "viewer",
+            data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1", "user_login": "viewer",
                   "user_name": "Viewer", "roles": []},
         )
         mapped = normalized_twitch_event_to_runtime(event)
@@ -4407,7 +4422,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="channel-1", account_id="channel-1", actor_id="trusted-viewer",
-            data={"message": "hello", "user_id": "different-viewer", "roles": []},
+            data={"message": "hello", "message_id": "message-test", "user_id": "different-viewer", "roles": []},
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertNotIn("identity", mapped["data"]["user"])
@@ -8199,7 +8214,7 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="chat-meta-1",
-            data={"message": "hello", "user_id": "200", "user_login": "viewer",
+            data={"message": "hello", "message_id": "message-test", "user_id": "200", "user_login": "viewer",
                   "user_name": "Viewer", "roles": []},
         )
         mapped = normalized_twitch_event_to_runtime(event)
