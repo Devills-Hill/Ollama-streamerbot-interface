@@ -2444,6 +2444,13 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(failed["worker_health"], "degraded")
         self.assertEqual(failed["worker_error_count"], 1)
 
+        # Consuming another item that is blocked by its handler is not proof
+        # that the worker's unexpected processor failure has recovered.
+        self.assertEqual(service.submit(
+            "worker-health-still-degraded", profile, {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.run_one(lambda _: False), (False, "output_blocked"))
+        self.assertEqual(service.diagnostics_snapshot()["worker_health"], "degraded")
+
         self.assertEqual(service.submit(
             "worker-health-recovered", profile, {"kind": "command"}), (True, "queued"))
         self.assertEqual(service.run_one(lambda _: True),
