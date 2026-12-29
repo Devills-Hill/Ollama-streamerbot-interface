@@ -3428,7 +3428,7 @@ class NativeActionTriggerRouter:
                     return False
             redemption_id = event.data.get("redemption_id")
             if (not isinstance(redemption_id, str) or not redemption_id.strip()
-                    or len(redemption_id) > 256
+                    or len(redemption_id) > 64
                     or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in redemption_id)):
                 return False
             if not _is_rfc3339_timestamp(event.data["redeemed_at"]):
@@ -3441,7 +3441,8 @@ class NativeActionTriggerRouter:
             )
             cost = reward.get("cost")
             status = event.data.get("status")
-            if (not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
+            if (not isinstance(reward_id, str) or not reward_id.strip()
+                    or len(reward_id) > 64 or not reward_id.isascii() or not reward_id.isdigit()
                     or not isinstance(reward_title, str) or not reward_title.strip() or len(reward_title) > 256
                     or not isinstance(reward_prompt, str) or len(reward_prompt) > 1000
                     or isinstance(cost, bool) or not isinstance(cost, int) or not 1 <= cost <= 10_000_000
@@ -3449,7 +3450,7 @@ class NativeActionTriggerRouter:
                     or status.casefold() not in {"unfulfilled", "fulfilled", "canceled"}):
                 return False
             if (not isinstance(event.data["user_input"], str)
-                    or len(event.data["user_input"]) > 5000):
+                    or len(event.data["user_input"]) > 500):
                 return False
             for key, actual in (("reward_id", reward_id),
                                 ("reward_title", reward_title),
@@ -4662,7 +4663,7 @@ class NativeActionTriggerRouter:
                             })
                         reward_cost = reward.get("cost")
                         user_input = event.data.get("user_input")
-                        if isinstance(user_input, str) and len(user_input) <= 5000:
+                        if isinstance(user_input, str) and len(user_input) <= 500:
                             action_arguments.update({
                                 "redemptionHasUserInput": bool(user_input.strip()),
                                 "redemptionUserInputLength": len(user_input),
