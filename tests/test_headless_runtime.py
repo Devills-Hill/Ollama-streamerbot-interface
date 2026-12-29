@@ -412,6 +412,49 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIs(normalized.data["first_message"], True)
         runtime.native_action_service.shutdown()
 
+    def test_native_chat_reuses_validated_settings_snapshot_through_routing(self):
+        runtime = self.make_runtime()
+        settings = {
+            "bot_login": "localcastbot", "twitch_command_prefix": "!",
+            "deduplicate_events": True, "offline_mode": False,
+            "chat_output_enabled": True, "action_execution_enabled": True,
+        }
+        calls = {"count": 0}
+        def settings_provider():
+            calls["count"] += 1
+            if calls["count"] <= 2:
+                return dict(settings)
+            raise RuntimeError("unexpected redundant settings lookup")
+        runtime.settings_provider = settings_provider
+        runtime.connected.set()
+        runtime._dispatch_native_action_event = Mock()
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
+            return_value=(False, "not_a_command")
+        )
+        event = {
+            "source": "Twitch", "type": "ChatMessage",
+            "timestamp": "2026-12-29T12:00:00Z",
+            "delivery_id": "chat-settings-snapshot-1",
+            "data": {
+                "message": {"text": "hello", "message_id": "message-snapshot-1"},
+                "user": {
+                    "userId": "viewer-1", "userLogin": "viewer",
+                    "userName": "Viewer", "roles": [], "badges": [],
+                },
+                "meta": {
+                    "provider": "twitch", "channel_id": "123456",
+                    "account_id": "123456",
+                },
+            },
+        }
+        try:
+            runtime._handle_event(event, runtime.session_generation)
+            self.assertEqual(calls["count"], 2)
+            self.assertEqual(runtime.snapshot()["chat_messages_seen"], 1)
+            runtime._dispatch_native_action_event.assert_called_once()
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_chat_settings_failure_does_not_dispatch_native_actions(self):
         runtime = self.make_runtime()
         runtime.settings_provider = Mock(side_effect=RuntimeError("private settings backend detail"))
