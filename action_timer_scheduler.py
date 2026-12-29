@@ -64,7 +64,9 @@ class NativeActionTimerScheduler:
             try:
                 self._tick()
                 failure_backoff = self.poll_seconds
-            except BaseException as exc:
+            except Exception as exc:
+                # Ordinary tick failures should not terminate the scheduler. Process-control
+                # exceptions (SystemExit/KeyboardInterrupt) must escape and stop this worker.
                 # Definition stores and other tick-level integrations can fail
                 # before per-trigger isolation is possible. Keep the worker
                 # alive, but avoid hammering a persistently failing dependency.
