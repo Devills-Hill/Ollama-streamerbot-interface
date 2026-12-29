@@ -1,3 +1,7 @@
+### P1 Enforce complete Prediction outcome contracts at the Native Action boundary
+- Prediction trigger matching now requires the EventSub outcome list, at least two outcomes, unique non-empty IDs, valid titles, both numeric counters (`channel_points`, `users`) and the exact normalized outcome field set. Previously, missing fields or duplicate IDs could pass the router when no outcome-specific filters were configured.
+- Added regression coverage for valid payloads, missing/empty/single outcomes, duplicate IDs, missing counters, boolean counters and unexpected fields. Tests added; execution is pending.
+
 ### P1 Validate complete Poll voting payloads at the Native Action boundary
 - Poll trigger matching now validates present `bits_voting` and `channel_points_voting` structures, including enabled/amount consistency and exact field shape. Choice vote counters are validated consistently, and paid vote counts cannot exceed total votes. This mirrors EventSub normalization so malformed manually supplied or replayed normalized events cannot bypass the contract.
 - Added malformed configuration, impossible vote totals and valid payload regression coverage. Tests added; execution is pending.
