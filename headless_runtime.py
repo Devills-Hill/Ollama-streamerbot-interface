@@ -4844,15 +4844,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 event_type.casefold() in {
                     "channelwarningsent", "channelwarningacknowledged",
                     "unbanrequestresolved", "suspicioususerupdate",
+                    "gueststarsessionended",
                 }
             )
             flat_actor_keys = (
-                ("moderator_user_id", "moderatorId", "user_id", "actor_id",
+                ("moderator_user_id", "moderatorId", "host_user_id", "hostUserId", "user_id", "actor_id",
                  "target_user_id", "targetUserId", "banned_user_id",
                  "requester_user_id", "requestor_user_id", "requestorId", "userId", "userID")
                 if moderator_is_actor else
                 ("user_id", "actor_id", "guest_user_id", "guestUserId", "chatter_user_id", "chatterId",
-                 "target_user_id", "targetUserId", "banned_user_id", "host_user_id", "hostUserId", "moderator_user_id", "requester_user_id",
+                 "target_user_id", "targetUserId", "banned_user_id", "moderator_user_id", "requester_user_id",
                  "requestor_user_id", "requestorId", "userId", "userID", "moderatorId")
             )
             actor_id = next((
@@ -4861,11 +4862,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             ), None)
             if actor_id is None:
                 identity_keys = (
-                    ("moderator", "moderator_user", "user", "chatter", "requestor", "requestor_user",
+                    ("moderator", "moderator_user", "host", "host_user", "user", "chatter", "requestor", "requestor_user",
                      "requester", "requester_user", "actor", "target_user", "banned_user", "gifter", "subscriber",
                      "from_broadcaster", "to_broadcaster")
                     if moderator_is_actor else
-                    ("user", "guest", "host", "host_user", "chatter", "moderator", "moderator_user", "requestor", "requestor_user",
+                    ("user", "guest", "chatter", "moderator", "moderator_user", "requestor", "requestor_user",
                      "requester", "requester_user", "actor", "target_user", "banned_user", "gifter", "subscriber",
                      "from_broadcaster", "to_broadcaster")
                 )
