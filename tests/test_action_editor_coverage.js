@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
 const runtime = fs.readFileSync(path.join(root, "action_execution.py"), "utf8");
@@ -400,4 +401,57 @@ test("categorized Actions picker cleans up viewport listeners when it closes", (
   assert.ok(open.includes('window.addEventListener("resize",actionContextMenuViewportHandler)') &&
     open.includes('window.addEventListener("scroll",actionContextMenuViewportHandler,true)'),
     "the picker must close if the viewport moves or resizes");
+});
+
+
+function makeDashboardApiQueueHarness() {
+  const start = dashboard.indexOf("const API_MAX_CONCURRENT_REQUESTS=4;");
+  const end = dashboard.indexOf("async function api(path,options={})", start);
+  assert.ok(start >= 0 && end > start, "dashboard API queue implementation must be discoverable");
+  const source = dashboard.slice(start, end) + `
+    globalThis.queueHarness = {
+      acquireApiRequestSlot, releaseApiRequestSlot,
+      get active() { return apiActiveRequests; },
+      set active(value) { apiActiveRequests = value; },
+      get waiting() { return apiRequestWaiters.length; },
+    };
+  `;
+  const context = { AbortController, DOMException, Promise };
+  vm.runInNewContext(source, context);
+  return context.queueHarness;
+}
+
+test("dashboard API queue removes requests that time out before submission", async () => {
+  const queue = makeDashboardApiQueueHarness();
+  queue.active = 4;
+  const controller = new AbortController();
+  const waiting = queue.acquireApiRequestSlot(controller.signal);
+  assert.equal(queue.waiting, 1);
+  controller.abort();
+  await assert.rejects(waiting, (error) => error.name === "AbortError");
+  assert.equal(queue.waiting, 0, "aborted requests must not remain in the FIFO queue");
+  queue.releaseApiRequestSlot();
+  assert.equal(queue.active, 3, "cancelled waiters must not retain a concurrency slot");
+});
+
+test("dashboard API queue transfers capacity to the next live waiter", async () => {
+  const queue = makeDashboardApiQueueHarness();
+  queue.active = 4;
+  const controller = new AbortController();
+  const waiting = queue.acquireApiRequestSlot(controller.signal);
+  queue.releaseApiRequestSlot();
+  await waiting;
+  assert.equal(queue.active, 4, "capacity ownership transfers without changing the active count");
+  assert.equal(queue.waiting, 0);
+  queue.releaseApiRequestSlot();
+  assert.equal(queue.active, 3);
+});
+
+test("dashboard API queue rejects an already-aborted request before admission", async () => {
+  const queue = makeDashboardApiQueueHarness();
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(queue.acquireApiRequestSlot(controller.signal), (error) => error.name === "AbortError");
+  assert.equal(queue.active, 0);
+  assert.equal(queue.waiting, 0);
 });
