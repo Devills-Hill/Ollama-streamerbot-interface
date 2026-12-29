@@ -349,3 +349,8 @@
 - Suppressed the exact generated PP-check result announcement and expanded template forms before addressed-chat trigger evaluation. These are announcements, not viewer prompts, even when Twitch reply metadata points at the bot.
 - Preserved normal direct replies to the bot; the regression suite covers both announcement forms and ordinary reply triggering.
 - Host test execution pending; no live Twitch delivery is claimed.
+
+
+### Regression verification — follow-age adapter replacement test fixture (2026-12-29)
+- Corrected the follow-age adapter-replacement regression to use a canonical numeric Twitch broadcaster ID. Production validation remains strict; the test now reaches the intended adapter-swap race assertion.
+- Host execution pending; no live Twitch API call is claimed.
