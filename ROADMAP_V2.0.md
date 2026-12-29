@@ -1,3 +1,7 @@
+### P1 Accept all terminal Twitch Poll lifecycle statuses
+- Corrected the Native Action router's Poll status contract: EventSub end notifications may be `COMPLETED`, `ARCHIVED`, or `TERMINATED`; the router previously rejected `TERMINATED` despite it being a valid terminal state.
+- Added a terminated-end regression case. Tests added; execution remains pending.
+
 ### P1 Align Poll and Goal bounds with EventSub normalization
 - Tightened Poll filter bounds to the normalizer's 500-million aggregate and 100-million per-choice limits. Goal amounts now match the normalizer's 1-billion limit, and Goal type text accepts the documented 128-character range instead of incorrectly rejecting values above 64 characters. Empty Goal descriptions remain valid.
 - Added Goal boundary regression cases and canonical Poll fixtures. Tests added/updated; execution remains pending.
