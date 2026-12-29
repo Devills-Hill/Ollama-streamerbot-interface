@@ -1653,6 +1653,16 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "data": {**event["data"], "message": {"text": "!hello"}},
             }, runtime.session_generation)
             self.assertEqual(runtime.command_redeem_dispatch.queue.size, 0)
+
+            # Unknown commands using the configured prefix must not fall through
+            # into conversational inference merely because no profile matches.
+            runtime._handle_event({
+                **event, "delivery_id": "eventsub-delivery-3",
+                "data": {**event["data"], "message": {
+                    "text": "?notconfigured @bot", "message_id": "chat-message-3",
+                }},
+            }, runtime.session_generation)
+            self.assertEqual(runtime.reply_queue.qsize(), 0)
         finally:
             runtime.native_action_service.shutdown()
             runtime.command_redeem_dispatch.stop_workers(timeout=0)
