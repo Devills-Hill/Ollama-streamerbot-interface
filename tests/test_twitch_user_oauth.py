@@ -623,6 +623,21 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
                     })
                 self.assertIsNone(self.client.store.read())
 
+    def test_token_issuance_accepts_exact_maximum_expiry_timestamp(self):
+        expires_in = 3600
+        self.client.clock = Mock(return_value=253402300799 - expires_in)
+        self.session.get.return_value = FakeResponse(payload=self.validated)
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "access", "refresh_token": "refresh",
+            "expires_in": expires_in, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        result = self.client._validate_and_store({
+            "access_token": "access", "refresh_token": "refresh",
+            "expires_in": expires_in, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        self.assertTrue(result["connected"])
+        self.assertEqual(self.client.store.read()["expires_at"], 253402300799)
+
     def test_scope_configuration_rejects_malformed_and_oversized_sets(self):
         for invalid in (
             frozenset({"user:read:chat", "INVALID"}),
