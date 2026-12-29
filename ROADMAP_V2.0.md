@@ -7071,3 +7071,5 @@
 - Replaced remaining active dashboard messages that attributed stream state, OBS reconciliation timing, runtime connection logs, or membership groups to Streamer.bot with native Twitch/application-owned wording.
 - Fixed a Commands & Redeems identity mismatch: discovered native Twitch chat commands were still assigned `streamerbot:command-name:` IDs by the browser. The backend correctly treats those IDs as legacy/unscoped, which prevented discovered commands from resolving to account-scoped profiles. Discovered commands now use the same `twitch:<broadcaster-id>:command:<slug>` identity as the native command creation workflow; without a connected broadcaster they remain explicitly legacy/unscoped and cannot be enabled.
 - Added a dashboard contract regression test for the native account-scoped identity. Test added, not executed.
+
+- Follow-up P0 deployment audit: removed the three retired Streamer.bot WebSocket variables and their VM/password guidance from `.env.example`. Added a regression test covering the environment template as well as the existing Compose contract. Test added, not executed.
