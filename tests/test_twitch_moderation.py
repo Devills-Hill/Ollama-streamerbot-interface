@@ -326,6 +326,14 @@ class TwitchPermanentBanTransportTests(unittest.TestCase):
         self.session.post.return_value = response
         self.assertEqual(self.client.ban_user("3003").status, "unknown")
 
+    def test_deeply_nested_ban_acknowledgement_returns_unknown(self):
+        response = FakeResponse(200)
+        response.content = b'{"data":' + b'[' * 1500 + b'0' + b']' * 1500 + b'}'
+        self.session.post.return_value = response
+        result = self.client.ban_user("3003")
+        self.assertEqual(result.status, "unknown")
+        self.assertTrue(response.closed)
+
 
     def test_unban_response_cleanup_failure_does_not_mask_confirmed_result(self):
         class CloseFailureResponse(FakeResponse):
