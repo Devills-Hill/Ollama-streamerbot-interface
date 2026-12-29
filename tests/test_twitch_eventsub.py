@@ -1372,6 +1372,8 @@ class TwitchEventSubTests(unittest.TestCase):
         )
         self.assertEqual(event.event_type, "channel.reward_redemption_update")
         self.assertEqual(event.data["status"], "fulfilled")
+        self.assertEqual(event.data["status_updated_at"], "2026-12-24T12:16:00Z")
+        self.assertEqual(event.occurred_at, event.data["status_updated_at"])
         self.assertEqual(event.delivery_id, "update-delivery-1")
         with self.assertRaises(TwitchEventSubError):
             normalize_reward_redemption_update_notification(
