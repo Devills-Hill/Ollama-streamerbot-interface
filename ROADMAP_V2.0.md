@@ -6999,3 +6999,8 @@
 - Application-token acquisition now distinguishes permanent credential rejection from transient HTTP 408/425/429/5xx and network failures via `TwitchTokenTransientError`.
 - Helix translates transient app-token failures into `TwitchHelixTransientError` across its lookup entry points, allowing callers and scheduled work to retry temporary Twitch OAuth outages instead of surfacing them as permanent configuration/authentication faults. Permanent credential errors remain distinct and sanitized.
 - Added token-provider status/network regression tests and a Helix propagation test. Tests added but not executed.
+
+### Moderator OAuth transient-failure propagation
+- Corrected the moderation transport's pre-dispatch token acquisition path: `TwitchUserOAuthTransientError` is no longer swallowed and reported as a permanent authorization failure. All 17 moderation operation paths now classify a transient moderator OAuth refresh outage as `retryable_failure` before making a Helix request.
+- The distinction is important for side-effect safety: because the token failure happens before the moderation HTTP request begins, the action can be retried without risking duplicate bans, announcements, shoutouts, pins, or other moderation changes.
+- Added a focused regression test proving timeout dispatch is not attempted and the result remains retryable when OAuth refresh is temporarily unavailable. Test added, not executed.
