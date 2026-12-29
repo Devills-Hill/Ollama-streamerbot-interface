@@ -5324,3 +5324,10 @@ class NativeActionService:
 - Corrected the connected-status regression: _native_twitch_status intentionally does not call the old runtime-level on_status callback because ProviderRegistry.connect() installs the generation-fenced lifecycle reporter. The test now verifies state transition and absence of duplicate notification rather than expecting the retired callback to fire.
 - These are test-contract corrections only. The targeted and full runtime suites must be rerun on the development host; no live Twitch connection or delivery is claimed.
 - Commit: 75b2d87 (tests).
+
+
+### P1 Native Twitch event routing settings failure — December 29, 2026
+
+- The fail-fast runtime suite exposed an uncaught settings-provider exception at the top of `_handle_event`, before the existing command/redeem admission guard could record its retryable authorization diagnostic. For native Twitch chat, routing now uses the safe online classification only long enough to reach that guarded admission boundary; if settings remain unavailable, the command/redeem path records the failure and returns without dispatch or addressed-chat inference.
+- Other event classes are rejected when runtime settings cannot be read, because their online/offline route cannot be determined safely. Malformed/non-object settings are treated as unavailable. The exception detail is not exposed to the event payload or dashboard.
+- Production fix committed; rerun the focused command-admission regression and the full runtime suite on the development host. No live Twitch delivery is claimed.
