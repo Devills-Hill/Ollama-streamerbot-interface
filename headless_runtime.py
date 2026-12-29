@@ -4386,6 +4386,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "streammarker": ({None}, "channel.stream_marker"),
                 "channelupdate": ({None}, "channel.update"),
                 "chatsettings": ({None}, "channel.chat_settings.update"),
+                "gueststarsessionstarted": ({None}, "channel.guest_star_session.begin"),
+                "gueststarsessionended": ({None}, "channel.guest_star_session.end"),
+                "gueststarguestupdated": ({None}, "channel.guest_star_guest.update"),
+                "gueststarsettingsupdated": ({None}, "channel.guest_star_settings.update"),
             }
             event_key = event_type.casefold()
             suffix = data.get("event_type")
