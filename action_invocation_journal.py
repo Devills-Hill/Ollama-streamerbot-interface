@@ -2490,8 +2490,10 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
         finally:
             try:
                 os.close(backup_fd)
-            except OSError as close_exc:
+            except BaseException as close_exc:
                 if write_complete:
+                    # The complete evidence file may already be durable, but
+                    # descriptor close did not complete normally.
                     raise JournalRestoreBackupDurabilityUncertain(
                         name, len(payload), digest
                     ) from close_exc
@@ -2500,7 +2502,7 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
         if os.name == "posix":
             try:
                 os.fsync(directory_fd)
-            except OSError as sync_exc:
+            except BaseException as sync_exc:
                 raise JournalRestoreBackupDurabilityUncertain(
                     name, len(payload), digest
                 ) from sync_exc
@@ -2512,7 +2514,7 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
         if owns_directory_fd:
             try:
                 os.close(directory_fd)
-            except OSError as close_exc:
+            except BaseException as close_exc:
                 if backup_error is not None:
                     raise backup_error
                 if backup_result is not None:
