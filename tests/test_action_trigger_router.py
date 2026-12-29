@@ -11310,6 +11310,14 @@ class TwitchModeratorVipEnvelopeIdentityTests(unittest.TestCase):
                     trigger, self._event(event_type, actor_id="200")))
 
 
+    def test_moderator_and_vip_reject_explicit_null_event_type_filter(self):
+        for event_type in ("channel.moderator.add", "channel.moderator.remove",
+                           "channel.vip.add", "channel.vip.remove"):
+            with self.subTest(event_type=event_type):
+                trigger = {"type": event_type, "config": {"event_types": None}}
+                self.assertFalse(matches_trigger(trigger, self._event(event_type)))
+
+
 
 class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
     def test_automod_hold_accepts_timezone_offset(self):
