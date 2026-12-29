@@ -2860,6 +2860,7 @@ class TwitchEventSubSubscriptionClient:
             _close_eventsub_response(response)
 
     def list_subscriptions(self, *, status: str | None = None,
+                           subscription_type: str | None = None,
                            max_pages: int = 20, should_stop=None,
                            deadline=None) -> list[dict[str, Any]]:
         """Read the authorized account's EventSub inventory with bounded pagination.
@@ -2870,6 +2871,10 @@ class TwitchEventSubSubscriptionClient:
         """
         if status is not None and not _safe_eventsub_text(status, maximum=64):
             raise ValueError("A valid EventSub status filter is required.")
+        if (subscription_type is not None
+                and (not _safe_eventsub_text(subscription_type, maximum=128)
+                     or not subscription_type.isascii())):
+            raise ValueError("A valid EventSub type filter is required.")
         if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= 20:
             raise ValueError("EventSub inventory page bound is invalid.")
         if should_stop is not None and not callable(should_stop):
@@ -2890,6 +2895,11 @@ class TwitchEventSubSubscriptionClient:
             params = {"first": "100"}
             if status is not None:
                 params["status"] = status
+            if subscription_type is not None:
+                # Twitch supports server-side type filtering. Keep the required
+                # chat listener independent from unrelated legacy/optional
+                # subscription records in the broadcaster's inventory.
+                params["type"] = subscription_type
             if cursor is not None:
                 params["after"] = cursor
             try:
@@ -3027,7 +3037,14 @@ class TwitchEventSubSubscriptionClient:
         # Validate and normalize the desired specifications before any network call.
         plan_subscription_reconciliation(desired, [], session_id=session_id)
         check_shutdown()
-        inventory = self.list_subscriptions(should_stop=should_stop, deadline=deadline)
+        desired_types = {item["type"] for item in desired}
+        # A single-type reconciliation (especially channel.chat.message) must
+        # not depend on validating unrelated EventSub families. Twitch applies
+        # this filter server-side before returning the inventory.
+        inventory = self.list_subscriptions(
+            subscription_type=next(iter(desired_types)) if len(desired_types) == 1 else None,
+            should_stop=should_stop, deadline=deadline,
+        )
         check_shutdown()
         plan = plan_subscription_reconciliation(desired, inventory, session_id=session_id)
         created = []
