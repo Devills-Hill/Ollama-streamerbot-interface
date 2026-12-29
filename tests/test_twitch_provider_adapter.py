@@ -8327,3 +8327,11 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
         self.assertEqual(normalized_twitch_event_to_runtime(created)["data"]["reward"]["id"], reward_id)
         self.assertEqual(normalized_twitch_event_to_runtime(updated)["data"]["redemption"]["reward"]["id"], reward_id)
 
+    def test_reward_redemption_query_rejects_noncanonical_reward_ids(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            for reward_id in ("", "reward-id", "１２３", "7f8a1b2c-3d4e-4f50-8a9b-0c1d2e3f4a5z"):
+                with self.subTest(reward_id=reward_id):
+                    with self.assertRaisesRegex(ValueError, "query is invalid"):
+                        adapter.list_custom_reward_redemptions_page(reward_id)
+
