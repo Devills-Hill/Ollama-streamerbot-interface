@@ -2051,6 +2051,28 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(captured[0][1]["id"], repaired_profile["id"])
         self.assertNotIn("operator-retry-casefold", service._safe_retry_grants)
 
+    def test_safe_retry_grant_survives_shutdown_admission_rejection(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        context = {"kind": "command"}
+        event_id = "safe-retry-during-shutdown"
+        service._safe_retry_grants[event_id] = (
+            profile["kind"], profile["id"], time.monotonic() + 60,
+            profile, context, "rng_failed",
+        )
+        with service._worker_lock:
+            service._worker_draining = True
+        self.assertEqual(service.retry_safe_delivery(event_id),
+                         (False, "workers_stopping"))
+        self.assertIn(event_id, service._safe_retry_grants)
+        self.assertNotIn(event_id, service._safe_retry_inflight)
+
+        with service._worker_lock:
+            service._worker_draining = False
+        self.assertEqual(service.retry_safe_delivery(event_id),
+                         (True, "queued"))
+        self.assertNotIn(event_id, service._safe_retry_grants)
+
     def test_operator_safe_retry_rejects_profile_mismatch_and_ambiguous_failures(self):
         service = NativeDispatchService()
         profile = valid_profile()
