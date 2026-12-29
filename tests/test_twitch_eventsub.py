@@ -5995,6 +5995,34 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(history[0]["attempt"], 2)
         self.assertEqual(client.required_subscription_status["status"], "enabled")
 
+    def test_successful_required_chat_recovery_resolves_matching_revocation(self):
+        client = self._client({
+            "matched": [{
+                "subscription_id": "chat-subscription",
+                "desired": {
+                    "type": "channel.chat.message", "version": "1",
+                    "condition": {}, "transport": {},
+                },
+                "status": "enabled",
+            }],
+            "created": [], "missing": [],
+            "outcomes": [{
+                "type": "channel.chat.message", "version": "1",
+                "condition": {}, "subscription_id": "chat-subscription",
+                "status": "matched",
+            }],
+        })
+        client._subscription_revocations = [{
+            "type": "channel.chat.message", "status": "user_removed",
+            "family": "required", "recovery_action": "restore_subscription_access",
+            "received_at": 40.0,
+        }]
+        with patch("twitch_eventsub.time.time", return_value=1700000100.0):
+            client._retry_required_chat_subscription()
+        revocation = client.diagnostics()["subscription_revocations"][-1]
+        self.assertIs(revocation["resolved"], True)
+        self.assertEqual(revocation["resolved_at"], 1700000100.0)
+
     def test_manual_notification_retry_reports_pending_without_ready_session(self):
         client = self.make_client()
         client._notification_pending_admissions["queued"] = (
