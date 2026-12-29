@@ -614,8 +614,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "runtime_start_settings": dict(self._runtime_start_settings) if self._runtime_start_settings is not None else None,
                     "runtime_connection_url_source": self._runtime_connection_url_source,
                     "connected": self.connected.is_set(),
-                    "native_twitch_last_connected_at": self._streamerbot_connected_at,
-                    "native_twitch_last_disconnected_at": self._streamerbot_disconnected_at,
+                    "native_twitch_last_connected_at": self._native_twitch_connected_at,
+                    "native_twitch_last_disconnected_at": self._native_twitch_disconnected_at,
                     "stream_live": self.stream_live.is_set(),
                     "stream_state": self.stream_state,
                     "stream_state_source": self.stream_state_source,
@@ -1235,7 +1235,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # validate/isolate failures just like dashboard snapshots.
                 self.capability_status = "loading"
                 self.capabilities = {}
-                self._streamerbot_connected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                self._native_twitch_connected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
             elif invalidate_session:
                 self.connected.clear()
                 self.stream_live.clear()
