@@ -11116,6 +11116,13 @@ class TwitchStreamMarkerUnicodeParityRegressionTests(unittest.TestCase):
 
 
 class TwitchEventSubRfc3339CaseParityRegressionTests(unittest.TestCase):
+    def test_shared_parser_accepts_lowercase_utc_and_offsets(self):
+        from action_trigger_router import _parse_rfc3339_timestamp, _is_rfc3339_timestamp
+        for value in ("2026-12-27t13:00:00z", "2026-12-27t13:00:00+01:00"):
+            with self.subTest(value=value):
+                self.assertTrue(_is_rfc3339_timestamp(value))
+                self.assertIsNotNone(_parse_rfc3339_timestamp(value).tzinfo)
+
     def test_stream_marker_accepts_lowercase_rfc3339_t_and_z(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
