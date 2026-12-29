@@ -76,6 +76,22 @@ class NativeDispatchServiceTests(unittest.TestCase):
             [disabled_reward]), (False, "profile_disabled"))
         self.assertEqual(service.queue.size, 0)
 
+    def test_twitch_chat_command_resolution_rejects_noncanonical_profile_labels(self):
+        invalid_labels = (" !hello", "!hello ", "", "x" * 161, "!hel\nlo")
+        for index, label in enumerate(invalid_labels):
+            with self.subTest(label=repr(label)):
+                service = NativeDispatchService()
+                profile = valid_profile(
+                    id="twitch:12345:command:hello", display_name=label,
+                )
+                result = service.submit_twitch_chat_command_event(
+                    f"noncanonical-label-{index}", "!hello",
+                    {"channel": "12345", "user_id": "23456", "user": "Viewer"},
+                    [profile],
+                )
+                self.assertEqual(result, (False, "unmatched_or_ambiguous"))
+                self.assertEqual(service.queue.size, 0)
+
     def test_normalized_twitch_chat_event_routes_to_native_command_dispatch(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello")
