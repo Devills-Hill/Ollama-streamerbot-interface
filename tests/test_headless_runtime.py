@@ -8843,7 +8843,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             return page
         adapter.list_custom_reward_redemptions_page = Mock(side_effect=switch_session)
         runtime._active_provider_adapter_is_current = lambda candidate: current["active"]
-        with self.assertRaises(PermissionError):
+        with self.assertRaises(ConnectionError):
             runtime.list_twitch_custom_reward_redemptions(
                 "123456789", "reward-1", status="UNFULFILLED", first=25,
             )
