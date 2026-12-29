@@ -68,6 +68,27 @@ def _resolve_action_file_path(root: Path, relative: str) -> Path:
     return resolved
 
 
+def _normalize_action_file_line(rendered: str, auto_type: bool) -> Any:
+    """Apply primitive coercion without producing non-finite floating-point values."""
+    if not auto_type:
+        return rendered
+    stripped = rendered.strip()
+    if stripped.lower() in {"true", "false"}:
+        return stripped.lower() == "true"
+    if re.fullmatch(r"[+-]?(?:0|[1-9][0-9]*)", stripped):
+        try:
+            return int(stripped)
+        except ValueError:
+            return rendered
+    if re.fullmatch(r"[+-]?(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", stripped):
+        try:
+            value = float(stripped)
+        except ValueError:
+            return rendered
+        return value if math.isfinite(value) else rendered
+    return rendered
+
+
 def _valid_pinned_chat_read_result(result: Any) -> bool:
     """Require a real boolean for the provider's pinned-message presence flag."""
     return isinstance(result, dict) and type(result.get("found")) is bool
@@ -1174,23 +1195,9 @@ class NativeActionService:
                 def normalize_line(raw_line):
                     rendered = raw_line
                     if parse_variables:
-                        rendered = re.sub(r"%([A-Za-z_][A-Za-z0-9_.-]{0,63})%", r"${\1}", rendered)
+                        rendered = re.sub(r"%([A-Za-z_][A-Za-z0-9_.-]{0,63})%", r"${\\1}", rendered)
                         rendered = interpolate_template(rendered, context.arguments, context.variables)
-                    if auto_type:
-                        stripped = rendered.strip()
-                        if stripped.lower() in {"true", "false"}:
-                            return stripped.lower() == "true"
-                        if re.fullmatch(r"[+-]?(?:0|[1-9][0-9]*)", stripped):
-                            try:
-                                return int(stripped)
-                            except ValueError:
-                                pass
-                        if re.fullmatch(r"[+-]?(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", stripped):
-                            try:
-                                return float(stripped)
-                            except ValueError:
-                                pass
-                    return rendered
+                    return _normalize_action_file_line(rendered, auto_type)
                 if kind == "file.read_lines":
                     value = [normalize_line(line) for line in lines]
                     context.variables.set(found_variable, True)
