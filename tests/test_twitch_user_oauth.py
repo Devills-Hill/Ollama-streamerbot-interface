@@ -3,9 +3,10 @@ import hashlib
 import json
 import os
 import tempfile
+import threading
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from twitch_credentials import save_twitch_credentials
 from twitch_user_oauth import (
@@ -164,6 +165,43 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         self.assertEqual(store.consume(state=created["state"], session_binding="s" * 48), record["verifier"])
         with self.assertRaises(TwitchUserOAuthError):
             store.consume(state=created["state"], session_binding="s" * 48)
+
+    def test_oauth_state_is_single_use_across_independent_workers(self):
+        store_a = TwitchOAuthTransactionStore(self.root, clock=self.clock)
+        store_b = TwitchOAuthTransactionStore(self.root, clock=self.clock)
+        binding = "w" * 48
+        transaction = store_a.create(session_binding=binding)
+        target = store_a._path_for_state(transaction["state"])
+        import twitch_user_oauth
+        original_read = twitch_user_oauth._read_private_json
+        both_read = threading.Barrier(2)
+        def synchronized_read(path, max_bytes):
+            record = original_read(path, max_bytes)
+            if Path(path) == target and record is not None:
+                both_read.wait(timeout=3)
+            return record
+        results = []
+        def consume(store):
+            try:
+                results.append(("ok", store.consume(
+                    state=transaction["state"], session_binding=binding,
+                )))
+            except TwitchUserOAuthError:
+                results.append(("rejected", None))
+        with patch("twitch_user_oauth._read_private_json", side_effect=synchronized_read):
+            workers = [
+                threading.Thread(target=consume, args=(store_a,)),
+                threading.Thread(target=consume, args=(store_b,)),
+            ]
+            for worker in workers:
+                worker.start()
+            for worker in workers:
+                worker.join(timeout=5)
+        self.assertTrue(all(not worker.is_alive() for worker in workers))
+        self.assertEqual(sorted(result[0] for result in results), ["ok", "rejected"])
+        self.assertEqual(sum(result[1] == "ok" for result in results), 1)
+        self.assertFalse(target.exists())
+        self.assertEqual(list(self.root.glob("twitch-oauth-pending-*.claimed-*")), [])
 
     def test_consume_rejects_malformed_pkce_verifier_and_removes_transaction(self):
         with tempfile.TemporaryDirectory() as directory:
