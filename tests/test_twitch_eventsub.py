@@ -3709,6 +3709,48 @@ class TwitchEventSubReconnectReconciliationTests(unittest.TestCase):
 
 
 class TwitchEventSubRecoverySessionFenceTests(unittest.TestCase):
+    def test_optional_reconciliation_does_not_retry_response_after_session_replacement(self):
+        client = None
+        class ReplacingReconciler:
+            def __init__(self):
+                self.calls = 0
+            def reconcile_subscriptions(self, specs, **kwargs):
+                self.calls += 1
+                with client._status_lock:
+                    client._session_id = "replacement-session"
+                    client._session_generation = 2
+                return {
+                    "matched": [], "created": [], "missing": [specs[0]],
+                    "outcomes": [{
+                        "type": specs[0]["type"], "version": specs[0]["version"],
+                        "condition": specs[0]["condition"], "status": "missing",
+                    }],
+                }
+
+        reconciler = ReplacingReconciler()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=reconciler, on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "original-session"
+            client._session_generation = 1
+        spec = {
+            "type": "channel.follow", "version": "2",
+            "condition": {"broadcaster_user_id": "channel-1"},
+            "transport": {"method": "websocket", "session_id": "original-session"},
+        }
+        result = {}
+        client._subscribe_optional(
+            "follows", None, result, desired_specs=[spec],
+            reconciliation_client=reconciler, expected_session_generation=1,
+            session_id="original-session",
+        )
+        self.assertEqual(reconciler.calls, 1)
+        self.assertEqual(result, {})
+        self.assertEqual(client.optional_subscription_status, {})
+
+
     def test_retired_socket_cannot_schedule_required_or_optional_recovery(self):
         class Reconciler:
             def __init__(self):
