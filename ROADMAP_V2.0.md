@@ -1,3 +1,7 @@
+### P1 Preserve full RFC3339 fractional precision in redemption ordering
+- Python `datetime` truncates fractional seconds beyond microsecond precision. Redemption ordering now separates the timezone-aware whole-second instant from the arbitrary-precision fractional component, preventing distinct Twitch timestamps from being treated as equal during stale-update protection.
+- Added nanosecond-ordering, offset-equivalence and trailing-zero regression coverage. Tests added; execution is pending.
+
 ### P1 Keep redemption ordering comparisons within RFC3339
 - Timestamp ordering now refuses Python ISO-8601 extensions and only compares values that pass the durable store's strict timezone-aware RFC3339 validator. This keeps stale-event and Helix reconciliation decisions aligned with the accepted Twitch wire format.
 - Added regression coverage for space/week-date/lowercase/offset-seconds variants and valid fractional-second ordering. Tests added; execution is pending.
