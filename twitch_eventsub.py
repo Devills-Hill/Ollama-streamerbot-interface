@@ -2887,7 +2887,11 @@ class TwitchEventSubSubscriptionClient:
                 if response.status_code in (408, 425, 429) or response.status_code >= 500:
                     raise TwitchEventSubTransientError("Twitch EventSub inventory is temporarily unavailable.")
                 if response.status_code != 200:
-                    raise TwitchEventSubError("Twitch rejected the EventSub inventory request.")
+                    error = TwitchEventSubError("Twitch rejected the EventSub inventory request.")
+                    # HTTP status is safe operational metadata; never expose the
+                    # provider response body, headers, URL or authorization data.
+                    error.safe_diagnostic = f"http_{int(response.status_code)}"
+                    raise error
                 try:
                     payload = read_bounded_json(response, _MAX_INVENTORY_RESPONSE_BYTES)
                     if should_stop is not None and should_stop():
@@ -7816,10 +7820,19 @@ class TwitchEventSubWebSocketClient:
                         f" at {Path(origin.filename).name}:{origin.lineno} ({origin.name})"
                         if origin is not None else ""
                     )
+                    safe_diagnostic = getattr(exc, "safe_diagnostic", "")
+                    if (not isinstance(safe_diagnostic, str)
+                            or len(safe_diagnostic) > 32
+                            or not safe_diagnostic.replace("_", "").isalnum()):
+                        safe_diagnostic = ""
+                    diagnostic_suffix = (
+                        f" [{safe_diagnostic}]" if safe_diagnostic else ""
+                    )
                     self._set_state(
                         "reconnecting",
                         "EventSub connection attempt failed: "
-                        + type(exc).__name__[:80] + location[:120],
+                        + type(exc).__name__[:80] + location[:120]
+                        + diagnostic_suffix,
                     )
                     # A reconnect URL is a one-shot handoff target. If its
                     # connection or welcome fails, retry from Twitch's fresh
