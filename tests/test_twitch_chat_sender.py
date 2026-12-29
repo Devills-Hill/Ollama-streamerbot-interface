@@ -223,6 +223,20 @@ class TwitchChatSenderTests(unittest.TestCase):
                 "retryable_failure": 0, "permanent_failure": 0, "unknown": 0,
             })
 
+    def test_delivery_metrics_reject_excessively_nested_json(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "twitch-chat-delivery-metrics.json"
+            path.write_text("[" * 1500 + "0" + "]" * 1500, encoding="utf-8")
+            path.chmod(0o600)
+            sender = TwitchChatSender(
+                "client-1", FakeTokens(), "channel-1",
+                session=FakeSession(), metrics_path=path,
+            )
+            self.assertEqual(sender.delivery_health(), {
+                "attempts": 0, "sent": 0, "rejected": 0,
+                "retryable_failure": 0, "permanent_failure": 0, "unknown": 0,
+            })
+
     def test_delivery_metrics_reject_duplicate_keys_and_nonstandard_numbers(self):
         invalid_documents = (
             '{"attempts":1,"attempts":1,"sent":1,"rejected":0,"retryable_failure":0,"permanent_failure":0,"unknown":0}',
