@@ -9221,6 +9221,20 @@ class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
                 self.assertIn("self.native_twitch_adapter is adapter", source)
 
 
+    def test_command_subscription_retry_reset_cancels_and_clears_timer(self):
+        runtime = self.make_runtime()
+        timer = Mock()
+        runtime._command_subscription_retry_timer = timer
+        runtime._command_subscription_retry_attempt = 4
+
+        runtime._reset_command_subscription_retry()
+
+        timer.cancel.assert_called_once_with()
+        self.assertIsNone(runtime._command_subscription_retry_timer)
+        self.assertEqual(runtime._command_subscription_retry_attempt, 0)
+        runtime.native_action_service.shutdown()
+
+
     def test_runtime_uses_dashboard_native_action_stores(self):
         from action_definitions import ActionDefinitionStore
         from action_file_watcher_registry import FileWatcherRegistry
