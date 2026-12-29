@@ -3492,6 +3492,17 @@ class ConditionalExistenceOperatorTests(unittest.TestCase):
                 self.assertEqual(calls, expected)
 
 
+class LoopFrameMetadataValidationTests(unittest.TestCase):
+    def test_malformed_loop_frame_metadata_does_not_crash_execution(self):
+        registry = SubActionExecutorRegistry()
+        observed = []
+        registry.register("record", lambda config, context, cancel: observed.append(config["value"]))
+        definition = action([step("run", "record", {"value": "executed"})])
+        context = ExecutionContext(metadata={"_native_action_loop_frames": ["invalid-frame"]})
+        result = ActionExecutionEngine(registry).execute(definition, context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(observed, ["executed"])
+
 class ConditionalSkippedBranchTelemetryTests(unittest.TestCase):
     def test_condition_comment_only_branch_has_a_visit_budget(self):
         registry = SubActionExecutorRegistry()
