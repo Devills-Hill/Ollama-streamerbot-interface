@@ -1979,6 +1979,12 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                            config={"is_gift": True})
                 ])], ["valid"])
 
+    def test_subscription_trigger_rejects_explicit_null_tier_filter(self):
+        trigger = {"type": "channel.subscription", "config": {"tier": None}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.subscription.message",
+            channel_id="123", data={"tier": "1000", "event_type": "channel.subscription.message"})
+        self.assertFalse(matches_trigger(trigger, event))
+
     def test_subscription_trigger_matches_tier_and_gift_status(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
