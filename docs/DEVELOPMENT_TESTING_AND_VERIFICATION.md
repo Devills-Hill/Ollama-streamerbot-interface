@@ -12,7 +12,7 @@ The project is developed on the `develop` branch. The supported application is t
 > - Never claim a test, deployment, Twitch delivery or GPU check passed unless it was actually run and its result inspected.
 > - Preserve the persistent Docker volumes. Never use `docker compose down -v` as a routine update or troubleshooting step.
 > - Configure inference GPU selection explicitly in the dashboard; never assume a fixed GPU identity or change unrelated host GPU assignments.
-> - Keep secrets out of source, commits, screenshots and chat. Do not paste bearer tokens, Streamer.bot passwords or private backup contents into issue reports.
+> - Keep secrets out of source, commits, screenshots and chat. Do not paste Twitch OAuth tokens, application client secrets, private viewer data or private backup contents into issue reports.
 
 ---
 
