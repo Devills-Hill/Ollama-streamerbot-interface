@@ -7241,14 +7241,19 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
             "running",
         )
 
-    def test_authorization_failure_blocks_required_chat_retry_without_stuck_claim(self):
+    def test_authorization_failure_blocks_and_persists_required_chat_retry(self):
         client = self._client(TwitchEventSubAuthenticationError("authorization revoked"))
-        with self.assertRaises(TwitchEventSubAuthenticationError):
-            client._retry_required_chat_subscription()
+        with patch.object(client, "_persist_connection_history") as persist:
+            with self.assertRaises(TwitchEventSubAuthenticationError):
+                client._retry_required_chat_subscription()
+        persist.assert_called_once()
         self.assertEqual(client.required_subscription_status["status"], "unavailable")
         self.assertEqual(client.required_subscription_status["reason"], "TwitchEventSubAuthenticationError")
         self.assertEqual(client._required_chat_retry_state["status"], "blocked")
         self.assertEqual(client._required_chat_retry_state["next_retry_at"], 0.0)
+        history = client.diagnostics()["required_chat_recovery_history"]
+        self.assertEqual(history[-1]["result"], "blocked")
+        self.assertEqual(history[-1]["attempt"], 2)
 
     def test_required_chat_running_retry_counts_as_active_scheduler_work(self):
         client = self._client(RuntimeError("temporary failure"))
