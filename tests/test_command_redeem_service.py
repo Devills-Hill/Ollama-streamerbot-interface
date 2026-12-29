@@ -1941,6 +1941,34 @@ class NativeDispatchServiceTests(unittest.TestCase):
             (True, "status_synchronized"))
         self.assertEqual(store.calls, 1)
 
+    def test_fatal_reward_status_store_failure_isolated_from_eventsub_runtime(self):
+        class StatusStore:
+            def __init__(self):
+                self.fail = True
+                self.calls = 0
+
+            def apply_update(self, **_kwargs):
+                self.calls += 1
+                if self.fail:
+                    raise SystemExit("simulated fatal persistence adapter failure")
+                return "applied"
+
+        service = NativeDispatchService()
+        store = StatusStore()
+        context = {
+            "channel": "12345",
+            "provider_redemption_id": "redemption-1",
+            "status": "fulfilled",
+        }
+        self.assertEqual(service.sync_twitch_reward_status(
+            "status-delivery-fatal", {"id": "42000"}, context, store),
+            (False, "redemption_status_storage_unavailable"))
+        store.fail = False
+        self.assertEqual(service.sync_twitch_reward_status(
+            "status-delivery-retry", {"id": "42000"}, context, store),
+            (True, "status_synchronized"))
+        self.assertEqual(store.calls, 2)
+
     def test_invalid_profile_and_kind_mismatch_never_enqueue(self):
         service = NativeDispatchService()
         self.assertEqual(service.submit("delivery-1", {"bad": True}, {})[1],
