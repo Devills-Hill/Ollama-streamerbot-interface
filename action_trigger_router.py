@@ -2543,7 +2543,7 @@ class NativeActionTriggerRouter:
                 return False
             if "position_seconds" in event.data and (
                     isinstance(position, bool) or not isinstance(position, int)
-                    or not 0 <= position <= 86400):
+                    or not 0 <= position <= 2**31 - 1):
                 return False
             if "description_contains" in config and (
                     not isinstance(description, str)
