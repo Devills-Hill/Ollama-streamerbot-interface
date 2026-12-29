@@ -364,21 +364,32 @@ class TwitchUserTokenStore:
             "access_token", "refresh_token", "expires_at", "scopes", "user_id", "login"
         }:
             raise ValueError("Twitch user token payload is invalid.")
-        if any(not isinstance(payload.get(key), str) or not payload[key] or len(payload[key]) > 8192
+        # Snapshot mutable caller-owned data before validating or writing it.
+        # Otherwise a concurrent mutation of the scopes list or token fields
+        # between validation and serialization could persist an unchecked pair.
+        snapshot = {
+            "access_token": payload.get("access_token"),
+            "refresh_token": payload.get("refresh_token"),
+            "expires_at": payload.get("expires_at"),
+            "scopes": list(payload.get("scopes")) if isinstance(payload.get("scopes"), list) else payload.get("scopes"),
+            "user_id": payload.get("user_id"),
+            "login": payload.get("login"),
+        }
+        if any(not isinstance(snapshot.get(key), str) or not snapshot[key] or len(snapshot[key]) > 8192
                for key in ("access_token", "refresh_token")):
             raise ValueError("Twitch user token fields are invalid.")
-        if not _valid_twitch_identity(payload.get("user_id"), payload.get("login")):
+        if not _valid_twitch_identity(snapshot.get("user_id"), snapshot.get("login")):
             raise ValueError("Twitch user identity fields are invalid.")
-        if any(ord(ch) < 33 for key in ("access_token", "refresh_token", "user_id", "login") for ch in payload[key]):
+        if any(ord(ch) < 33 for key in ("access_token", "refresh_token", "user_id", "login") for ch in snapshot[key]):
             raise ValueError("Twitch user token fields are invalid.")
-        if (not isinstance(payload.get("expires_at"), int) or isinstance(payload["expires_at"], bool)
-                or not isinstance(payload.get("scopes"), list)
-                or len(payload["scopes"]) > 64
-                or _validated_scope_set(payload["scopes"]) is None
-                or payload["scopes"] != sorted(set(payload["scopes"]))):
+        if (not isinstance(snapshot.get("expires_at"), int) or isinstance(snapshot["expires_at"], bool)
+                or not isinstance(snapshot.get("scopes"), list)
+                or len(snapshot["scopes"]) > 64
+                or _validated_scope_set(snapshot["scopes"]) is None
+                or snapshot["scopes"] != sorted(set(snapshot["scopes"]))):
             raise ValueError("Twitch user token metadata is invalid.")
         with self._lock:
-            _atomic_private_json(self.path, payload, _MAX_TOKEN_BYTES)
+            _atomic_private_json(self.path, snapshot, _MAX_TOKEN_BYTES)
 
     def clear(self) -> None:
         with self._lock:
