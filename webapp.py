@@ -1659,7 +1659,7 @@ def request_host_inference_apply() -> dict:
         client.close()
 
 
-def hardware_dashboard_snapshot() -> dict:
+def _build_hardware_dashboard_snapshot() -> dict:
     hardware = detect_hardware()
     saved_hardware = read_hardware_settings(DATA_DIR, hardware)
     selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
@@ -1697,6 +1697,62 @@ def hardware_dashboard_snapshot() -> dict:
     else:
         snapshot["selected_model"] = None
     return snapshot
+
+
+# Hardware discovery may probe host devices and inspect large GGUF files. Never
+# perform that work on a Waitress request thread: one daemon refresh owns it,
+# while all concurrent readers receive the last complete snapshot immediately.
+_HARDWARE_DASHBOARD_CACHE_LOCK = threading.Lock()
+_HARDWARE_DASHBOARD_CACHE: dict = {}
+_HARDWARE_DASHBOARD_REFRESHING = False
+_HARDWARE_DASHBOARD_REFRESHED_AT = 0.0
+_HARDWARE_DASHBOARD_CACHE_TTL = 30.0
+
+
+def _refresh_hardware_dashboard_snapshot() -> None:
+    global _HARDWARE_DASHBOARD_CACHE, _HARDWARE_DASHBOARD_REFRESHING
+    global _HARDWARE_DASHBOARD_REFRESHED_AT
+    try:
+        snapshot = _build_hardware_dashboard_snapshot()
+        if isinstance(snapshot, dict):
+            with _HARDWARE_DASHBOARD_CACHE_LOCK:
+                _HARDWARE_DASHBOARD_CACHE = snapshot
+                _HARDWARE_DASHBOARD_REFRESHED_AT = time.monotonic()
+    except Exception:
+        LOG.warning("Background hardware snapshot refresh failed.", exc_info=True)
+    finally:
+        with _HARDWARE_DASHBOARD_CACHE_LOCK:
+            _HARDWARE_DASHBOARD_REFRESHING = False
+
+
+def hardware_dashboard_snapshot() -> dict:
+    global _HARDWARE_DASHBOARD_REFRESHING
+    with _HARDWARE_DASHBOARD_CACHE_LOCK:
+        age = time.monotonic() - _HARDWARE_DASHBOARD_REFRESHED_AT if _HARDWARE_DASHBOARD_REFRESHED_AT else None
+        if not _HARDWARE_DASHBOARD_REFRESHING and (age is None or age >= _HARDWARE_DASHBOARD_CACHE_TTL):
+            _HARDWARE_DASHBOARD_REFRESHING = True
+            try:
+                threading.Thread(
+                    target=_refresh_hardware_dashboard_snapshot,
+                    name="hardware-dashboard-snapshot",
+                    daemon=True,
+                ).start()
+            except RuntimeError:
+                _HARDWARE_DASHBOARD_REFRESHING = False
+        result = dict(_HARDWARE_DASHBOARD_CACHE)
+        if not result:
+            result = {
+                "available": False,
+                "desired": {},
+                "applied": {},
+                "warnings": ["Hardware discovery is running; refresh this view shortly."],
+                "recommendations": {"backend_mode": "unknown", "gpu_layers": 0, "reason": "Hardware discovery is running."},
+                "gpu_telemetry": {"status": "checking", "gpus": []},
+                "selected_model": None,
+            }
+        result["refreshing"] = _HARDWARE_DASHBOARD_REFRESHING
+        result["snapshot_age_seconds"] = age
+        return result
 
 
 def validate_hardware_for_selected_model(payload: object) -> dict:
