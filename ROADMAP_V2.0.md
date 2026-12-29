@@ -8307,3 +8307,11 @@
 - The trigger now reads validated fragments and the incoming message ID from `message_data`. The envelope is initialized for all provider routes so compatibility events cannot raise an unbound-local error either.
 - Commits: `3787c16` (use the validated message envelope), `a79818c` (initialize it for every route).
 - Tests have not been executed; remote GitHub editing only.
+
+
+### P0 regression-test collection syntax repair — December 29, 2026
+
+- The first host-side pytest run could not collect `tests/test_headless_runtime.py`: three newly added multi-context-manager `with` statements contained doubled trailing backslashes, producing `SyntaxError: unexpected character after line continuation character` (including the line reported at 3750).
+- Corrected all three malformed continuations to a single Python line-continuation backslash in commit `275b530f0ba2dbed8d4c907f87656f1b3a68104f` on `develop`.
+- Scanned the complete test module for any other lines ending in multiple backslashes; none remain.
+- Validation is still pending: the user's prior pytest invocation stopped during collection, so no test assertion has run yet. Re-run the focused regression test, then the full `tests/test_headless_runtime.py` module in the host test virtualenv.
