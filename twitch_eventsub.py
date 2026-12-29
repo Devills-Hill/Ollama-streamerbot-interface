@@ -7630,10 +7630,16 @@ class TwitchEventSubWebSocketClient:
                 stored_event = None
                 event_size = 16385
             if stored_event is not None and event_size <= 4096:
-                pending_bytes = sum(
-                    len(json.dumps(item[0], separators=(",", ":")).encode("utf-8"))
-                    for item in self._notification_pending_admissions.values()
-                )
+                try:
+                    pending_bytes = sum(
+                        len(json.dumps(item[0], separators=(",", ":"), allow_nan=False).encode("utf-8"))
+                        for item in self._notification_pending_admissions.values()
+                    )
+                except BaseException:
+                    # Existing entries are retained work: never evict or rewrite
+                    # them just because their size can no longer be measured.
+                    # Treat the queue as full and account for this new rejection.
+                    pending_bytes = 32769
                 if (len(self._notification_pending_admissions) < self._notification_pending_admission_limit
                         and pending_bytes + event_size <= 32768):
                     self._notification_pending_admissions[delivery_key] = (
