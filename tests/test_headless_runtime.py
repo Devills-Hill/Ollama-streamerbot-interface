@@ -3064,7 +3064,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         from unittest.mock import patch
 
         class FakeNativeAdapter:
-            def __init__(self, *, data_dir, broadcaster_user_id, on_event, on_status):
+            def __init__(self, *, data_dir, broadcaster_user_id, on_event, on_status, **provider_clients):
+                # The production adapter receives OAuth clients as injected dependencies;
+                # this transport-focused fixture intentionally does not exercise them.
                 self.identity = ProviderIdentity("twitch", "twitch", broadcaster_user_id)
                 self.on_event = on_event
                 self.on_status = on_status
