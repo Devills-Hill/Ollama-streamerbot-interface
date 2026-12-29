@@ -2197,6 +2197,41 @@ class TwitchEventSubTests(unittest.TestCase):
                         session_id="s",
                     )
 
+    def test_reconciliation_planner_bounds_nested_condition_structure(self):
+        from twitch_eventsub import plan_subscription_reconciliation
+
+        def desired_with(condition):
+            return [{
+                "type": "channel.raid", "version": "1",
+                "condition": condition,
+                "transport": {"method": "websocket", "session_id": "s"},
+            }]
+
+        with self.assertRaises(ValueError):
+            plan_subscription_reconciliation(
+                desired_with({"bad\\nkey": "value"}), [], session_id="s",
+            )
+        with self.assertRaises(ValueError):
+            plan_subscription_reconciliation(
+                desired_with({"metadata": "x" * 4097}), [], session_id="s",
+            )
+
+        deeply_nested = {}
+        cursor = deeply_nested
+        for _ in range(34):
+            cursor["nested"] = {}
+            cursor = cursor["nested"]
+        with self.assertRaises(ValueError):
+            plan_subscription_reconciliation(
+                desired_with(deeply_nested), [], session_id="s",
+            )
+
+        oversized = {"items": list(range(4097))}
+        with self.assertRaises(ValueError):
+            plan_subscription_reconciliation(
+                desired_with(oversized), [], session_id="s",
+            )
+
     def test_reconciliation_planner_is_deterministic_and_rejects_bad_inputs(self):
         from twitch_eventsub import plan_subscription_reconciliation
         desired = [
