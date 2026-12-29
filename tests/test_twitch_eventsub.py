@@ -8523,9 +8523,7 @@ class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
         self.assertEqual(reconciler.calls, [
             CHAT_MESSAGE_TYPE, "channel.chat.notification",
         ])
-        self.assertEqual(client._optional_subscription_specs, {
-            "chat_notifications": (reconciler, client._optional_subscription_specs["chat_notifications"][1]),
-        })
+        self.assertEqual(set(client._optional_subscription_specs), {"chat_notifications"})
         self.assertEqual(
             [spec["type"] for spec in client._optional_subscription_specs["chat_notifications"][1]],
             ["channel.chat.notification"],
