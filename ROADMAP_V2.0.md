@@ -8486,3 +8486,11 @@
 ### P0 Twitch command-prefix recognition in addressed-chat guard — December 29, 2026
 - Fixed the ordinary chat trigger guard to use whitespace regex tokens rather than literal backslash sequences. The previous over-escaped pattern failed to recognize both simple and hyphenated command invocations, allowing command text that replied to the bot to enter the LLM reply queue.
 - Existing regression tests cover `!ppcheck eonert_12` and `!my-command`; focused execution is pending after pull.
+
+
+### P1 Native Twitch command admission fail-closed routing — December 29, 2026
+
+- Fixed a real routing defect in `_handle_event`: command admission read the settings provider inline and its exception handler only logged the error, then continued into ordinary addressed-chat routing. A command message mentioning the bot could therefore be treated as conversational chat when command settings were unavailable.
+- Admission now validates a dictionary settings snapshot, normalizes the configured prefix, records an `authorization_blocked` diagnostic/activity on failure, and returns immediately so the message cannot fall through to AI chat. Raw exception details remain out of user-visible diagnostics.
+- Added regression coverage asserting no command dispatch and no chat reply on settings-provider failure.
+- Commits: `2ea4cdf` (admission validation), `d46ab2c` (prevent fallthrough), `1d8a967` (regression test). Tests not executed.
