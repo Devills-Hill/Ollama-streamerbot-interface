@@ -717,7 +717,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 deadline = time.monotonic() + 2
                 job = None
                 while time.monotonic() < deadline:
-                    job = next((entry for entry in service.snapshot()["jobs"]
+                    job = next((entry for entry in service.snapshot(include_completed=True)["jobs"]
                                 if entry["id"] == job_id), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
@@ -918,7 +918,7 @@ class NativeActionServiceTests(unittest.TestCase):
                     replay_alias, safety_check=lambda: True,
                 ), [])
                 jobs = [
-                    job for job in service.snapshot()["jobs"]
+                    job for job in service.snapshot(include_completed=True)["jobs"]
                     if job["action_id"] == item["id"]
                 ]
                 self.assertEqual(len(jobs), 1)
@@ -961,12 +961,12 @@ class NativeActionServiceTests(unittest.TestCase):
                                       side_effect=fail_first_commit):
                         with self.assertRaises(RuntimeError):
                             service.dispatch_event(event, safety_check=lambda: True)
-                        jobs = service.snapshot()["jobs"]
+                        jobs = service.snapshot(include_completed=True)["jobs"]
                         self.assertEqual(len([job for job in jobs if job["action_id"] == item["id"]]), 1)
                         # Even with a repeated match, the scheduler's durable
                         # idempotency key must return the admitted invocation.
                         service.dispatch_event(event, safety_check=lambda: True)
-                        self.assertEqual(len([job for job in service.snapshot()["jobs"]
+                        self.assertEqual(len([job for job in service.snapshot(include_completed=True)["jobs"]
                                               if job["action_id"] == item["id"]]), 1)
             finally:
                 service.shutdown()
@@ -994,7 +994,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 with patch.object(store, "snapshot", return_value={"actions": [first, second]}):
                     self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), [])
                 self.assertEqual(service.trigger_router._seen, {})
-                self.assertEqual(service.snapshot()["jobs"], [])
+                self.assertEqual(service.snapshot(include_completed=True)["jobs"], [])
             finally:
                 service.shutdown()
 
@@ -1348,7 +1348,7 @@ class NativeActionServiceTests(unittest.TestCase):
                     deadline = time.monotonic() + 2
                     job = None
                     while time.monotonic() < deadline:
-                        job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                        job = next((entry for entry in service.snapshot(include_completed=True)["jobs"] if entry["id"] == job_id), None)
                         if job and job["status"] in {"completed", "failed", "cancelled"}:
                             break
                         time.sleep(0.01)
@@ -1389,7 +1389,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 deadline = time.monotonic() + 2
                 job = None
                 while time.monotonic() < deadline:
-                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    job = next((entry for entry in service.snapshot(include_completed=True)["jobs"] if entry["id"] == job_id), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
                     time.sleep(0.01)
@@ -1428,7 +1428,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 deadline = time.monotonic() + 2
                 job = None
                 while time.monotonic() < deadline:
-                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    job = next((entry for entry in service.snapshot(include_completed=True)["jobs"] if entry["id"] == job_id), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
                     time.sleep(0.01)
@@ -1467,7 +1467,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 deadline = time.monotonic() + 2
                 job = None
                 while time.monotonic() < deadline:
-                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    job = next((entry for entry in service.snapshot(include_completed=True)["jobs"] if entry["id"] == job_id), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
                     time.sleep(0.01)
@@ -1548,7 +1548,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 deadline = time.monotonic() + 2
                 job = None
                 while time.monotonic() < deadline:
-                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    job = next((entry for entry in service.snapshot(include_completed=True)["jobs"] if entry["id"] == job_id), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
                     time.sleep(0.01)
@@ -1580,7 +1580,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 deadline = time.monotonic() + 2
                 job = None
                 while time.monotonic() < deadline:
-                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    job = next((entry for entry in service.snapshot(include_completed=True)["jobs"] if entry["id"] == job_id), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
                     time.sleep(0.01)
@@ -1718,7 +1718,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 deadline = time.monotonic() + 2
                 job = None
                 while time.monotonic() < deadline:
-                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    job = next((entry for entry in service.snapshot(include_completed=True)["jobs"] if entry["id"] == job_id), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
                     time.sleep(0.01)
@@ -1743,7 +1743,7 @@ class NativeActionServiceTests(unittest.TestCase):
             job_id = service.submit("native-test", safety_check=lambda: True)
             deadline = time.monotonic() + 2
             while time.monotonic() < deadline:
-                job = next((item for item in service.snapshot()["jobs"] if item["id"] == job_id), None)
+                job = next((item for item in service.snapshot(include_completed=True)["jobs"] if item["id"] == job_id), None)
                 if job and job["status"] in {"completed", "failed", "cancelled"}:
                     break
                 time.sleep(0.01)
@@ -1771,7 +1771,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 self.assertEqual(second, [])
                 deadline = time.monotonic() + 2
                 while time.monotonic() < deadline:
-                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == first[0]), None)
+                    job = next((entry for entry in service.snapshot(include_completed=True)["jobs"] if entry["id"] == first[0]), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
                     time.sleep(0.01)
@@ -1833,7 +1833,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 deadline = time.monotonic() + 2
                 job = None
                 while time.monotonic() < deadline:
-                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    job = next((entry for entry in service.snapshot(include_completed=True)["jobs"] if entry["id"] == job_id), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
                     time.sleep(0.01)
@@ -1864,7 +1864,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 job_id = service.submit("native-test", safety_check=lambda: True)
                 deadline = time.monotonic() + 2
                 while time.monotonic() < deadline:
-                    jobs = service.snapshot()["jobs"]
+                    jobs = service.snapshot(include_completed=True)["jobs"]
                     job = next((item for item in jobs if item["id"] == job_id), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
@@ -2598,7 +2598,7 @@ class ConcurrentEventDispatchRetryTests(unittest.TestCase):
                     self.assertEqual(first.result(timeout=3), "admission-failed")
                     retry_ids = duplicate.result(timeout=3)
                 self.assertEqual(len(retry_ids), 1)
-                jobs = service.snapshot()["jobs"]
+                jobs = service.snapshot(include_completed=True)["jobs"]
                 self.assertEqual(sum(job["action_id"] == "first-action" for job in jobs), 1)
                 self.assertEqual(sum(job["action_id"] == "second-action" for job in jobs), 1)
                 self.assertEqual(service._event_dispatch_locks, {})
@@ -2634,7 +2634,7 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
                 service._submit_definition = original_submit
                 retry_ids = service.dispatch_event(event, safety_check=lambda: True)
                 self.assertEqual(len(retry_ids), 1)
-                jobs = service.snapshot()["jobs"]
+                jobs = service.snapshot(include_completed=True)["jobs"]
                 self.assertEqual(sum(job["action_id"] == "first-action" for job in jobs), 1)
                 self.assertEqual(sum(job["action_id"] == "second-action" for job in jobs), 1)
             finally:
@@ -2673,7 +2673,7 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
                 service._submit_definition = original_submit
                 retry_ids = service.dispatch_event(event, safety_check=lambda: True)
                 self.assertEqual(len(retry_ids), 1)
-                jobs = service.snapshot()["jobs"]
+                jobs = service.snapshot(include_completed=True)["jobs"]
                 self.assertEqual(sum(job["action_id"] == "first-action" for job in jobs), 1)
                 self.assertEqual(sum(job["action_id"] == "second-action" for job in jobs), 1)
             finally:
@@ -2735,7 +2735,7 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
                 deadline = time.monotonic() + 2
                 job = None
                 while time.monotonic() < deadline:
-                    job = next((item for item in service.snapshot()["jobs"] if item["id"] == jobs[0]), None)
+                    job = next((item for item in service.snapshot(include_completed=True)["jobs"] if item["id"] == jobs[0]), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
                     time.sleep(0.01)
@@ -2770,12 +2770,12 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
                 self.assertEqual(len(jobs), 1)
                 deadline = time.monotonic() + 2
                 while time.monotonic() < deadline:
-                    job = next((item for item in service.snapshot()["jobs"] if item["id"] == jobs[0]), None)
+                    job = next((item for item in service.snapshot(include_completed=True)["jobs"] if item["id"] == jobs[0]), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
                     time.sleep(0.01)
                 self.assertEqual(job["status"], "completed")
-                self.assertFalse(any(item["action_id"] == "unsafe" for item in service.snapshot()["jobs"]))
+                self.assertFalse(any(item["action_id"] == "unsafe" for item in service.snapshot(include_completed=True)["jobs"]))
             finally:
                 service.shutdown()
 
@@ -2810,7 +2810,7 @@ class NativeModerationTimeoutExecutorTests(unittest.TestCase):
                 deadline = time.monotonic() + 2
                 job = None
                 while time.monotonic() < deadline:
-                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    job = next((entry for entry in service.snapshot(include_completed=True)["jobs"] if entry["id"] == job_id), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
                     time.sleep(.01)
@@ -2848,7 +2848,7 @@ class NativeModerationBanExecutorTests(unittest.TestCase):
                 deadline = time.monotonic() + 2
                 job = None
                 while time.monotonic() < deadline:
-                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    job = next((entry for entry in service.snapshot(include_completed=True)["jobs"] if entry["id"] == job_id), None)
                     if job and job["status"] in {"completed", "failed", "cancelled"}:
                         break
                     time.sleep(.01)
@@ -2903,7 +2903,7 @@ class NativeActionLiveProgressTests(unittest.TestCase):
                 deadline = time.monotonic() + 1
                 found = None
                 while time.monotonic() < deadline:
-                    found = next((job for job in service.snapshot()["jobs"] if job["id"] == job_id), None)
+                    found = next((job for job in service.snapshot(include_completed=True)["jobs"] if job["id"] == job_id), None)
                     if found and found.get("progress"): break
                     time.sleep(.01)
                 self.assertIsNotNone(found)
@@ -3270,7 +3270,7 @@ class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
     def _wait_for_terminal(self, service, job_id):
         deadline = time.monotonic() + 2
         while time.monotonic() < deadline:
-            job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+            job = next((entry for entry in service.snapshot(include_completed=True)["jobs"] if entry["id"] == job_id), None)
             if job and job["status"] in {"completed", "failed", "cancelled", "timed_out"}:
                 return job
             time.sleep(0.01)
@@ -3456,7 +3456,7 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                     deadline = time.monotonic() + 2
                     job = None
                     while time.monotonic() < deadline:
-                        job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                        job = next((entry for entry in service.snapshot(include_completed=True)["jobs"] if entry["id"] == job_id), None)
                         if job and job["status"] in {"completed", "failed", "cancelled", "timed_out"}:
                             break
                         time.sleep(0.01)
@@ -3506,7 +3506,7 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                         deadline = time.monotonic() + 2
                         job = None
                         while time.monotonic() < deadline:
-                            job = next((entry for entry in service.snapshot()["jobs"]
+                            job = next((entry for entry in service.snapshot(include_completed=True)["jobs"]
                                         if entry["id"] == job_id), None)
                             if job and job["status"] in {"completed", "failed", "cancelled", "timed_out"}:
                                 break
@@ -3571,7 +3571,7 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                         job = None
                         while time.monotonic() < deadline:
                             job = next(
-                                (entry for entry in service.snapshot()["jobs"]
+                                (entry for entry in service.snapshot(include_completed=True)["jobs"]
                                  if entry["id"] == job_id),
                                 None,
                             )
