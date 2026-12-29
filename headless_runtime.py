@@ -1758,7 +1758,31 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.reply_queue.task_done()
 
     def _native_command_output_safety_check(self, generation: int) -> bool:
-        settings = self.settings_provider()
+        try:
+            settings = self.settings_provider()
+        except Exception as exc:
+            self._record_output_diagnostic(
+                "command_redeem", "twitch", "permanent_failure", "authorization_blocked",
+            )
+            self._record_activity(
+                "Command/redeem output was blocked because current settings could not be verified.",
+                "command_redeem",
+            )
+            self._log(
+                "Native command/redeem output safety check failed closed: settings refresh failed "
+                f"({type(exc).__name__})."
+            )
+            return False
+        if not isinstance(settings, dict):
+            self._record_output_diagnostic(
+                "command_redeem", "twitch", "permanent_failure", "authorization_blocked",
+            )
+            self._record_activity(
+                "Command/redeem output was blocked because current settings are invalid.",
+                "command_redeem",
+            )
+            self._log("Native command/redeem output safety check failed closed: invalid settings.")
+            return False
         with self._lock:
             return (
                 self.session_generation == generation
