@@ -1,3 +1,7 @@
+### P1 Enforce lifecycle timestamp contracts in Poll, Prediction and Goal triggers
+- Native Action trigger matching now validates present lifecycle timestamps with the shared RFC3339 validator for Poll (`started_at`, `ends_at`, `ended_at`), Prediction (`started_at`, `locks_at`, `locked_at`, `ended_at`) and Goal (`started_at`, `ended_at`). This closes a validation gap where malformed normalized events could bypass EventSub normalization. Valid timezone offsets are accepted consistently with Hype Train.
+- Added malformed timestamp rejection and offset acceptance tests for all three trigger families. Tests added; execution is pending.
+
 ### P1 Accept valid RFC3339 offsets in Hype Train trigger matching
 - The Hype Train router previously accepted only UTC `Z` timestamps even though the EventSub normalizer and shared trigger timestamp validator accept timezone offsets. It now uses the shared RFC3339 validator for `started_at`, `expires_at` and `cooldown_end_time`, preventing valid offset-bearing Twitch events from being silently filtered out.
 - Added a regression covering all three timestamps with a valid `+01:00` offset. Test added; execution is pending.
