@@ -7210,3 +7210,8 @@
 ### OAuth private JSON reads preserve primary failures during descriptor cleanup
 - Continued the storage failure-path audit and found `_read_private_json()` had an unguarded `os.close(fd)` when setup failed before ownership transferred to the file object. A descriptor-close error could mask the original `fdopen`/read setup failure, obscuring the actual storage problem and breaking consistent error classification.
 - The remaining descriptor cleanup is now best-effort and suppresses `OSError`, preserving the primary validation/read failure. Added a focused regression test that makes `fdopen` fail and then makes descriptor cleanup raise after closing the real fd; the original `fdopen` error must remain visible. Test added, not executed.
+
+### OAuth pending transaction capacity is coordinated across workers
+- The transaction store used an instance-local thread lock for pruning, capacity checks and callback consumption. Single-use callback claims already used atomic rename, but concurrent web workers could each observe free capacity and create beyond the configured pending-attempt limit; a worker could also prune a transaction while another worker was consuming it.
+- Added a private, symlink-resistant filesystem lock shared by transaction-store instances. Both create/capacity enforcement and consume now serialize across processes, with a bounded wait, regular-file validation, private permissions and best-effort descriptor cleanup. Atomic rename remains the single-use claim mechanism inside the critical section.
+- Added a concurrency regression test using two independent store instances and 20 simultaneous creates; the shared cap must admit exactly 16 unique transactions and reject the other four. Test added, not executed.
