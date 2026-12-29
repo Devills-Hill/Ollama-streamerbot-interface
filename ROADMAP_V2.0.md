@@ -1,3 +1,7 @@
+### P1 Accept valid RFC3339 offsets in Hype Train trigger matching
+- The Hype Train router previously accepted only UTC `Z` timestamps even though the EventSub normalizer and shared trigger timestamp validator accept timezone offsets. It now uses the shared RFC3339 validator for `started_at`, `expires_at` and `cooldown_end_time`, preventing valid offset-bearing Twitch events from being silently filtered out.
+- Added a regression covering all three timestamps with a valid `+01:00` offset. Test added; execution is pending.
+
 ### P1 Preserve full RFC3339 fractional precision in redemption ordering
 - Python `datetime` truncates fractional seconds beyond microsecond precision. Redemption ordering now separates the timezone-aware whole-second instant from the arbitrary-precision fractional component, preventing distinct Twitch timestamps from being treated as equal during stale-update protection.
 - Added nanosecond-ordering, offset-equivalence and trailing-zero regression coverage. Tests added; execution is pending.
