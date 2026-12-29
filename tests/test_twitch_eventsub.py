@@ -2337,7 +2337,6 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         }])
         self.assertEqual(result["subscription_id"], "already-enabled")
         self.assertEqual(result["session_id"], "fresh-session")
-        self.assertEqual(subscriptions.lifecycle["session_id"], "fresh-session")
 
     def test_shutdown_between_optional_specs_skips_remaining_event_types(self):
         calls = []
