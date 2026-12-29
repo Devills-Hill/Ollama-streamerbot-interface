@@ -1,3 +1,8 @@
+### Surface persisted EventSub connection reliability in provider health
+- Provider registry now forwards a bounded, closed-schema subset of EventSub connection transitions, lifetime transition count, and history-storage health. It rejects malformed state/category/timestamp records rather than forwarding arbitrary provider diagnostics.
+- The provider health dashboard now shows transition totals, recent recoveries, history-storage status, and the latest connection-state change alongside existing recovery and delivery metrics.
+- Added provider-registry validation and dashboard source-contract regression coverage. Tests added but not executed in this remote editing session.
+
 ### Persist Native Twitch chat delivery metrics across restarts
 - The default Native Twitch sender now loads and atomically persists aggregate delivery counters in `twitch-chat-delivery-metrics.json` under the runtime data directory. Writes use a private 0600 temporary file, fsync, and atomic replacement.
 - Startup accepts only a bounded regular private file with the exact counter schema, non-negative bounded integers, and a consistent attempts/outcomes total. Missing, malformed, oversized, unsafe-permission or inaccessible storage starts from zero.
