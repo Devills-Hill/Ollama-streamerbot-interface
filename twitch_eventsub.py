@@ -7605,10 +7605,33 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return
             if frame is not None:
-                self._handle_frame(
-                    frame, expected_session_id=session_id,
-                    expected_session_generation=session_generation,
-                )
+                try:
+                    self._handle_frame(
+                        frame, expected_session_id=session_id,
+                        expected_session_generation=session_generation,
+                    )
+                except TwitchEventSubError:
+                    # A malformed individual notification is not a broken
+                    # WebSocket session. Drop it, record a bounded rejection,
+                    # and keep the healthy transport alive for later events.
+                    try:
+                        rejected_at = self._clock()
+                        if (isinstance(rejected_at, bool)
+                                or not isinstance(rejected_at, (int, float))
+                                or not math.isfinite(rejected_at)):
+                            rejected_at = None
+                    except Exception:
+                        rejected_at = None
+                    with self._notification_lock:
+                        with self._status_lock:
+                            if (self._stop.is_set()
+                                    or self._session_id != session_id
+                                    or self._session_generation != session_generation):
+                                return
+                            if rejected_at is not None:
+                                self._last_activity = float(rejected_at)
+                        self._notification_rejected += 1
+                    self._persist_connection_history()
             if not self._session_matches(session_id, session_generation):
                 return
             with self._status_lock:
