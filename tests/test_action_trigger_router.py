@@ -8615,6 +8615,32 @@ class TwitchHypeTrainPayloadScopeRegressionTests(unittest.TestCase):
         self.assertTrue(matches_trigger(trigger, self._event()))
 
 
+class TwitchPredictionOutcomeContractTests(unittest.TestCase):
+    def _event(self, outcomes):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.prediction.progress",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="prediction-outcome-contract",
+            data={"broadcaster_user_id": "100", "outcomes": outcomes},
+        )
+
+    def test_prediction_requires_two_complete_unique_outcomes(self):
+        trigger = {"type": "channel.prediction", "config": {}}
+        complete = [
+            {"id": "yes", "title": "Yes", "channel_points": 12, "users": 3},
+            {"id": "no", "title": "No", "channel_points": 8, "users": 2},
+        ]
+        self.assertTrue(matches_trigger(trigger, self._event(complete)))
+        for outcomes in (
+            None, [], complete[:1],
+            [complete[0], {**complete[1], "id": "yes"}],
+            [{key: value for key, value in complete[0].items() if key != "users"}, complete[1]],
+            [{**complete[0], "channel_points": True}, complete[1]],
+            [{**complete[0], "extra": 1}, complete[1]],
+        ):
+            with self.subTest(outcomes=outcomes):
+                self.assertFalse(matches_trigger(trigger, self._event(outcomes)))
+
 class TwitchPollVotingPayloadValidationTests(unittest.TestCase):
     def _event(self, data):
         return NormalizedEvent(
