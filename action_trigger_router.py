@@ -3356,45 +3356,52 @@ class NativeActionTriggerRouter:
                 if (not isinstance(redemption_id, str)
                         or not redemption_id.strip() or len(redemption_id) > 64):
                     return False
+            required_fields = {
+                "redemption_id", "broadcaster_user_id", "broadcaster_user_login",
+                "broadcaster_user_name", "user_id", "user_login", "user_name",
+                "user_input", "status", "redeemed_at", "reward",
+            }
+            if not required_fields.issubset(event.data):
+                return False
             broadcaster_id = event.data.get("broadcaster_user_id")
             if (not _is_twitch_user_id(broadcaster_id)
                     or not isinstance(event.channel_id, str)
-                    or event.channel_id != broadcaster_id):
+                    or event.channel_id != broadcaster_id
+                    or not _is_twitch_user_id(event.data.get("user_id"))):
                 return False
-            for key in ("user_id",):
-                if key in event.data and event.data[key] is not None and not _is_twitch_user_id(event.data[key]):
-                    return False
             for key in ("broadcaster_user_login", "user_login"):
-                if key in event.data and event.data[key] is not None and (
-                        not isinstance(event.data[key], str)
+                if (not isinstance(event.data[key], str)
                         or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data[key], flags=re.ASCII)):
                     return False
             for key in ("broadcaster_user_name", "user_name"):
-                if key in event.data and event.data[key] is not None:
-                    name = event.data[key]
-                    if (not isinstance(name, str) or not name.strip() or len(name) > 100
-                            or any(ord(char) < 32 or ord(char) == 127 for char in name)):
-                        return False
-            if "redeemed_at" in event.data and not _is_rfc3339_timestamp(event.data["redeemed_at"]):
+                name = event.data[key]
+                if (not isinstance(name, str) or not name.strip() or len(name) > 256
+                        or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in name)):
+                    return False
+            redemption_id = event.data.get("redemption_id")
+            if (not isinstance(redemption_id, str) or not redemption_id.strip()
+                    or len(redemption_id) > 256
+                    or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in redemption_id)):
+                return False
+            if not _is_rfc3339_timestamp(event.data["redeemed_at"]):
                 return False
             reward = event.data.get("reward")
-            if not isinstance(reward, Mapping):
+            if not isinstance(reward, Mapping) or not {"id", "title", "prompt", "cost"}.issubset(reward):
                 return False
-            reward_id = reward.get("id")
-            reward_title = reward.get("title")
+            reward_id, reward_title, reward_prompt = (
+                reward.get("id"), reward.get("title"), reward.get("prompt")
+            )
             cost = reward.get("cost")
             status = event.data.get("status")
-            if (not isinstance(reward_id, str) or not reward_id.strip()
-                    or len(reward_id) > 64
-                    or not isinstance(reward_title, str) or not reward_title.strip()
-                    or len(reward_title) > 45
-                    or isinstance(cost, bool) or not isinstance(cost, int) or not 0 <= cost <= 10_000_000
+            if (not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
+                    or not isinstance(reward_title, str) or not reward_title.strip() or len(reward_title) > 256
+                    or not isinstance(reward_prompt, str) or len(reward_prompt) > 1000
+                    or isinstance(cost, bool) or not isinstance(cost, int) or not 1 <= cost <= 10_000_000
                     or not isinstance(status, str)
                     or status.casefold() not in {"unfulfilled", "fulfilled", "canceled"}):
                 return False
-            if "user_input" in event.data and (
-                    not isinstance(event.data["user_input"], str)
-                    or len(event.data["user_input"]) > 500):
+            if (not isinstance(event.data["user_input"], str)
+                    or len(event.data["user_input"]) > 5000):
                 return False
             for key, actual in (("reward_id", reward_id),
                                 ("reward_title", reward_title),
