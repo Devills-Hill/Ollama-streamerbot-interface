@@ -1,3 +1,51 @@
+## V2.0 PRIORITY RESET — STREAMER.BOT REMOVAL + NATIVE TWITCH FIRST
+
+**This priority order supersedes the historical completion log below.** The V2.0 MVP is now explicitly a standalone application with native Twitch integration. Streamer.bot is not a dependency, runtime, control plane, or supported integration.
+
+### P0 — Remove all Streamer.bot integration (highest priority; do this first)
+- [ ] Inventory every remaining Streamer.bot reference, API/client, connection/configuration path, event/action bridge, UI screen, documentation item, installer/deployment setting, and test fixture.
+- [ ] Remove Streamer.bot runtime/client dependencies and all connection, authentication, polling, websocket, and compatibility code. Do not retain a fallback or optional integration.
+- [ ] Replace any functionality still coupled to Streamer.bot with the application's own runtime/native implementation where it is required by the MVP; otherwise remove it cleanly.
+- [ ] Remove Streamer.bot setup/status controls, settings, environment variables, secrets, health checks, and user-facing terminology.
+- [ ] Remove obsolete Streamer.bot tests and fixtures; add regression checks proving the shipped runtime and UI do not depend on Streamer.bot.
+- [ ] Update install/deployment configuration and docs so a fresh install has no Streamer.bot service, container, endpoint, or manual setup requirement.
+- [ ] Run focused searches and tests; record any remaining historical references explicitly as migration notes only, not executable integration.
+
+**Exit gate:** no executable Streamer.bot integration, dependency, configuration, UI workflow, deployment requirement, or active test contract remains. The application starts and operates independently.
+
+### P1 — Complete and stabilize native Twitch integration
+- [ ] Make Twitch OAuth connect/disconnect/reconnect and credential lifecycle reliable, with clear scopes, secure storage, refresh handling, and actionable failures.
+- [ ] Make EventSub connection lifecycle robust: required subscriptions, optional subscription reconciliation, reconnect/resubscribe, duplicate delivery handling, and clean shutdown.
+- [ ] Verify native Twitch chat send/reply, rate limits, delivery outcomes, and provider health end to end.
+- [ ] Complete the required Twitch event/trigger coverage for the MVP, including chat, follows, subscriptions/gifts, cheers, raids, channel points, moderation/AutoMod, stream/channel lifecycle, and relevant community events supported by the current implementation.
+- [ ] Ensure normalized Twitch events flow directly into the native runtime and Native Actions without an external automation host.
+- [ ] Add focused contract/integration tests and a bounded live-connection verification procedure; distinguish mocked tests from real Twitch verification.
+
+**Exit gate:** a creator can connect Twitch and receive supported events, execute native triggers/actions, and send chat messages without Streamer.bot or another automation host.
+
+### P2 — Native Actions, Commands and Redeems
+- [ ] Finish native action execution, validation, cancellation, queue visibility, and safe failure reporting.
+- [ ] Complete command and channel-points redeem workflows using native Twitch events and APIs.
+- [ ] Verify trigger-to-action paths end to end, including permissions and broadcaster identity boundaries.
+
+### P3 — Dashboard and creator workflows
+- [ ] Prioritize connection onboarding, event/subscription visibility, trigger/action authoring, command/redeem management, and operational diagnostics.
+- [ ] Remove stale Streamer.bot language and ensure empty/error/loading states describe the native workflow.
+
+### P4 — Installation, deployment and MVP release
+- [ ] Simplify installation to the standalone application and its actual runtime dependencies.
+- [ ] Verify clean deployment, upgrades, persistence, backups, and recovery without Streamer.bot.
+- [ ] Run the consolidated regression suite at the milestone, fix blockers, and publish concise setup and troubleshooting docs.
+
+### Execution rules
+- Work on `develop`; keep `main` stable. Never use GitHub Actions.
+- Complete P0 before spending further effort on lower-priority feature polish. Preserve useful native Twitch work; remove only Streamer.bot integration and obsolete coupling.
+- After P0, prioritize P1 before expanding secondary integrations or cosmetic dashboard work.
+- Batch verification at meaningful milestones. Never describe tests as passed unless they were executed; distinguish source-only checks, mocked tests, container tests, and live Twitch checks.
+- Keep this priority section current. The historical implementation log below is retained for traceability and does not override this order.
+
+---
+
 ### Enforce RFC3339 command-event timestamps
 - Tightened Streamer.bot `FirstMessageTimestamp` validation to the RFC3339 wire format before parsing. ISO-8601 extensions accepted by Python (space separators, week dates, offset seconds, and comma fractions) no longer pass as provider timestamps.
 - Retained calendar/time validation and timezone awareness; added focused rejection cases for the non-RFC3339 forms. Tests added but not executed in this remote GitHub editing session.
