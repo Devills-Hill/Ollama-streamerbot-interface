@@ -6914,3 +6914,43 @@ class NativeActionServiceSharedStoreTests(unittest.TestCase):
                 self.assertIs(service.sub_counter_store, counters)
             finally:
                 service.shutdown()
+
+
+class NativeActionBanInterpolationRegressionTests(unittest.TestCase):
+    def test_ban_reason_interpolates_argument_and_variable_scopes(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                moderation_action=lambda operation, actor_id, reason, safety: (
+                    calls.append((operation, actor_id, reason)) or
+                    DeliveryResult("twitch", "twitch", "sent")
+                ),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={
+                        "actor_id": "12345",
+                        "event_type": "channel.chat.message",
+                        "matched_trigger_types": ["chat.command"],
+                        "target": "ExampleViewer",
+                    },
+                    variables={"ruleName": "spam"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("moderation.ban")(
+                    {"reason": "Repeated ${ruleName} by ${target}"},
+                    context,
+                    threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(
+                    calls,
+                    [("ban", "12345", "Repeated spam by ExampleViewer")],
+                )
+            finally:
+                service.shutdown()
