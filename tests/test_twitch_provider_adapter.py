@@ -4208,6 +4208,23 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "fragment"):
                     normalized_twitch_event_to_runtime(event)
 
+    def test_normalized_chat_event_normalizes_recursive_fragment_metadata(self):
+        nested = {}
+        cursor = nested
+        for _ in range(1200):
+            child = {}
+            cursor["child"] = child
+            cursor = child
+        fragment = {"type": "emote", "text": "Kappa", "emote": {"id": "25", "extra": nested}}
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            data={"message": "hello", "message_id": "message-recursive",
+                  "user_id": "viewer-1", "message_fragments": [fragment]},
+        )
+        with self.assertRaisesRegex(ValueError, "fragments are invalid"):
+            normalized_twitch_event_to_runtime(event)
+
     def test_normalized_chat_event_requires_safe_message_identity(self):
         from provider_contracts import NormalizedEvent
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
