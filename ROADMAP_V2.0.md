@@ -8080,3 +8080,8 @@
 ### P0 Connection workspace row layout (2026-12-29)
 - Scoped the Twitch/OBS connection workspace to a single-column layout for nested settings grids and full-width controls, keeping all existing actions and status elements intact.
 - Visual browser verification pending.
+
+
+### P0 Diagnostics endpoint hardware snapshot name collision (2026-12-29)
+- Fixed a local-variable shadowing bug in the GET handler: the model-parameters cache now uses a distinct variable name, so the diagnostics endpoint can call the imported hardware_snapshot() function instead of raising UnboundLocalError.
+- Focused compilation and deployed endpoint verification are pending.
