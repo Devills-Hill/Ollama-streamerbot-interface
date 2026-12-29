@@ -4856,10 +4856,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                  "target_user_id", "targetUserId", "banned_user_id", "moderator_user_id", "requester_user_id",
                  "requestor_user_id", "requestorId", "userId", "userID", "moderatorId")
             )
-            actor_id = next((
-                data.get(key) for key in flat_actor_keys
-                if isinstance(data.get(key), str) and data.get(key).strip()
-            ), None)
+            actor_id = (
+                data.get("actor_id") if "actor_id" in data else next((
+                    data.get(key) for key in flat_actor_keys
+                    if isinstance(data.get(key), str) and data.get(key).strip()
+                ), None)
+            )
+            if actor_id is not None and (not isinstance(actor_id, str) or not actor_id.strip()):
+                actor_id = None
             if actor_id is None:
                 identity_keys = (
                     ("moderator", "moderator_user", "host", "host_user", "user", "chatter", "requestor", "requestor_user",
