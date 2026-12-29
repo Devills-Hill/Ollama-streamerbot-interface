@@ -1312,8 +1312,13 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         elif kind == "condition":
             source = config.get("source")
             operator = config.get("operator")
-            operators = {"equals", "not_equals", "equals_ignore_case", "not_equals_ignore_case", "contains", "regex_match", "greater_than",
-                         "greater_or_equal", "less_than", "less_or_equal", "starts_with", "ends_with", "is_empty", "null_or_empty", "is_not_empty", "exists", "not_exists", "one_of", "not_one_of", "truthy", "falsy"}
+            operators = {"equals", "not_equals", "equals_ignore_case", "not_equals_ignore_case",
+                         "contains", "contains_ignore_case", "regex_match", "greater_than",
+                         "greater_or_equal", "less_than", "less_or_equal", "starts_with",
+                         "starts_with_ignore_case", "ends_with", "ends_with_ignore_case",
+                         "is_empty", "null_or_empty", "is_not_empty", "exists", "not_exists",
+                         "one_of", "not_one_of", "one_of_ignore_case", "not_one_of_ignore_case",
+                         "truthy", "falsy"}
             if source == "membership_group":
                 if operator not in {"is_member", "is_not_member"}:
                     raise ValueError("Membership group conditions require a membership operator.")
@@ -1333,11 +1338,13 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if "value" in config:
                 _validate_json_object({"value": config["value"]}, "Condition comparison value")
                 comparison = config["value"]
-                if operator in {"one_of", "not_one_of"}:
+                if operator in {"one_of", "not_one_of", "one_of_ignore_case", "not_one_of_ignore_case"}:
                     if not isinstance(comparison, list) or len(comparison) > 100:
                         raise ValueError("Membership conditions require a list of at most 100 JSON scalar values.")
                     if any(isinstance(item, (dict, list)) for item in comparison):
                         raise ValueError("Membership condition values must be JSON scalars.")
+                    if operator in {"one_of_ignore_case", "not_one_of_ignore_case"} and any(not isinstance(item, str) for item in comparison):
+                        raise ValueError("Case-insensitive membership values must all be text.")
                 elif isinstance(comparison, (dict, list)):
                     raise ValueError("Condition comparison value must be a JSON scalar.")
                 if operator == "regex_match" and (not isinstance(comparison, str) or not comparison or len(comparison) > 256):
