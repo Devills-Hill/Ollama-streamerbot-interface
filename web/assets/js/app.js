@@ -3953,7 +3953,7 @@ function pendingConfigurationEditorEdits({includeTransferDraft=true,includeImpor
  add("Character continuity",savedContinuityState!==null&&currentContinuityState()!==savedContinuityState);
  add("Stream event subscriptions and reactions",savedStreamEventSettings!==null&&currentStreamEventSettings()!==savedStreamEventSettings);
  add("Stream safeguards and proactive behaviour",savedStreamBehaviourSettings!==null&&currentStreamBehaviourSettings()!==savedStreamBehaviourSettings);
- add("Guarded action settings",savedActionSettings!==null&&currentActionSettings()!==savedActionSettings);
+
  add("Character profile",characterProfileIsDirty());
  add("Prompt laboratory",savedPromptLabState!==null&&currentPromptLabState()!==savedPromptLabState);
  add("Central permissions",savedPermissionValues!==null&&permissionControlIds.some(id=>$(id).checked!==savedPermissionValues[id]));
@@ -3966,7 +3966,7 @@ function pendingConfigurationEditorEdits({includeTransferDraft=true,includeImpor
  const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
  // Background reads, telemetry refreshes and non-mutating previews may finish while another workspace is open.
  // Only block navigation for writes, destructive/system operations, and explicit import/restore workflows.
- const navigationMutationBusy=configurationImportStarting||configurationImportBusy||networkAllowlistSaveBusy||dashboardTokenRotationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||backupScheduleSaving||backupCreateInFlight||backupRestoreInFlight||setupMutationBusy||advancedSettingsSaving||continuityResetBusy||migrationApplyBusy||activeSaveButtons.length>0;
+ const navigationMutationBusy=configurationImportStarting||configurationImportBusy||networkAllowlistSaveBusy||dashboardTokenRotationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||viewerSaveBusy||viewerDeleteBusy||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||backupScheduleSaving||backupCreateInFlight||backupRestoreInFlight||setupMutationBusy||advancedSettingsSaving||continuityResetBusy||migrationApplyBusy||activeSaveButtons.length>0;
  add("An editor save, import, restore or system change is still in progress",navigationMutationBusy);
  return pending;
 }
