@@ -810,6 +810,10 @@ class NativeActionTriggerRouter:
                 if key in config and (isinstance(value, bool) or not isinstance(value, int)
                                       or not 1 <= value <= 10_000_000):
                     return False
+            if ("minimum_cumulative_months" in config
+                    and "maximum_cumulative_months" in config
+                    and config["minimum_cumulative_months"] > config["maximum_cumulative_months"]):
+                return False
             if any(key in config for key in month_filters):
                 if event.event_type != "channel.subscription.message":
                     return False
