@@ -7024,3 +7024,7 @@
 - Added regression coverage for explicit-timeout lock contention. Test added, not executed.
 
 - Follow-up: OAuth revocation now uses the same bounded lock guard as refresh, so disconnect/revoke cannot wait indefinitely behind a stalled token operation. Lock contention is a sanitized transient failure and leaves local credentials untouched; regression test added (not executed).
+
+### Required chat revocation recovery-state resolution
+- Fixed a stale EventSub health/audit state: successful required chat subscription reconciliation now marks the matching durable `family=required` revocation record resolved, with a resolution timestamp. Previously optional subscription recovery cleared its matching revocation but required chat recovery left the revocation permanently active in diagnostics after the required contract had been positively restored.
+- Resolution is published only after the reconciler confirms the exact required contract and the active session/claim still owns the recovery. Added a regression test covering durable diagnostic state. Test added, not executed.
