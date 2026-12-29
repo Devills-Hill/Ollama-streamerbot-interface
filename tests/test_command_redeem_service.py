@@ -2073,6 +2073,27 @@ class NativeDispatchServiceTests(unittest.TestCase):
                          (True, "queued"))
         self.assertNotIn(event_id, service._safe_retry_grants)
 
+    def test_safe_retry_grant_survives_temporary_queue_capacity_failure(self):
+        service = NativeDispatchService(queue_size=1)
+        profile = valid_profile()
+        context = {"kind": "command"}
+        self.assertEqual(service.submit("queue-blocker", profile, context),
+                         (True, "queued"))
+        event_id = "safe-retry-after-capacity"
+        service._safe_retry_grants[event_id] = (
+            profile["kind"], profile["id"], time.monotonic() + 60,
+            profile, context, "rng_failed",
+        )
+
+        self.assertEqual(service.retry_safe_delivery(event_id),
+                         (False, "queue_full"))
+        self.assertIn(event_id, service._safe_retry_grants)
+        self.assertEqual(service.run_one(lambda _: None),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(service.retry_safe_delivery(event_id),
+                         (True, "queued"))
+        self.assertNotIn(event_id, service._safe_retry_grants)
+
     def test_operator_safe_retry_rejects_profile_mismatch_and_ambiguous_failures(self):
         service = NativeDispatchService()
         profile = valid_profile()
