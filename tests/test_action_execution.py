@@ -4399,6 +4399,36 @@ class NativeActionFlowControlTests(unittest.TestCase):
         self.assertEqual(invalid.status, ActionExecutionStatus.FAILED)
 
 
+class SwitchSkippedBranchBudgetTests(unittest.TestCase):
+    def test_unselected_switch_branches_share_one_traversal_budget(self):
+        class CountingBranches(list):
+            iterations = []
+            def __iter__(self):
+                count = 0
+                for item in super().__iter__():
+                    count += 1
+                    yield item
+                self.iterations.append(count)
+
+        branches = CountingBranches([
+            {"id": f"case-{index}", "type": "logic.case", "enabled": True,
+             "config": {"value": f"other-{index}"}, "children": []}
+            for index in range(5000)
+        ])
+        branches.insert(0, {
+            "id": "selected", "type": "logic.case", "enabled": True,
+            "config": {"value": "match"}, "children": [],
+        })
+        definition = action([{
+            "id": "switch", "type": "logic.switch", "enabled": True,
+            "config": {"source": "variable", "name": "choice"}, "children": branches,
+        }])
+        result = ActionExecutionEngine(SubActionExecutorRegistry(), max_steps=64).execute(
+            definition, context=ExecutionContext(variables={"choice": "match"}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(len(branches.iterations), 2)
+        self.assertLessEqual(len(result.steps), 64)
+
 class RandomGroupSkippedHistoryTests(unittest.TestCase):
     def test_random_group_does_not_swallow_process_control_exceptions(self):
         class InterruptingChoice:
