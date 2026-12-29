@@ -183,6 +183,25 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         self.assertTrue(bot_transactions.consume(state=bot["state"], session_binding="b" * 43))
         self.assertTrue(broadcaster_transactions.consume(state=broadcaster["state"], session_binding="b" * 43))
 
+    def test_token_expiry_clock_failure_is_retryable_and_does_not_refresh(self):
+        self.client.store.save({
+            "access_token": "still-valid", "refresh_token": "refresh",
+            "expires_at": 5000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        for clock in (
+            Mock(side_effect=RuntimeError("clock unavailable")),
+            Mock(return_value=float("nan")),
+            Mock(return_value=float("inf")),
+            Mock(return_value=True),
+            Mock(return_value="1000"),
+        ):
+            with self.subTest(clock=clock):
+                self.client.clock = clock
+                with self.assertRaises(TwitchUserOAuthTransientError):
+                    self.client.get_valid_access_token()
+                self.session.post.assert_not_called()
+                self.assertEqual(self.client.store.read()["access_token"], "still-valid")
     def test_user_token_refresh_transport_failure_is_retryable(self):
         class BrokenSession:
             def post(self, *args, **kwargs):
