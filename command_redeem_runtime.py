@@ -376,5 +376,10 @@ class DispatchGate:
         )
         if not accepted:
             return False, reason
-        self.commit(token)
+        if not self.commit(token):
+            # Do not report an accepted event when throttle accounting could
+            # not be made permanent. Mirror dispatch()'s explicit lost-token
+            # outcome rather than silently bypassing cooldown/rate limits.
+            self.release(token)
+            return False, "reservation_lost"
         return True, "accepted"
