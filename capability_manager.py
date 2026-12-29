@@ -16,7 +16,7 @@ MANIFEST_VERSION = 1
 _IMPLEMENTATION_EVIDENCE = {
     "local-inference": {"module": "llama_runtime.py", "tests": "tests/test_llama_runtime.py"},
     "model-manager": {"module": "model_manager.py", "tests": "tests/test_model_manager.py"},
-    "native-twitch-connection": {"module": "streamerbot_connection.py", "tests": "tests/test_streamerbot_connection.py"},
+    "native-twitch-connection": {"module": "twitch_provider_adapter.py", "tests": "tests/test_twitch_provider_adapter.py"},
     "twitch-chat-output": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
     "event-reactions": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
     "obs-events": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
