@@ -8330,3 +8330,11 @@
 - Removed the obsolete compatibility-admission test class (three tests for the removed Streamer.bot compatibility path), removed its stale module-level import, and removed the unused legacy adapter fixture from the event-reaction test. The event-reaction test still exercises the runtime's actual outbound connection seam.
 - Change committed on `develop` as `b9bb0428d66937a4caf8e86a6927c9072a1b5b4c`. This is a test-suite alignment, not a production runtime change.
 - Validation is pending. Re-run the focused admission regression test, then the full headless runtime test module. If collection succeeds, review any failures individually rather than treating them as import-path noise.
+
+
+### P0 native Twitch admission regression fixture identity — December 29, 2026
+
+- The focused admission test now executes and exposed a contract mismatch in its fixture: it supplied `channel_id="channel-1"` but omitted `account_id`. Runtime admission intentionally requires both the event's account and channel to match the active adapter identity, preventing cross-account/channel event injection.
+- The production adapter normalizes account identity explicitly; the regression fixture now supplies `account_id="channel-1"` as well. No production validation was weakened.
+- Test fixture correction committed to `develop` as `f4fb5d693264334c9c6060eb6d6a9c1cfe783c47`.
+- Pytest must be rerun after pull. The earlier failure was a fixture rejection, not proof of a production EventSub failure.
