@@ -498,6 +498,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 runtime_notice_data["recipient"] = copy.deepcopy(chatter)
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "ChatNotification",
             "delivery_id": event.delivery_id, "data": {
+                "actor_id": event.actor_id,
                 "broadcaster": {"userId": event.channel_id, "userLogin": data.get("broadcaster_user_login"),
                                 "userName": data.get("broadcaster_user_name")},
                 "chatter": chatter,
