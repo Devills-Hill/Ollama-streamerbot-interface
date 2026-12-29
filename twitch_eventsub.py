@@ -2441,8 +2441,35 @@ def normalize_chat_notification(frame: dict[str, Any], *,
         raise TwitchEventSubError("EventSub chat event is incomplete.")
     message = _object(event["message"], "message")
     text = message.get("text")
-    if not _safe_eventsub_text(text, maximum=4096, allow_empty=True):
-        raise TwitchEventSubError("EventSub chat text is invalid.")
+    fragments = message.get("fragments")
+    if (not _safe_eventsub_text(text, maximum=4096, allow_empty=True)
+            or not isinstance(fragments, list) or len(fragments) > 100):
+        raise TwitchEventSubError("EventSub chat text or fragments are invalid.")
+    safe_fragments = []
+    for fragment in fragments:
+        if not isinstance(fragment, dict):
+            raise TwitchEventSubError("EventSub chat fragment is invalid.")
+        fragment_type = fragment.get("type")
+        fragment_text = fragment.get("text")
+        if (fragment_type not in {"text", "cheermote", "emote", "mention"}
+                or not _safe_eventsub_text(fragment_text, maximum=4096, allow_empty=True)):
+            raise TwitchEventSubError("EventSub chat fragment type or text is invalid.")
+        # Retain Twitch's typed fragment metadata (emote IDs, cheermote tier,
+        # mention identity) while enforcing a strict JSON and aggregate-size bound.
+        try:
+            encoded_fragment = json.dumps(
+                fragment, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+            ).encode("utf-8")
+        except (TypeError, ValueError, UnicodeError):
+            raise TwitchEventSubError("EventSub chat fragment metadata is invalid.") from None
+        if len(encoded_fragment) > 4096:
+            raise TwitchEventSubError("EventSub chat fragment metadata exceeds its size limit.")
+        safe_fragments.append(copy.deepcopy(fragment))
+    try:
+        if len(json.dumps(safe_fragments, ensure_ascii=False, allow_nan=False).encode("utf-8")) > 16_384:
+            raise TwitchEventSubError("EventSub chat fragments exceed the supported size.")
+    except (TypeError, ValueError, UnicodeError):
+        raise TwitchEventSubError("EventSub chat fragments are invalid.") from None
     actor_id = event.get("chatter_user_id")
     chat_message_id = event.get("message_id")
     if not _safe_eventsub_text(chat_message_id, maximum=256):
@@ -2536,6 +2563,7 @@ def normalize_chat_notification(frame: dict[str, Any], *,
         occurred_at=timestamp, delivery_id=delivery_id,
         data={
             "message": text,
+            "message_fragments": safe_fragments,
             "message_id": chat_message_id,
             **({"reply": reply_data} if reply_data is not None else {}),
             "user": login or display_name or actor_id,
