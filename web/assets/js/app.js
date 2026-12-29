@@ -6631,10 +6631,11 @@ void initialiseDashboardAccess();
  const renameCurrentActionGroup=()=>{const old=byId("actions-group-filter").value;if(!old)return;const next=window.prompt("Rename group "+old+" to:",old);if(next===null)return;const group=next.trim();if(!group||group.length>80){status("Group name must contain 1–80 characters.");return}const affected=state.actions.filter(a=>a.group===old);affected.forEach(a=>a.group=group);state.collapsedActionGroups.delete(old);markDirty();render();byId("actions-group-filter").value=group;status("Renamed "+affected.length+" action(s) in group.")};
  let nativeActionCapabilities=null;
  let nativeActionCapabilitiesRequest=null;
+ let nativeActionCapabilitiesUnavailable=false;
  const loadNativeActionCapabilities=()=>{
-  if(nativeActionCapabilities||nativeActionCapabilitiesRequest)return;
+  if(nativeActionCapabilities||nativeActionCapabilitiesUnavailable||nativeActionCapabilitiesRequest)return;
   nativeActionCapabilitiesRequest=api("/api/v1/actions/capabilities",{feedback:false}).then(result=>{
-   if(!result||result.runtime_available!==true){nativeActionCapabilitiesRequest=null;return;}
+   if(!result||result.runtime_available!==true){nativeActionCapabilitiesUnavailable=true;nativeActionCapabilitiesRequest=null;return;}
    if(!Array.isArray(result.executable_types)||!Array.isArray(result.unsupported_types))throw new Error("Invalid native action capability response.");
    nativeActionCapabilities=new Set(result.executable_types);
    nativeActionCapabilitiesRequest=null;
