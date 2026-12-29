@@ -4341,6 +4341,24 @@ class NativeActionFlowControlTests(unittest.TestCase):
                 self.assertEqual(result.status, ActionExecutionStatus.FAILED)
                 self.assertEqual(result.error, "While condition configuration is invalid.")
 
+    def test_while_rejects_missing_value_unsupported_fields_and_invalid_names(self):
+        invalid_configs = (
+            {"source": "variable", "name": "flag", "operator": "equals"},
+            {"source": "variable", "name": "flag", "operator": "equals", "value": True, "extra": 1},
+            {"source": "variable", "name": " " , "operator": "equals", "value": True},
+            {"source": "variable", "name": "x" * 65, "operator": "equals", "value": True},
+        )
+        for config in invalid_configs:
+            with self.subTest(config=config):
+                result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+                    action([{
+                        "id": "loop", "type": "logic.while", "enabled": True,
+                        "config": config, "children": [],
+                    }]), context=ExecutionContext(variables={"flag": None}),
+                )
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+                self.assertEqual(result.error, "While condition configuration is invalid.")
+
     def test_while_rechecks_runtime_authorization_each_iteration(self):
         authorization = {"allowed": True, "checks": 0}
         calls = []
