@@ -7517,3 +7517,8 @@
 ### Enforce Poll, Prediction and Goal EventSub envelope identity
 - Native Action routing now requires poll, prediction and goal events to carry the broadcaster as both channel and account identity, with no actor identity, matching Twitch's broadcaster-scoped lifecycle contracts.
 - Added regression assertions for mismatched account and unexpected actor identities on poll and prediction events. Tests have not yet been executed in this remote editing session.
+
+
+### Channel Update and Hype Train envelope identity
+- Native Action routing now requires channel update and Hype Train events to match the broadcaster in both channel and account scope and rejects unexpected actor identities.
+- Added regression coverage for account and actor mismatches on both event families. Tests have not yet been executed in this remote editing session.
