@@ -8272,6 +8272,20 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
             data={"position_seconds": 2**31})
         self.assertFalse(matches_trigger(trigger, event))
 
+    def test_stream_marker_rejects_description_above_eventsub_limit(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+            channel_id="123", data={"broadcaster_user_id": "123",
+                "description": "x" * 141, "position_seconds": 1})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_stream_marker_rejects_control_character_in_description(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+            channel_id="123", data={"broadcaster_user_id": "123",
+                "description": "moment\nmarker", "position_seconds": 1})
+        self.assertFalse(matches_trigger(trigger, event))
+
     def test_stream_marker_filter_accepts_eventsub_maximum_position(self):
         trigger = {"type": "channel.stream_marker",
             "config": {"maximum_position_seconds": 2**31 - 1}}
