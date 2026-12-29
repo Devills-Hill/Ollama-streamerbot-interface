@@ -3746,6 +3746,27 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with self.assertRaises(LookupError):
             runtime.resolve_twitch_user_id("Shared")
 
+    def test_model_discovery_failure_uses_chat_inference_diagnostic(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        with patch.object(runtime, "_model_id", side_effect=ConnectionError("model endpoint unavailable")), \
+             patch.object(runtime, "_llama_inference") as inference:
+            answer = runtime._generate_and_send_inner(
+                "Alice", "@localcastbot hello",
+                {"context_messages": 0}, runtime.session_generation,
+            )
+
+        self.assertEqual(answer, "")
+        inference.assert_not_called()
+        diagnostic = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual(diagnostic["status"], "retryable_failure")
+        self.assertEqual(diagnostic["reason"], "ollama_inference_failed")
+        self.assertTrue(any(
+            "ConnectionError" in item["message"]
+            for item in runtime.snapshot()["recent_activity"]
+        ))
+        runtime.native_action_service.shutdown()
+
     def test_addressed_native_twitch_reply_threads_to_incoming_message(self):
         from provider_contracts import DeliveryResult, ProviderIdentity
 
