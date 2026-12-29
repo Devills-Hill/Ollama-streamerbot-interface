@@ -3971,7 +3971,11 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                   "user_login": "viewer", "user_name": "Viewer",
                   "broadcaster_user_id": "channel-1", "bot_user_id": "bot-1",
                   "message_type": "chat", "chatter_is_first_time": True,
-                  "roles": ["subscriber", "moderator"]},
+                  "message_fragments": [
+                      {"type": "text", "text": "hello "},
+                      {"type": "emote", "text": "Kappa", "emote": {"id": "25"}},
+                  ],
+                  "bits": 100, "roles": ["subscriber", "moderator"]},
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["source"], "Twitch")
@@ -3986,6 +3990,12 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["user"]["actor_id"], "viewer-1")
         self.assertEqual(mapped["data"]["user"]["roles"], ["subscriber", "moderator"])
         self.assertIs(mapped["data"]["first_message"], True)
+        self.assertEqual(mapped["data"]["message"]["fragments"], [
+            {"type": "text", "text": "hello "},
+            {"type": "emote", "text": "Kappa", "emote": {"id": "25"}},
+        ])
+        self.assertEqual(mapped["data"]["message"]["bits"], 100)
+        self.assertEqual(mapped["data"]["message"]["message_type"], "chat")
         self.assertEqual(mapped["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
