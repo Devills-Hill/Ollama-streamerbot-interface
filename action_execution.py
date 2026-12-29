@@ -3177,8 +3177,8 @@ class ActionExecutionEngine:
                             or operator not in {"equals", "not_equals", "less_than", "greater_than"}
                             or type(ignore_case) is not bool):
                         outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While condition configuration is invalid."
-                    elif type(maximum) is not int or not 1 <= maximum <= 100:
-                        outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While iteration limit must be an integer from 1 to 100."
+                    elif type(maximum) is not int or not 1 <= maximum <= 1000:
+                        outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While iteration limit must be an integer from 1 to 1000."
                     else:
                         outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
                     frames = context.metadata.setdefault("_native_action_loop_frames", [])
