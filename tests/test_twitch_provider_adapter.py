@@ -4165,6 +4165,46 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
         self.assertEqual(mapped["data"]["meta"]["account_id"], "channel-1")
 
+    def test_normalized_chat_event_rejects_incomplete_or_invalid_reply_context(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+
+        valid_reply = {
+            "parent_message_id": "parent-1", "parent_user_id": "parent-user-1",
+            "parent_user_login": "parent", "parent_user_name": "Parent",
+            "parent_message_body": "original message",
+            "thread_message_id": "thread-1", "thread_user_id": "thread-user-1",
+        }
+        invalid_replies = [
+            None,
+            "not-an-object",
+            {**valid_reply, "parent_user_id": ""},
+            {**valid_reply, "parent_user_login": None},
+            {**valid_reply, "thread_message_id": "x" * 257},
+            {**valid_reply, "parent_message_body": 42},
+            {key: value for key, value in valid_reply.items() if key != "thread_user_id"},
+        ]
+        for reply in invalid_replies:
+            with self.subTest(reply=reply):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.chat.message",
+                    channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+                    data={"message": "hello", "user_id": "viewer-1", "reply": reply},
+                )
+                with self.assertRaisesRegex(ValueError, "reply context"):
+                    normalized_twitch_event_to_runtime(event)
+
+    def test_normalized_chat_event_without_reply_keeps_empty_reply_envelope(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            data={"message": "hello", "user_id": "viewer-1"},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["data"]["reply"], {})
+
     def test_normalized_chat_event_rejects_unsupported_twitch_message_type(self):
         from provider_contracts import NormalizedEvent
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
