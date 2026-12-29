@@ -1614,6 +1614,9 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         raise ValueError("Normalized Twitch login is invalid.")
     if display_name is not None and not isinstance(display_name, str):
         raise ValueError("Normalized Twitch display name is invalid.")
+    first_message = data.get("chatter_is_first_time")
+    if first_message is not None and type(first_message) is not bool:
+        raise ValueError("Normalized Twitch first-message flag is invalid.")
     user = {"userId": user_id}
     if login:
         user["userLogin"] = login
@@ -1668,6 +1671,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "threadUserId": data["reply"]["thread_user_id"],
             } if isinstance(data.get("reply"), dict) else {}),
             "user": user,
+            "first_message": first_message,
             "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                      "channel_id": event.channel_id, "account_id": event.account_id},
         },
