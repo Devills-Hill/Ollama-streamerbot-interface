@@ -327,7 +327,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("let rewardEditorToken=0;", editor)
         self.assertIn("rewardEditorToken++;", editor)
         self.assertIn("const editorToken=rewardEditorToken,broadcasterId=nativeBroadcasterId,rewardId=nativeRewardId;", editor)
-        self.assertIn("if(action==="update")body.reward_id=rewardId;", editor)
+        self.assertIn('if(action==="update")body.reward_id=rewardId;', editor)
         self.assertIn("if(editorToken===rewardEditorToken&&broadcasterId===nativeBroadcasterId)", editor)
         self.assertIn("await load();", editor)
 
