@@ -8603,3 +8603,10 @@
 - Closed a filesystem trust-boundary gap in `CommandRedeemHistoryStore._guard`: the history lock file itself was checked, but its parent directory was not. The guard now rejects symlinked/non-directory parents and, on POSIX, requires the directory to be owned by the service user with no group/other permissions before opening the lock. This prevents the history lock and persisted file from being redirected through a substituted directory.
 - Added a regression test for symlinked storage directories (skips where directory symlinks are unavailable).
 - Commits: `070008f` (store), `38b4873` (test). Tests not executed.
+
+
+### P1 History persistence exception boundary — December 29, 2026
+
+- Fixed both dispatch-history write handlers in `NativeDispatchService`: they caught `BaseException`, swallowing `SystemExit`, `KeyboardInterrupt`, and other process-control exceptions as ordinary storage degradation. They now catch `Exception`, preserving containment for filesystem/application failures while allowing process shutdown and interrupts to propagate correctly.
+- Replaced the prior regression that expected `SystemExit` to be swallowed with an assertion that process-control exceptions propagate.
+- Commits: `a3dc2a5` (service), `ccdb53c` (test). Tests not executed.
