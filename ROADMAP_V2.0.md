@@ -1,3 +1,9 @@
+### P1 Commands & Redeems random-roll cache rejects malformed provider event IDs — December 30, 2026
+
+- Traced retry-safe random-roll persistence from `values_for_event()` through JSON cache serialization and reload. Event IDs were checked only for non-empty trimmed content and length. Control characters could therefore be accepted into a cache key, persisted successfully as escaped JSON, and then cause the next `_read()` to reject the entire cache because persisted keys explicitly forbid control characters. Lone surrogates could instead fail UTF-8 encoding during cache writes. A malformed provider delivery ID could consequently poison all subsequent random-roll lookups.
+- Event IDs now reject leading/trailing whitespace, ASCII control characters, DEL and surrogate code points before cache access. Added a regression covering newline, DEL, lone surrogate, padded and empty IDs, followed by a valid retry to prove the cache remains usable.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_command_redeem_profiles.CommandRedeemProfileTests.test_event_roll_cache_rejects_control_and_unencodable_event_ids`, followed by `python -m unittest tests.test_command_redeem_profiles`.
+
 ### P1 Provider credential redaction normalization correction — December 30, 2026
 
 - Corrected the denylist to include compact normalized spellings as well as underscore-separated spellings, so camelCase fields such as `apiKey` and `proxyAuthorization` are removed after key normalization.
