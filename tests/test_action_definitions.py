@@ -1247,6 +1247,19 @@ class ActionDefinitionTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+    def test_subaction_ids_are_unique_case_insensitively(self):
+        definition = sample_action()
+        definition["subactions"] = [
+            {"id": "StepOne", "type": "comment", "enabled": True,
+             "name": "First", "config": {"text": "first"}, "weight": 1,
+             "children": []},
+            {"id": "stepone", "type": "comment", "enabled": True,
+             "name": "Second", "config": {"text": "second"}, "weight": 1,
+             "children": []},
+        ]
+        with self.assertRaisesRegex(ValueError, "case-insensitive"):
+            validate_action_definition(definition)
+
     def test_subaction_ids_must_be_unique_across_nested_branches(self):
         definition = sample_action()
         definition["subactions"] = [
