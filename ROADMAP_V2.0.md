@@ -310,3 +310,8 @@
 ### Regression verification — native event-reaction delivery (2026-12-29)
 - Replaced the obsolete connected-delivery test's legacy `runtime.connection.request("SendMessage")` expectation with the current native Twitch adapter contract: `send_chat(OutboundMessage)` must return a schema-valid `DeliveryResult(provider="twitch", platform="twitch", status="sent")` before the event reaction is counted as sent.
 - The regression now asserts the exact outbound message and bot/internal flags at the adapter boundary. This verifies the runtime's current transport contract without claiming a live Twitch send.
+
+
+### Regression verification — empty event envelope accounting (2026-12-29)
+- Missing `data` is a supported compatibility envelope and is normalized to an empty object. A structurally valid but unknown event is accepted and increments the handled-event counter; malformed non-object payloads remain rejected and increment the dropped-event counter.
+- Updated the regression assertion to verify this distinction rather than expecting an accepted event to be uncounted.
