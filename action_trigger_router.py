@@ -4745,6 +4745,8 @@ class NativeActionTriggerRouter:
                         _is_twitch_user_id(broadcaster_id)
                         and isinstance(event.channel_id, str)
                         and event.channel_id == broadcaster_id
+                        and event.account_id == broadcaster_id
+                        and event.actor_id is None
                         and _is_twitch_user_id(user_id)
                     )
                     membership = "moderator" if ".moderator." in event.event_type else "vip"
