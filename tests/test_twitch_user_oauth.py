@@ -229,6 +229,7 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         ):
             with self.subTest(clock=clock):
                 self.client.clock = clock
+                self.session.get.return_value = FakeResponse(payload=self.validated)
                 with self.assertRaises(TwitchUserOAuthTransientError):
                     self.client.get_valid_access_token()
                 self.session.post.assert_not_called()
