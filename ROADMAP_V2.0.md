@@ -1,3 +1,10 @@
+### P0 Native Twitch moderation trigger previews honor configured lifecycle — December 30, 2026
+
+- Traced the new moderator/VIP/Shield Mode/suspicious-user editor settings through the preview builder. The editor persisted lifecycle choices, but preview generation always used the default event variant. A configured remove/end/update trigger was therefore previewed as add/begin/message, so preview feedback did not represent the saved workflow. Suspicious-user preview fixtures also ignored configured treatment and classification filters, and Shield Mode end previews omitted the end timestamp.
+- Updated preview event selection to use the configured lifecycle suffix for moderator, VIP, Shield Mode and suspicious-user triggers. Shield Mode end fixtures now include `ended_at`; suspicious-user fixtures incorporate configured status, message text and classification predicates so the sample can exercise the chosen filters.
+- Added a source-contract regression for lifecycle routing and configured fixture fields.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js` and `node --check web/assets/js/app.js`; integration command: `python -m unittest tests.test_action_trigger_router`. Browser preview execution and real EventSub matching remain outstanding. Tests were not executed in this session.
+
 ### P0 Native Twitch moderation role and suspicious-user trigger configuration — December 30, 2026
 
 - Traced the moderator, VIP, Shield Mode and suspicious-user triggers through catalogue definitions and the native router. The router already accepted lifecycle filters, affected-user/moderator identity, low-trust status, moderator-only message matching and classification predicates, but the Actions editor did not expose dedicated configuration for any of these four trigger types. As a result, catalogue-visible native moderation triggers were largely unusable beyond their defaults.
