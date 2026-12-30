@@ -2345,3 +2345,10 @@
 - Localcast job `2a87021082410551cb5f37e8ce7c8c37` on revision `af854cdb6fef60b99f9702d8b62a30748f9cf1ce` failed after **1,317 passed, 1 failed**. The direct matcher assertion passed, but `route()` still returned no action, indicating the rejection occurs after the direct matcher invocation or after event sanitization.
 - Instrumented the router's matcher call to capture the actual event data seen by `route()` and included the candidate action in the assertion message. Diagnostic-only commit: `c2d8f7c0fd7eb568ef583eaf1424467acadba03b`.
 - Status: IMPLEMENTED — NOT VERIFIED; next full run is execution-path diagnostic.
+
+
+### Subscription route diagnostic captures matcher result and envelope metadata
+
+- Localcast job `9f38bbadfc2ad41a9492d76a96d0ab49` on revision `180484509f380c9044258ae1ef53005c18dfea59` failed after **1,317 passed, 1 failed**. The first instrumentation confirmed `route()` invokes the matcher with the same visible event payload and a valid enabled action definition, but did not capture the matcher return value or normalized envelope metadata.
+- Expanded the diagnostic wrapper to record the exact trigger, provider, event type, channel/account/actor IDs, payload and matcher result at the route boundary. Diagnostic-only commit: `af853f25cba5756c7a5912aaf0e1714470d1fdf3`.
+- Status: IMPLEMENTED — NOT VERIFIED; next full run identifies the precise predicate divergence.
