@@ -7758,8 +7758,9 @@ class TwitchCommunityGiftActionVariableTests(unittest.TestCase):
                 "total": 7, "cumulative_total": 42,
             },
         )
-        matches = NativeActionTriggerRouter().route(
-            event, [action("community-gift", "channel.subscription")])
+        definition = action("community-gift", "channel.subscription")
+        self.assertTrue(NativeActionTriggerRouter._matches(definition["triggers"][0], event))
+        matches = NativeActionTriggerRouter().route(event, [definition])
         self.assertEqual(len(matches), 1)
         args = matches[0][1].arguments.snapshot()
         self.assertNotIn("user", args)
