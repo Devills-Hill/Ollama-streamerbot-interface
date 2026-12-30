@@ -1,3 +1,10 @@
+### P0 Shutdown journal-boundary regression checks lock ownership without racing worker contention — December 30, 2026
+
+- Localcast full pytest on `0fc671b6444867587cf9049fa01b1933f82687ab`: **814 passed, 1 failed**. `ShutdownCancellationJournalBoundaryTests.test_shutdown_publishes_pending_cancellation_after_journal` used non-blocking acquisition to infer whether the shutdown thread held the scheduler condition. That assertion also failed when the independent worker briefly contended for the lock, despite `shutdown()` releasing its condition before journal I/O.
+- Changed the test to inspect whether the current shutdown thread owns the condition lock, separating ownership from unrelated contention. Production shutdown sequencing remains unchanged.
+- Test commit: `cf1d380c3cf583e5f51965bcbdeef6aed5dc0220`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P1 Commands/Redeems safe retry remains accepted when secondary audit persistence fails — December 30, 2026
 
 - Traced the safe-retry flow from dashboard button through the HTTP route to dispatch. The delivery was queued before `append_audit_event()`; if that secondary audit write raised, the route returned an HTTP 500 even though the retry had already been accepted. The UI could therefore mislead the operator into treating an accepted retry as failed.
