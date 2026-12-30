@@ -72,7 +72,7 @@ function observeConfigurationModeControls(){
  });
 }
 function currentWorkspacePanel(){
- const aliases={personality:"companion",memory:"companion",streamerbot:"stream"};
+ const aliases={personality:"companion",memory:"companion"};
  const storedTab=sessionStorage.getItem("nr5-active-tab")||"dashboard";
  const requestedTab=aliases[storedTab]||storedTab;
  const allowed=["dashboard","companion","stream","actions","models","safety","system"];
@@ -387,7 +387,7 @@ let acknowledgedNavigationDraftSignature="";
 document.addEventListener("input",()=>{acknowledgedNavigationDraftSignature=""});
 document.addEventListener("change",()=>{acknowledgedNavigationDraftSignature=""});
 function activateTab(name,targetId){
-  const aliases={personality:"companion",memory:"companion",streamerbot:"stream"};
+  const aliases={personality:"companion",memory:"companion"};
   const requested=aliases[name]||name;
   const allowed=["dashboard","companion","stream","actions","models","safety","system"];
   const active=allowed.includes(requested)?requested:"dashboard";
@@ -1165,7 +1165,7 @@ function renderNativeTwitchEventSub(runtime){
  const lifetimeRecoveryHistory=Array.isArray(data.optional_recovery_history_archive)?data.optional_recovery_history_archive.slice(-128):sessionRecoveryHistory;
  const historyScope=$("twitch-eventsub-history-scope");
  const liveRecoveryHistory=historyScope&&historyScope.value==="all"?lifetimeRecoveryHistory:sessionRecoveryHistory;
- const importedHistoryStorageKey="streamerbot-ai.eventsub-recovery-import.v1";
+ const importedHistoryStorageKey="localcast-ai.eventsub-recovery-import.v1";
  if(!Array.isArray(window._eventSubImportedRecoveryHistory)){
   try{
    const stored=JSON.parse(window.localStorage.getItem(importedHistoryStorageKey)||"[]");
@@ -1643,7 +1643,7 @@ function renderNativeTwitchEventSub(runtime){
   const reportExport=(format)=>{exportNotice.textContent="Prepared "+format.toUpperCase()+" export of "+entries.length+" recovery "+(entries.length===1?"record":"records")+". Filename: "+exportFilename+"."+format+".";};
   const jsonExportButton=document.createElement("button");jsonExportButton.type="button";jsonExportButton.textContent="Export recovery history JSON";
   jsonExportButton.addEventListener("click",()=>{
-   const payload={schema:"streamerbot-ai.eventsub-recovery-history",version:1,exported_at:new Date().toISOString(),scope:exportScope,source:exportSource,date_range:rangeValue,outcome_filter:filter,family_filter:selectedFamily,event_type_filter:selectedEvent,sort_order:historySort,page_size:pageSize,search_query:historyQuery,records:entries.slice()};
+   const payload={schema:"localcast-ai.eventsub-recovery-history",version:1,exported_at:new Date().toISOString(),scope:exportScope,source:exportSource,date_range:rangeValue,outcome_filter:filter,family_filter:selectedFamily,event_type_filter:selectedEvent,sort_order:historySort,page_size:pageSize,search_query:historyQuery,records:entries.slice()};
    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
    const url=URL.createObjectURL(blob),link=document.createElement("a");
    link.href=url;link.download=exportFilename+".json";
@@ -1658,7 +1658,7 @@ function renderNativeTwitchEventSub(runtime){
    try{
     if(file.size>1024*1024)throw new Error("File exceeds the 1 MB import limit.");
     const parsed=JSON.parse(await file.text());
-    if(!parsed||parsed.schema!=="streamerbot-ai.eventsub-recovery-history"||parsed.version!==1||!Array.isArray(parsed.records))throw new Error("Unsupported recovery history file format.");
+    if(!parsed||parsed.schema!=="localcast-ai.eventsub-recovery-history"||parsed.version!==1||!Array.isArray(parsed.records))throw new Error("Unsupported recovery history file format.");
     if(parsed.records.length>128)throw new Error("Import contains more than 128 records.");
     const clean=parsed.records.map((record,index)=>{
      if(!record||typeof record!=="object"||Array.isArray(record)||(record.result!=="recovered"&&record.result!=="failed")||typeof record.family!=="string"||!record.family.trim()||record.family.length>100||typeof record.event_type!=="string"||!record.event_type.trim()||record.event_type.length>160)throw new Error("Invalid recovery record at row "+(index+1)+".");
