@@ -3543,3 +3543,11 @@
 - The production Guest Star matcher requires the normalized event `account_id` to equal the broadcaster ID. The positive settings fixture omitted `account_id`, unlike the adjacent dispatch-contract fixture. Added `account_id="100"` to the positive matcher fixture; production scope enforcement is unchanged.
 - Test-only commit: `30e117891589cde59231b809b2485f7ffdec2f42`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Guest Star guest-update scope fixture follow-up — December 30, 2026
+
+- Full CI job `5e869e89095da003e185d9a01b495689` on revision `c5c3393229d46ecaad75e01658b03c01e37bdacc` progressed to **1,799 passed, 1 failed**, then stopped at `TwitchStreamAndPollEnumTypeRegressionTests.test_guest_star_trigger_matches_moderator_scoped_event_and_filters`.
+- The positive guest-update fixture had the same missing normalized broadcaster `account_id` as the preceding settings fixture. Production requires both channel and account scope to match the broadcaster; the guest remains the actor (`actor_id=guest_user_id`). Added the missing account identity without changing production validation or weakening assertions.
+- Test-only commit: `de7d7f9649fc57b591482ebae37c31da63f17618`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
