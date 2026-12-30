@@ -10964,7 +10964,11 @@ class TwitchLifecycleTriggerTimestampContractTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type=event_type,
             channel_id="100", account_id="100", actor_id=None,
             occurred_at="2026-12-27T12:00:00Z", delivery_id="timestamp-contract",
-            data={"broadcaster_user_id": "100", **timestamps},
+            data={
+                "broadcaster_user_id": "100", "id": "goal-1", "type": "follower",
+                "description": "Followers", "current_amount": 10, "target_amount": 100,
+                "started_at": "2026-12-27T12:00:00Z", **timestamps,
+            },
         )
 
     def test_poll_lifecycle_timestamps(self):
