@@ -958,6 +958,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(router.route(event, [
             action("argument-miss", "chat.command", config={
                 "command": "!song", "arguments_contains": "Taylor"}),
+        ]), [])
+        empty_arguments_event = replace(
+            event, delivery_id="command-empty-arguments", data={"text": "!song"},
+        )
+        self.assertEqual(NativeActionTriggerRouter().route(empty_arguments_event, [
             action("empty-arguments", "chat.command", config={
                 "command": "!song", "arguments_contains": "play"}),
         ]), [])
