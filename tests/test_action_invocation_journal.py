@@ -3607,7 +3607,7 @@ class InterruptedInvocationOpaqueReviewTests(unittest.TestCase):
                 path.chmod(0o600)
             journal = ActionInvocationJournal(path)
             with self.assertRaises(OSError):
-                journal.acknowledge_interrupted(["interrupted-1"])
+                journal.acknowledge_interrupted(["private-job-123"])
             after = json.loads(path.read_text(encoding="utf-8"))
             self.assertNotIn("acknowledged_at", after["records"][0])
             self.assertEqual(after["revision"], 2**63 - 1)
@@ -3622,7 +3622,7 @@ class InterruptedInvocationOpaqueReviewTests(unittest.TestCase):
                 path.chmod(0o600)
             journal = ActionInvocationJournal(path)
             with patch("action_invocation_journal._now", return_value="2026-01-01T00:00:00Z"):
-                journal.acknowledge_interrupted(["interrupted-1"])
+                journal.acknowledge_interrupted(["private-job-123"])
             reviewed = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(reviewed["records"][0]["acknowledged_at"], "2099-01-01T00:00:00Z")
 
