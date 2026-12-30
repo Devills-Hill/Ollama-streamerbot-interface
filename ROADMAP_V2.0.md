@@ -1,3 +1,10 @@
+### P0 Dashboard audit metadata schema now covers the registered workflow call sites — December 30, 2026
+
+- Audited all 89 statically identifiable `append_audit_event()` call sites in `webapp.py` against the narrow event/metadata allowlists. Several real dashboard workflows would fail after completing their operation because their audit metadata keys were not registered: EventSub recovery counts, model/network settings, viewer-memory operations, invocation archive verification, file-watcher review, Commands/Redeems history and profile imports, and character-continuity saves.
+- Registered the bounded metadata fields emitted by those paths with explicit type classes: integer counts/revisions, booleans, digest/hash fields, and bounded enum/text values. Added `event_id` to the raw-identifier sanitizer and `event_id_hash` to the accepted hash schema; raw identifiers remain hashed before persistence.
+- Added a regression that writes representative records for every previously missing metadata family and asserts that all dashboard audit events persist. A source scan now reports no statically identifiable call-site metadata keys missing from the allowlist.
+- Status: IMPLEMENTED — NOT VERIFIED. Run `python -m unittest tests.test_action_audit_privacy`, then dashboard endpoint tests for the listed workflows. The active Dell1 full-suite run predates this latest audit schema/test change.
+
 ### P0 Reward redemption identity filters now share the normalized Twitch display-name bound — December 30, 2026
 
 - The next fail-fast run isolated the remaining invalid filter: the trigger definition validator accepted a 26-character redeemer display name, while EventSub normalization and the Native Action router both enforce a 25-character name bound. This mismatch let a definition save successfully even though the same identity could never pass the runtime matcher.
