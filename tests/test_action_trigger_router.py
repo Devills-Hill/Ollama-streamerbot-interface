@@ -7150,7 +7150,7 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
         )
         matching = action("ad-break-match", "channel.ad_break.begin", config={
             "minimum_duration_seconds": 60, "maximum_duration_seconds": 120,
-            "is_automatic": True, "started_at": "2026-12-27T00:00:00Z"})
+            "is_automatic": True})
         self.assertEqual(len(NativeActionTriggerRouter().route(event, [matching])), 1)
         for config in (
             {"minimum_duration_seconds": 91},
