@@ -82,7 +82,6 @@ EVENT_TRIGGER_TYPES = {
     "channel.guest_star_session.end": {"channel.guest_star"},
     "channel.guest_star_guest.update": {"channel.guest_star"},
     "channel.guest_star_settings.update": {"channel.guest_star"},
-    "channel.guest_star_settings.update": {"channel.guest_star"},
     "channel.shared_chat.begin": {"channel.shared_chat"},
     "channel.shared_chat.update": {"channel.shared_chat"},
     "channel.shared_chat.end": {"channel.shared_chat"},
