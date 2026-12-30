@@ -1,3 +1,10 @@
+### P0 Invocation retention regression fixture follows the journal state machine — December 30, 2026
+
+- Full Localcast pytest on `d7c41d6e8616b8196b371a2a45dfb96dabf8b737`: **598 passed, 1 failed**. The retention test attempted to transition an invocation directly from `pending` to `completed`, which is intentionally invalid; valid terminal completion requires `pending → running → completed`.
+- Updated only the fixture to exercise the valid transition before testing retention priority. Production state-machine validation is unchanged.
+- Test commit: `fc693566ec6772d3b196fec0fc72ca536b82ba99`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Journal symlink rejection preserves the unsafe-file validation contract — December 30, 2026
 
 - Full Localcast pytest on `7d5fdaa2135a5d5424b7853fd620f2703cbee0cf`: **597 passed, 1 failed**. `ActionInvocationJournalTests.test_rejects_symlink_and_permissive_existing_file` exposed that the OS-level `O_NOFOLLOW` rejection surfaced as raw `OSError(ELOOP)`, while the journal's public validation contract reports an unsafe journal as `ValueError`.
