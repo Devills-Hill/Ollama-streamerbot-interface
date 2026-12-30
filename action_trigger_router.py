@@ -2089,14 +2089,15 @@ class NativeActionTriggerRouter:
                                or isinstance(item.get("total"), bool)
                                or not isinstance(item.get("total"), int)
                                or not 0 <= item["total"] <= 10_000_000_000
-                               or (item.get("user_id") is not None
-                                   and not _is_twitch_user_id(item.get("user_id")))
-                               or (item.get("user_name") is not None
-                                   and (not isinstance(item.get("user_name"), str)
-                                        or not item["user_name"].strip()
-                                        or len(item["user_name"]) > 100
-                                        or any(ord(char) < 32 or ord(char) == 127
-                                               for char in item["user_name"])))
+                               or not _is_twitch_user_id(item.get("user_id"))
+                               or not isinstance(item.get("user_login"), str)
+                               or not re.fullmatch(r"[A-Za-z0-9_]{1,25}",
+                                                   item["user_login"], flags=re.ASCII)
+                               or not isinstance(item.get("user_name"), str)
+                               or not item["user_name"].strip()
+                               or len(item["user_name"]) > 100
+                               or any(ord(char) < 32 or ord(char) == 127
+                                      for char in item["user_name"])
                                for item in contributions)):
                     return False
             contribution_filters = {"contribution_user_id", "contribution_user_name",
