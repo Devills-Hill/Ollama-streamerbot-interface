@@ -1,9 +1,11 @@
 /* Native Twitch event catalog, listening and reaction controls. */
 window.LocalCastEventSubscriptions = (() => {
  const NATIVE_TWITCH_EVENTS = Object.freeze(["AdBreakStarting","AdBreakUpcoming","AutoModMessageHeld","AutoModMessageModerationUpdated","Ban","ChannelUpdate","ChannelWarningAcknowledged","ChannelWarningSent","CharityCampaign","CharityDonation","ChatCleared","ChatMessage","ChatMessageDeleted","ChatMessageHeld","ChatMessageModerationUpdated","ChatMessagesCleared","ChatNotification","ChatSettings","Cheer","Follow","Goal","GuestStarGuestUpdated","GuestStarSessionEnded","GuestStarSessionStarted","GuestStarSettingsUpdated","HypeTrain","ModeratorAdded","ModeratorRemoved","Poll","Prediction","Raid","RewardRedemption","SharedChatParticipantsUpdated","SharedChatSessionEnded","SharedChatSessionStarted","ShieldModeBegin","ShieldModeEnd","Shoutout","StreamMarker","StreamOffline","StreamOnline","Subscription","SuspiciousUserMessage","SuspiciousUserUpdate","Unban","UnbanRequestCreated","UnbanRequestResolved","VIPAdded","VIPRemoved"]);
+ const RUNTIME_TWITCH_EVENTS = Object.freeze(["AdBreakUpcoming"]);
+ const TWITCH_EVENT_CATALOG = Object.freeze([...NATIVE_TWITCH_EVENTS, ...RUNTIME_TWITCH_EVENTS]);
  const LEGACY_DEFAULT_TWITCH_EVENTS = Object.freeze(["ChatMessage","StreamOnline","StreamOffline"]);
  const LEGACY_EVENT_ALIASES = Object.freeze({"CoinCheer":"Cheer","GiftBomb":"Subscription","GiftPaidUpgrade":"ChatNotification","GiftSub":"Subscription","GoalEnd":"Goal","HypeChat":"ChatNotification","HypeChatLevel":"ChatNotification","HypeTrainEnd":"HypeTrain","HypeTrainLevelUp":"HypeTrain","HypeTrainStart":"HypeTrain","HypeTrainUpdate":"HypeTrain","Modiversary":"Subscription","RaidStart":"Raid","ReSub":"Subscription","Sub":"Subscription","UpcomingAd":"AdBreakUpcoming","UserBanned":"Ban","UserTimedOut":"Ban","UserUnbanned":"Unban","UserUntimedOut":"Unban","VipAdded":"VIPAdded"});
- const NATIVE_NAMES = new Set(NATIVE_TWITCH_EVENTS.map(name => name.toLowerCase()));
+ const NATIVE_NAMES = new Set(TWITCH_EVENT_CATALOG.map(name => name.toLowerCase()));
  let $ = id => document.getElementById(id);
  let announceStatus = () => {};
  let announceStatusNode = () => {};
@@ -72,7 +74,7 @@ window.LocalCastEventSubscriptions = (() => {
   const enabledLabel=document.createElement("label");enabledLabel.className="event-catalog-enabled";const enabled=document.createElement("input");enabled.type="checkbox";enabled.id="native-event-enabled-only";enabled.setAttribute("aria-label","Show only events enabled under Listen");const enabledText=document.createElement("span");enabledText.textContent="Listen enabled only";enabledLabel.append(enabled,enabledText);
   toolbar.append(searchLabel,enabledLabel);fragment.appendChild(toolbar);
   const card=document.createElement("article");card.className="card event-source-card";card.style.margin="0";card.dataset.source="Twitch";
-  const heading=document.createElement("div");heading.className="event-source-heading";const title=document.createElement("h3");title.textContent="Twitch events";const count=document.createElement("small");count.className="muted";count.textContent=NATIVE_TWITCH_EVENTS.length+" events";
+  const heading=document.createElement("div");heading.className="event-source-heading";const title=document.createElement("h3");title.textContent="Twitch events";const count=document.createElement("small");count.className="muted";count.textContent=TWITCH_EVENT_CATALOG.length+" events";
   const actions=document.createElement("div");actions.className="event-source-actions";
   const listenAll=document.createElement("button");listenAll.type="button";listenAll.className="secondary";listenAll.textContent="Listen to all";
   const stopAll=document.createElement("button");stopAll.type="button";stopAll.className="secondary";stopAll.textContent="Stop all";
@@ -83,7 +85,7 @@ window.LocalCastEventSubscriptions = (() => {
   const eventHeading=document.createElement("span");eventHeading.textContent="Event";
   controls.append(listenHeading,reactHeading,eventHeading);card.appendChild(controls);
   const rows=[];
-  NATIVE_TWITCH_EVENTS.forEach((name,index)=>{
+  TWITCH_EVENT_CATALOG.forEach((name,index)=>{
    const item=document.createElement("div");item.className="event-item";item.dataset.eventSearch=name.toLowerCase();
    const label=document.createElement("label");label.className="event-option";
    const row=document.createElement("span");row.style.cssText="display:contents";
@@ -120,7 +122,7 @@ window.LocalCastEventSubscriptions = (() => {
   const applyFilter=(announce=true)=>{
    const query=search.value.trim().toLowerCase();let visible=0;
    rows.forEach(({item,listen})=>{const show=(!query||item.dataset.eventSearch.includes(query))&&(!enabled.checked||listen.checked);item.hidden=!show;if(show)visible++;});
-   const message=visible+" of "+NATIVE_TWITCH_EVENTS.length+" Twitch events shown. Search affects display only.";
+   const message=visible+" of "+TWITCH_EVENT_CATALOG.length+" Twitch events shown. Search affects display only.";
    if(filterTimer!==null){clearTimeout(filterTimer);filterTimer=null;}
    if(announce)announceStatusNode(status,message);else filterTimer=setTimeout(()=>{filterTimer=null;announceStatusNode(status,message);},300);
   };
@@ -139,7 +141,7 @@ window.LocalCastEventSubscriptions = (() => {
   };
   listenAll.addEventListener("click",()=>void bulk(true));stopAll.addEventListener("click",()=>void bulk(false));
   fragment.appendChild(card);root.replaceChildren(fragment);
-  announceStatusNode(status,NATIVE_TWITCH_EVENTS.length+" Twitch events available. Listen is enabled by default; React is off by default. Scheduled ad warnings are separate from ad-break start events.");
+  announceStatusNode(status,TWITCH_EVENT_CATALOG.length+" Twitch events available, including LocalCast scheduled events. Listen is enabled by default; React is off by default.");
   applyFilter();
  }
  return Object.freeze({configure,renderSubscriptions,setCatalog:renderSubscriptions});
