@@ -7252,7 +7252,8 @@ class TwitchStreamMarkerIdentityFilterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type=event.event_type,
             channel_id="100", account_id="100", actor_id=None,
             occurred_at=event.occurred_at, delivery_id="marker-no-creator",
-            data={"broadcaster_user_id": "100", "description": "Highlight",
+            data={"broadcaster_user_id": "100", "id": "marker-no-creator-id",
+                  "created_at": "2026-12-27T00:00:00Z", "description": "Highlight",
                   "position_seconds": 300})
         self.assertEqual(NativeActionTriggerRouter().route(missing_creator, [action("creator-required",
             "channel.stream_marker", config={"user_name": "Moderator Display"})]), [])
