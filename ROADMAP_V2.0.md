@@ -1,3 +1,9 @@
+### Poll EventSub schema fixture correction — December 30, 2026
+
+- The next full-suite run reached 1,626 passed and exposed one remaining invalid positive poll fixture. Twitch requires 2–5 choices, each with `id`, `title`, `votes`, `channel_points_votes`, and `bits_votes`; the old test supplied only one choice and omitted the two vote counters. Replaced it with a complete broadcaster-scoped progress event containing two valid choices.
+- The same run series has also corrected incomplete Hype Train contributor identity fixtures across the earlier native regression tests; production validation remains aligned to the official Twitch payload contract.
+- Latest full-suite run `1f43869230b76cf4c818f7e3fee6997f` is running against `develop`. No claim of full-suite success or live Twitch verification is made.
+
 ### Continued EventSub fixture contract cleanup — December 30, 2026
 
 - Further full-suite failures exposed older native regression fixtures that were incomplete rather than production defects: Hype Train contributor records omitted Twitch-required `user_login` / `user_name`, and a positive poll-choice test omitted broadcaster/account identity and the required per-choice vote counters. Updated those fixtures without weakening runtime validation.
