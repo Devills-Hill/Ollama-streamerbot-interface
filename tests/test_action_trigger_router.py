@@ -4431,6 +4431,8 @@ class AccountScopedTriggerFilterRoutingTests(unittest.TestCase):
             data={"event_name": "scope.event"})
         definition = [action("account-only", "custom.event",
             config={"event_name": "scope.event", "account_id": "account-a"})]
+        self.assertTrue(router._matches(definition[0]["triggers"][0], matching),
+                        msg=f"event={matching!r}, trigger={definition[0]['triggers'][0]!r}")
         self.assertEqual([item[0] for item in router.route(matching, definition)], ["account-only"])
         self.assertEqual(router.route(other, definition), [])
 
