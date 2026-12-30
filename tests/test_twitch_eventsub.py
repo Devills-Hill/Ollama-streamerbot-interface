@@ -13763,3 +13763,49 @@ class TwitchEventSubRevocationIndexImportTests(unittest.TestCase):
                 twitch_eventsub.EVENTSUB_REVOCATION_FAMILY_BY_TYPE[event_type],
                 "channel_subscriptions",
             )
+
+
+
+class TwitchEventSubPerFamilyAuthorizationSelectionTests(unittest.TestCase):
+    def test_each_moderator_family_uses_a_token_that_has_its_scope(self):
+        class ScopeStore:
+            def __init__(self, scopes):
+                self._scopes = list(scopes)
+            def status(self):
+                return {"connected": True, "scopes": self._scopes}
+        class ScopeClient(FakeSubscriptionClient):
+            def __init__(self, scopes):
+                super().__init__()
+                self.token_provider = type("TokenProvider", (), {})()
+                self.token_provider.store = ScopeStore(scopes)
+
+        broadcaster = ScopeClient({
+            "moderator:read:warnings", "moderator:read:unban_requests",
+            "moderator:read:suspicious_users", "moderator:read:shield_mode",
+            "moderator:read:shoutouts", "moderation:read",
+        })
+        moderator = ScopeClient({"moderator:manage:automod"})
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="100", bot_user_id="100",
+            subscription_client=broadcaster,
+            broadcaster_subscription_client=broadcaster,
+            moderator_subscription_client=moderator,
+            broadcaster_only=True, on_event=lambda event: True,
+        )
+        captured = []
+        client._subscribe_optional = lambda name, callback, result, **kwargs: captured.append(
+            (name, kwargs.get("reconciliation_client"))
+        )
+        client._publish_broadcaster_subscription_health = lambda *_args: {
+            "status": "enabled", "reason": "",
+        }
+
+        client._subscribe("scope-selection-session")
+
+        selected = dict(captured)
+        self.assertIs(selected["automod_messages"], moderator)
+        for family in (
+            "warnings", "unban_requests", "suspicious_users", "shield_mode",
+            "shoutouts", "moderator_roles",
+        ):
+            self.assertIs(selected[family], broadcaster)
