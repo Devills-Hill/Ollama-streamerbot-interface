@@ -10273,8 +10273,15 @@ class TwitchUnbanRequestPayloadValidationRegressionTests(unittest.TestCase):
             "status": "pending", "created_at": "2026-12-27T12:00:00Z"}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type=event_type,
-            channel_id=channel_id, data=payload)
+        actor_id = (payload.get("moderator_user_id")
+                    if event_type == "channel.unban_request.resolve"
+                    else payload.get("user_id"))
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id=channel_id, account_id="100", actor_id=actor_id,
+            occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="unban-request-payload-validation", data=payload,
+        )
 
     def test_unban_request_rejects_broadcaster_channel_mismatch(self):
         trigger = {"type": "channel.unban_request", "config": {}}
@@ -10323,8 +10330,13 @@ class TwitchModeratorVipShieldPayloadRegressionTests(unittest.TestCase):
             "created_at": "2026-12-27T12:00:00Z"}
         if data:
             payload.update(data)
-        event = NormalizedEvent(provider="twitch",
-            event_type=f"{trigger_type}.{suffix}", channel_id=channel_id, data=payload)
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type=f"{trigger_type}.{suffix}", channel_id=channel_id,
+            account_id="100", actor_id=payload.get("user_id"),
+            occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="membership-payload-validation", data=payload,
+        )
         return event
 
     def _shield(self, suffix="begin", data=None, channel_id="100"):
@@ -10334,8 +10346,13 @@ class TwitchModeratorVipShieldPayloadRegressionTests(unittest.TestCase):
             "started_at": "2026-12-27T12:00:00Z"}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type=f"channel.shield_mode.{suffix}",
-            channel_id=channel_id, actor_id=payload.get("moderator_user_id"), data=payload)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type=f"channel.shield_mode.{suffix}", channel_id=channel_id,
+            account_id="100", actor_id=payload.get("moderator_user_id"),
+            occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="shield-mode-payload-validation", data=payload,
+        )
 
     def test_moderator_requires_broadcaster_channel_scope(self):
         trigger = {"type": "channel.moderator", "config": {}}
