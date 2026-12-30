@@ -486,6 +486,10 @@ class NativeDispatchService:
         with self._worker_lock:
             return sum(worker.is_alive() for worker in self._workers)
 
+    def wait_for_capacity(self, *, timeout: float = 0.25) -> bool:
+        """Wait for one dispatch slot without holding the worker lifecycle lock."""
+        return self.queue.wait_for_capacity(timeout=timeout)
+
     @property
     def worker_shutdown_pending(self) -> bool:
         """Whether a prior worker generation or its admitted backlog still owns dispatch."""
