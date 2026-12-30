@@ -2099,8 +2099,7 @@ class NativeActionTriggerRouter:
                     not isinstance(event.data["types"], list)
                     or len(event.data["types"]) > len(supported_types)
                     or any(not isinstance(item, str) or item not in supported_types
-                           for item in event.data["types"])
-                    or len(set(event.data["types"])) != len(event.data["types"])):
+                           for item in event.data["types"])):
                 return False
             if "ban_evasion_evaluation" in event.data and (
                     not isinstance(event.data["ban_evasion_evaluation"], str)
