@@ -11516,6 +11516,7 @@ class NativeAutoModActionContextValidationTests(unittest.TestCase):
                         "user_name": "Viewer",
                         "message_id": "00000000-0000-4000-8000-000000000001",
                         "message": {"text": "held message"},
+                        "held_at": "2026-12-28T11:59:00Z",
                         "status": malformed_status,
                     },
                 )
