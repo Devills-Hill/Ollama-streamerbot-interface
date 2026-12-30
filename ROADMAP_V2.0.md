@@ -1,3 +1,9 @@
+### P0 Suspicious-user identity filter regression supplies broadcaster-scoped EventSub identity — December 30, 2026
+
+- Full-suite run on `ecdc458df62c52d25d38e1f87bc45b269ac534c1`: **1,267 passed, 1 failed**. The case-insensitive user identity test omitted `broadcaster_user_id`, which is required to bind the suspicious-user notification to its channel. The matcher correctly rejected the event before evaluating user filters.
+- Added matching broadcaster ID, login and display name, plus the user's display name, preserving the intended case-insensitive login comparison and malformed-filter checks.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Delivery-retention regression commits successful queue-admission claims before LRU eviction — December 30, 2026
 
 - Full-suite run on `fb448b54b76c6b1b737fa17798dbce2c6fa20874`: **1,264 passed, 1 failed**. After adding account scope, the LRU test reached the intended retention path but left the first two claims in-flight. Production deliberately pins in-flight claims until queue admission commits or fails, so a third delivery correctly raised capacity exhaustion instead of evicting either uncommitted claim.
