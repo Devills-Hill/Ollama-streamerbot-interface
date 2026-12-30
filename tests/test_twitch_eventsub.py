@@ -11111,6 +11111,10 @@ class TwitchAutoModMessageEventSubTests(unittest.TestCase):
 
 
 class HypeTrainEventSubTests(unittest.TestCase):
+    def test_hype_train_subscriptions_use_current_twitch_eventsub_version(self):
+        import twitch_eventsub as eventsub
+        self.assertEqual(eventsub.HYPE_TRAIN_EVENT_VERSION, "2")
+
     def test_hype_train_lifecycle_compares_instants_across_timezone_offsets(self):
         from twitch_eventsub import normalize_hype_train_notification
         frame = self.hype_train_frame("channel.hype_train.progress")
