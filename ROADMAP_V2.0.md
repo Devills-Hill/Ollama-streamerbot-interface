@@ -1,3 +1,9 @@
+### P0 Recovery audit JSON nesting scanner preserves bracket characters in string values — December 30, 2026
+
+- Added a regression proving that 2,000 opening-bracket characters inside a JSON string do not count as structural nesting. This guards against a naive byte-level scan rejecting legitimate string content.
+- Test commit: `79b1bd10caaf3556b1250ae1b1469f71d3a80570`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite currently running against the preceding production revision; the new regression requires a subsequent run.
+
 ### P0 Recovery audit stores enforce an explicit JSON nesting bound — December 30, 2026
 
 - Localcast full pytest on `3497811309ac2514fe38e11514bd62a6d7944a95`: **852 passed, 1 failed**. `RecoveryAuditAnchorStoreTests.test_deeply_nested_anchor_json_is_reported_as_integrity_error` showed that the standard JSON decoder accepted a deeply nested 2,000-container document on this runtime; relying on `RecursionError` alone did not enforce the intended defensive limit.
