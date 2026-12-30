@@ -3980,7 +3980,6 @@ class TwitchEventSubRevocationFamilyIndexTests(unittest.TestCase):
             **{item: "shared_chat" for item in eventsub.SHARED_CHAT_EVENT_TYPES},
             **{item: "guest_star" for item in eventsub.GUEST_STAR_EVENT_TYPES},
             **{item: "shoutouts" for item in eventsub.SHOUTOUT_EVENT_TYPES},
-            eventsub.STREAM_MARKER_TYPE: "stream_markers",
             eventsub.CHANNEL_UPDATE_TYPE: "channel_updates",
             **{item: "charity" for item in eventsub.CHARITY_EVENT_TYPES},
             **{item: "goals" for item in eventsub.GOAL_EVENT_TYPES},
@@ -4033,7 +4032,7 @@ class TwitchEventSubBroadcasterAggregateStateTests(unittest.TestCase):
             "shield_mode", "suspicious_users", "unban_requests", "warnings",
             "chat_clears", "chat_message_delete", "chat_message_moderation",
             "cheers", "hype_train", "polls", "predictions", "goals", "charity",
-            "stream_markers", "shared_chat", "shoutouts", "guest_star", "automod_messages",
+            "shared_chat", "shoutouts", "guest_star", "automod_messages",
         }
         self.assertEqual(set(BROADCASTER_EVENTSUB_HEALTH_FAMILIES), expected)
 
