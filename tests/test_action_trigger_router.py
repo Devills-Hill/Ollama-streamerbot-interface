@@ -8387,8 +8387,9 @@ class TwitchRaidActionVariableTests(unittest.TestCase):
                 data={**event.data, "viewers": invalid_count},
             )
             routed = router.route(malformed, [action("raid-invalid", "channel.raid")])
-            self.assertEqual(len(routed), 1)
-            self.assertNotIn("viewers", routed[0][1].arguments.snapshot())
+            # Twitch guarantees an integer viewer count; malformed provider
+            # payloads fail closed rather than triggering an action with partial context.
+            self.assertEqual(routed, [])
 
 
 class TwitchModerationActionVariableTests(unittest.TestCase):
