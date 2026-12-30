@@ -3298,6 +3298,11 @@ class NativeActionTriggerRouter:
                     or any(ord(char) < 32 or ord(char) == 127 for char in poll_title)):
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
+            poll_event_types = {"begin", "progress", "end"}
+            if "event_types" in config and (
+                    not _valid_unique_string_options(config["event_types"], poll_event_types)
+                    or kind not in config["event_types"]):
+                return False
             expected_statuses = {"ACTIVE"} if kind in {"begin", "progress"} else {"COMPLETED", "ARCHIVED"}
             if event.data.get("status") not in expected_statuses:
                 return False
