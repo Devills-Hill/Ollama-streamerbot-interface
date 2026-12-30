@@ -1,10 +1,10 @@
-# Streamer.bot integration retirement cleanup — December 30, 2026
+# Native Twitch integration cleanup — December 30, 2026
 
-- Removed the remaining standalone external-integration modules: `streamerbot_action_policy.py`, `streamerbot_diagnostics.py`, `streamerbot_protocol.py` and `streamerbot_request_policy.py`.
-- Removed the obsolete Streamer.bot protocol reference audit. Native Twitch EventSub/chat and the application's own Native Actions and Commands & Redeems remain the supported implementation paths.
-- The legacy desktop-entrypoint shim named `streamerbot_ai.py` is not an external Streamer.bot client; it remains only as the retired desktop launcher notice pending its separate compatibility-test retirement.
-- Moved the provider-independent prompt classifiers into `chat_prompt_profiles.py`; removed the legacy active-viewer response parser with the retired provider module. Focused classifier regressions now import the provider-neutral module.
-- This is a code-removal change only. It does not claim live Twitch verification. Focused regression tests and the current-head Dell1 CI run are pending.
+- Removed the retired external event-provider modules and desktop compatibility entrypoint; the supported runtime is native Twitch EventSub/chat with application-owned Native Actions and Commands & Redeems.
+- Moved provider-independent prompt classifiers into `chat_prompt_profiles.py`; removed the obsolete active-viewer response parser.
+- Migrated stream-event context and its tests to the provider-neutral `NormalizedEvent` contract (`provider`, `platform`, `occurred_at`); removed legacy transport-specific fields and fallbacks.
+- Removed the obsolete external event inventory from the native Twitch editor. Existing saved event names are still normalized through a bounded legacy-alias migration, while the editor's authoritative inventory is native Twitch EventSub.
+- This is code-side cleanup, not a claim of live Twitch verification. Current-head CI is being rerun after the cleanup.
 
 ### Twitch event subscriptions have a built-in per-event visual inventory — December 30, 2026
 
