@@ -9792,8 +9792,10 @@ class TwitchPollChoicePayloadRegressionTests(unittest.TestCase):
 
     def test_poll_accepts_valid_unfiltered_choice(self):
         trigger = {"type": "channel.poll", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9704", provider="twitch", event_type="channel.poll.progress",
-            data={"choices": [{"id": "choice-1", "title": "Choice", "votes": 1}]})
+        event = poll_event(delivery_id="poll-valid-unfiltered-choice",
+            event_type="channel.poll.progress", channel_id="100",
+            data={"choices": [{"id": "choice-1", "title": "Choice", "votes": 1,
+                "channel_points_votes": 0, "bits_votes": 0}]})
         self.assertTrue(matches_trigger(trigger, event))
 
 
