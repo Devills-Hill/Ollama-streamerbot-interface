@@ -3642,3 +3642,11 @@
 - Removed the remaining incorrect trigger-set entry. This is the actual production correction; the earlier commit `e16812ff7b8789bcbeddcc670d9baed7892285c5` did not complete that removal.
 - Production commit: `d56f5f265924132a8cd41720da366d955026f1c7`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Canonical EventSub metadata optional identity regression — December 30, 2026
+
+- Full-suite job `2eab91a2ca2650f537502bd8a8430278` on revision `731f58fbcad42b3da9a272cb791ad8eee5dfb277` stopped at **1,812 passed, 1 failed**: `CanonicalEventMetadataContextTests.test_native_twitch_trigger_context_exposes_canonical_metadata`.
+- The context projector inserted null placeholders for optional `actor_identity`, `broadcaster_login`, and `broadcaster_name`. The established contract keeps the canonical nullable `actor_id`, but omits optional identity objects/names when the normalized event does not supply them. Updated the projector to retain that sparse contract while preserving broadcaster scope checks.
+- Production commit: `46b00ad143a9d5de9a5926c486778ea8a58f2b52`.
+- Status: IMPLEMENTED — NOT VERIFIED; focused and full-suite verification pending.
