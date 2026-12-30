@@ -627,21 +627,22 @@ async function loadRedemptions(rewardId, requestedCursor){
    const label=targetStatus==="FULFILLED"?"fulfil":"cancel";
    if(!confirm(label.charAt(0).toUpperCase()+label.slice(1)+" "+ids.length+" selected Twitch redemptions?"))return;
    busy=true;fulfilSelected.disabled=true;cancelSelected.disabled=true;selectVisible.disabled=true;
-   let succeeded=0;let recovered=0;const different=[];const stale=[];const unknown=[];
+   let succeeded=0;let recovered=0;let auditWarnings=0;const different=[];const stale=[];const unknown=[];
    try{
     for(let index=0;index<ids.length;index++){
      if(!operationIsCurrent())return;
      const id=ids[index];
      try{
-      await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:id,status:targetStatus})});
+      const updateResult=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:id,status:targetStatus})});
       if(!operationIsCurrent())return;
-      succeeded++;
+      succeeded++;if(updateResult.audit_recorded===false)auditWarnings++;
      }catch(updateError){
       if(!operationIsCurrent())return;
       try{
        const result=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:id})});
        if(!operationIsCurrent())return;
        if(result.confirmed&&result.status===targetStatus){
+        if(result.audit_recorded===false)auditWarnings++;
         if(redemptionRecoveryIsCurrent(result))recovered++;else stale.push(id);
        }else if(result.confirmed)different.push(id);
        else unknown.push(id);
@@ -655,7 +656,7 @@ async function loadRedemptions(rewardId, requestedCursor){
     }
     if(operationIsCurrent()){
      selected.clear();
-     status("Bulk "+label+": "+succeeded+" acknowledged, "+recovered+" confirmed by recovery, "+different.length+" in a different confirmed state, "+stale.length+" confirmed remotely but superseded locally, "+unknown.length+" unresolved. "+((unknown.length||stale.length)?"Inspect these redemptions individually; do not blindly retry.":""));
+     status("Bulk "+label+": "+succeeded+" acknowledged, "+recovered+" confirmed by recovery, "+different.length+" in a different confirmed state, "+stale.length+" confirmed remotely but superseded locally, "+unknown.length+" unresolved. "+(auditWarnings?auditWarnings+" confirmed operation(s) could not be written to the local audit log. ":"")+((unknown.length||stale.length)?"Inspect these redemptions individually; do not blindly retry.":""));
      await loadRedemptions(rewardId);
     }
    }catch(error){
@@ -686,11 +687,12 @@ async function loadRedemptions(rewardId, requestedCursor){
      try{
       const recovered=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:item.id})});
       if(!operationIsCurrent())return;
-      status(recovered.confirmed
+      const verificationMessage=recovered.confirmed
        ?(redemptionRecoveryIsCurrent(recovered)
         ?"Twitch confirms this redemption is "+recovered.status.toLowerCase()+". The local status ledger has been synchronized."
         :"Twitch reports "+recovered.status.toLowerCase()+", but a newer or unordered local event remains authoritative; refresh before acting.")
-       :"Twitch did not return this redemption in any status category. Its state remains unconfirmed.");
+       :"Twitch did not return this redemption in any status category. Its state remains unconfirmed.";
+      status(verificationMessage+(recovered.audit_recorded===false?" Local audit log could not record this verification.":""));
       await loadRedemptions(rewardId);
      }catch(error){if(operationIsCurrent())status("Could not verify redemption status: "+error.message);}
      finally{busy=false;if(operationIsCurrent())verify.disabled=false;}
@@ -705,9 +707,9 @@ async function loadRedemptions(rewardId, requestedCursor){
        &&redemptionRewardId===operationRewardId&&operationRewardId===rewardId;
       busy=true;button.disabled=true;
       try{
-       await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:item.id,status:value})});
+       const updateResult=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:item.id,status:value})});
        if(!operationIsCurrent())return;
-       status("Redemption "+label.toLowerCase()+" acknowledged. Refreshing Twitch queue…");
+       status("Redemption "+label.toLowerCase()+" acknowledged. "+(updateResult.audit_recorded===false?"Twitch confirmed the change, but the local audit log could not be recorded. ":"")+"Refreshing Twitch queue…");
        await loadRedemptions(rewardId);
       }catch(error){
        if(!operationIsCurrent())return;
@@ -716,9 +718,9 @@ async function loadRedemptions(rewardId, requestedCursor){
         const recovered=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:item.id})});
         if(!operationIsCurrent())return;
         if(recovered.confirmed&&recovered.status===value){
-         status(redemptionRecoveryIsCurrent(recovered)
+         status((redemptionRecoveryIsCurrent(recovered)
           ?"Twitch confirms the redemption is "+value.toLowerCase()+". Local status synchronized."
-          :"Twitch confirms "+value.toLowerCase()+" remotely, but a newer or unordered local event remains authoritative. Refreshing the queue.");
+          :"Twitch confirms "+value.toLowerCase()+" remotely, but a newer or unordered local event remains authoritative. Refreshing the queue.")+(recovered.audit_recorded===false?" Local audit log could not record this verification.":""));
          await loadRedemptions(rewardId);
         }else if(recovered.confirmed){
          status("Twitch reports "+recovered.status.toLowerCase()+". The redemption state differs from the requested update.");
