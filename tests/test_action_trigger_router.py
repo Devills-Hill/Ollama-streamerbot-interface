@@ -10702,8 +10702,7 @@ class TwitchShoutoutCharityPayloadScopeRegressionTests(unittest.TestCase):
 
     def test_shoutout_rejects_unknown_event_name(self):
         trigger = {"type": "channel.shoutout", "config": {}}
-        event = self._shoutout()
-        event.event_type = "channel.shoutout.other"
+        event = replace(self._shoutout(), event_type="channel.shoutout.other")
         self.assertFalse(matches_trigger(trigger, event))
 
     def _charity(self, kind="donate", data=None, channel_id="100"):
@@ -10752,8 +10751,7 @@ class TwitchHypeTrainPayloadScopeRegressionTests(unittest.TestCase):
 
     def test_hype_train_rejects_unknown_lifecycle_event(self):
         trigger = {"type": "channel.hype_train", "config": {}}
-        event = self._event()
-        event.event_type = "channel.hype_train.unknown"
+        event = replace(self._event(), event_type="channel.hype_train.unknown")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_hype_train_rejects_malformed_expiry_timestamp(self):
@@ -11015,8 +11013,7 @@ class TwitchPollPredictionGoalPayloadScopeRegressionTests(unittest.TestCase):
 
     def test_poll_rejects_unknown_event_name(self):
         trigger = {"type": "channel.poll", "config": {}}
-        event = self._event("channel.poll", "begin")
-        event.event_type = "channel.poll.unknown"
+        event = replace(self._event("channel.poll", "begin"), event_type="channel.poll.unknown")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_poll_accepts_valid_progress(self):
@@ -11030,8 +11027,7 @@ class TwitchPollPredictionGoalPayloadScopeRegressionTests(unittest.TestCase):
 
     def test_prediction_rejects_unknown_event_name(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = self._event("channel.prediction", "begin")
-        event.event_type = "channel.prediction.unknown"
+        event = replace(self._event("channel.prediction", "begin"), event_type="channel.prediction.unknown")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_prediction_accepts_valid_lock(self):
@@ -11044,8 +11040,7 @@ class TwitchPollPredictionGoalPayloadScopeRegressionTests(unittest.TestCase):
 
     def test_goal_rejects_unknown_event_name(self):
         trigger = {"type": "channel.goal", "config": {}}
-        event = self._event("channel.goal", "begin")
-        event.event_type = "channel.goal.unknown"
+        event = replace(self._event("channel.goal", "begin"), event_type="channel.goal.unknown")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_goal_accepts_valid_progress(self):
@@ -11070,8 +11065,7 @@ class TwitchStreamMarkerAdBreakScopeRegressionTests(unittest.TestCase):
 
     def test_stream_marker_rejects_unknown_event_name(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = self._marker()
-        event.event_type = "channel.stream.marker.unknown"
+        event = replace(self._marker(), event_type="channel.stream.marker.unknown")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_accepts_valid_scoped_marker(self):
@@ -11119,8 +11113,7 @@ class TwitchCheerRaidPayloadRegressionTests(unittest.TestCase):
 
     def test_cheer_rejects_wrong_event_name(self):
         trigger = {"type": "channel.cheer", "config": {}}
-        event = self._cheer()
-        event.event_type = "channel.cheer.other"
+        event = replace(self._cheer(), event_type="channel.cheer.other")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_cheer_rejects_non_boolean_anonymous_flag(self):
@@ -11176,8 +11169,7 @@ class TwitchChannelUpdateScopeRegressionTests(unittest.TestCase):
 
     def test_channel_update_rejects_wrong_event_name(self):
         trigger = {"type": "channel.update", "config": {}}
-        event = self._event()
-        event.event_type = "channel.update.other"
+        event = replace(self._event(), event_type="channel.update.other")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_channel_update_accepts_valid_scoped_update(self):
@@ -12145,13 +12137,10 @@ class TwitchCheerIdentityParityTests(unittest.TestCase):
         router=NativeActionTriggerRouter()
         for event in (self.make_event(anonymous=False, actor_id_override=True),
                       self.make_event(anonymous=True, actor_id_override=True)):
-            if event.data["is_anonymous"]:
-                event.actor_id="200"
-            else:
-                event.actor_id="201"
+            wrong_actor = "200" if event.data["is_anonymous"] else "201"
+            event = replace(event, actor_id=wrong_actor)
             self.assertEqual(router.route(event,[action("reject","channel.cheer")]),[])
-        mismatched=self.make_event()
-        mismatched.account_id="101"
+        mismatched=replace(self.make_event(), account_id="101")
         self.assertEqual(router.route(mismatched,[action("reject","channel.cheer")]),[])
 
     def test_rejects_missing_anonymity_flag_and_inconsistent_identity(self):
