@@ -3926,12 +3926,12 @@ class ConditionalRegexExecutionTests(unittest.TestCase):
         result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
             definition, context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
-        self.assertEqual(context.variables.get("match.count"), 3)
-        self.assertEqual(context.variables.get("match[0]"), "ABC-123")
-        self.assertEqual(context.variables.get("match[1]"), "ABC")
-        self.assertEqual(context.variables.get("match[2]"), "123")
-        self.assertEqual(context.variables.get("word"), "ABC")
-        self.assertEqual(context.variables.get("digits"), "123")
+        self.assertEqual(context.variables.lookup("match.count").value, 3)
+        self.assertEqual(context.variables.lookup("match[0]").value, "ABC-123")
+        self.assertEqual(context.variables.lookup("match[1]").value, "ABC")
+        self.assertEqual(context.variables.lookup("match[2]").value, "123")
+        self.assertEqual(context.variables.lookup("word").value, "ABC")
+        self.assertEqual(context.variables.lookup("digits").value, "123")
 
     def test_regex_match_rejects_unsafe_constructs_at_runtime(self):
         for pattern in (r"(a)\1", r"(?=a)a", r"(?!b)a", r"(?<=a)b",
