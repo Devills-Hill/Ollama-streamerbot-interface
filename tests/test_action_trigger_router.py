@@ -6861,6 +6861,29 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
             action("subscriber", "channel.subscription", config={"user_id": "234567890", "user_login": "subscriber"}),
         ])), 1)
 
+    def test_gift_batch_user_identity_matches_the_eventsub_gifter(self):
+        gift = replace(
+            self.event,
+            event_type="channel.subscription.gift",
+            delivery_id="subscription-gift-identity",
+            data={
+                "broadcaster_user_id": self.event.channel_id,
+                "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "user_id": self.event.actor_id,
+                "user_login": "subscriber",
+                "user_name": "Subscriber",
+                "tier": "1000",
+                "is_anonymous": False,
+                "total": 3,
+            },
+        )
+        self.assertEqual(len(NativeActionTriggerRouter().route(gift, [
+            action("gifter", "channel.subscription", config={
+                "user_id": self.event.actor_id, "user_login": "subscriber",
+            }),
+        ])), 1)
+
     def test_subscription_identity_filters_reject_mismatch(self):
         for config in ({"user_id": "234567891"}, {"user_login": "gifter"}):
             with self.subTest(config=config):
