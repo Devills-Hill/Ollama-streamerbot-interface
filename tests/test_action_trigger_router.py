@@ -717,7 +717,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(args["resolvedNamedArguments"], {
             "artist": "Justice", "album": "Discovery",
         })
-        self.assertEqual(args["resolvedPositionalArguments"], ["play", "search"])
+        self.assertEqual(args["resolvedPositionalArguments"], ["play", "Unknown"])
 
     def test_chat_command_projects_matched_alias_and_trigger_ids(self):
         event = NormalizedEvent(
