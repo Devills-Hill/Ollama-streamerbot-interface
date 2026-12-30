@@ -401,8 +401,8 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                         "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
                         "broadcaster_user_name": "Channel", "tier": "1000", "is_gift": is_gift,
                         **(
-                            {"gifter_user_id": "200", "gifter_user_login": "gifter",
-                             "gifter_user_name": "Gifter", "is_anonymous": False,
+                            {"user_id": "200", "user_login": "gifter",
+                             "user_name": "Gifter", "is_anonymous": False,
                              "total": 1, "cumulative_total": 1}
                             if is_gift else
                             {"user_id": "200", "user_login": "viewer", "user_name": "Viewer"}
