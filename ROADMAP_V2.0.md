@@ -1,3 +1,9 @@
+### P0 Journal stream-close fault-injection wrapper forwards the underlying file descriptor — December 30, 2026
+
+- Full-suite run on `c02cecbd77a00e72231b864efbca12d27b20a63b`: **700 passed, 1 failed**. The stream-close regression wrapper implemented `read()` and `close()` but omitted `fileno()`. The hardened journal reader now uses the wrapped stream descriptor to compare file identity/metadata after reading, so the wrapper itself caused an `AttributeError` before the intended close-precedence assertion.
+- Added transparent `fileno()` forwarding to the test wrapper; production file validation remains intact.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P1 Commands/Redeems safe-retry HTTP route integration coverage — December 30, 2026
 
 - Added WSGI-level POST tests for `/api/v1/commands-redeems/retry-safe-delivery`.
