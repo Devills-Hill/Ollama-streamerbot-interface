@@ -5822,7 +5822,7 @@ class TwitchChatNotificationTriggerTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.chat.notification", channel_id="100",
-            account_id="100", actor_id="gifter-7",
+            account_id="100", actor_id="7",
             occurred_at="2026-12-28T12:00:00Z", delivery_id="sub-notice-structured",
             data={
                 "notice_type": "gift_paid_upgrade",
@@ -5830,11 +5830,11 @@ class TwitchChatNotificationTriggerTests(unittest.TestCase):
                 "system_message": "A subscriber upgraded.",
                 "notice_data": {
                     "subscriber": {
-                        "userId": "subscriber-42", "userLogin": "sub_login",
+                        "userId": "42", "userLogin": "sub_login",
                         "userName": "Subscriber Name",
                     },
                     "gifter": {
-                        "userId": "gifter-7", "userLogin": "gifter_login",
+                        "userId": "7", "userLogin": "gifter_login",
                         "userName": "Gifter Name",
                     },
                     "subscription": {
@@ -5847,10 +5847,10 @@ class TwitchChatNotificationTriggerTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         filters = {
             "notice_type": "gift_paid_upgrade",
-            "subscriber_user_id": "subscriber-42",
+            "subscriber_user_id": "42",
             "subscriber_user_login": "sub_login",
             "subscriber_user_name": "Subscriber Name",
-            "gifter_user_id": "gifter-7",
+            "gifter_user_id": "7",
             "gifter_user_login": "gifter_login",
             "gifter_user_name": "Gifter Name",
             "tier": "2000", "is_gift": False,
@@ -5860,7 +5860,7 @@ class TwitchChatNotificationTriggerTests(unittest.TestCase):
             event, [action("structured-subscription", "channel.chat.notification", config=filters)]
         )), 1)
         for key, wrong in (
-            ("subscriber_user_id", "subscriber-43"),
+            ("subscriber_user_id", "43"),
             ("gifter_user_login", "different_gifter"),
             ("tier", "1000"),
             ("is_upgrade", False),
