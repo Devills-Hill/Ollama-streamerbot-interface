@@ -2730,3 +2730,11 @@
 - Localcast job `ea63ec22e6dcdc895d11ddbb8abe2f04` on revision `094a09b28f45e02e9889d22583080abe22caac26` failed after **1,360 passed, 1 failed** at `SubscriptionEventTypeFilterRoutingTests.test_subscription_trigger_can_match_only_subscription_end_events`.
 - The legacy fixture omitted broadcaster ID/login/name and used a nonnumeric actor ID; route projection requires the full broadcaster scope and valid subscriber identity. Rebuilt it with `subscription_event`, numeric actor `200`, matching broadcaster scope, and the complete end-event payload. Test-only commit: `907987fd544d81f592319b2d73955bc457b826e8`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### AutoMod hold identity fixture supplies the complete moderator and message envelope
+
+- Localcast job `7becbbc971184980ebb0c1b2561425f1` on revision `907987fd544d81f592319b2d73955bc457b826e8` failed after **1,361 passed, 1 failed** at `TwitchAutoModIdentityFilterTests.test_automod_hold_broadcaster_and_user_identity_filters`.
+- The hold fixture included broadcaster and affected-user identity but omitted Twitch's required moderator identity tuple, message ID, and `held_at` timestamp. The production matcher correctly rejected the incomplete EventSub envelope before evaluating configured identity filters.
+- Added canonical numeric moderator identity, login/display name, UUID message ID, and RFC3339 held timestamp. Test-only commit: `5b2b9debe4722e3657b9dd23fbc52dd3164ee8a8`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
