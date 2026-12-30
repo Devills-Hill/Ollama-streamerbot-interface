@@ -615,3 +615,15 @@ test("Shoutout preview preserves create and receive event direction", () => {
     'moderator_user_id:config.moderator_user_id',
   ]) assert.ok(dashboard.includes(fragment), `Missing directional Shoutout preview: ${fragment}`);
 });
+
+test("Dedicated Twitch subscription gift triggers expose their supported configuration", async () => {
+  const source = await fs.readFile(new URL("../web/assets/js/app.js", import.meta.url), "utf8");
+  const gift = source.slice(source.indexOf('trigger.type==="channel.subscription.gift_subscription"'), source.indexOf('trigger.type==="channel.subscription.gift_bomb"'));
+  const bomb = source.slice(source.indexOf('trigger.type==="channel.subscription.gift_bomb"'), source.indexOf('trigger.type==="channel.subscription.pay_it_forward"'));
+  const forward = source.slice(source.indexOf('trigger.type==="channel.subscription.pay_it_forward"'), source.indexOf('trigger.type==="channel.reward_redemption"'));
+  for (const key of ["recipient_user_id", "recipient_user_login", "recipient_user_name", "tier"]) assert.ok(gift.includes(key), key);
+  for (const key of ["gifter_user_id", "gifter_user_login", "gifter_user_name", "minimum_gifts", "maximum_gifts", "tier"]) assert.ok(bomb.includes(key), key);
+  assert.match(gift, /is_gift=true/);
+  assert.match(bomb, /channel\.subscription\.gift/);
+  assert.match(forward, /Pay It Forward/);
+});
