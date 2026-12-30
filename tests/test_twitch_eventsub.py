@@ -3212,6 +3212,48 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
                     for spec in specs
                 ))
 
+    def test_broadcaster_only_session_skips_bot_chat_and_subscribes_broadcaster_families(self):
+        captured = []
+        self.client.broadcaster_only = True
+        self.client.broadcaster_subscription_client = self.subscriptions
+        self.client._subscribe_optional = lambda name, callback, result, **kwargs: captured.append(
+            (name, kwargs.get("reconciliation_client"), kwargs.get("desired_specs"))
+        )
+        self.client._publish_broadcaster_subscription_health = lambda *_args: {"status": "enabled"}
+
+        self.client._subscribe("broadcaster-session")
+
+        names = {name for name, _, _ in captured}
+        self.assertNotIn("chat_notifications", names)
+        self.assertNotIn("stream_lifecycle", names)
+        self.assertNotIn("chat_message_delete", names)
+        self.assertNotIn("chat_message_moderation", names)
+        self.assertNotIn("chat_clears", names)
+        self.assertNotIn("chat_settings", names)
+        self.assertIn("channel_subscriptions", names)
+        self.assertIn("reward_redemptions", names)
+        self.assertIn("ad_breaks", names)
+        self.assertEqual(self.subscriptions.sessions, [])
+        self.assertTrue(all(client is self.subscriptions for _, client, _ in captured))
+
+    def test_bot_session_defers_broadcaster_families_when_second_socket_is_configured(self):
+        captured = []
+        self.client.defer_broadcaster_optional = True
+        self.client.broadcaster_subscription_client = None
+        self.client._subscribe_optional = lambda name, callback, result, **kwargs: captured.append(name)
+
+        self.client._subscribe("bot-session")
+
+        self.assertIn("chat_notifications", captured)
+        self.assertIn("stream_lifecycle", captured)
+        self.assertIn("chat_message_delete", captured)
+        self.assertNotIn("follows", captured)
+        self.assertNotIn("raids", captured)
+        self.assertNotIn("channel_subscriptions", captured)
+        self.assertNotIn("reward_redemptions", captured)
+        self.assertNotIn("ad_breaks", captured)
+        self.assertEqual(self.subscriptions.sessions[0]["session_id"], "bot-session")
+
     def test_broadcaster_subscription_events_use_separate_authorized_client(self):
         class BroadcasterSubscriptions:
             def __init__(self): self.calls = []
