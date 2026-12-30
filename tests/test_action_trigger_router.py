@@ -7011,7 +7011,7 @@ class TwitchDisplayNameCommunityTriggerTests(unittest.TestCase):
     def test_guest_star_guest_name_filter_is_case_insensitive_and_required(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.guest_star_guest.update", channel_id="123456789", account_id="123456789",
-            actor_id=None, occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-name",
+            actor_id="234567890", occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-name",
             data={"broadcaster_user_id": "123456789", "session_id": "session-1",
                   "guest_user_id": "234567890", "guest_user_name": "Guest Display", "moderator_user_id": None})
         router = NativeActionTriggerRouter()
@@ -7021,7 +7021,7 @@ class TwitchDisplayNameCommunityTriggerTests(unittest.TestCase):
             config={"guest_user_name": "Other"})]), [])
         missing = NormalizedEvent(provider="twitch", platform="twitch",
             event_type=event.event_type, channel_id="123456789", account_id="123456789",
-            actor_id=None, occurred_at=event.occurred_at, delivery_id="guest-name-missing",
+            actor_id="234567890", occurred_at=event.occurred_at, delivery_id="guest-name-missing",
             data={"broadcaster_user_id": "123456789", "session_id": "session-1",
                   "guest_user_id": "234567890", "moderator_user_id": None})
         self.assertEqual(router.route(missing, [action("required", "channel.guest_star",
