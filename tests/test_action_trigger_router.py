@@ -7452,26 +7452,26 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
 
     def test_shared_chat_host_and_participant_logins_match_case_insensitively(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.shared_chat.update", channel_id="100",
-            account_id="100", actor_id="100", occurred_at="2026-12-27T12:00:00Z",
+            event_type="channel.shared_chat.update", channel_id="123456789",
+            account_id="123456789", actor_id="123456789", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="shared-chat-identity",
-            data={"host_broadcaster_user_id": "100",
+            data={"host_broadcaster_user_id": "123456789",
                   "host_broadcaster_user_login": "HostChannel",
-                  "participants": [{"broadcaster_user_id": "200",
+                  "participants": [{"broadcaster_user_id": "234567890",
                                     "broadcaster_user_login": "GuestChannel"}]})
-        router = NativeActionTriggerRouter()
-        config = {"host_broadcaster_user_id": "100",
+        config = {"host_broadcaster_user_id": "123456789",
                   "host_broadcaster_user_login": "hostchannel",
-                  "participant_user_id": "200",
+                  "participant_user_id": "234567890",
                   "participant_user_login": "guestchannel"}
-        self.assertEqual(len(router.route(event, [action("match", "channel.shared_chat",
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match", "channel.shared_chat",
             config=config)])), 1)
-        for invalid in ({"host_broadcaster_user_id": "１２３"},
+        for index, invalid in enumerate(({"host_broadcaster_user_id": "１２３"},
                         {"participant_user_id": "200x"},
                         {"participant_user_login": "guest channel"},
-                        {"participant_user_login": "x" * 26}):
+                        {"participant_user_login": "x" * 26})):
             with self.subTest(invalid=invalid):
-                self.assertEqual(router.route(event, [action("reject",
+                fresh_event = replace(event, delivery_id=f"shared-chat-invalid-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(fresh_event, [action("reject",
                     "channel.shared_chat", config=invalid)]), [])
 
 
