@@ -3471,9 +3471,11 @@ class TwitchGoalTypeFilterValidationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.goal.progress", channel_id="100",
-            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id="goal-type-validation",
-            data={"id": "goal-1", "type": "follower", "description": "Followers", "current_amount": 50, "target_amount": 100, "started_at": "2026-12-27T12:00:00Z"})
+            data={"broadcaster_user_id": "100", "id": "goal-1", "type": "follower",
+                  "description": "Followers", "current_amount": 50, "target_amount": 100,
+                  "started_at": "2026-12-27T12:00:00Z"})
         for invalid in ("", "x" * 129, "follower\\n", "follower\\x7f", None, 42):
             with self.subTest(goal_type=repr(invalid)):
                 self.assertEqual(router.route(event, [action("reject",
@@ -3483,9 +3485,11 @@ class TwitchGoalTypeFilterValidationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.goal.progress", channel_id="100",
-            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id="goal-type-valid",
-            data={"type": "follower", "current_amount": 50, "target_amount": 100})
+            data={"broadcaster_user_id": "100", "id": "goal-1", "type": "follower",
+                  "description": "Followers", "current_amount": 50, "target_amount": 100,
+                  "started_at": "2026-12-27T12:00:00Z"})
         self.assertEqual(len(router.route(event, [action("match",
             "channel.goal", config={"goal_type": "follower"})])), 1)
 
