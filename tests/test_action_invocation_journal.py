@@ -2124,6 +2124,7 @@ class PreRestoreBackupInventoryTests(unittest.TestCase):
             recovery.mkdir(mode=0o700)
             backup = recovery / "native_action_invocations-pre-restore-crash.evidence"
             backup.write_bytes(b"forensic bytes")
+            backup.chmod(0o600)
             before = backup.stat()
             snapshot = ActionInvocationJournal(root / "journal.json").snapshot()
             inventory = snapshot["recovery"]["pre_restore_backups"]
