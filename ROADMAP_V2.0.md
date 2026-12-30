@@ -2715,3 +2715,11 @@
 - Localcast job `66f223fe3765b1cb97fcf3cc7a91d513` on revision `7810d1f52326e81ec87c7a160aece1a7f8ae5f9a` failed after **1,359 passed, 1 failed** at the positive gift-subscription route assertion, despite the fixture now carrying the full broadcaster/gifter identity, anonymity flag and gift count.
 - Added a direct `NativeActionTriggerRouter._matches()` assertion with the complete payload in its failure message before `route()`, to determine whether rejection is in trigger validation or the subsequent action-context projection. Diagnostic-only commit: `6095da68e8de55829efcdbc1886776c6187390db`.
 - Status: IMPLEMENTED — NOT VERIFIED pending diagnostic rerun.
+
+
+### Subscription end and new-subscription filter fixtures use valid broadcaster and viewer identity
+
+- Localcast job `ea63ec22e6dcdc895d11ddbb8abe2f04` on revision `094a09b28f45e02e9889d22583080abe22caac26` failed after **1,360 passed, 1 failed** at `SubscriptionEventTypeFilterRoutingTests.test_subscription_trigger_can_match_only_subscription_end_events`.
+- The end-event fixture omitted the required broadcaster ID/login/display name and used nonnumeric `user-1` for the Twitch viewer/actor. The adjacent negative `channel.subscribe` fixture had the same malformed identity contract, so its rejection could occur before the configured event-type filter.
+- Rebuilt both with the shared canonical subscription-envelope helper, matching broadcaster/account scope, numeric user/actor ID, login/display name, tier and `is_gift` metadata. The end test remains the positive case and the new-subscription test remains the cross-event negative. Test-only commit: `4fc8bb16485ac342136ad37f9d926310d7131b42`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
