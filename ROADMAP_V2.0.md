@@ -1,3 +1,10 @@
+### P0 Journal candidate atomic-publication fixture contains a valid restore document — December 30, 2026
+
+- Localcast full pytest on `fda8b80991a2cc12d6f5cfad32338e5aa8683e2f`: **630 passed, 1 failed**. `JournalCandidateAtomicPublicationTests.test_directory_sync_failure_reports_complete_visible_candidate` successfully found the published candidate and verified its digest, but inspection rejected its deliberately malformed `schema_version: 999` payload. That fixture contradicted the test's claim that the visible candidate is a valid restore source.
+- Changed the shared candidate-publication fixture to use a structurally valid empty journal document. This preserves the atomic-write/fsync/rename fault injection and allows inspection to verify the complete candidate. No production validation was weakened.
+- Test correction commit: `5ae0d3e67cbb786292fe9b0c07d9f04da39141ac`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 EventSub reconnect adoption preserves transferred subscription health without duplicate API calls — December 30, 2026
 
 - Added a lifecycle regression that first reconciles a ready session, snapshots required/optional subscription health and retry state, then adopts Twitch's replacement session ID.
