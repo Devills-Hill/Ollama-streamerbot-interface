@@ -11207,7 +11207,7 @@ class TwitchChannelUpdateScopeRegressionTests(unittest.TestCase):
         if data:
             payload.update(data)
         return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-11006", provider="twitch", event_type="channel.update",
-            channel_id=channel_id, data=payload)
+            channel_id=channel_id, account_id=payload.get("broadcaster_user_id"), data=payload)
 
     def test_channel_update_rejects_broadcaster_channel_mismatch(self):
         trigger = {"type": "channel.update", "config": {}}
