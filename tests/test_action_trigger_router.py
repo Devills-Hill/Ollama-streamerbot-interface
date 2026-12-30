@@ -8936,10 +8936,10 @@ class TwitchModerationCanonicalEventFilterTests(unittest.TestCase):
              {"user_id": "200", "message": {"text": "held"}}),
             ("channel.chat.clear", "channel.chat.clear_user_messages",
              {"event_types": ["channel.chat.clear_user_messages"], "target_user_id": "200"},
-             {"target_user_id": "200"}),
+             {"broadcaster_user_id": "100", "target_user_id": "200"}),
             ("channel.warning", "channel.warning.acknowledge",
              {"event_types": ["channel.warning.acknowledge"], "user_id": "200"},
-             {"user_id": "200"}),
+             {"broadcaster_user_id": "100", "user_id": "200"}),
         )
         for trigger_type, event_type, config, data in cases:
             event = NormalizedEvent(provider="twitch", platform="twitch",
