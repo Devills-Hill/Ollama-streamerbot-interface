@@ -8962,10 +8962,10 @@ class TwitchWarningFilterRegressionTests(unittest.TestCase):
     def _event(self, *, message="please stop", reason="Repeated harassment"):
         return NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.warning.send",
-            channel_id="broadcaster-1", actor_id="789",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="warning-filter-regression",
-            data={"user_id": "viewer-1", "user_login": "viewer",
-                  "message": message, "reason": reason},
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_login": "viewer", "message": message, "reason": reason},
         )
 
     def test_warning_message_and_reason_filters_are_independent(self):
