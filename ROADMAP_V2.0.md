@@ -2812,3 +2812,11 @@
 - The choice-filter fixture omitted broadcaster/account scope, poll ID/title/status/timestamps, voting settings, and the complete choice records (including channel-points and bits vote counts). The lifecycle and malformed-choice tests nearby used the same incomplete poll envelope, which could reject before the targeted status/choice predicate.
 - Extended `poll_event()` for begin/progress/end schemas and migrated lifecycle, choice-match, mismatch, malformed-filter and missing-choice tests to complete events. Choice vote totals now reconcile with `total_votes`; independent route assertions use distinct delivery IDs. Test-only commit: `5a9817342ede5a9210a6b8355063fdee4de10783`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Prediction lifecycle and outcome filter tests use complete begin/progress/end schemas
+
+- Localcast job `9da3800932de8fecf71937e5ffeeee79` on revision `14356bc02a4f0ac95d6b5b6c222dc44ba7f4ee7d` passed the poll identity and lifecycle/choice tests, then failed after **1,377 passed, 1 failed** at `TwitchPredictionTriggerTests.test_prediction_lifecycle_and_outcome_thresholds`.
+- The end-event fixture omitted broadcaster scope, prediction ID/title, start/lock/locked/end timestamps, and complete outcome records with unique IDs, titles, colors, points and user counts. It therefore failed the strict native schema before the end/winner/threshold filters were evaluated. The neighboring winning-outcome and outcome-filter tests had the same incomplete payloads (including one-outcome fixtures that violate the provider minimum of two).
+- Extended `prediction_event()` to model begin/progress/lock/end lifecycle fields and migrated lifecycle, winning outcome, outcome threshold and malformed-filter cases to valid two-outcome payloads. Each independent route assertion now uses a unique delivery identity. Test-only commit: `3ebd57c4eafe4f533db747fad5a81782673d3004`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
