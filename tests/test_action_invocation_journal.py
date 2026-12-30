@@ -3592,9 +3592,10 @@ class InterruptedInvocationOpaqueReviewTests(unittest.TestCase):
             path.write_text(json.dumps(raw), encoding="utf-8")
             if os.name == "posix":
                 path.chmod(0o600)
-            journal = ActionInvocationJournal(path)
+            # Construction performs startup recovery; revision exhaustion
+            # must fail closed during that single initialization pass.
             with self.assertRaises(OSError):
-                journal.recover_interrupted()
+                ActionInvocationJournal(path)
             self.assertEqual(json.loads(path.read_text(encoding="utf-8")), before)
 
     def test_job_id_acknowledgement_revision_exhaustion_fails_closed(self):
