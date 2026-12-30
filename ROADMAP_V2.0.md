@@ -1,3 +1,9 @@
+### P0 Goal completeness regressions invoke the actual router matcher — December 30, 2026
+
+- Full-suite run on `5710ea75b1454b59c7b2a47f3f88d0edd7e484c8`: **1,293 passed, 1 failed**. The goal payload-completeness and end-timestamp tests called an undefined `matches_trigger` helper, failing before exercising their assertions.
+- Replaced those calls with `NativeActionTriggerRouter()._matches(trigger, event)`, the actual matcher entry point used by production routing. No production goal validation behavior was changed.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### Canonical stream-marker EventSub mapping corrected — December 30, 2026
 
 - Full suite on revision `0217a5a1dfd1974501a5a3ecf2f807024867069e` failed at `tests/test_action_trigger_router.py::NativeActionTriggerRouterTests::test_eventsub_routes_are_twitch_native_except_shared_chat_triggers`: **1 failed, 1,206 passed** (pytest stopped at first failure).
