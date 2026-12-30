@@ -1,3 +1,11 @@
+
+### Shoutout create regression fixture completeness — December 30, 2026
+
+- Dell1 full-suite run `6e3aa51d6259f9ab13bc0ee8e4097636` on revision `6570822140df0f72bb23f61a11af218b7647c0bc` reached **1,815 passed, 1 failed** at `NativeShoutoutViewerRangeTests.test_shoutout_viewer_range_includes_boundaries_and_rejects_outside`.
+- The synthetic `channel.shoutout.create` payload omitted Twitch-required broadcaster, moderator, target-channel identity fields and `started_at`. The router correctly rejects incomplete EventSub envelopes. Completed both positive and negative test fixtures with a valid create payload; production validation remains unchanged.
+- Test commit: `6db444200f2428fb27972cd81a3db244df73cee3`.
+- Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite execution.
+
 ### Native Actions prompt cancellation during dashboard navigation — December 30, 2026
 
 - Traced the operator-dismissal path from the browser dialog to the waiting action worker. The normal response/cancel calls use the shared API helper, which attaches the dashboard bearer token. The `pagehide` fallback used `navigator.sendBeacon`, which cannot attach the required Authorization header; in token-authenticated dashboard mode its cancellation request could be rejected while the browser navigated away.
