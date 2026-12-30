@@ -1,3 +1,9 @@
+### P0 Native Action weighted random groups initialize deterministic outcome state — December 30, 2026
+
+- The fail-fast suite reached `NativeActionExecutionContractTests.test_random_group_runs_one_weighted_enabled_child` after 409 passing tests. A valid random group entered selection before assigning `outcome_status`; the later defensive invalid-branch guard read the uninitialized local and raised `UnboundLocalError`, failing an otherwise valid workflow.
+- Random-group execution now starts from a deterministic completed state before validation. Invalid child definitions and weights still override that state with a safe failure; valid groups proceed to weighted selection and execute exactly one eligible child.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused random/sequential group and full-suite tests are pending.
+
 ### P0 Native Action Switch now completes its own dispatch path — December 30, 2026
 
 - The fail-fast suite reached the malformed Switch-branch regression after 398 passing tests. Switch branch validation and selection ran, but the interpreter then fell through to the generic executor lookup because the Switch control-flow branch did not record its result and continue. Since `logic.switch` is interpreter-owned rather than a registered sub-action executor, every Switch action incorrectly ended as unsupported.
