@@ -152,7 +152,6 @@ from action_queue import QueueFullError, QueueSchedulerError
 from membership_groups import MembershipGroupStore
 from sub_counter import SubCounterStore
 from action_global_variables import GlobalVariableStore
-from command_redeem_observer import observe_command_event
 from command_redeem_subscriptions import plan_native_command_subscriptions
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, merge_explicit_viewer_facts, read_viewer_memory_file, save_viewer_memory_file
 from viewer_conversation_memory import append_viewer_message, format_viewer_conversation_context
@@ -4720,28 +4719,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.recent_event_ids.popitem(last=False)
             return False
 
-    def _observe_native_command_event(self, data: dict[str, Any]) -> None:
-        """Validate/correlate Command.Triggered without dispatching or producing output."""
-        try:
-            capability = self.capabilities.get("GetCommands", {})
-            commands = capability.get("commands") if capability.get("status") == "ok" else None
-            profiles = self.command_redeem_profile_store.snapshot()["profiles"]
-            result = observe_command_event(data, commands, profiles)
-        except Exception as exc:
-            self._log(f"Native command event observation unavailable ({type(exc).__name__}).")
-            return
-        status = result.get("status", "unknown")
-        if status == "matched":
-            self._log(
-                "Native command event observed and correlated "
-                f"(profile={str(result.get('profile_id', ''))[:200]}, "
-                f"enabled={bool(result.get('enabled'))}, "
-                f"identity={result.get('catalog_identity_source', 'unknown')}); "
-                "no response sent because provider delivery identity is unverified."
-            )
-        else:
-            self._log(f"Native command event observed but not correlated ({status}); no response sent.")
-
     def _dispatch_native_action_event(
         self, event: NormalizedEvent, *, safety_check: Callable[[], bool],
         generation: int,
@@ -4840,9 +4817,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not isinstance(data, dict):
             self._dropped_events += 1
             self._log("Runtime rejected an event whose data payload was not an object.")
-            return
-        if source.casefold() == "command" and event_type.casefold() == "triggered":
-            self._observe_native_command_event(data)
             return
         routing_settings_available = True
         try:
