@@ -41,7 +41,7 @@ EVENT_TRIGGER_TYPES = {
     # Compatibility alias emitted by older chat providers and integrations.
     "chat.message": {"chat.message", "chat.command"},
     "channel.follow": {"channel.follow"},
-    "channel.subscribe": {"channel.subscription", "channel.subscription.gift_subscription", "channel.chat.notification"},
+    "channel.subscribe": {"channel.follow", "channel.subscription", "channel.subscription.gift_subscription", "channel.chat.notification"},
     "channel.subscription.gift": {"channel.subscription", "channel.chat.notification", "channel.subscription.gift_bomb"},
     "channel.subscription.message": {"channel.subscription", "channel.chat.notification"},
     "channel.subscription.end": {"channel.subscription"},
@@ -830,7 +830,9 @@ class NativeActionTriggerRouter:
                         or any(ord(char) < 32 or ord(char) == 127 for char in actual_name)
                         or expected_name.casefold() != actual_name.casefold()):
                     return False
-        if trigger.get("type") == "channel.follow" and event.provider == "twitch":
+        if trigger.get("type") == "channel.follow":
+            if event.provider != "twitch":
+                return False
             broadcaster_id = event.data.get("broadcaster_user_id")
             user_id = event.data.get("user_id")
             if (not _is_twitch_user_id(broadcaster_id)
