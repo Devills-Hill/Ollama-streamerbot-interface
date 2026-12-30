@@ -6296,11 +6296,14 @@ class TwitchEventSubWebSocketClient:
             self._persist_connection_history()
         self._set_state(
             "subscribing",
-            "Required Twitch chat subscription confirmed; reconciling optional event subscriptions.",
+            ("Reconciling broadcaster EventSub subscriptions."
+             if self.broadcaster_only else
+             "Required Twitch chat subscription confirmed; reconciling optional event subscriptions."),
             expected_session_id=session_id,
             expected_session_generation=session_generation,
             allow_unready_session=True,
         )
+        common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
         if not self.broadcaster_only:
             self._subscribe_optional(
                 "chat_notifications", None, result,
@@ -6312,7 +6315,6 @@ class TwitchEventSubWebSocketClient:
             )
             if not self._session_matches(session_id, session_generation):
                 return result
-            common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
             self._subscribe_optional(
                 "stream_lifecycle",
                 getattr(self.subscription_client, "subscribe_stream_lifecycle", None),
