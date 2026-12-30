@@ -1,3 +1,11 @@
+### Stream-marker routing follow-up — December 30, 2026
+
+- The first production alias edit in `e9c95ec` did not fix the failing test: the full run still reported **1 failed, 1,289 passed** at `tests/test_action_trigger_router.py:3384`.
+- Full-file inspection found a second `"channel.stream_marker"` key later in `EVENT_TRIGGER_TYPES`. Python dictionary construction let this later duplicate overwrite the earlier mapping, so the first edit was ineffective.
+- Updated the effective (final) mapping as well. Commit: `a0a657ecd2014e0c4d67bc0490606cf891f52265`.
+- A fresh full pytest run is underway (Localcast job `0004f5dd16a2eabe908154f347e328a1`; runner-reported revision `49f7fc56ae7445fe44b5b4488e2a89a19a89f8d1`). Await final result before promoting status.
+- Status: IMPLEMENTED — NOT VERIFIED.
+
 ### P0 Native Action stream-marker matcher uses Twitch's actual EventSub type — December 30, 2026
 
 - Full-suite run on `2d14f3b96c12c4381318e3d68001f783b132a498`: **1,289 passed, 1 failed**. Tracing the failing positive description filter through the adapter and router exposed a production mismatch: `normalize_stream_marker_notification` emits the canonical Twitch EventSub type `channel.stream_marker`, but the Native Action matcher required the invented `channel.stream.marker.create` value. Consequently every real stream-marker notification was rejected regardless of filter configuration.
