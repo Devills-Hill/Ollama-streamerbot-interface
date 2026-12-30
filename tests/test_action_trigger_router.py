@@ -9489,7 +9489,7 @@ def ad_break_event(*, duration, automatic, delivery):
         channel_id="100", account_id="100", actor_id=None,
         occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery,
         data={"broadcaster_user_id": "100", "duration_seconds": duration,
-              "is_automatic": automatic},
+              "is_automatic": automatic, "started_at": "2026-12-27T12:00:00Z"},
     )
 
 
