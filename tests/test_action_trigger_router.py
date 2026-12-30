@@ -8288,6 +8288,7 @@ class TwitchShoutoutActionVariableTests(unittest.TestCase):
                 "to_broadcaster_user_name": "Target",
                 "moderator_user_id": "900", "moderator_user_login": "mod",
                 "moderator_user_name": "Moderator", "viewer_count": 42,
+                "started_at": "2026-12-27T11:59:00Z",
             },
         )
         matches = NativeActionTriggerRouter().route(
@@ -8327,25 +8328,25 @@ class TwitchShoutoutActionVariableTests(unittest.TestCase):
         self.assertEqual(args["startedAt"], "2026-12-27T11:59:00Z")
         self.assertNotIn("shoutoutTargetId", args)
 
-    def test_shoutout_identity_is_not_published_for_mismatched_channel(self):
+    def test_shoutout_rejects_mismatched_broadcaster_scope(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.shoutout.create", channel_id="999",
             account_id="999", actor_id="900",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="shoutout-mismatch",
             data={
-                "broadcaster_user_id": "100", "broadcaster_user_name": "Source",
-                "to_broadcaster_user_id": "200", "to_broadcaster_user_name": "Target",
-                "moderator_user_id": "900", "viewer_count": 42,
+                "broadcaster_user_id": "100", "broadcaster_user_login": "source",
+                "broadcaster_user_name": "Source",
+                "to_broadcaster_user_id": "200", "to_broadcaster_user_login": "target",
+                "to_broadcaster_user_name": "Target",
+                "moderator_user_id": "900", "moderator_user_login": "mod",
+                "moderator_user_name": "Moderator", "viewer_count": 42,
+                "started_at": "2026-12-27T11:59:00Z",
             },
         )
         matches = NativeActionTriggerRouter().route(
             event, [action("shoutout-mismatch", "channel.shoutout")])
-        self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments.snapshot()
-        for key in ("broadcastUserId", "shoutoutTargetId", "userId", "moderatorId"):
-            self.assertNotIn(key, args)
-        self.assertNotIn("viewers", args)
+        self.assertEqual(matches, [])
 
 
 class TwitchRaidActionVariableTests(unittest.TestCase):
