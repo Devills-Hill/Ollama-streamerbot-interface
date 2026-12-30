@@ -7434,6 +7434,12 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        make("p","Enter exactly one Twitch login or numeric user ID. Requires Native Twitch viewer lookup and valid application credentials; private account data is not requested."));
       readStepConfig=()=>({[source.value]:source.value==="login"?login.value.trim():userId.value.trim(),variable_name:output.value.trim()||"twitchUser"});
 
+     }else if(step.type==="twitch.charity.campaign.get"){
+      const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.placeholder="Optional numeric broadcaster ID";
+      const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchCharityCampaign";
+      row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Output variable prefix"),output,
+       make("p","Reads the active charity campaign for the specified broadcaster, or the connected broadcaster when blank. Results are stored as an object in the output variable and expanded into individual campaign fields. Requires Twitch charity campaign read permission."));
+      readStepConfig=()=>{const id=broadcaster.value.trim();if(id&&!/^[0-9]{1,32}$/.test(id))throw new Error("Broadcaster ID must contain 1–32 digits.");const variable=output.value.trim()||"twitchCharityCampaign";if(!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(variable))throw new Error("Output variable prefix must be a valid variable name of up to 64 characters.");return {...(id?{broadcaster_id:id}:{}),variable_name:variable}};
      }else if(step.type==="twitch.channel.goals"){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.placeholder="Optional broadcaster ID";
       const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchGoals";
