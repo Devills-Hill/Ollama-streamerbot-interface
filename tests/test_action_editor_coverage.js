@@ -567,3 +567,27 @@ test("Guest Star trigger preview builds provider-shaped lifecycle, guest and set
     'ended_at:"2026-12-30T13:00:00Z"',
   ]) assert.ok(dashboard.includes(fragment), `Missing Guest Star preview contract: ${fragment}`);
 });
+
+test("Native Shared Chat trigger editor exposes participant and host filters", () => {
+  const start = dashboard.indexOf('}else if(trigger.type==="channel.shared_chat"){');
+  const end = dashboard.indexOf('}else if(trigger.type==="channel.guest_star"){', start);
+  const branch = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(branch, "", "Shared Chat editor branch must exist");
+  for (const fragment of [
+    '"begin"', '"update"', '"end"', '"host_broadcaster_user_id"',
+    '"host_broadcaster_user_login"', '"host_broadcaster_user_name"',
+    '"participant_user_id"', '"participant_user_login"', '"participant_user_name"',
+    '"minimum_participants"', "Number.isSafeInteger(draft.minimum_participants)",
+  ]) assert.ok(branch.includes(fragment), `Missing Shared Chat filter: ${fragment}`);
+});
+
+test("Shared Chat trigger preview emits participant lists only for active sessions", () => {
+  for (const fragment of [
+    'eventType="channel.shared_chat."+config.event_types[0]',
+    'if(trigger.type==="channel.shared_chat")',
+    'participants,...(eventType==="channel.shared_chat.begin"',
+    'if(eventType==="channel.shared_chat.end")delete data.participants',
+    'config.participant_user_id||"sample-participant"',
+    'config.host_broadcaster_user_id||"sample-host"',
+  ]) assert.ok(dashboard.includes(fragment), `Missing Shared Chat preview behavior: ${fragment}`);
+});
