@@ -1,3 +1,8 @@
+### Prediction outcome count fixture correction — December 30, 2026
+
+- After the poll fixture was repaired, the full suite reached 1,632 passed and found the analogous prediction positive fixture contained only one outcome. Twitch predictions require at least two outcomes; corrected the test to use two valid outcome records and retain all documented fields.
+- The next full-suite job `834a89d1045b8db8b96b9a3518c7df1e` is running against `develop`. These successive failures are exposing stale test fixtures as strict EventSub validation is exercised; they do not justify weakening the production schema checks.
+
 ### Poll vote-count invariant correction — December 30, 2026
 
 - The next full-suite pass again reached 1,626 tests, then showed the new valid poll fixture had a total-votes mismatch: one choice had one vote while the envelope retained `total_votes=0`. Corrected the fixture so the sum of choice votes equals the poll total. This invariant is enforced by the production validator.
