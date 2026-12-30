@@ -1661,7 +1661,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-            channel_id="100", actor_id="actor-1",
+            channel_id="100", actor_id="123456789",
             occurred_at="2026-12-23T12:20:00Z", delivery_id="reward-delivery",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
                   "broadcaster_user_name": "Broadcaster", "user_id": "123456789",
@@ -1752,7 +1752,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-            channel_id="100", actor_id="actor-1",
+            channel_id="100", actor_id="123456789",
             occurred_at="2026-12-27T12:20:00Z", delivery_id="reward-exact-id",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
                   "broadcaster_user_name": "Broadcaster", "user_id": "123456789",
@@ -4285,7 +4285,7 @@ class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
             },
         )
         definition = [action("updated", "channel.reward_redemption_update", config={
-            "channel_id":"100","actor_id":"actor-1","reward_id":"12345",
+            "channel_id":"100","actor_id":"200","reward_id":"12345",
             "status":"fulfilled","minimum_cost":200,
         })]
         matches = NativeActionTriggerRouter().route(event, definition)
