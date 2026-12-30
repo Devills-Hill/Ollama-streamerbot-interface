@@ -3574,7 +3574,8 @@ class LoopFrameMetadataValidationTests(unittest.TestCase):
         definition = action([step("break", "logic.loop-break", {})])
         context = ExecutionContext(metadata={"_native_action_loop_frames": ["invalid-frame"]})
         result = ActionExecutionEngine(registry).execute(definition, context=context)
-        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED,
+                         msg=f"{result.error!r}; steps={result.steps!r}")
         self.assertIn("Loop control is only valid", result.error or "")
 
 
