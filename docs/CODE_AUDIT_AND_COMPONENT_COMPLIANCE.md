@@ -1,6 +1,6 @@
 # Source Code Audit and Component Compliance
 
-> **Retirement update — 2026-12-17:** This document contains historical findings from when the Tkinter desktop application was supported. The desktop GUI, Tkinter imports/widgets and guided installer have now been removed; Docker/browser is the only supported application. `streamerbot_ai.py` is now a notice-only retired entrypoint; the supported runtime is `webapp.py` plus `headless_runtime.py`. Regression tests and required pure domain policies have been migrated away from the retired module. The one-time `migrate-desktop.sh` importer is intentionally retained to preserve migration of existing settings/models. Historical findings below that name the old module or lifecycle tests describe the former implementation and are not current runtime instructions.
+> **Retirement update — 2026-12-30:** This document contains historical findings from the former Tkinter desktop and external event-provider architecture. The desktop GUI, installer, external provider clients/adapters, and legacy entrypoint have been removed; Docker/browser with native Twitch EventSub/chat is the only supported runtime. The one-time `migrate-desktop.sh` importer remains only for importing compatible local settings/models; it no longer imports external WebSocket credentials or endpoints. Historical findings below that name old modules, provider protocols or lifecycle tests describe the former implementation and are not current runtime instructions.
 
 **Audit branch:** `develop`  
 **Audit date:** 2026-12-08  
