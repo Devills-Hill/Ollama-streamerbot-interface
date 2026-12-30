@@ -2672,3 +2672,10 @@
 - Localcast job `ba287d2d56917a5f0fd04f938906e2e0` on revision `ecd0926c554a65f46b436229fe252291092ba2a0` failed after **1,357 passed, 1 failed** at `SubscriptionEventTypeFilterRoutingTests.test_routed_context_carries_canonical_viewer_identity_only_with_explicit_account`.
 - The failing assertion expected `account_id=None` for a legacy Twitch envelope without explicit account_id. That contradicted the documented compatibility behavior and two existing tests: legacy Twitch events expose `channel_id` through the historical `account_id` action variable, while canonical `actor_identity` remains `None` unless explicit account identity exists. Current `develop` test asserts that contract (`account_id == "100"`, `actor_identity is None`). Test correction is present in current head `f8bd16c6330f62bdeaaf5cbd8eab98e20a02210d`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Restore Twitch-native guard for channel.follow after invariant test failure
+
+- Localcast job `8b66d5b54f0e67b8e292a01817197256` on revision `f8bd16c6330f62bdeaaf5cbd8eab98e20a02210d` failed after **1,206 passed, 1 failed** at `NativeActionTriggerRouterTests.test_eventsub_routes_are_twitch_native_except_shared_chat_triggers`: the repository invariant explicitly requires every native EventSub route, including `channel.follow`, to be Twitch-only.
+- The preceding `channel.follow` provider-neutral change was based on an older test revision; the current test now exercises non-Twitch generic chat-message scope, not non-Twitch follow. Reverted the change: restored `channel.follow` in `TWITCH_NATIVE_TRIGGER_TYPES` and restored its fail-closed Twitch EventSub envelope validation. Production revert commit: `58b635ed4ac7cca972aa4d3f0345db8cdc0d7a60`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
