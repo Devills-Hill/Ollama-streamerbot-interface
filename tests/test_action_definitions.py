@@ -3448,3 +3448,27 @@ class AutoModTriggerDefinitionValidationTests(unittest.TestCase):
         ):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 self._validate_automod("twitch.automod.message.update", invalid)
+
+class TwitchCharityCampaignSubactionValidationTests(unittest.TestCase):
+    def _validate(self, config):
+        item = sample_action()
+        item["subactions"] = [{
+            "id": "charity-campaign", "type": "twitch.charity.campaign.get",
+            "enabled": True, "name": "Read charity campaign", "config": config,
+        }]
+        return validate_action_definition(item)["subactions"][0]["config"]
+
+    def test_accepts_optional_numeric_broadcaster_and_custom_output_prefix(self):
+        config = self._validate({"broadcaster_id": "123456", "variable_name": "campaignResult"})
+        self.assertEqual(config, {"broadcaster_id": "123456", "variable_name": "campaignResult"})
+
+    def test_defaults_output_prefix_and_rejects_invalid_or_unknown_fields(self):
+        self.assertEqual(self._validate({}), {"variable_name": "twitchCharityCampaign"})
+        for invalid in (
+            {"broadcaster_id": "not-numeric"},
+            {"broadcaster_id": "1" * 33},
+            {"variable_name": ""},
+            {"unexpected": True},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self._validate(invalid)
