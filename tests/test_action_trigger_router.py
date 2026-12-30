@@ -7185,7 +7185,7 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
         ):
             with self.subTest(config=config):
                 self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("identity-match",
-                    "channel.ad_break.begin", config=config)])), 1)
+                    "channel.ad_break.begin", config=config)])), 1, msg=f"config={config!r}")
         for config in (
             {"broadcaster_user_name": "Other"},
             {"requester_user_id": "2345678902"},
