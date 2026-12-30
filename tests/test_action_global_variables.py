@@ -118,6 +118,9 @@ class GlobalVariableStoreTests(unittest.TestCase):
             global_variable_store=self.store,
         )
         try:
+            # This test targets the global store and execution-variable contract;
+            # keep provider-trigger queueing outside its scope.
+            service.dispatch_event = lambda *_args, **_kwargs: []
             context = ExecutionContext(
                 arguments={
                     "platform": "twitch", "account_id": "broadcaster-a", "actor_id": "viewer-1",
