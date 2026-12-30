@@ -41,7 +41,7 @@ EVENT_TRIGGER_TYPES = {
     # Compatibility alias emitted by older chat providers and integrations.
     "chat.message": {"chat.message", "chat.command"},
     "channel.follow": {"channel.follow"},
-    "channel.subscribe": {"channel.follow", "channel.subscription", "channel.subscription.gift_subscription", "channel.chat.notification"},
+    "channel.subscribe": {"channel.subscription", "channel.subscription.gift_subscription", "channel.chat.notification"},
     "channel.subscription.gift": {"channel.subscription", "channel.chat.notification", "channel.subscription.gift_bomb"},
     "channel.subscription.message": {"channel.subscription", "channel.chat.notification"},
     "channel.subscription.end": {"channel.subscription"},
@@ -49,8 +49,6 @@ EVENT_TRIGGER_TYPES = {
     "channel.subscription.gift_upgrade": {"channel.subscription"},
     "channel.subscription.prime_upgrade": {"channel.subscription"},
     "channel.subscription": {"channel.subscription"},
-    "channel.subscribe": {"channel.subscription"},
-    "channel.subscription.gift": {"channel.subscription"},
     "channel.raid": {"channel.raid"},
     "channel.chat.notification": {"channel.chat.notification", "channel.subscription.pay_it_forward"},
     "channel.chat.user_message_hold": {"channel.chat.message_moderation"},
