@@ -3179,7 +3179,7 @@ class TwitchBanIdentityHelperConsistencyTests(unittest.TestCase):
                 actor_id="300", occurred_at="2026-12-27T12:00:00Z",
                 delivery_id="ban-helper-" + event_type.rsplit(".", 1)[-1],
                 data={"user_id": "200", "user_login": "TargetViewer",
-                      "moderator_user_id": "300", "moderator_user_login": "SomeMod",
+                      "moderator_user_id": "300", "moderator_user_login": "SomeMod", "moderator_user_name": "SomeMod",
                       **({"reason": "policy violation", "is_permanent": True}
                          if event_type == "channel.ban" else {})})
             config = {"user_id": "200", "user_login": "targetviewer",
