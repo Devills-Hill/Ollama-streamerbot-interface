@@ -3145,7 +3145,7 @@ class NativeTwitchEventTriggerSchemaTests(unittest.TestCase):
             ("channel.charity", {"unexpected": True}),
         ]
         for trigger_type, config in cases:
-            with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
+            with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError, msg=f"Accepted invalid native trigger config: {trigger_type} {config!r}"):
                 self._validate(trigger_type, config)
 
 
