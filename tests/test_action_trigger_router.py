@@ -8444,22 +8444,22 @@ class TwitchModerationActionVariableTests(unittest.TestCase):
         self.assertEqual(args["rawInput"], "deleted content")
         self.assertEqual(args["moderatorLogin"], "mod")
 
-    def test_mismatched_broadcaster_suppresses_moderation_identities(self):
+    def test_mismatched_broadcaster_rejects_moderation_event(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.unban",
-            channel_id="999", account_id="999", actor_id="300",
+            channel_id="999", account_id="999", actor_id="200",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="unban-scope-mismatch",
             data={
-                "broadcaster_user_id": "100", "user_id": "200",
-                "user_name": "Target", "moderator_user_id": "300",
-                "reason": "appeal accepted",
+                "broadcaster_user_id": "100", "broadcaster_user_login": "source",
+                "broadcaster_user_name": "Source", "user_id": "200",
+                "user_login": "target", "user_name": "Target",
+                "moderator_user_id": "300", "moderator_user_login": "mod",
+                "moderator_user_name": "Moderator",
             },
         )
-        matches = NativeActionTriggerRouter().route(event, [action("unban-context", "channel.unban")])
-        self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments.snapshot()
-        for key in ("broadcastUserId", "userId", "moderatorId"):
-            self.assertNotIn(key, args)
+        matches = NativeActionTriggerRouter().route(
+            event, [action("unban-context", "channel.unban")])
+        self.assertEqual(matches, [])
 
 
     def test_chat_message_moderation_supports_complete_text_filter_set(self):
