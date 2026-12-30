@@ -2552,3 +2552,11 @@
 - Localcast job `65f132281535a913361f6611d01a296e` on revision `f57bb38c54fb6296f1bcae19f66fb235c846d697` failed after **1,345 passed, 1 failed** at `AccountScopedTriggerFilterRoutingTests.test_account_id_filter_matches_only_the_verified_event_account`.
 - Both follow events used a nonnumeric channel ID and empty data. Native follow matching correctly requires a numeric broadcaster/user ID, bounded login/display names and an RFC3339 `followed_at`. Added a shared complete follow-event fixture; the account-specific and missing-account scenarios remain unchanged. The no-fallback case now uses a valid channel ID of `100` and an `account_id` filter of `100`, ensuring a buggy channel-ID fallback would incorrectly match. Test-only commit: `59c1eea7be009be3345aade6dabdc955b7ae520b`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Native Action common trigger scope filters now constrain routing
+
+- Localcast job `65f132281535a913361f6611d01a296e` on revision `f57bb38c54fb6296f1bcae19f66fb235c846d697` failed after **1,345 passed, 1 failed** at `AccountScopedTriggerFilterRoutingTests.test_account_id_filter_matches_only_the_verified_event_account`.
+- Root cause: `_matches()` allowed and validated common `platform`, `channel_id`, `account_id`, and `actor_id` keys but never compared them to the normalized event. These saved trigger settings therefore had no effect. Added exact comparisons for all four fields; `account_id` uses only the explicit `event.account_id` and does not fall back to `channel_id`. Added focused positive/negative coverage for platform, channel and actor scope; the existing account tests cover explicit account match and missing-account fail-closed behavior.
+- Commits: production `0d246b64dcf420efb7dcc494a2b65b5c40fc6486`; tests `5b5205b45cd34e4f5686333db396e47c6c067200`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite and native EventSub route integration rerun.
