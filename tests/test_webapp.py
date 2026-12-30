@@ -1753,6 +1753,18 @@ class LlamaReadinessTests(unittest.TestCase):
         self.assertFalse(result["connected"])
         self.assertIn("Waiting", result["detail"])
 
+    def test_reports_degraded_when_model_inventory_json_exceeds_recursion_limit(self):
+        health = Mock(status_code=200, text="")
+        models = Mock(status_code=200)
+        models.json.side_effect = RecursionError("maximum recursion depth exceeded")
+        with patch("webapp.requests.get", side_effect=[health, models]):
+            result = webapp.llama_check()
+        self.assertEqual(result["state"], "degraded")
+        self.assertTrue(result["reachable"])
+        self.assertFalse(result["connected"])
+        self.assertEqual(result["models"], [])
+        self.assertIn("too deeply nested", result["detail"])
+
     def test_reports_degraded_when_health_is_ok_but_no_model_is_listed(self):
         health = Mock(status_code=200, text="")
         models = Mock(status_code=200)
