@@ -12045,7 +12045,8 @@ class TwitchModeratorDisplayNameParityTests(unittest.TestCase):
                   "broadcaster_user_name": "Streamer", "to_broadcaster_user_id": "200",
                   "to_broadcaster_user_login": "target", "to_broadcaster_user_name": "Target",
                   "moderator_user_id": "300", "moderator_user_login": "mod",
-                  "moderator_user_name": "Moderator Display", "viewer_count": 10})
+                  "moderator_user_name": "Moderator Display", "viewer_count": 10,
+                  "started_at": "2026-12-27T12:00:00Z"})
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event, [action("match", "channel.shoutout",
             config={"moderator_user_name": "moderator display"})])), 1)
