@@ -3072,6 +3072,33 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(result["subscription_id"], "already-enabled")
         self.assertEqual(result["session_id"], "fresh-session")
 
+    def test_reconnect_adopts_transferred_subscriptions_without_resubmitting(self):
+        client = self.client
+        initial = client._subscribe("old-session")
+        self.assertTrue(client._session_ready)
+        required_status = copy.deepcopy(client.required_subscription_status)
+        optional_status = copy.deepcopy(client.optional_subscription_status)
+        optional_retry_state = copy.deepcopy(client._optional_retry_state)
+        subscription_calls = len(self.subscriptions.sessions)
+
+        generation = client._adopt_reconnected_session("replacement-session")
+
+        self.assertEqual(generation, client._session_generation)
+        self.assertEqual(client._session_id, "replacement-session")
+        self.assertTrue(client._session_ready)
+        self.assertEqual(client.required_subscription_status, required_status)
+        self.assertEqual(client.optional_subscription_status, optional_status)
+        self.assertEqual(client._optional_retry_state, optional_retry_state)
+        self.assertEqual(len(self.subscriptions.sessions), subscription_calls)
+        required_transport = client._required_chat_spec["transport"]
+        self.assertEqual(required_transport["session_id"], "replacement-session")
+        self.assertTrue(initial)
+        for _family, (_subscription_client, specs) in client._optional_subscription_specs.items():
+            for spec in specs:
+                transport = spec.get("transport", {})
+                if transport.get("method") == "websocket":
+                    self.assertEqual(transport["session_id"], "replacement-session")
+
     def test_shutdown_between_optional_specs_skips_remaining_event_types(self):
         calls = []
         class ReconciledSubscriptions(FakeSubscriptionClient):
