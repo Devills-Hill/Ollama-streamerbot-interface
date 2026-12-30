@@ -2495,3 +2495,11 @@
 - The positive and invalid counter fixtures omitted broadcaster identity and mandatory subscription-message fields. In addition, the no-counter case omitted `cumulative_months` and `duration_months`, which are mandatory for a subscription message; only `streak_months`, `total`, and `cumulative_total` are optional. Rebuilt tests with complete broadcaster/redeemer/message envelopes, kept cumulative/duration present in the omission case, and varied each invalid counter independently.
 - Test-only commit: `e0e30b87a80eeb5e533c851ede1e1cda63cd530f`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Subscription zero-counter case keeps required month counters positive
+
+- Localcast job `67cef33a6da6813d6b40ced0bfe439bf` on revision `e0e30b87a80eeb5e533c851ede1e1cda63cd530f` failed after **1,340 passed, 1 failed** at `TwitchSubscriptionOptionalCounterPayloadValidationTests.test_zero_and_omitted_subscription_counters_remain_valid`.
+- The complete envelope exposed a contract distinction: `cumulative_months` and `duration_months` are mandatory positive counts for subscription-message events; `streak_months`, `total`, and `cumulative_total` may be zero or omitted. Updated the positive zero case to retain required counts at 1 while testing zero on the optional counters. The omission case already keeps mandatory defaults. Production code unchanged.
+- Test-only commit: `a0ebe99962b70c44c16739091df66acacb5d10d9`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
