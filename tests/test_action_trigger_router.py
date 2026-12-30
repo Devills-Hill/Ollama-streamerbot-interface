@@ -217,10 +217,13 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscription.message",
-            channel_id="100", actor_id="200", occurred_at="2026-12-28T12:00:00Z",
-            delivery_id="resub-months", data={"broadcaster_user_id": "100",
-                "user_id": "200", "cumulative_months": 12, "duration_months": 3,
-                "streak_months": 6},
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="resub-months",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "200",
+                "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
+                "cumulative_months": 12, "duration_months": 3,
+                "streak_months": 6, "message": {"text": "Thanks!"}},
         )
         trigger = action("resub-months", "channel.subscription", config={
             "minimum_cumulative_months": 12, "maximum_cumulative_months": 18,
