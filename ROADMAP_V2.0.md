@@ -1174,3 +1174,11 @@
 - Root cause: `logic.loop-break` and `logic.loop-continue` were validated in the built-in control-flow branch, but only `logic.switch` was routed through the common result-recording/dispatch-termination path. Malformed loop-control steps therefore fell through to the generic executor registry.
 - Updated the built-in dispatch guard to include both loop-control step types. Production change: `14a22c0f811a45b71d6d4076ca73024b6e1adb40`.
 - Status: IMPLEMENTED — NOT VERIFIED. Post-fix Localcast run pending; no claim of green suite or complete Native Actions integration.
+
+
+### Native Actions regex named-capture compatibility
+- Localcast full pytest on `e160a949dcd9e56d3590f38ff259748cb13934a0`: **464 passed, 1 failed**. The failing regression uses both supported .NET named-capture forms, `(?<name>...)` and `(?'name'...)`, in one pattern and expects named and indexed captures to be exported.
+- Root cause: runtime regex validation rejected mixed .NET named-capture syntaxes even though both are independently translated to Python named groups and no safety requirement requires forbidding their combination.
+- Removed the unnecessary mixed-syntax rejection; the existing safe-subset checks, input/pattern bounds, group cap, and named-group translation remain.
+- Production change: `4455f0eb5d2e6c45a7fc8ff292a35a62dedba7fe`.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused regex regressions and full-suite rerun pending.
