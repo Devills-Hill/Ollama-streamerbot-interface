@@ -1,3 +1,10 @@
+### P0 Native Action Copy Argument Or Default now matches the dashboard contract — December 30, 2026
+
+- Full pytest execution reached `NativeActionExecutionContractTests.test_core_argument_copy_or_default_preserves_present_and_json_defaults` after 226 passing tests. The dashboard serialized `name` and `variable_name` and wrote the result into execution variables, but the executor expected `source_name` and `target_name` and wrote into invocation arguments. The real UI configuration therefore failed execution.
+- Aligned the executor with the dashboard and adjacent `Get Argument Or Default` contract: read the named invocation argument, preserve present values including null, apply the JSON fallback only when absent, write to the requested execution variable, and publish `found/used_default/value` result metadata.
+- Backend commit: `9c94756cdfa359db7cff4f04df58b4905968071b`.
+- Status: IMPLEMENTED — NOT VERIFIED. The exposing full run failed on pre-fix revision `353d22a031aeec962b9a728ad2933c42549b2734` after 226 passed. Post-fix focused and full pytest verification is pending.
+
 ### P0 Native Action Copy Argument no longer overwrites a target when the source is missing — December 30, 2026
 
 - Full pytest execution reached `NativeActionExecutionContractTests.test_core_argument_copy_missing_source_leaves_target_unchanged` after 225 passing tests. The executor reported `copied: false` but still wrote an empty string to the target, contradicting the action contract and destroying an existing value.
