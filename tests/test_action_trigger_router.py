@@ -12188,15 +12188,19 @@ class TwitchShoutoutRequiredPayloadParityTests(unittest.TestCase):
 class TwitchShoutoutDisplayNameFilterTests(unittest.TestCase):
     def make_event(self, event_type="channel.shoutout.create", delivery="shoutout-display-name"):
         data={"broadcaster_user_id":"123","broadcaster_user_login":"broadcaster",
-            "broadcaster_user_name":"Broadcaster","viewer_count":12}
+            "broadcaster_user_name":"Broadcaster","viewer_count":12,
+            "started_at":"2026-12-27T00:00:00Z"}
         if event_type.endswith("create"):
-            data.update({"to_broadcaster_user_id":"456","to_broadcaster_user_login":"targetchannel",
-                "to_broadcaster_user_name":"Target Channel"})
+            data.update({"moderator_user_id":"300","moderator_user_login":"moderator",
+                "moderator_user_name":"Moderator","to_broadcaster_user_id":"456",
+                "to_broadcaster_user_login":"targetchannel","to_broadcaster_user_name":"Target Channel"})
+            actor_id = "300"
         else:
             data.update({"from_broadcaster_user_id":"789","from_broadcaster_user_login":"sourcechannel",
                 "from_broadcaster_user_name":"Source Channel"})
+            actor_id = "789"
         return NormalizedEvent(provider="twitch",platform="twitch",event_type=event_type,
-            channel_id="123",account_id="123",actor_id=None,occurred_at="2026-12-27T00:00:00Z",
+            channel_id="123",account_id="123",actor_id=actor_id,occurred_at="2026-12-27T00:00:00Z",
             delivery_id=delivery,data=data)
 
     def test_create_and_receive_display_names_match_case_insensitively(self):
