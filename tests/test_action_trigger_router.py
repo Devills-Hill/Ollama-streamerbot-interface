@@ -6650,7 +6650,13 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
             provider="twitch", platform="twitch",
             event_type="channel.subscription.gift", channel_id="100",
             actor_id="viewer-1", occurred_at="2026-12-27T08:00:00Z",
-            delivery_id="subscription-tier-config", data={"tier": "1000", "is_gift": True},
+            delivery_id="subscription-tier-config", data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer", "tier": "1000", "is_gift": True,
+                "total": 1, "cumulative_total": 1, "is_anonymous": False,
+                "gifter_user_id": "200", "gifter_user_login": "gifter",
+                "gifter_user_name": "Gifter",
+            },
         )
         for tier in (None, [], {}, 1000, True, "", "4000"):
             with self.subTest(tier=tier):
@@ -6664,7 +6670,13 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
             provider="twitch", platform="twitch",
             event_type="channel.subscription.gift", channel_id="100",
             actor_id="viewer-1", occurred_at="2026-12-27T08:01:00Z",
-            delivery_id="subscription-tier-valid", data={"tier": "2000", "is_gift": True},
+            delivery_id="subscription-tier-valid", data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer", "tier": "2000", "is_gift": True,
+                "total": 1, "cumulative_total": 1, "is_anonymous": False,
+                "gifter_user_id": "200", "gifter_user_login": "gifter",
+                "gifter_user_name": "Gifter",
+            },
         )
         self.assertEqual(len(router.route(event, [
             action("tier-two", "channel.subscription", config={"tier": "2000"}),
