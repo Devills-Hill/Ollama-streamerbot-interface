@@ -2581,3 +2581,10 @@
 - Localcast job `aab30d605b7e5a4364e518fd3a614d24` on revision `8ca34eecc5805be3df00200e2a48a86dc061066d` failed after **1,346 passed, 1 failed** in `AccountScopedTriggerFilterRoutingTests.test_account_id_filter_matches_only_the_verified_event_account`. The test had been moved to a valid internal `custom.event` envelope, but the trigger config allowlist permitted only `event_name`; it rejected the common `account_id` filter before the common scope matcher could evaluate it.
 - Expanded the Custom Event allowlist to include `common_keys` alongside `event_name`. This makes platform/channel/account/actor scope filters available to custom events, consistent with the shared scope-filter contract. The existing account-specific, missing-account, and platform/channel/actor tests exercise the full route. Production commit: `a813227fd5a415a7dd8e347a3e587b0d5db2ce74`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Account scope test adds direct matcher diagnostic
+
+- Localcast job `32a829995446b8efbb0de932ebd5d84e` on revision `1075b5535eeac18385b993ad1dcc96564b9bbf19` failed after **1,345 passed, 1 failed** at the positive account filter route assertion, even after `custom.event` accepted `event_name`.
+- Added a direct `_matches()` assertion with the complete normalized event and trigger definition in the failure message before the route assertion. This isolates saved-trigger validation/matching from downstream action-context creation. Diagnostic test commit: `5d3486da8269e999e310945f3e94d7a85acaab62`.
+- Status: IMPLEMENTED — NOT VERIFIED pending diagnostic rerun; do not make further speculative edits until matcher result is known.
