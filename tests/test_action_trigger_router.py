@@ -8816,15 +8816,23 @@ class TwitchAutoModDecisionContextTests(unittest.TestCase):
                 self.assertTrue(args["automodDenied"])
                 self.assertFalse(args["automodInvalid"])
 
-    def test_automod_approved_and_invalid_decisions_have_exclusive_flags(self):
-        for status in ("approved", "invalid"):
+    def test_automod_approved_and_denied_decisions_have_exclusive_flags(self):
+        for status in ("approved", "denied"):
             with self.subTest(status=status):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch",
                     event_type="automod.message.update", channel_id="100",
-                    actor_id="200", occurred_at=None,
+                    account_id="100", actor_id="200", occurred_at=None,
                     delivery_id="automod-decision-" + status,
-                    data={"status": status},
+                    data={
+                        "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                        "broadcaster_user_name": "Channel",
+                        "moderator_user_id": "300", "moderator_user_login": "mod",
+                        "moderator_user_name": "Moderator",
+                        "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+                        "message_id": "message-1", "message": {"text": "held message"},
+                        "status": status,
+                    },
                 )
                 args = NativeActionTriggerRouter().route(
                     event, [action("automod", "twitch.automod.message.update")]
@@ -8834,25 +8842,48 @@ class TwitchAutoModDecisionContextTests(unittest.TestCase):
                 self.assertFalse(args["automodMessageHeld"])
                 self.assertEqual(args["automodApproved"], status == "approved")
                 self.assertEqual(args["automodDenied"], status == "denied")
-                self.assertEqual(args["automodInvalid"], status == "invalid")
+                self.assertFalse(args["automodInvalid"])
 
+        invalid = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="automod.message.update",
+            channel_id="100", account_id="100", actor_id="200", occurred_at=None,
+            delivery_id="automod-decision-invalid",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+                "moderator_user_id": "300", "moderator_user_login": "mod",
+                "moderator_user_name": "Moderator",
+                "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+                "message_id": "message-1", "message": {"text": "held message"},
+                "status": "invalid",
+            },
+        )
+        self.assertEqual(
+            NativeActionTriggerRouter().route(
+                invalid, [action("automod", "twitch.automod.message.update")]
+            ), [],
+        )
 
-    def test_automod_context_omits_malformed_message_and_timestamp(self):
+    def test_automod_context_rejects_malformed_message_and_timestamp(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="automod.message.update",
-            channel_id="100", actor_id="200", occurred_at=None,
+            channel_id="100", account_id="100", actor_id="200", occurred_at=None,
             delivery_id="automod-context-invalid",
-            data={"message_id":"bad id", "message":{"text":"bad\\x00text"},
-                  "held_at":"yesterday", "status":"pending"},
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+                "moderator_user_id": "300", "moderator_user_login": "mod",
+                "moderator_user_name": "Moderator",
+                "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+                "message_id": "bad id", "message": {"text": "bad\\x00text"},
+                "held_at": "yesterday", "status": "pending",
+            },
         )
-        result = NativeActionTriggerRouter().route(
-            event, [action("automod", "twitch.automod.message.update")]
+        self.assertEqual(
+            NativeActionTriggerRouter().route(
+                event, [action("automod", "twitch.automod.message.update")]
+            ), [],
         )
-        args = result[0][1].arguments.snapshot()
-        self.assertNotIn("messageId", args)
-        self.assertNotIn("automodMessageText", args)
-        self.assertNotIn("automodHeldAt", args)
-        self.assertNotIn("automodDecision", args)
 
 
 class TwitchModerationLifecycleContextTests(unittest.TestCase):
