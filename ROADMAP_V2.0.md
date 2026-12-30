@@ -1,3 +1,11 @@
+### P0 Native Sub Counter rollover trigger is now configurable and previewable in Actions — December 30, 2026
+
+- Traced the application-owned Sub Counter increment workflow. `action_service.py` emits a local `sub_counter.rollover` event when an increment crosses the configured threshold; the trigger catalogue, definition validator and router already supported the event and its channel/crossing filters. The Actions editor had no dedicated trigger editor or preview mapping, so users could not configure or test this supported workflow through the dashboard.
+- Added a dedicated editor for optional channel/account identity and minimum/maximum crossings plus minimum total rollover count. Numeric values are validated as safe bounded positive integers and minimum cannot exceed maximum.
+- Added a provider-shaped synthetic preview containing the event's channel ID, post-increment count, rollover count, threshold and crossings. Crucially, preview now labels this application-owned event with provider `local` (platform `twitch`) instead of incorrectly presenting it as a Twitch EventSub delivery.
+- Added source-contract regression coverage for editor fields, range validation, event mapping and local provider identity.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js`, `node --check web/assets/js/app.js`; integration commands: `python -m unittest tests.test_action_trigger_router tests.test_action_definitions`. Tests were not executed in this session; browser save/reload and an actual Sub Counter increment crossing a threshold to trigger a downstream action remain outstanding.
+
 ### P0 Reward redemption trigger validation now matches Twitch field limits and canonical statuses — December 30, 2026
 
 - Fail-fast CI exposed a stale reward-redemption validation contract. The trigger schema accepted reward titles up to 100 characters although Twitch Channel Points reward titles are bounded to 45; it also compared status values case-sensitively despite the test and dashboard allowing lowercase input.
