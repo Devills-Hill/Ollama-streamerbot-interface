@@ -967,7 +967,8 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             step("power-fraction", "core.variables.power", {"name": "fraction", "amount": 0.5}),
             step("power-negative", "core.variables.power", {"name": "negative", "amount": -2}),
         ]), context=context)
-        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED,
+                         msg=f"{result.error!r}; steps={result.steps!r}")
         self.assertEqual(context.variables.lookup("coins").value, 27)
         self.assertEqual(context.variables.lookup("fraction").value, 3.0)
         self.assertEqual(context.variables.lookup("negative").value, 0.25)
