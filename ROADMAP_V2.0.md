@@ -2900,3 +2900,11 @@
 - The shared-chat update fixture omitted the required broadcaster identity envelope; the configured host ID was present but the event broadcaster ID was absent, so the strict Twitch matcher rejected it before host/participant-count predicates. Empty participant objects were accepted structurally but did not represent realistic provider records.
 - Added broadcaster and host ID/login/display-name fields and two valid participant records. Positive and negative cases now use separate delivery IDs and router instances. Test-only commit: `89e91dca05770bfae439b27284e15cca4b7ee69a`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Chat settings fixture supplies the required normalized actor identity field
+
+- Localcast job `6a4292171d593e4c6a7de9834b86dfce` on revision `6a9f6a09f8869c366d4cca6533e5d4c7f843d14a` passed the shared-chat lifecycle test, then failed after **1,402 passed, 1 failed** at `TwitchChatSettingsActionTriggerTests.test_chat_settings_trigger_matches_exact_boolean_and_duration_filters` during fixture construction.
+- The test instantiated `NormalizedEvent` without its required `actor_id` argument; this was a fixture construction error, not a production chat-settings matcher failure.
+- Added explicit `actor_id=None` for the broadcaster-level chat-settings update event. Test-only commit: `181db729487570683e6654be94c2aa0359714089`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
