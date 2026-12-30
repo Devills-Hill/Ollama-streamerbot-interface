@@ -1,9 +1,11 @@
-### P0 Scheduled Twitch ad-break announcements — December 30, 2026
+### P0 Separate scheduled and started Twitch ad events — December 30, 2026
 
-- Added a broadcaster-scoped GET /helix/channels/ads lookup using the existing channel:read:ads OAuth grant, with bounded response parsing, status classification, and validation of the schedule fields.
-- Added a runtime poller that checks the authoritative next_ad_at timestamp and, when AdBreakStarting is enabled under both Listen and React, dispatches one advance announcement within a 75-second lead window. The announcement explicitly says the break is expected, not already underway. It does not start or snooze ads.
-- Added focused Helix tests for endpoint, broadcaster token, successful schedule parsing, missing-scope rejection, malformed timing and response closure.
-- Status: IMPLEMENTED — NOT VERIFIED. Focused and full test execution, actual broadcaster channel:read:ads authorization, and live Twitch chat delivery are pending.
+- Added distinct `AdBreakUpcoming` and `AdBreakStarting` controls. `AdBreakUpcoming` is a LocalCast-generated runtime event sourced from Twitch's broadcaster ad schedule; it is not incorrectly represented as a native EventSub delivery.
+- The scheduler polls every 15 seconds and dispatches `AdBreakUpcoming` when `next_ad_at` is within 300 seconds. It uses its own Listen/React permissions, cooldown/guidance and per-scheduled-time deduplication.
+- `AdBreakStarting` remains the real Twitch EventSub event. Native Action triggers and start-time reactions continue to run only when Twitch reports the break actually started.
+- Existing saved configurations that had `AdBreakStarting` enabled are migrated to enable the new upcoming event; an existing React opt-in is carried over to the new warning event. New installs keep React off by default.
+- Added focused runtime tests for the five-minute boundary, deduplication and independent Listen/React permissions; existing native-start Action routing regression remains.
+- Status: IMPLEMENTED — NOT VERIFIED. Full-suite run on preceding revision `a4eac8c` stopped at an unrelated existing failure: `tests/test_action_trigger_router.py::TwitchUnbanRequestActionVariableTests::test_create_and_resolution_events_expose_explicit_lifecycle_flags` (`ExecutionArgumentStack` not subscriptable), after 1,503 passed. New revision still requires fresh CI, browser UI verification, broadcaster authorization and live Twitch delivery.
 
 ### P0 Native EventSub identity and gift-batch routing hardening — December 30, 2026
 
