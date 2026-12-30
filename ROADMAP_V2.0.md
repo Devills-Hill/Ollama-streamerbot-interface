@@ -1,3 +1,9 @@
+### P0 Native Twitch provider event intake preserves process-control exceptions — December 30, 2026
+
+- Traced provider callback intake through `HeadlessChatbotRuntime._queue_event()`. The JSON snapshot validation boundary caught `BaseException`, so `KeyboardInterrupt` and `SystemExit` were treated as malformed provider events, logged, and silently converted into ordinary dropped-event results. This prevented orderly process interruption from propagating when event intake was running on the controlling thread.
+- Narrowed the boundary to `Exception`, preserving ordinary malformed-payload handling while allowing process-control exceptions to propagate. Added regression coverage for both `KeyboardInterrupt` and `SystemExit`.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_headless_runtime.ProviderEventIntakeProcessControlTests`, followed by `python -m unittest tests.test_headless_runtime`. No live Twitch delivery is claimed.
+
 ### P0 Native Twitch chat action-context opaque raw payload alias exclusion — December 30, 2026
 
 - Traced provider chat reply context projection into `NormalizedEvent.data`. The projection removed only the exact key `raw_payload` from `reply_data`, while the same provider field under camelCase (`rawPayload`) or hyphenated (`Raw-Payload`) spelling would be copied into Native Actions context. Those values can contain opaque transport payloads that the action contract intentionally excludes.
