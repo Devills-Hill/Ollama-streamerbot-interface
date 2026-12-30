@@ -1,4 +1,12 @@
 
+### Received shoutout actor identity — December 30, 2026
+
+- Cross-checked `normalize_shoutout_notification` against the native action router. The normalizer correctly sets `actor_id` to `from_broadcaster_user_id` for `channel.shoutout.receive`, but a later router validation incorrectly rejected every non-null actor on receive events. That would have dropped every real received-shoutout notification after normalization.
+- Corrected the router to require `actor_id == from_broadcaster_user_id`; create events continue to require `actor_id == moderator_user_id`. Updated action-variable and payload-parity fixtures and added an explicit mismatched-actor rejection assertion.
+- Production commit: `63a6a0654eaddb0b200572ee5e7d01035ce8f256`; fixture commit: `d524b69e846997cfcac8f14acaad8dbce737a449`; mismatch regression commit: `3006670ef45f34d8bd2603b49da7953231640a6c`.
+- Status: IMPLEMENTED — NOT VERIFIED pending CI.
+
+
 ### Shoutout cooldown chronology fixture timezone — December 30, 2026
 
 - Full-suite job `2a0dcfdc95be26b6931d318c461ea43b` on revision `e70a0efeb7d9d1d3df74b47982120051cdf9fae7` reached **1,835 passed, 1 failed** at `TwitchShoutoutTimestampParityTests.test_requires_start_timestamp_and_validates_cooldown_chronology`.
