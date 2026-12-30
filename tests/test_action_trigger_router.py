@@ -4684,6 +4684,7 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
         resub_definition = [action("resub-only", "channel.subscription", config={
             "event_types": ["channel.subscription.message"],
         })]
+        self.assertTrue(router._matches(gift_definition[0]["triggers"][0], gift), msg=repr(gift.data))
         self.assertEqual([item[0] for item in router.route(gift, gift_definition)], ["gift-only"])
         self.assertEqual(router.route(gift, resub_definition), [])
         self.assertEqual([item[0] for item in router.route(resub, resub_definition)], ["resub-only"])
