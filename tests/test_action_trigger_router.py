@@ -3081,7 +3081,7 @@ class TwitchChatModerationTargetIdentityTests(unittest.TestCase):
     def test_message_delete_filters_target_identity_and_message_id(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.chat.message_delete", channel_id="100",
-            account_id="100", actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="chat-message-delete-target",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
                   "broadcaster_user_name": "Channel", "target_user_id": "200",
@@ -3102,7 +3102,7 @@ class TwitchChatModerationTargetIdentityTests(unittest.TestCase):
     def test_clear_user_messages_filters_target_identity_and_event_kind(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.chat.clear_user_messages", channel_id="100",
-            account_id="100", actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="chat-clear-user-target",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
                   "broadcaster_user_name": "Channel", "target_user_id": "200",
@@ -3115,7 +3115,7 @@ class TwitchChatModerationTargetIdentityTests(unittest.TestCase):
             "channel.chat.clear", config={"target_user_id": "201"})]), [])
         full_clear = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.chat.clear", channel_id="100", account_id="100",
-            actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+            actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id="chat-clear-full", data={})
         self.assertEqual(router.route(full_clear, [action("reject",
             "channel.chat.clear", config={"target_user_id": "200"})]), [])
