@@ -2966,7 +2966,7 @@ class ActionExecutionEngine:
             return ActionExecutionStatus.FAILED, "Maximum nested group depth exceeded."
         if not isinstance(steps, list):
             return ActionExecutionStatus.FAILED, "Sub-actions must be an ordered list."
-        def record_skipped(items: Any, start_index: int = 0) -> None:
+        def record_skipped(items: Any, start_index: int = 0, *, reserve_records: int = 0) -> None:
             # Iterator frames avoid copying abandoned branches. A separate visit
             # budget also bounds comment-only or malformed cyclic structures.
             pending = [iter(islice(items, start_index, None))]
@@ -2977,7 +2977,9 @@ class ActionExecutionEngine:
             # Keep traversal and output budgets separate: comments consume visits,
             # while only emitted skipped records consume the result-record budget.
             visit_budget = max(0, self.max_steps - counter[0])
-            record_budget = max(0, self.max_steps - len(records))
+            if type(reserve_records) is not int or not 0 <= reserve_records <= self.max_steps:
+                reserve_records = 0
+            record_budget = max(0, self.max_steps - len(records) - reserve_records)
             while pending and visited < visit_budget and recorded < record_budget:
                 try:
                     item = next(pending[-1])
@@ -3152,7 +3154,8 @@ class ActionExecutionEngine:
                             selected_branch = selected_branch or default_branch
                             outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
                             record_skipped(
-                                branch for branch in branches if branch is not selected_branch
+                                (branch for branch in branches if branch is not selected_branch),
+                                reserve_records=1 if selected_branch is not None else 0,
                             )
                             if selected_branch is not None:
                                 branch_started = time.monotonic()
