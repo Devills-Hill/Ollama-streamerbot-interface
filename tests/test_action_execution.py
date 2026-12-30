@@ -205,7 +205,8 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         result = engine.execute(
             action([switch]), context=ExecutionContext(variables={"choice": "yes"}),
         )
-        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED,
+                         msg=f"{result.error!r}; steps={result.steps!r}")
         self.assertEqual(result.error, "Switch branch definition is invalid.")
 
     def test_engine_has_no_default_executors_and_fails_closed(self):
