@@ -1492,18 +1492,26 @@ def normalize_suspicious_user_notification(frame: dict[str, Any], *, broadcaster
         if not _safe_twitch_user_id(event.get(key)):
             raise TwitchEventSubError("EventSub suspicious-user participant identity is invalid.")
     data = {"broadcaster_user_id": broadcaster_user_id}
-    for key in ("broadcaster_user_login", "broadcaster_user_name", "user_login", "user_name"):
-        if not _safe_eventsub_text(event.get(key), maximum=256):
-            raise TwitchEventSubError("EventSub suspicious-user participant details are invalid.")
+    for key in ("broadcaster_user_login", "user_login"):
+        if (not isinstance(event.get(key), str)
+                or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event[key], flags=re.ASCII)):
+            raise TwitchEventSubError("EventSub suspicious-user login is invalid.")
+        data[key] = event[key]
+    for key in ("broadcaster_user_name", "user_name"):
+        if not _safe_eventsub_text(event.get(key), maximum=25):
+            raise TwitchEventSubError("EventSub suspicious-user display name is invalid.")
         data[key] = event[key]
     data["user_id"] = event["user_id"]
     if event_type.endswith(".update"):
         if not _safe_twitch_user_id(event.get("moderator_user_id")):
             raise TwitchEventSubError("EventSub suspicious-user moderator identity is invalid.")
-        for key in ("moderator_user_login", "moderator_user_name"):
-            if not _safe_eventsub_text(event.get(key), maximum=256):
-                raise TwitchEventSubError("EventSub suspicious-user moderator details are invalid.")
-            data[key] = event[key]
+        if (not isinstance(event.get("moderator_user_login"), str)
+                or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event["moderator_user_login"], flags=re.ASCII)):
+            raise TwitchEventSubError("EventSub suspicious-user moderator login is invalid.")
+        if not _safe_eventsub_text(event.get("moderator_user_name"), maximum=25):
+            raise TwitchEventSubError("EventSub suspicious-user moderator display name is invalid.")
+        data["moderator_user_login"] = event["moderator_user_login"]
+        data["moderator_user_name"] = event["moderator_user_name"]
         data["moderator_user_id"] = event["moderator_user_id"]
     status = event.get("low_trust_status")
     if (not isinstance(status, str) or status not in {"active_monitoring", "restricted", "no_treatment"}
@@ -1523,10 +1531,13 @@ def normalize_suspicious_user_notification(frame: dict[str, Any], *, broadcaster
                 or any(not _safe_twitch_user_id(item) for item in shared_bans)):
             raise TwitchEventSubError("EventSub suspicious-user shared-ban channel list is invalid.")
         types = event.get("types")
-        if not isinstance(types, list) or len(types) > 32 or any(not _safe_eventsub_text(item, maximum=64) for item in types):
+        supported_types = {"manually_added", "ban_evader", "banned_in_shared_channel"}
+        if (not isinstance(types, list) or not types or len(types) > len(supported_types)
+                or any(not isinstance(item, str) or item not in supported_types for item in types)
+                or len(set(types)) != len(types)):
             raise TwitchEventSubError("EventSub suspicious-user classification list is invalid.")
         evaluation = event.get("ban_evasion_evaluation")
-        if evaluation is not None and not _safe_eventsub_text(evaluation, maximum=64):
+        if not isinstance(evaluation, str) or evaluation not in {"possible", "likely", "unknown"}:
             raise TwitchEventSubError("EventSub ban-evasion evaluation is invalid.")
         data.update({"shared_ban_channel_ids": list(shared_bans) if shared_bans is not None else None,
                      "types": list(types), "ban_evasion_evaluation": evaluation})
