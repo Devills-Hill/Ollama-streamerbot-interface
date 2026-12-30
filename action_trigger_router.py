@@ -3593,6 +3593,23 @@ class NativeActionTriggerRouter:
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
                     "broadcaster_user_name"):
                 return False
+            subscription_types = {
+                "channel.subscribe", "channel.subscription.gift",
+                "channel.subscription.message", "channel.subscription.end",
+                "channel.subscription.community_gift",
+                "channel.subscription.gift_upgrade",
+                "channel.subscription.prime_upgrade",
+            }
+            # The normalized envelope is authoritative when it carries a
+            # specific subtype. Legacy generic envelopes may carry the subtype
+            # in data.event_type; unrelated payload strings cannot override it.
+            subscription_event_type = event.event_type
+            if event.event_type == "channel.subscription":
+                if "event_type" in event.data:
+                    candidate_type = event.data["event_type"]
+                    if not isinstance(candidate_type, str) or candidate_type not in subscription_types:
+                        return False
+                    subscription_event_type = candidate_type
             gift_event = subscription_event_type in {
                 "channel.subscription.gift", "channel.subscription.community_gift",
             }
@@ -3654,23 +3671,6 @@ class NativeActionTriggerRouter:
                             or not isinstance(counter_value, int)
                             or not 0 <= counter_value <= 10_000_000_000):
                         return False
-            subscription_types = {
-                "channel.subscribe", "channel.subscription.gift",
-                "channel.subscription.message", "channel.subscription.end",
-                "channel.subscription.community_gift",
-                "channel.subscription.gift_upgrade",
-                "channel.subscription.prime_upgrade",
-            }
-            # The normalized envelope is authoritative when it carries a
-            # specific subtype. Legacy generic envelopes may carry the subtype
-            # in data.event_type; unrelated payload strings cannot override it.
-            subscription_event_type = event.event_type
-            if event.event_type == "channel.subscription":
-                if "event_type" in event.data:
-                    candidate_type = event.data["event_type"]
-                    if not isinstance(candidate_type, str) or candidate_type not in subscription_types:
-                        return False
-                    subscription_event_type = candidate_type
             # A subscription message carries positive cumulative/duration
             # month counts. Optional streak, when supplied, is also positive
             # and cannot exceed cumulative months. Keep matcher and projection
