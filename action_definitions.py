@@ -128,6 +128,20 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 config["channel_id"] = channel_id
             if kind == "sub_counter.set":
                 config["count"] = count
+        if kind == "twitch.charity.campaign.get":
+            allowed = {"broadcaster_id", "variable_name"}
+            if set(config) - allowed:
+                raise ValueError("Twitch charity campaign lookup contains unsupported configuration fields.")
+            broadcaster_id = config.get("broadcaster_id")
+            if broadcaster_id is not None:
+                broadcaster_id = _bounded_text(broadcaster_id, "Twitch charity broadcaster ID", 32)
+                if not re.fullmatch(r"[0-9]{1,32}", broadcaster_id, flags=re.ASCII):
+                    raise ValueError("Twitch charity broadcaster ID must contain 1 to 32 decimal digits.")
+                config["broadcaster_id"] = broadcaster_id
+            config["variable_name"] = _bounded_text(
+                config.get("variable_name", "twitchCharityCampaign"),
+                "Twitch charity campaign output variable", 64,
+            )
         if kind == "membership.group.list":
             if config:
                 raise ValueError("Membership group list does not accept configuration.")
