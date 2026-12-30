@@ -3440,23 +3440,23 @@ class TwitchGoalPayloadCompletenessTests(unittest.TestCase):
             event.data.pop(field)
             with self.subTest(field=field):
                 self.assertFalse(NativeActionTriggerRouter()._matches(trigger, event))
-        self.assertTrue(matches_trigger(trigger, self._event()))
-        self.assertFalse(matches_trigger(trigger, self._event(started_at="not-a-timestamp")))
-        self.assertFalse(matches_trigger(trigger, self._event(started_at=None)))
-        self.assertTrue(matches_trigger(trigger, self._event(description="")))
-        self.assertFalse(matches_trigger(trigger, self._event(current_amount=1_000_000_001)))
-        self.assertFalse(matches_trigger(trigger, self._event(target_amount=1_000_000_001)))
-        self.assertTrue(matches_trigger(trigger, self._event(type="x" * 128)))
+        self.assertTrue(NativeActionTriggerRouter()._matches(trigger, self._event()))
+        self.assertFalse(NativeActionTriggerRouter()._matches(trigger, self._event(started_at="not-a-timestamp")))
+        self.assertFalse(NativeActionTriggerRouter()._matches(trigger, self._event(started_at=None)))
+        self.assertTrue(NativeActionTriggerRouter()._matches(trigger, self._event(description="")))
+        self.assertFalse(NativeActionTriggerRouter()._matches(trigger, self._event(current_amount=1_000_000_001)))
+        self.assertFalse(NativeActionTriggerRouter()._matches(trigger, self._event(target_amount=1_000_000_001)))
+        self.assertTrue(NativeActionTriggerRouter()._matches(trigger, self._event(type="x" * 128)))
 
 
     def test_goal_end_requires_ordered_end_timestamp(self):
         trigger = {"type": "channel.goal", "config": {}}
-        self.assertFalse(matches_trigger(trigger, self._event("channel.goal.end")))
-        self.assertFalse(matches_trigger(trigger, self._event(
+        self.assertFalse(NativeActionTriggerRouter()._matches(trigger, self._event("channel.goal.end")))
+        self.assertFalse(NativeActionTriggerRouter()._matches(trigger, self._event(
             "channel.goal.end", ended_at="2026-12-27T11:59:59Z")))
-        self.assertTrue(matches_trigger(trigger, self._event(
+        self.assertTrue(NativeActionTriggerRouter()._matches(trigger, self._event(
             "channel.goal.end", ended_at="2026-12-27T12:00:01Z")))
-        self.assertFalse(matches_trigger(trigger, self._event(
+        self.assertFalse(NativeActionTriggerRouter()._matches(trigger, self._event(
             "channel.goal.progress", ended_at="2026-12-27T12:00:01Z")))
 
 
