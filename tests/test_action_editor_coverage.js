@@ -661,3 +661,15 @@ test("Native moderation trigger previews honor configured lifecycle and matching
   assert.match(preview, /config\.classifications_all/);
   assert.match(preview, /config\.classifications_none/);
 });
+
+test("Unban, warning and chat-clear previews use configured native EventSub variants", () => {
+  const previewStart = dashboard.indexOf("const typeMap=", dashboard.indexOf("const preview"));
+  const previewEnd = dashboard.indexOf("if(trigger.type===\"channel.ad_break.begin\")", previewStart);
+  assert.ok(previewStart >= 0 && previewEnd > previewStart, "preview builder should be discoverable");
+  const preview = dashboard.slice(previewStart, previewEnd);
+  assert.match(preview, /\["channel\.chat\.clear","channel\.warning","channel\.unban_request"\]\.includes\(trigger\.type\)/);
+  assert.match(preview, /eventType=config\.event_types\[0\]/);
+  assert.match(preview, /eventType==="channel\.unban_request\.resolve"\?\{status:"approved",resolution_text:/);
+  assert.match(preview, /eventType==="channel\.warning\.acknowledge"\?\{\}/);
+  assert.match(preview, /eventType==="channel\.chat\.clear_user_messages"\?\{target_user_id:/);
+});
