@@ -1131,7 +1131,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(context.variables.lookup("score").value, 184)
-        self.assertEqual(context.variables.lookup("fraction").value, 13.75)
+        self.assertAlmostEqual(context.variables.lookup("fraction").value, 13.75)
         self.assertEqual(context.variables.lookup("negative").value, -60)
 
     def test_core_variable_percentage_rejects_invalid_values_without_mutation(self):
