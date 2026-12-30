@@ -2315,6 +2315,47 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         if "quote_contains" in config:
             config["quote_contains"] = _bounded_text(config["quote_contains"], "Quote text filter", 500)
         return config
+    if trigger_type in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
+        is_hold = trigger_type == "twitch.automod.message.hold"
+        identity_fields = {
+            "broadcaster_user_id", "broadcaster_user_login",
+            "user_id", "user_login", "user_name",
+        }
+        message_fields = {
+            "message_contains", "message_equals", "message_starts_with",
+            "message_ends_with", "message_not_contains",
+        }
+        allowed = common | identity_fields | message_fields | ({"category", "level"} if is_hold else {"status"})
+        if set(config) - allowed:
+            raise ValueError("AutoMod trigger contains fields unsupported by its event type.")
+        for key in ("platform", "channel_id", "account_id", "actor_id"):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", 256 if key != "platform" else 40)
+        for key in ("broadcaster_user_id", "user_id"):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"AutoMod {key}", 32)
+                if not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                    raise ValueError(f"AutoMod {key} must be a decimal Twitch user ID.")
+        for key in ("broadcaster_user_login", "user_login"):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"AutoMod {key}", 25)
+                if not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
+                    raise ValueError(f"AutoMod {key} must be a valid Twitch login.")
+        if "user_name" in config:
+            config["user_name"] = _bounded_text(config["user_name"], "AutoMod user name", 256)
+        for key in message_fields:
+            if key in config:
+                config[key] = _bounded_text(config[key], f"AutoMod {key}", 500)
+        if is_hold:
+            if "category" in config:
+                config["category"] = _bounded_text(config["category"], "AutoMod category", 128)
+            if "level" in config:
+                level = config["level"]
+                if type(level) is not int or not 0 <= level <= 100:
+                    raise ValueError("AutoMod level must be an integer from 0 to 100.")
+        elif "status" in config and config["status"] not in {"approved", "denied"}:
+            raise ValueError("AutoMod decision status must be approved or denied.")
+        return config
     if trigger_type not in {"channel.reward_redemption", "channel.reward_redemption_update"}:
         return config
     allowed = common | {
