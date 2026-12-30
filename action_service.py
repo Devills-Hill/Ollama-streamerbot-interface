@@ -4545,6 +4545,8 @@ class NativeActionService:
         context: ExecutionContext | None = None,
         idempotency_key: str | None = None,
         source_event_type: str | None = None,
+        queue_block: bool = False,
+        queue_timeout: float | None = None,
     ) -> str:
         """Queue the exact validated definition snapshot selected by the caller."""
         action_id = action.get("id") if isinstance(action, Mapping) else None
@@ -4615,6 +4617,7 @@ class NativeActionService:
                 raise PermissionError("Runtime safety interlocks do not permit action execution.")
             job_id = self.scheduler.submit(
                 action_id, run, queue_id=queue_id,
+                block=queue_block, timeout=queue_timeout,
                 allow_concurrent=options.get("concurrent") is True,
                 idempotency_key=idempotency_key,
                 source_event_type=source_event_type,
