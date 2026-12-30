@@ -2836,3 +2836,11 @@
 - The goal identity fixture omitted the required goal ID, description and start timestamp; its adjacent progress/threshold fixture was similarly incomplete. The identity test also reused a router/delivery ID across multiple positive filter assertions, which could suppress valid subsequent cases.
 - Added `goal_event()` with broadcaster identity, goal ID/type/description, current/target amounts and start time. Migrated broadcaster identity and progress/threshold tests; each independent route assertion now uses a distinct delivery ID and router. Test-only commit: `31d76eec76d150380654a43d2fbb4915df947140`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Channel update identity and metadata tests isolate deliveries and preserve valid envelopes
+
+- Localcast job `c8e81e9ad74ce67e63ab1c6ad24adf96` on revision `e9d313a71946fc33ab1115f8a5b331a2da8b9bcb` passed the goal identity/progress tests, then failed after **1,384 passed, 1 failed** at `TwitchChannelUpdateTriggerTests.test_channel_update_broadcaster_identity_filters`.
+- The channel-update identity test reused one router and delivery ID for three independent positive identity filters, so the intended delivery deduplicator suppressed the later valid routes. Neighboring metadata/content-label tests also reused deliveries, and malformed-label tests omitted otherwise-required broadcaster scope, allowing earlier schema rejection to mask the target predicate.
+- Added `channel_update_event()` with broadcaster identity, category, language, title and label defaults; migrated metadata, identity, all-required-label and malformed-label tests. Each independent route now has a unique delivery identity and fresh router, while malformed-label cases vary only the targeted field. Test-only commit: `9c25857fd268f308e6cd6b3d87a4899ce5e3411c`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
