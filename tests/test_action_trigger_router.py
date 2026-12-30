@@ -7038,14 +7038,17 @@ class TwitchDisplayNameCommunityTriggerTests(unittest.TestCase):
                       "broadcaster_user_login": "host", "broadcaster_user_name": "Host Display"},
                       {"broadcaster_user_id": "345678901", "broadcaster_user_login": "guest",
                        "broadcaster_user_name": "Guest Display"}]})
-        router = NativeActionTriggerRouter()
         for config in ({"host_broadcaster_user_name": "host display"},
                        {"participant_user_name": "guest display"}):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("match", "channel.shared_chat",
-                    config=config)])), 1)
-        self.assertEqual(router.route(event, [action("miss", "channel.shared_chat",
-            config={"participant_user_name": "Unknown"})]), [])
+                # Successful routes claim a delivery; each independent filter
+                # assertion must use a fresh router.
+                self.assertEqual(len(NativeActionTriggerRouter().route(event, [
+                    action("match", "channel.shared_chat", config=config),
+                ])), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("miss", "channel.shared_chat", config={"participant_user_name": "Unknown"}),
+        ]), [])
 
 
 class TwitchSharedChatParticipantFilterTests(unittest.TestCase):
