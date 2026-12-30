@@ -9564,11 +9564,16 @@ class TwitchFollowIdentityPayloadRegressionTests(unittest.TestCase):
     def _event(self, data=None, channel_id="100"):
         payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
             "broadcaster_user_name": "Streamer", "user_id": "200",
-            "user_login": "follower", "user_name": "Follower"}
+            "user_login": "follower", "user_name": "Follower",
+            "followed_at": "2026-12-27T12:00:00Z"}
         if data:
             payload.update(data)
-        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9509", provider="twitch", event_type="channel.follow",
-            channel_id=channel_id, data=payload)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id=channel_id, account_id="100", actor_id=payload.get("user_id"),
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="follow-identity-payload",
+            data=payload,
+        )
 
     def test_follow_rejects_missing_broadcaster_identity(self):
         trigger = {"type": "channel.follow", "config": {}}
