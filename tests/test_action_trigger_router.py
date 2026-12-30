@@ -181,7 +181,7 @@ def prediction_event(*, delivery_id, data=None, channel_id="123",
         payload["locked_at"] = "2026-12-27T00:11:00Z"
     if is_end:
         payload.update({"ended_at": "2026-12-27T00:12:00Z",
-                        "winning_outcome_id": "outcome-2"})
+                        "winning_outcome_id": "outcome-2", "top_predictors": []})
     payload.update(dict(data or {}))
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=event_type,
