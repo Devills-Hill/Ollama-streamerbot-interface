@@ -4036,7 +4036,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
             ("unfulfilled", False), ("fulfilled", True), ("canceled", True),
         ):
             with self.subTest(status=status):
-                    event = redemption_event(
+                event = redemption_event(
                     provider="twitch", platform="twitch",
                     event_type=("channel.reward_redemption" if status == "unfulfilled" else "channel.reward_redemption_update"), channel_id="100",
                     account_id="100", actor_id="200", occurred_at=None,
