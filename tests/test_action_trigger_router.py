@@ -4472,14 +4472,16 @@ class AdBreakTriggerRoutingTests(unittest.TestCase):
     def test_routes_native_twitch_ad_break_started_event(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
-            channel_id="broadcaster-1", account_id="broadcaster-1", actor_id="requester-1",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-24T12:00:00Z", delivery_id="ad-break-delivery",
-            data={"broadcaster_user_id":"broadcaster-1","duration_seconds":30,
+            data={"broadcaster_user_id":"100","broadcaster_user_login":"streamer",
+                  "broadcaster_user_name":"Streamer","duration_seconds":30,
                   "started_at":"2026-12-24T12:00:00Z","is_automatic":True,
-                  "requester_user_id":"requester-1"},
+                  "requester_user_id":"200","requester_user_login":"requester",
+                  "requester_user_name":"Requester"},
         )
         definition = [action("ad-break-action","channel.ad_break.begin",config={
-            "platform":"twitch","channel_id":"broadcaster-1","actor_id":"requester-1"})]
+            "platform":"twitch","channel_id":"100","actor_id":"200"})]
         matches = NativeActionTriggerRouter().route(event, definition)
         self.assertEqual([item[0] for item in matches], ["ad-break-action"])
         self.assertEqual(matches[0][1].lookup("event_type").value, "channel.ad_break.begin")
@@ -4492,7 +4494,7 @@ class AdBreakTriggerRoutingTests(unittest.TestCase):
             data={"broadcaster_user_id":"other-broadcaster","duration_seconds":30,
                   "started_at":"2026-12-24T12:00:00Z","is_automatic":False},
         )
-        definition = [action("ad-break-action","channel.ad_break.begin",config={"channel_id":"broadcaster-1"})]
+        definition = [action("ad-break-action","channel.ad_break.begin",config={"channel_id":"100"})]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
         follow = self.event(event_type="channel.follow",delivery_id="follow-not-ad-break")
         self.assertEqual(NativeActionTriggerRouter().route(follow, definition), [])
