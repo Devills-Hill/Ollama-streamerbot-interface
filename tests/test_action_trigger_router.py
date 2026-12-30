@@ -1334,7 +1334,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         matches = router.route(event, [action("ordinary-chat", "chat.message")])
         self.assertEqual(len(matches), 1)
         arguments = matches[0][1].arguments.snapshot()
-        self.assertIsNone(arguments["role"])
+        self.assertNotIn("role", arguments)
         self.assertIsNone(arguments["userId"])
         self.assertIsNone(arguments["user"])
 
