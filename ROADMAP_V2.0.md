@@ -1,3 +1,9 @@
+### P0 Subscription gift/tier regressions exercise filters with valid EventSub identities — December 30, 2026
+
+- Audited the adjacent subscription filter tests after the numeric-range failure. The gift-boolean, explicit subtype, and tier-null cases were using incomplete provider envelopes or descriptive actor IDs, so they could fail before reaching the configuration condition under test.
+- Completed broadcaster/account/channel binding, canonical numeric actor/user IDs, valid login/display-name fields and gift metadata. The resubscription and contradictory explicit-non-gift variants now also carry valid identity envelopes while preserving their expected negative outcomes.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Numeric-range filter regressions use valid raid and redemption envelopes — December 30, 2026
 
 - Full-suite run on `81e04cf02d6a29c274a2427983d3a8a2a236c1ab`: **1,222 passed, 1 failed**. The numeric-range test's raid fixture lacked the source/target identity required by the raid matcher, and its reward-redemption fixture omitted required EventSub identity, redemption timestamp and reward fields. The test therefore never reached the numeric-bound validation it intended to cover.
