@@ -4396,7 +4396,8 @@ class TwitchNoticeIdentityIsolationTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.chat.notification",
             channel_id="100", actor_id="300",
             occurred_at="2026-12-28T12:00:00Z", delivery_id="notice-raid",
-            data={"broadcaster_user_id": "100", "notice_type": "raid",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer", "notice_type": "raid",
                   "notice_data": {"raid": {
                       "user_id": "300", "user_login": "raider",
                       "user_name": "Raider",
