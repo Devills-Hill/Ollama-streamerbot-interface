@@ -3226,3 +3226,14 @@
 - Added regression coverage asserting all four families use the bot client, retain the bot identity, and are attempted without a broadcaster grant.
 - CI job 48b4a5afccf199379ba5bf0f05712d93 queued against the current develop head; verification pending.
 - Status: IMPLEMENTED — NOT VERIFIED. This directly repairs a proven identity/token mismatch; remaining red families still need diagnosis from their safe Twitch rejection categories and scope/version contracts.
+
+
+### Separate Twitch EventSub sessions for bot and broadcaster authorization — December 30, 2026
+
+- Root cause confirmed against Twitch's Create EventSub Subscription API: a WebSocket session cannot accept subscriptions created by different Twitch users. The previous implementation connected with the bot token, then submitted broadcaster-owned subscription requests with a second token against that same session; Twitch rejects this with HTTP 400. Official API contract: https://dev.twitch.tv/docs/api/reference/eventsub
+- Implemented independent WebSocket workers: the bot session owns required chat, chat notifications, stream lifecycle and bot-scoped chat events; the broadcaster session owns broadcaster-authorized events (subscriptions, redemptions, ads, moderation and related families). Both workers send normalized notifications through the same runtime callback.
+- The bot worker defers broadcaster-only families when the second grant is available. The broadcaster-only worker skips required bot chat and chat-specific subscriptions, and aggregates only its own family health. Dashboard diagnostics merge both workers' optional family status and recovery histories.
+- Manual retry and retained-delivery recovery now target both sessions. Provider shutdown and startup rollback stop both workers; broadcaster grant revocation removes the secondary worker without stopping bot chat.
+- Regression tests cover worker creation with distinct token providers, bot-only and broadcaster-only subscription selection, shared callback routing, health merging and lifecycle ownership.
+- Latest CI before the final test-fixture correction: 1,527 passed, 1 failed. Failure was an incomplete `channel.shoutout.receive` test fixture missing documented source broadcaster identity and viewer count; the fixture now includes those required EventSub fields. New CI job b6c3397d51421f0ec0942efef2db759d queued against develop.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused integration and full suite must pass; live Twitch verification must confirm subscriptions become enabled on both sockets.
