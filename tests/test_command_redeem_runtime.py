@@ -107,25 +107,40 @@ class DispatchGateTests(unittest.TestCase):
     def test_permission_resolver_cannot_mutate_dispatch_identity_or_context(self):
         gate = DispatchGate()
         p = profile(permission="moderator", per_user_cooldown_seconds=10)
-        context = {"user_id": "alice", "message": "!hello"}
+        context = {
+            "user_id": "alice", "message": "!hello",
+            "metadata": {"roles": ["moderator"], "source": {"verified": True}},
+        }
 
         def resolver(_permission, supplied):
             supplied["user_id"] = "attacker"
             supplied["message"] = "rewritten"
+            supplied["metadata"]["roles"].append("broadcaster")
+            supplied["metadata"]["source"]["verified"] = False
             return True
 
+        expected = {
+            "user_id": "alice", "message": "!hello",
+            "metadata": {"roles": ["moderator"], "source": {"verified": True}},
+        }
         seen = []
         self.assertEqual(
-            gate.dispatch(p, context, lambda supplied: seen.append(dict(supplied)) or "ok",
+            gate.dispatch(p, context, lambda supplied: seen.append(supplied) or "ok",
                           permission_resolver=resolver, now=10),
             (True, "dispatched", "ok"),
         )
-        self.assertEqual(context, {"user_id": "alice", "message": "!hello"})
-        self.assertEqual(seen, [{"user_id": "alice", "message": "!hello"}])
+        self.assertEqual(context, expected)
+        self.assertEqual(seen, [expected])
+        inspect_context = {
+            "user_id": "alice", "metadata": {"roles": ["moderator"]},
+        }
         self.assertEqual(
-            gate.inspect(p, {"user_id": "alice"}, permission_resolver=resolver, now=11),
+            gate.inspect(p, inspect_context, permission_resolver=resolver, now=11),
             (False, "per_user_cooldown"),
         )
+        self.assertEqual(inspect_context, {
+            "user_id": "alice", "metadata": {"roles": ["moderator"]},
+        })
 
     def test_handler_receives_a_top_level_context_copy(self):
         gate = DispatchGate()
