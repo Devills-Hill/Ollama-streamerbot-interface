@@ -3833,7 +3833,7 @@ class TwitchSubscriptionEventTierValidationTests(unittest.TestCase):
             event = self._event(f"subscription-valid-tier-{index}", data)
             with self.subTest(data=data):
                 self.assertEqual(len(router.route(event, [action("match",
-                    "channel.subscription")])), 1)
+                    "channel.subscription")])), 1, msg=repr(data))
 
 
 class TwitchRewardRedemptionPayloadValidationTests(unittest.TestCase):
