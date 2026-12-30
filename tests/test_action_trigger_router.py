@@ -2133,7 +2133,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         definition = [action("a", "chat.message")]
         for index in range(3):
             event = self.event(delivery_id=f"delivery-{index}")
-            self.assertEqual(len(router.route(event, definition)), 1)
+            matches = router.route(event, definition)
+            self.assertEqual(len(matches), 1)
+            # Queue admission succeeded: committed claims are eligible for
+            # bounded retention eviction; in-flight claims are deliberately not.
+            router.commit_claim(event, "a")
         self.assertEqual(len(router._seen), 2)
 
 
