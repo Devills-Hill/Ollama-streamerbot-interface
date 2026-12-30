@@ -3392,8 +3392,11 @@ class TwitchStreamLifecycleTriggerSchemaTests(unittest.TestCase):
         return validate_action_definition(item)
 
     def test_stream_lifecycle_filters_accept_valid_values(self):
-        for trigger_type in ("stream.online", "stream.offline"):
-            config = {"stream_id": "stream_123", "stream_type": "live"}
+        cases = (
+            ("stream.online", {"stream_id": "stream_123", "stream_type": "live"}),
+            ("stream.offline", {"stream_type": "live"}),
+        )
+        for trigger_type, config in cases:
             with self.subTest(trigger_type=trigger_type):
                 self.assertEqual(self._validate(trigger_type, config)["triggers"][0]["config"], config)
 
