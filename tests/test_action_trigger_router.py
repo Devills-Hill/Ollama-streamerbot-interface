@@ -204,7 +204,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         trigger = action("resub-months", "channel.subscription", config={
             "minimum_cumulative_months": 12, "maximum_cumulative_months": 18,
             "minimum_duration_months": 3, "minimum_streak_months": 6})
-        self.assertEqual([item[0]["id"] for item in router.route(event, [trigger])],
+        self.assertEqual([item[0] for item in router.route(event, [trigger])],
                          ["resub-months"])
         for config in ({"minimum_cumulative_months": 13},
                        {"maximum_cumulative_months": 11},
@@ -2327,7 +2327,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 occurred_at="2026-12-28T12:00:00Z", delivery_id=f"forward-{notice_type}",
                 data={"broadcaster_user_id": "100", "notice_type": notice_type})
             trigger = action("pay-forward", "channel.subscription.pay_it_forward")
-            self.assertEqual([item[0]["id"] for item in router.route(event, [trigger])],
+            self.assertEqual([item[0] for item in router.route(event, [trigger])],
                              ["pay-forward"])
         unrelated = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.chat.notification", channel_id="100", actor_id="200",
