@@ -3628,7 +3628,12 @@ class ActionExecutionEngine:
                                     selected = selection[0]
                                     if not any(selected is candidate for candidate in eligible):
                                         raise ValueError("Random group selection returned an unknown branch.")
-                                except Exception:
+                                except KeyboardInterrupt:
+                                    raise
+                                except BaseException:
+                                    # Random providers are injectable callbacks. Contain
+                                    # process-exit style failures without leaking details,
+                                    # while preserving an operator's keyboard interrupt.
                                     outcome_status, outcome_error = (
                                         ActionExecutionStatus.FAILED,
                                         "Random group selection failed safely.",
