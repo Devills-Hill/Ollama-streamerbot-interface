@@ -3549,7 +3549,7 @@ class NativeActionTriggerRouter:
             status = event.data.get("status")
             if (not isinstance(reward_id, str) or not reward_id.strip()
                     or len(reward_id) > 64 or not reward_id.isascii() or not reward_id.isdigit()
-                    or not isinstance(reward_title, str) or not reward_title.strip() or len(reward_title) > 256
+                    or not isinstance(reward_title, str) or not reward_title.strip() or len(reward_title) > 45
                     or not isinstance(reward_prompt, str) or len(reward_prompt) > 1000
                     or isinstance(cost, bool) or not isinstance(cost, int) or not 1 <= cost <= 10_000_000
                     or not isinstance(status, str)
@@ -3565,7 +3565,7 @@ class NativeActionTriggerRouter:
                 if key not in config:
                     continue
                 if (not isinstance(expected, str) or not expected.strip()
-                        or len(expected) > (64 if key == "reward_id" else 256)):
+                        or len(expected) > (64 if key == "reward_id" else 45)):
                     return False
                 if key == "status":
                     if expected.casefold() not in {"unfulfilled", "fulfilled", "canceled"}:
