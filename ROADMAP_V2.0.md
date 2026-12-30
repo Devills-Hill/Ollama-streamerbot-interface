@@ -1,3 +1,9 @@
+### Goal lifecycle fixture broadcaster-account binding — December 30, 2026
+
+- Dell1 full-suite run `a7122a3162df4afd04081465a1e8391f` on revision `330a00d3fa8aa3d186818265a540ab2efe06d427` reached **1,758 passed, 1 failed** at `TwitchPollPredictionGoalPayloadScopeRegressionTests.test_goal_accepts_valid_progress`.
+- Root cause: this legacy goal/poll/prediction helper populated the broadcaster payload ID and channel ID but omitted the normalized `account_id`. The production goal matcher correctly requires the authenticated account, channel, and payload broadcaster identities to agree. Added the account binding to the shared fixture; production validation remains unchanged.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
 ### Unban-request resolution timestamp fixture follow-up — December 30, 2026
 
 - Full-suite CI at `6c62598c9596cd43eefbbbff260e8481e766f899` stopped after 1,710 passed with the positive ISO timestamp test failing on its resolution-event case.
