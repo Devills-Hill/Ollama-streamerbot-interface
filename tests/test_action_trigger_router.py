@@ -5951,7 +5951,7 @@ class TwitchChatSettingsActionTriggerTests(unittest.TestCase):
     def test_chat_settings_trigger_matches_exact_boolean_and_duration_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.chat_settings.update", channel_id="100", account_id="100",
-            occurred_at="2026-12-27T02:00:00Z", delivery_id="settings-delivery",
+            actor_id=None, occurred_at="2026-12-27T02:00:00Z", delivery_id="settings-delivery",
             data={"broadcaster_user_id": "100", "emote_mode": True, "follower_mode": False,
                   "follower_mode_duration_minutes": None, "slow_mode": True,
                   "slow_mode_wait_time_seconds": 10, "subscriber_mode": False, "unique_chat_mode": True,
