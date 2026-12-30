@@ -565,7 +565,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "unfulfilled" if event_type == "channel.reward_redemption" else "unknown"
             )
         # EventSub redemption status is a closed provider enum. Normalize the
-        # casing used by legacy Streamer.bot events before persisting a marker.
+        # EventSub status values are case-insensitive; persist one canonical form.
         if type(status) is str:
             status = status.upper()
         if (type(reward_id) is not str
@@ -5442,30 +5442,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             user = data.get("user") if isinstance(data.get("user"), dict) else {}
             moderator = data.get("moderator") if isinstance(data.get("moderator"), dict) else {}
             broadcaster = data.get("broadcaster") if isinstance(data.get("broadcaster"), dict) else {}
-            if automod is None:
-                # Streamer.bot's flat event envelope uses provider camelCase
-                # identifiers. Convert it to the canonical Native Actions
-                # payload instead of forwarding an unvalidated raw envelope.
-                message = data.get("message") if isinstance(data.get("message"), dict) else {}
-                automod = {
-                    "broadcaster_user_id": data["meta"].get("channel_id"),
-                    "broadcaster_user_login": broadcaster.get("userLogin"),
-                    "broadcaster_user_name": broadcaster.get("userName"),
-                    "user_id": user.get("userId"),
-                    "user_login": user.get("userLogin"),
-                    "user_name": user.get("userName"),
-                    "moderator_user_id": moderator.get("userId"),
-                    "moderator_user_login": moderator.get("userLogin"),
-                    "moderator_user_name": moderator.get("userName"),
-                    "message_id": data.get("messageId"),
-                    "message": message,
-                    "level": data.get("level"),
-                    "category": data.get("category"),
-                    "held_at": data.get("heldAt"),
-                    "status": data.get("status"),
-                    "decision": data.get("decision"),
-                }
-                automod = {key: value for key, value in automod.items() if value is not None}
             try:
                 self._dispatch_native_action_event(NormalizedEvent(
                     provider="twitch", platform="twitch",
