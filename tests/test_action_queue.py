@@ -2017,6 +2017,9 @@ class QueueBulkControlTests(unittest.TestCase):
         release = threading.Event()
         try:
             scheduler.configure("secondary", capacity=4, workers=1)
+            # Keep the secondary job queued so this test isolates bulk cancellation
+            # rather than racing the independent secondary worker.
+            scheduler.pause("secondary")
             running_id = scheduler.submit("running", lambda cancel: (started.set(), release.wait(2)))
             self.assertTrue(started.wait(1))
             pending_default = scheduler.submit("pending-default", lambda cancel: None)
