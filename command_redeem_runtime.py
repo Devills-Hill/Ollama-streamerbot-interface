@@ -118,9 +118,9 @@ class DispatchGate:
                 return False, "permission_unverified", None
             try:
                 allowed = permission_resolver(permission, dict(context))
-            except BaseException:
-                # Permission lookup is an authorization boundary: even fatal
-                # resolver failures must deny dispatch rather than escape.
+            except Exception:
+                # Ordinary authorization failures deny dispatch. Process-control
+                # exceptions must still reach the runtime shutdown boundary.
                 return False, "permission_unverified", None
             if allowed is not True:
                 return False, "permission_denied", None
@@ -237,9 +237,9 @@ class DispatchGate:
             try:
                 if permission_resolver(permission, dict(context)) is not True:
                     return False, "permission_denied"
-            except BaseException:
-                # Inspection is also fail-closed; do not let resolver control
-                # flow escape into callers or accidentally authorize a profile.
+            except Exception:
+                # Inspection fails closed for ordinary resolver errors, while
+                # process-control exceptions remain visible to the caller.
                 return False, "permission_unverified"
         user_id = context.get("user_id")
         user_key = self._user_key(profile_key, user_id) if per_user > 0 else None
