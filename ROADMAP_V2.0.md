@@ -2679,3 +2679,10 @@
 - Localcast job `8b66d5b54f0e67b8e292a01817197256` on revision `f8bd16c6330f62bdeaaf5cbd8eab98e20a02210d` failed after **1,206 passed, 1 failed** at `NativeActionTriggerRouterTests.test_eventsub_routes_are_twitch_native_except_shared_chat_triggers`: the repository invariant explicitly requires every native EventSub route, including `channel.follow`, to be Twitch-only.
 - The preceding `channel.follow` provider-neutral change was based on an older test revision; the current test now exercises non-Twitch generic chat-message scope, not non-Twitch follow. Reverted the change: restored `channel.follow` in `TWITCH_NATIVE_TRIGGER_TYPES` and restored its fail-closed Twitch EventSub envelope validation. Production revert commit: `58b635ed4ac7cca972aa4d3f0345db8cdc0d7a60`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Twitch Follow trigger is restored to the native provider guard set
+
+- Localcast job `8b66d5b54f0e67b8e292a01817197256` on revision `f8bd16c6330f62bdeaaf5cbd8eab98e20a02210d` failed after **1,206 passed, 1 failed** at `NativeActionTriggerRouterTests.test_eventsub_routes_are_twitch_native_except_shared_chat_triggers`. The contract audit found `channel.follow` was missing from `TWITCH_NATIVE_TRIGGER_TYPES`, despite being a Twitch EventSub event and having Twitch-specific payload validation in `_matches`.
+- Restored `channel.follow` to the native trigger set so the shared early provider guard applies consistently. Production commit: `b9e61614d6def59cbc73195a05ad0a16c2ef0b57`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
