@@ -3283,26 +3283,41 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return extract_stream_topics(message)
 
     @staticmethod
-    def _event_reaction_is_enabled(settings: dict[str, Any], source: str, event_type: str) -> bool:
-        """Return whether an event may influence any AI-generated public output."""
-        if settings.get("event_reactions_enabled") is not True:
-            return False
+    def _event_is_listened(settings: dict[str, Any], source: str, event_type: str) -> bool:
+        """Return whether the user enabled processing/context for this provider event."""
         try:
             subscriptions = json.loads(settings.get("stream_events_json", "{}"))
-            response_events = json.loads(settings.get("event_response_events_json", "{}"))
         except (TypeError, ValueError):
             return False
-        if not isinstance(subscriptions, dict) or not isinstance(response_events, dict):
+        if not isinstance(subscriptions, dict):
             return False
         on_events = next((events for key, events in subscriptions.items()
                           if isinstance(key, str) and key.casefold() == source.casefold()), [])
+        return (
+            isinstance(on_events, list)
+            and any(isinstance(name, str) and name.casefold() == event_type.casefold()
+                    for name in on_events)
+        )
+
+    @staticmethod
+    def _event_reaction_is_enabled(settings: dict[str, Any], source: str, event_type: str) -> bool:
+        """Return whether this listened event is explicitly authorized to produce an AI reply."""
+        if settings.get("event_reactions_enabled") is not True:
+            return False
+        if not HeadlessChatbotRuntime._event_is_listened(settings, source, event_type):
+            return False
+        try:
+            response_events = json.loads(settings.get("event_response_events_json", "{}"))
+        except (TypeError, ValueError):
+            return False
+        if not isinstance(response_events, dict):
+            return False
         react_events = next((events for key, events in response_events.items()
                              if isinstance(key, str) and key.casefold() == source.casefold()), [])
         return (
-            isinstance(on_events, list)
-            and any(isinstance(name, str) and name.casefold() == event_type.casefold() for name in on_events)
-            and isinstance(react_events, list)
-            and any(isinstance(name, str) and name.casefold() == event_type.casefold() for name in react_events)
+            isinstance(react_events, list)
+            and any(isinstance(name, str) and name.casefold() == event_type.casefold()
+                    for name in react_events)
         )
 
     def _remember_stream_context(self, message: str, source: str = "", event_type: str = "",
@@ -3321,13 +3336,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             settings = self.settings_provider()
         if not settings.get("stream_memory_enabled"):
             return
-        # Reject disabled event context before recording either its event label
-        # or topics extracted from its payload. Otherwise an event with React
-        # turned off could still influence later proactive prompts indirectly.
-        if source and event_type and not self._event_reaction_is_enabled(settings, source, event_type):
+        # Listen controls whether event facts may enter stream context. React is
+        # deliberately independent and is checked only at the AI/public-output boundary.
+        if source and event_type and not self._event_is_listened(settings, source, event_type):
             self._log(
                 f"Stream event context ignored for {source}.{event_type}: "
-                "the event is not enabled under both On and React."
+                "listening is disabled under On."
             )
             return
         safe_source, safe_type = (
