@@ -2389,7 +2389,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                   "broadcaster_user_name": "Channel", "user_id": "456",
                   "user_login": "viewer", "user_name": "Viewer",
                   "tier": "1000", "event_type": "channel.subscription.message"})
-        self.assertFalse(matches_trigger(trigger, event))
+        self.assertFalse(NativeActionTriggerRouter._matches(trigger, event))
 
     def test_subscription_trigger_matches_tier_and_gift_status(self):
         router = NativeActionTriggerRouter()
