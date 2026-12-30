@@ -2616,3 +2616,10 @@
 - Localcast job `e3d80a9b8fb69dddc6a43422e2f22e09` on revision `ae678782fd73a63ff4130af9da2f20595ea9201b` failed after **1,227 passed, 1 failed** with `NameError: scoped_event is not defined` in the pre-existing `test_provider_delivery_identity_deduplicates_but_missing_identity_does_not`.
 - The scope-test edit had accidentally replaced an unrelated `router.route(event, definition)` occurrence elsewhere in the file. Restored that test and completed the scope loop correctly: unique delivery IDs for positive and negative checks, same router instance, and explicit matcher assertions. Test-only commit: `79452637a22905aad1bbf465b23106479b0acca8`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Negative ad-break EventSub fixture includes the required normalized actor field
+
+- Localcast job `aa608742cb48a0e0df7360440d62d5e1` on revision `91dba18eec9a6cbf55eaf4b5933eb43910446422` failed after **1,347 passed, 1 failed** at `AdBreakTriggerRoutingTests.test_ad_break_trigger_does_not_match_other_channels_or_event_families` because its `NormalizedEvent` constructor omitted required `actor_id`.
+- Added `actor_id="requester-2"` to the negative other-channel envelope. This restores the normalized event shape while keeping the channel mismatch under test. Test-only commit: `b91f0506c9f99c49d112edd203805eef6ce209fd`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
