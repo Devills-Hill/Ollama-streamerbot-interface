@@ -334,11 +334,22 @@ class EventRollStore:
             # POSIX directory descriptors are fsyncable; Windows does not
             # support opening directories this way, despite using atomic replace.
             if os.name == "posix":
-                directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
                 try:
-                    os.fsync(directory_fd)
-                finally:
-                    os.close(directory_fd)
+                    directory_fd = os.open(
+                        self.path.parent,
+                        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0),
+                    )
+                    try:
+                        os.fsync(directory_fd)
+                    finally:
+                        os.close(directory_fd)
+                except OSError:
+                    # The cache replacement is already visible. Report uncertain
+                    # crash durability without making the caller generate a new roll.
+                    warnings.warn(
+                        "command/redeem random-roll cache was replaced but directory fsync failed; durability is uncertain",
+                        RuntimeWarning,
+                    )
         finally:
             try:
                 os.unlink(temporary)
