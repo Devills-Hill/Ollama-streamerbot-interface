@@ -83,7 +83,7 @@ class NativeActionFileTailSchedulerTests(unittest.TestCase):
             submitted = []
             scheduler = NativeActionFileTailScheduler(
                 _Definitions(), root,
-                lambda action_id, **kwargs: submitted.append(kwargs["context"].arguments["file_line"]) or "job",
+                lambda action_id, **kwargs: submitted.append(kwargs["context"].lookup("file_line").value) or "job",
             )
             scheduler._root_fd = os.open(
                 str(root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -125,7 +125,7 @@ class NativeActionFileTailSchedulerTests(unittest.TestCase):
             submitted = []
             scheduler = NativeActionFileTailScheduler(
                 definitions, root,
-                lambda action_id, **kwargs: submitted.append(kwargs["context"].arguments["file_line"]) or "job",
+                lambda action_id, **kwargs: submitted.append(kwargs["context"].lookup("file_line").value) or "job",
             )
             scheduler._root_fd = os.open(
                 str(root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -159,7 +159,7 @@ class NativeActionFileTailSchedulerTests(unittest.TestCase):
             submitted = []
             scheduler = NativeActionFileTailScheduler(
                 definitions, root,
-                lambda action_id, **kwargs: submitted.append(kwargs["context"].arguments["file_line"]) or "job",
+                lambda action_id, **kwargs: submitted.append(kwargs["context"].lookup("file_line").value) or "job",
             )
             scheduler._root_fd = os.open(
                 str(root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
