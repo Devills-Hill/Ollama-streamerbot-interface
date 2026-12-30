@@ -1022,8 +1022,9 @@ class ActionDefinitionTests(unittest.TestCase):
             {"named_argument_defaults": {str(index): "x" for index in range(21)}},
         ):
             action["triggers"][0]["config"] = {"command": "!song", **invalid}
-            with self.subTest(config=invalid), self.assertRaises(ValueError):
-                validate_action_definition(action)
+            with self.subTest(config=invalid):
+                with self.assertRaises(ValueError, msg=f"accepted invalid named defaults: {invalid!r}"):
+                    validate_action_definition(action)
 
     def test_chat_command_validates_named_argument_filters(self):
         action = sample_action()
