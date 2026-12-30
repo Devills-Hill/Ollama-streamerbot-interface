@@ -611,3 +611,7 @@
 
 ### Native provider startup validation message
 - The broadcaster-identity startup guard already fails closed with actionable guidance to connect the broadcaster account or configure its numeric Twitch user ID. Updated the regression's stale regex, which expected the older wording `broadcaster user ID`. Runtime behavior is unchanged.
+
+
+### Native startup rollback adapter fixture
+- The rollback regression's fake native adapter omitted `send_chat`, so the provider registry correctly rejected it against the full `ProviderAdapter` protocol before the intended simulated `connect()` failure. Added an inert `send_chat` method that fails if unexpectedly invoked. The test now reaches the startup/rollback path it intends to exercise; production protocol enforcement is unchanged.
