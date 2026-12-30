@@ -2638,6 +2638,62 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertTrue(adapter.is_connected)
             adapter.disconnect()
 
+    def test_broadcaster_grant_uses_a_second_websocket_session(self):
+        class CapturingWorker:
+            instances = []
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+                self.bot_user_id = kwargs["bot_user_id"]
+                self.state = "stopped"
+                self.started = 0
+                self.stopped = 0
+                type(self).instances.append(self)
+            def start(self, *, on_status=None):
+                self.on_status = on_status
+                self.started += 1
+                self.state = "connected"
+            def stop(self):
+                self.stopped += 1
+                self.state = "stopped"
+                return True
+
+        with tempfile.TemporaryDirectory() as root:
+            CapturingWorker.instances = []
+            bot_oauth = FakeOAuth("bot-1")
+            broadcaster_oauth = FakeOAuth("channel-1")
+            broadcaster_oauth.store.status.return_value = {
+                "connected": True, "user_id": "channel-1",
+                "scopes": ["channel:read:subscriptions", "channel:read:redemptions",
+                           "channel:read:ads", "moderator:read:followers"],
+                "missing_required_scopes": [],
+            }
+            adapter = self.make_adapter(root, oauth=bot_oauth)
+            adapter.broadcaster_oauth = broadcaster_oauth
+            adapter._start_redemption_reconciliation = lambda: None
+            adapter._stop_redemption_reconciliation = lambda: None
+
+            with patch("twitch_provider_adapter.TwitchEventSubWebSocketClient", CapturingWorker):
+                adapter.connect()
+                self.assertEqual(len(CapturingWorker.instances), 2)
+                bot_worker, broadcaster_worker = CapturingWorker.instances
+                self.assertIs(bot_worker.kwargs["subscription_client"], adapter._subscription_client)
+                self.assertIsNone(bot_worker.kwargs["broadcaster_subscription_client"])
+                self.assertTrue(bot_worker.kwargs["defer_broadcaster_optional"])
+                self.assertIs(
+                    broadcaster_worker.kwargs["subscription_client"].token_provider,
+                    broadcaster_oauth,
+                )
+                self.assertIs(
+                    broadcaster_worker.kwargs["broadcaster_subscription_client"],
+                    broadcaster_worker.kwargs["subscription_client"],
+                )
+                self.assertTrue(broadcaster_worker.kwargs["broadcaster_only"])
+                self.assertEqual([item.started for item in CapturingWorker.instances], [1, 1])
+
+                adapter.disconnect()
+
+            self.assertEqual([item.stopped for item in CapturingWorker.instances], [1, 1])
+
     def test_connect_starts_eventsub_only_after_bot_scope_validation(self):
         with tempfile.TemporaryDirectory() as root:
             socket = FakeSocket()
