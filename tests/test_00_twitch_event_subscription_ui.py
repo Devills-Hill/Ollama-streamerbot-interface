@@ -5,7 +5,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-EVENTS = ["AdBreakStarting","AutoModMessageHeld","Ban","ChannelUpdate","ChannelWarningSent","CharityDonation","ChatMessage","ChatMessageDeleted","ChatMessageHeld","ChatMessagesCleared","ChatNotification","ChatSettings","Cheer","Follow","Goal","HypeTrain","ModeratorAdded","ModeratorRemoved","Poll","Prediction","Raid","RewardRedemption","SharedChat","ShieldModeBegin","ShieldModeEnd","Shoutout","StreamMarker","StreamOffline","StreamOnline","Subscription","SuspiciousUserMessage","UnbanRequestCreated","UnbanRequestResolved","Unban","VIPAdded","VIPRemoved"]
+EVENTS = ["AdBreakStarting","AutoModMessageHeld","AutoModMessageModerationUpdated","Ban","ChannelUpdate","ChannelWarningAcknowledged","ChannelWarningSent","CharityCampaign","CharityDonation","ChatCleared","ChatMessage","ChatMessageDeleted","ChatMessageHeld","ChatMessageModerationUpdated","ChatMessagesCleared","ChatNotification","ChatSettings","Cheer","Follow","Goal","GuestStarGuestUpdated","GuestStarSessionEnded","GuestStarSessionStarted","GuestStarSettingsUpdated","HypeTrain","ModeratorAdded","ModeratorRemoved","Poll","Prediction","Raid","RewardRedemption","SharedChatParticipantsUpdated","SharedChatSessionEnded","SharedChatSessionStarted","ShieldModeBegin","ShieldModeEnd","Shoutout","StreamMarker","StreamOffline","StreamOnline","Subscription","SuspiciousUserMessage","Unban","UnbanRequestCreated","UnbanRequestResolved","VIPAdded","VIPRemoved"]
 
 class NativeTwitchEventSubscriptionUITests(unittest.TestCase):
     def setUp(self):
