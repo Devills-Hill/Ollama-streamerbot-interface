@@ -8906,10 +8906,17 @@ class TwitchModerationLifecycleContextTests(unittest.TestCase):
             with self.subTest(event_type=event_type):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type=event_type,
-                    channel_id="100", actor_id="200", occurred_at=None,
+                    channel_id="100", account_id="100", actor_id="200",
+                    occurred_at="2026-12-27T12:00:00Z",
                     delivery_id="moderation-lifecycle-" + event_type,
-                    data={"broadcaster_user_id":"100","moderator_user_id":"200",
-                          "reason":"Please follow chat rules","is_acknowledged":True},
+                    data={
+                        "broadcaster_user_id": "100", "broadcaster_user_name": "Channel",
+                        "moderator_user_id": "300", "user_id": "200",
+                        "message_id": "message-1", "message": {"text": "held message"},
+                        "target_user_id": "200", "reason": "Please follow chat rules",
+                        "is_acknowledged": True,
+                        "acknowledged_at": "2026-12-27T12:00:00Z",
+                    },
                 )
                 result = router.route(event, [action("moderation", trigger_type)])
                 self.assertEqual(len(result), 1)
