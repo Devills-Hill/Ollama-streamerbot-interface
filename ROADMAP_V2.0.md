@@ -1,3 +1,9 @@
+### P0 Explicit-null subscription tier test invokes the router matcher directly — December 30, 2026
+
+- Full-suite run on `17ccf149519bd928f5206f601dc84c2f8bc8cd0f`: **1,246 passed, 1 failed**. The explicit-null tier regression called an undefined `matches_trigger` helper, causing a test-side `NameError` before the assertion.
+- Replaced it with the existing `NativeActionTriggerRouter()._matches(trigger, event)` API. The valid broadcaster-scoped subscription fixture and explicit-null rejection assertion remain unchanged.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Subscription null-tier regression invokes the router matcher API — December 30, 2026
 
 - Localcast full pytest on `17ccf149519bd928f5206f601dc84c2f8bc8cd0f`: **1,246 passed, 1 failed**. The failing test called an undefined `matches_trigger` helper, raising `NameError` before exercising the null-tier rejection.
