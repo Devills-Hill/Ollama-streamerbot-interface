@@ -2126,7 +2126,7 @@ class ConditionalElseBranchSafetyTests(unittest.TestCase):
             [{"id": "shared", "type": "log.write", "enabled": True,
               "name": "Else", "config": {"message": "else"}}],
         )]
-        with self.assertRaisesRegex(ValueError, "ids must be unique"):
+        with self.assertRaisesRegex(ValueError, "(?i)ids must be unique"):
             validate_action_definition(definition)
 
 
