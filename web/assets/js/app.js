@@ -9586,7 +9586,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else if(type==="core.variables.set"||type==="core.arguments.set-argument")config={name:value||(type==="core.arguments.set-argument"?"argument":"value"),value:""};
   else if(type==="core.variables.increment"||type==="core.variables.decrement"||type==="core.variables.multiply"||type==="core.variables.divide"||type==="core.variables.modulo")config={name:value||"counter",amount:1};
   else if(type==="core.variables.absolute")config={name:value||"counter"};
-  else if(type==="core.variables.power")config={name:value||"counter",amount:2};
+  else if(type==="core.variables.power")config={name:value||"counter",exponent:2};
   else if(type==="core.variables.round")config={name:value||"counter",digits:0};
   else if(type==="core.variables.clamp")config={name:value||"counter",minimum:0,maximum:100};
   else if(type==="core.variables.minimum"||type==="core.variables.maximum")config={name:value||"counter",amount:0};
