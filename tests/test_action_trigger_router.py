@@ -5719,59 +5719,85 @@ class TwitchStreamMarkerTriggerTests(unittest.TestCase):
 
 class StreamLifecycleBroadcasterIdentityFilterTests(unittest.TestCase):
     def test_stream_lifecycle_matches_broadcaster_id_login_and_display_name(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="stream.online", channel_id="100", actor_id=None,
-            occurred_at="2026-12-27T00:00:00Z", delivery_id="stream-identity",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer Display", "stream_id": "stream-9",
-                  "stream_type": "live", "started_at": "2026-12-27T00:00:00Z"})
-        router = NativeActionTriggerRouter()
-        for config in ({"broadcaster_user_id": "100"},
-                       {"broadcaster_user_login": "STREAMER"},
-                       {"broadcaster_user_name": "streamer display"}):
+        def event_for(delivery_id):
+            return NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="stream.online",
+                channel_id="100", account_id="100", actor_id=None,
+                occurred_at="2026-12-27T00:00:00Z", delivery_id=delivery_id,
+                data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                      "broadcaster_user_name": "Streamer Display", "stream_id": "stream-9",
+                      "stream_type": "live", "started_at": "2026-12-27T00:00:00Z"},
+            )
+        for index, config in enumerate((
+            {"broadcaster_user_id": "100"},
+            {"broadcaster_user_login": "STREAMER"},
+            {"broadcaster_user_name": "streamer display"},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("identity-match",
-                    "stream.online", config=config)])), 1)
-        for config in ({"broadcaster_user_id": "101"},
-                       {"broadcaster_user_login": "other"},
-                       {"broadcaster_user_name": "Other"}):
+                event = event_for(f"stream-identity-match-{index}")
+                self.assertEqual(len(NativeActionTriggerRouter().route(event, [
+                    action("identity-match", "stream.online", config=config)
+                ])), 1)
+        for index, config in enumerate((
+            {"broadcaster_user_id": "101"},
+            {"broadcaster_user_login": "other"},
+            {"broadcaster_user_name": "Other"},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("identity-miss",
-                    "stream.online", config=config)]), [])
+                event = event_for(f"stream-identity-miss-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(event, [
+                    action("identity-miss", "stream.online", config=config)
+                ]), [])
 
     def test_stream_lifecycle_display_name_filter_requires_event_name(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="stream.offline", channel_id="100", actor_id=None,
-            occurred_at="2026-12-27T00:00:00Z", delivery_id="stream-identity-missing",
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="stream.offline",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="stream-identity-missing",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
-                  "ended_at": "2026-12-27T00:05:00Z"})
-        router = NativeActionTriggerRouter()
-        self.assertEqual(router.route(event, [action("name-required", "stream.offline",
-            config={"broadcaster_user_name": "Streamer Display"})]), [])
+                  "ended_at": "2026-12-27T00:05:00Z"},
+        )
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("name-required", "stream.offline",
+                   config={"broadcaster_user_name": "Streamer Display"})
+        ]), [])
 
 
 class StreamLifecycleMetadataFilterTests(unittest.TestCase):
     def test_online_stream_type_and_stream_id_filters(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch", event_type="stream.online",
-            channel_id="100", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
-            delivery_id="online-meta-1", data={"broadcaster_user_id":"100",
-            "stream_id":"stream-9","stream_type":"rerun","started_at":"2026-12-27T00:00:00Z"})
-        router=NativeActionTriggerRouter()
-        self.assertEqual(len(router.route(event,[action("online-meta","stream.online",
-            config={"stream_id":"stream-9","stream_type":"rerun"})])),1)
-        self.assertEqual(router.route(event,[action("online-wrong","stream.online",
-            config={"stream_type":"live"})]),[])
+        def event_for(delivery_id):
+            return NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="stream.online",
+                channel_id="100", account_id="100", actor_id=None,
+                occurred_at="2026-12-27T00:00:00Z", delivery_id=delivery_id,
+                data={"broadcaster_user_id": "100", "stream_id": "stream-9",
+                      "stream_type": "rerun", "started_at": "2026-12-27T00:00:00Z"},
+            )
+        matching = event_for("online-meta-match")
+        self.assertEqual(len(NativeActionTriggerRouter().route(matching, [
+            action("online-meta", "stream.online",
+                   config={"stream_id": "stream-9", "stream_type": "rerun"})
+        ])), 1)
+        wrong = event_for("online-meta-wrong")
+        self.assertEqual(NativeActionTriggerRouter().route(wrong, [
+            action("online-wrong", "stream.online", config={"stream_type": "live"})
+        ]), [])
 
     def test_offline_stream_id_filter_and_online_only_type_rejected(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch", event_type="stream.offline",
-            channel_id="100", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
-            delivery_id="offline-meta-1", data={"broadcaster_user_id":"100",
-            "stream_id":"stream-9"})
-        router=NativeActionTriggerRouter()
-        self.assertEqual(router.route(event,[action("offline-id","stream.offline",
-            config={"stream_id":"stream-9"})]),[])
-        self.assertEqual(router.route(event,[action("offline-type","stream.offline",
-            config={"stream_type":"live"})]),[])
+        def event_for(delivery_id):
+            return NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="stream.offline",
+                channel_id="100", account_id="100", actor_id=None,
+                occurred_at="2026-12-27T00:00:00Z", delivery_id=delivery_id,
+                data={"broadcaster_user_id": "100", "stream_id": "stream-9"},
+            )
+        self.assertEqual(NativeActionTriggerRouter().route(event_for("offline-id"), [
+            action("offline-id", "stream.offline", config={"stream_id": "stream-9"})
+        ]), [])
+        self.assertEqual(NativeActionTriggerRouter().route(event_for("offline-type"), [
+            action("offline-type", "stream.offline", config={"stream_type": "live"})
+        ]), [])
 
 
 class NativeShoutoutTriggerTests(unittest.TestCase):
