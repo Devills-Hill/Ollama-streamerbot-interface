@@ -1,3 +1,10 @@
+### P0 Dedicated gift-subscription tests use valid Twitch recipient and gifter IDs — December 30, 2026
+
+- Localcast full pytest on `7942d3d34610d84847643e5eb4d3bee5d025d64d`: **1,198 passed, 1 failed**. The dedicated gift-subscription test used descriptive recipient/gifter strings in platform user-ID fields, which the production Twitch identity validators correctly reject.
+- Audited the complete dedicated gift subscription/gift-bomb test group. Converted positive recipient/gifter IDs and the negative mismatch ID to valid numeric Twitch IDs. The malformed-configuration regression now also uses a valid event envelope, so it reaches the configuration validation it intends to test.
+- Test commits: `5384e2d37e896156afece7e2bdd7ef71742c9e83`, `67bcfb1a7934767870afa5134d42008f99363b78`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Router delivery-deduplication fixtures include provider account scope — December 30, 2026
 
 - Localcast full pytest on `9b0e649101e385c7666346a4efb773b15de00716`: **1,197 passed, 1 failed**. The concurrent duplicate-delivery test used the shared Twitch event fixture without `account_id`. Provider delivery identity intentionally requires the adapter's explicit account scope and does not synthesize it from channel ID, so the router correctly left the fixture's events unkeyed and routed each one.
