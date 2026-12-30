@@ -4417,42 +4417,49 @@ if __name__ == "__main__":
 
 
 class AccountScopedTriggerFilterRoutingTests(unittest.TestCase):
-    @staticmethod
-    def _follow_event(account_id, delivery_id):
-        return NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="100", account_id=account_id, actor_id="200",
-            occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery_id,
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer", "user_id": "200",
-                  "user_login": "viewer", "user_name": "Viewer",
-                  "followed_at": "2026-12-27T12:00:00Z"})
-
     def test_account_id_filter_matches_only_the_verified_event_account(self):
         router = NativeActionTriggerRouter()
-        matching = self._follow_event("account-a", "account-a-follow")
-        other = self._follow_event("account-b", "account-b-follow")
-        definition = [action("account-only", "channel.follow", config={"account_id":"account-a"})]
+        matching = NormalizedEvent(provider="internal", platform="internal",
+            event_type="custom.event", channel_id="channel-shared",
+            account_id="account-a", actor_id="actor-1",
+            occurred_at=None, delivery_id="account-a-event",
+            data={"event_name": "scope.event"})
+        other = NormalizedEvent(provider="internal", platform="internal",
+            event_type="custom.event", channel_id="channel-shared",
+            account_id="account-b", actor_id="actor-1",
+            occurred_at=None, delivery_id="account-b-event",
+            data={"event_name": "scope.event"})
+        definition = [action("account-only", "custom.event",
+            config={"event_name": "scope.event", "account_id": "account-a"})]
         self.assertEqual([item[0] for item in router.route(matching, definition)], ["account-only"])
         self.assertEqual(router.route(other, definition), [])
 
+    def test_account_id_filter_does_not_fall_back_to_channel_id(self):
+        event = NormalizedEvent(provider="internal", platform="internal",
+            event_type="custom.event", channel_id="account-a", account_id=None,
+            actor_id="actor-1", occurred_at=None, delivery_id="missing-account",
+            data={"event_name": "scope.event"})
+        definition = [action("account-only", "custom.event",
+            config={"event_name": "scope.event", "account_id": "account-a"})]
+        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+
     def test_platform_channel_and_actor_filters_are_enforced(self):
         router = NativeActionTriggerRouter()
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.follow", channel_id="channel-1",
-            account_id="account-1", actor_id="200", occurred_at=None,
-            delivery_id="common-scope-follow", data={})
-        for key, value in (("platform", "twitch"), ("channel_id", "channel-1"),
-                           ("actor_id", "200")):
+        event = NormalizedEvent(provider="internal", platform="internal",
+            event_type="custom.event", channel_id="channel-1",
+            account_id="account-1", actor_id="actor-1", occurred_at=None,
+            delivery_id="common-scope-event", data={"event_name": "scope.event"})
+        for key, value in (("platform", "internal"), ("channel_id", "channel-1"),
+                           ("actor_id", "actor-1")):
             with self.subTest(key=key):
-                definition = [action("scoped", "channel.follow", config={key: value})]
+                definition = [action("scoped", "custom.event",
+                    config={"event_name": "scope.event", key: value})]
                 self.assertEqual([item[0] for item in router.route(event, definition)], ["scoped"])
-                definition = [action("scoped", "channel.follow", config={key: "mismatch"})]
+                definition = [action("scoped", "custom.event",
+                    config={"event_name": "scope.event", key: "mismatch"})]
                 self.assertEqual(router.route(event, definition), [])
 
-    def test_account_id_filter_does_not_fall_back_to_channel_id(self):
-        event = self._follow_event(None, "missing-account")
-        definition = [action("account-only", "channel.follow", config={"account_id":"100"})]
-        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+
 
 
 class AdBreakTriggerRoutingTests(unittest.TestCase):
