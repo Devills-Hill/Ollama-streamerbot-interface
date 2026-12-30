@@ -1,3 +1,9 @@
+### P0 Idempotency archive monotonicity fixtures bootstrap before the first keyed admission — December 30, 2026
+
+- Full Localcast pytest on `9e774ef3da6468852e3e21f7e358f2fa117d535d`: **574 passed, 1 failed**. The archive-conflict regression tried to construct a configured journal around an active journal that already contained an idempotency key while the external archive file did not yet exist. Startup correctly failed closed before the test could call its bootstrap method.
+- Reworked the three archive-status monotonicity fixtures to bootstrap a valid empty external archive against an empty journal first, then admit keyed work and test stale/conflicting status snapshots. This preserves the production rule that a missing archive cannot be silently recreated once keyed runtime history exists.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused archive monotonicity and full-suite verification pending.
+
 ### P1 Get Input executor regression asserts its structured successful result — December 30, 2026
 
 - Full Localcast pytest on `3773a15e5d0b99bb8bf401e3b63553e147c72cd2`: **562 passed, 1 failed**. `GetInputDefinitionAndServiceTests.test_service_executor_stores_response_and_success_in_execution_scope` expected a successful answer to return `None`, but the executor intentionally returns a `StepExecutionOutcome` containing the answer object (`answered`, input type and value) as well as writing the configured variables.
