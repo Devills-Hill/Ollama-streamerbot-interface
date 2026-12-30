@@ -7510,7 +7510,7 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
             event_type="channel.hype_train.progress", channel_id="123456789",
             account_id="123456789", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id="hype-train-contribution-identity",
-            data={"broadcaster_user_id": "123456789", "top_contributions": [{"user_id": "234567890", "type": "bits", "total": 500}]})
+            data={"broadcaster_user_id": "123456789", "top_contributions": [{"user_id": "234567890", "user_login": "guest_viewer", "user_name": "Guest Viewer", "type": "bits", "total": 500}]})
         self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match", "channel.hype_train",
             config={"contribution_user_id": "234567890"})])), 1)
         for invalid in ("２00", "200x", "", "1" * 33):
