@@ -25,7 +25,7 @@ window.LocalCastEventSubscriptions = (() => {
  function saveNames(id,names){
   const next=parseObject(id);const key=categoryKey(next)||"Twitch";
   Object.keys(next).forEach(existing=>{if(existing.toLowerCase()==="twitch")delete next[existing];});
-  if(names.length)own(next,key,names);
+  own(next,key,names);
   $(id).value=JSON.stringify(next);notify();
  }
  function migrateStoredSettings(){
