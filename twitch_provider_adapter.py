@@ -2888,61 +2888,89 @@ class NativeTwitchProviderAdapter:
         }
 
     def retry_optional_subscriptions(self, family=None, event_type=None, required_chat=False) -> dict[str, object]:
-        """Schedule optional EventSub repair on the active socket worker."""
-        websocket = self._websocket
-        if websocket is None or websocket.state != "connected":
-            return {"scheduled": 0, "reason": "session_not_active"}
-        retry = getattr(websocket, "retry_optional_subscriptions", None)
-        if not callable(retry):
-            return {"scheduled": 0, "reason": "recovery_unavailable"}
-        result = retry(family=family, event_type=event_type, required_chat=required_chat)
-        return result if isinstance(result, dict) else {
-            "scheduled": 0, "reason": "recovery_unavailable",
+        """Schedule targeted recovery on the owning bot or broadcaster socket."""
+        scheduled = 0
+        reasons = []
+        workers = [self._websocket, self._broadcaster_websocket]
+        for worker in workers:
+            if worker is None or (required_chat and worker is self._broadcaster_websocket):
+                continue
+            if worker.state != "connected":
+                reasons.append("session_not_active")
+                continue
+            retry = getattr(worker, "retry_optional_subscriptions", None)
+            if not callable(retry):
+                reasons.append("recovery_unavailable")
+                continue
+            try:
+                result = retry(
+                    family=family, event_type=event_type,
+                    required_chat=required_chat if worker is self._websocket else False,
+                )
+            except BaseException:
+                reasons.append("recovery_unavailable")
+                continue
+            if type(result) is dict:
+                count = result.get("scheduled")
+                if type(count) is int and 0 <= count <= 1024:
+                    scheduled += count
+                reason = result.get("reason")
+                if isinstance(reason, str) and len(reason) <= 64:
+                    reasons.append(reason)
+            else:
+                reasons.append("recovery_unavailable")
+        return {
+            "scheduled": min(2048, scheduled),
+            "reason": "scheduled" if scheduled else (reasons[0] if reasons else "session_not_active"),
         }
 
     def retry_pending_eventsub_deliveries(self) -> dict[str, object]:
-        """Drain a bounded number of retained EventSub notification batches."""
-        websocket = self._websocket
-        if websocket is None:
-            return {"retried": 0, "pending": 0, "reason": "session_not_active"}
-        # Delegate readiness and queue ownership to the transport. Repeated
-        # bounded calls let a healthy session drain more than its per-call
-        # batch size without allowing a large backlog to monopolize a cycle.
-        retry = getattr(websocket, "retry_pending_notification_admissions", None)
-        if not callable(retry):
-            return {"retried": 0, "pending": 0, "reason": "recovery_unavailable"}
+        """Drain bounded retained notification batches from both user sessions."""
         total_retried = 0
-        pending = None
-        reason = "recovery_unavailable"
-        for _ in range(4):
-            if self._redemption_reconcile_stop.is_set():
-                reason = "shutdown_requested"
-                break
-            result = retry()
-            if type(result) is not dict:
-                reason = "invalid_recovery_result"
-                break
-            current_retried = result.get("retried")
-            current_pending = result.get("pending")
-            current_reason = result.get("reason")
-            if (type(current_retried) is not int or current_retried < 0
-                    or type(current_pending) is not int or current_pending < 0
-                    or type(current_reason) is not str):
-                reason = "invalid_recovery_result"
-                break
-            total_retried += current_retried
-            pending, reason = current_pending, current_reason
-            if pending == 0:
-                reason = "drained"
-                break
-            # batch_limit means the transport filled its bounded batch. Keep
-            # draining only when that call made progress; all other reasons
-            # represent backpressure, a missing session, or an error.
-            if current_reason not in {"batch_limit", "pending"} or current_retried == 0:
-                break
-        if pending is None:
-            pending = 0
-        return {"retried": total_retried, "pending": pending, "reason": reason}
+        total_pending = 0
+        reasons = []
+        for websocket in (self._websocket, self._broadcaster_websocket):
+            if websocket is None:
+                continue
+            retry = getattr(websocket, "retry_pending_notification_admissions", None)
+            if not callable(retry):
+                reasons.append("recovery_unavailable")
+                continue
+            for _ in range(4):
+                if self._redemption_reconcile_stop.is_set():
+                    reasons.append("shutdown_requested")
+                    break
+                try:
+                    result = retry()
+                except BaseException:
+                    reasons.append("recovery_unavailable")
+                    break
+                if type(result) is not dict:
+                    reasons.append("invalid_recovery_result")
+                    break
+                current_retried = result.get("retried")
+                current_pending = result.get("pending")
+                current_reason = result.get("reason")
+                if (type(current_retried) is not int or current_retried < 0
+                        or type(current_pending) is not int or current_pending < 0
+                        or type(current_reason) is not str):
+                    reasons.append("invalid_recovery_result")
+                    break
+                total_retried += current_retried
+                total_pending = min(1_000_000, total_pending + current_pending)
+                reasons.append(current_reason)
+                if current_pending == 0:
+                    break
+                if current_reason not in {"batch_limit", "pending"} or current_retried == 0:
+                    break
+        reason = "drained" if total_pending == 0 and total_retried else (
+            reasons[0] if reasons else "session_not_active"
+        )
+        return {
+            "retried": min(4096, total_retried),
+            "pending": total_pending,
+            "reason": reason,
+        }
 
     def set_lifecycle_reporter(self, reporter: Callable[[ProviderLifecycleState], bool]) -> None:
         """Capture the registry reporter for the next provider lifecycle operation."""
