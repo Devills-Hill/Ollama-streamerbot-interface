@@ -1,3 +1,10 @@
+### P0 Native Twitch Shared Chat trigger editor and preview — December 30, 2026
+
+- Traced Shared Chat EventSub normalization and router matching. The backend supports begin/update/end, host broadcaster identity, participant identity matching against the session participant list, and a minimum participant threshold; the dashboard exposed the trigger type but had no dedicated filter editor or event-specific preview.
+- Added the full editor for event family, host identity, participant identity and minimum participant count, with bounded integer validation. Added synthetic provider-shaped begin/update/end payloads; end events correctly omit the active participants list, while begin/update carry participant records.
+- Added regression coverage for all editor filters and preview payload distinctions.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js`, `node --check web/assets/js/app.js`, and `python -m unittest tests.test_action_trigger_router`. Browser verification must save/reload each event family and confirm participant filters against a session containing multiple broadcasters. No tests or browser checks were executed in this session.
+
 ### P0 Native Twitch Guest Star trigger is configurable and previewable in Actions — December 30, 2026
 
 - Traced the supported Guest Star EventSub path from provider normalization through router filtering and the Actions dashboard. The native provider and router support session begin/end, guest updates and settings updates, with filters for session/guest identity, guest state/slot, layout, slot count and settings flags; the editor had no Guest Star-specific configuration or preview support.
