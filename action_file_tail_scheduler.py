@@ -214,14 +214,19 @@ class NativeActionFileTailScheduler:
                         continue
                     key = (action_id, trigger_id)
                     active.add(key)
+                    # Snapshot the path before any safety/host callback runs.
+                    # Definition snapshots may be mutable; re-reading config
+                    # after a callback could validate a different path than the
+                    # file descriptor that was actually opened.
+                    trigger_path = config.get("path")
                     try:
-                        file_fd, metadata = self._open_target(config.get("path"))
+                        file_fd, metadata = self._open_target(trigger_path)
                         signature = (metadata.st_dev, metadata.st_ino)
                         with self._lock:
                             state = self._states.get(key)
-                            if state is None or state.get("path") != config.get("path"):
+                            if state is None or state.get("path") != trigger_path:
                                 state = {
-                                    "path": config.get("path"), "signature": signature,
+                                    "path": trigger_path, "signature": signature,
                                     "offset": metadata.st_size, "pending": b"",
                                     "line_number": 0, "discarding_oversize": False,
                                 }
@@ -303,7 +308,7 @@ class NativeActionFileTailScheduler:
                                 "event_type": "file.tail",
                                 "matched_trigger_types": ["file.tail"],
                                 "trigger_id": trigger_id,
-                                "file_path": config.get("path"),
+                                "file_path": trigger_path,
                                 "file_line": line,
                                 "file_line_number": state["line_number"] + 1,
                             })
@@ -318,7 +323,7 @@ class NativeActionFileTailScheduler:
                                         break
                                     latest = self.definitions.snapshot()
                                     if not self._trigger_is_current(
-                                            latest, action_id, trigger_id, config.get("path")):
+                                            latest, action_id, trigger_id, trigger_path):
                                         break
                                     with self._lock:
                                         current = (generation == self._generation
