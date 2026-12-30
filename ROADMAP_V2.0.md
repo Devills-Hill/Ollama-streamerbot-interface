@@ -1,3 +1,9 @@
+### P0 Native Action Random groups validate and collect eligible branches in one pass — December 30, 2026
+
+- The fail-fast suite reached `RandomGroupSkippedHistoryTests.test_many_comment_only_unselected_branches_share_one_visit_budget` after 510 passing tests. The bounded skipped-history traversal was correct, but Random-group admission traversed the entire 5,001-child list twice before selection (`any(...)` validation followed by a second eligible-list comprehension), then performed the bounded skipped traversal. This contradicted the one-validation-pass budget regression and wasted an O(n) pass.
+- Combined branch-shape validation and eligible-child collection into one loop. Invalid definitions still fail closed before random selection; valid enabled children are collected once, then the post-selection skipped traversal uses the shared bounded visit/record budget.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused Random-group skipped-history tests and full-suite verification are pending.
+
 ### P0 Native Action skipped-branch history is recorded after selected work — December 30, 2026
 
 - A follow-up audit found the same history-budget ordering risk in Switch, weighted Random groups and Conditions: skipped-branch records were appended before selected children executed, so selected work could push the final history beyond `max_steps`.
