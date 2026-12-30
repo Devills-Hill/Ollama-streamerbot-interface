@@ -4763,8 +4763,11 @@ class TwitchAutoModIdentityFilterTests(unittest.TestCase):
             actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="automod-identities",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer Display", "user_id": "200",
-                  "user_login": "viewer", "user_name": "Viewer Display",
+                  "broadcaster_user_name": "Streamer Display", "moderator_user_id": "300",
+                  "moderator_user_login": "moderator", "moderator_user_name": "Moderator",
+                  "user_id": "200", "user_login": "viewer", "user_name": "Viewer Display",
+                  "message_id": "00000000-0000-4000-8000-000000000001",
+                  "held_at": "2026-12-27T12:00:00Z",
                   "category": "SUGGESTIVE", "level": 2, "message": {"text": "hello"}})
         router = NativeActionTriggerRouter()
         for config in (
