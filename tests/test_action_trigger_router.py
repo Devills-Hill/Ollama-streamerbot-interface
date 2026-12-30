@@ -7146,7 +7146,7 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
             channel_id="100", account_id="100", actor_id=None,
             occurred_at="2026-12-27T00:00:00Z", delivery_id="ad-break-filter",
             data={"broadcaster_user_id": "100", "duration_seconds": 90,
-                  "is_automatic": True},
+                  "is_automatic": True, "started_at": "2026-12-27T00:00:00Z"},
         )
         matching = action("ad-break-match", "channel.ad_break.begin", config={
             "minimum_duration_seconds": 60, "maximum_duration_seconds": 120,
@@ -7172,7 +7172,7 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
                   "broadcaster_user_name": "Streamer Display",
                   "requester_user_id": "200", "requester_user_login": "moderator",
                   "requester_user_name": "Moderator Display",
-                  "duration_seconds": 90, "is_automatic": False},
+                  "duration_seconds": 90, "is_automatic": False, "started_at": "2026-12-27T00:00:00Z"},
         )
         router = NativeActionTriggerRouter()
         for config in (
