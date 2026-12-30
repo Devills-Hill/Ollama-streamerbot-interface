@@ -720,7 +720,7 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
     redeemed_at = event.get("redeemed_at")
     status = event.get("status")
     user_input = event.get("user_input", "")
-    if (not _safe_eventsub_text(redemption_id, maximum=256)
+    if (not _safe_eventsub_text(redemption_id, maximum=64)
             or not isinstance(status, str) or status not in {"unfulfilled", "fulfilled", "canceled"}
             or not _safe_eventsub_text(user_input, maximum=500, allow_empty=True)):
         raise TwitchEventSubError("EventSub reward redemption metadata is invalid.")
