@@ -35,12 +35,17 @@ class NativeTwitchEventSubscriptionUITests(unittest.TestCase):
         self.assertIn("Native Twitch event handling", self.index)
         self.assertIn('"Twitch":' + json.dumps(EVENTS, separators=(",", ":")), self.index)
 
-    def test_advanced_settings_hides_raw_native_event_listening_json(self):
+    def test_event_json_backing_textareas_remain_hidden_and_advanced_inventory_masks_them(self):
         app = (ROOT / "web/assets/js/app.js").read_text(encoding="utf-8")
-        self.assertIn('item.key==="stream_events_json"?"Managed in Events & reactions"', app)
+        css = (ROOT / "web/assets/css/app.css").read_text(encoding="utf-8")
+        self.assertIn("[hidden]{display:none!important}", css)
+        managed_keys = ["stream_events_json", "event_response_events_json", "event_reaction_guidance_json", "event_reaction_cooldowns_json"]
+        for key in managed_keys:
+            self.assertIn(key, app)
+        self.assertIn("managedEventJsonKeys.includes(item.key)", app)
         self.assertIn('control.placeholder="Managed in Stream → Events & reactions"', app)
         self.assertIn('control.value=""', app)
-        self.assertNotIn(r'}\n    else if(item.key.endsWith("_json")', app)
+
 
     def test_legacy_external_host_defaults_migrate_to_native_inventory(self):
         self.assertNotIn("STREAMERBOT", self.editor)
