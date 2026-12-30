@@ -3568,3 +3568,5 @@
 - Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite execution.
 
 - Follow-up trace: the first production edit removed the later payload-shape status requirement but a duplicate earlier update-specific status gate remained. Full matcher-path inspection identified and removed that second gate; configured status filters still compare exact values and fail closed. Follow-up production commit: `33fc9e9d28dc590ed088e05536ad8625ad555832`.
+
+- Verification job `01238bf976494eca58eb9ecf6107a009` on `56cabe529c8400acfcd27233749745cc0af28832` failed at **1,394 passed, 1 failed**. The next assertion showed the intended distinction: malformed non-string optional status values should be omitted, but an unsupported string decision such as `pending` remains invalid. Restored rejection for unsupported strings only, while retaining permissive routing for malformed non-string optional values. Production follow-up: `6f985e02b1202a3349945587b5b7a5009b2049b1`. Status remains IMPLEMENTED — NOT VERIFIED pending rerun.
