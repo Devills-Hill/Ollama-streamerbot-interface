@@ -1,6 +1,8 @@
 /* Streamer.bot event catalog, subscription and reaction-guidance controls. */
 window.LocalCastEventSubscriptions = (() => {
- let streamerBotEventCatalog = {};
+ const BUILTIN_TWITCH_EVENTS = Object.freeze(["ChatMessage","Cheer","CoinCheer","Follow","GiftBomb","GiftPaidUpgrade","GiftSub","GoalEnd","HypeChat","HypeChatLevel","HypeTrainEnd","HypeTrainLevelUp","HypeTrainStart","HypeTrainUpdate","ModeratorAdded","ModeratorRemoved","Modiversary","Raid","RaidStart","ReSub","StreamOffline","StreamOnline","Sub","UpcomingAd","UserBanned","UserTimedOut","UserUnbanned","UserUntimedOut","VipAdded","WatchStreak"]);
+ const LEGACY_DEFAULT_TWITCH_EVENTS = Object.freeze(["ChatMessage","StreamOnline","StreamOffline"]);
+ let streamerBotEventCatalog = {Twitch: BUILTIN_TWITCH_EVENTS.slice()};
  let $ = id => document.getElementById(id);
  let announceStatus = () => {};
  let announceStatusNode = () => {};
@@ -45,7 +47,19 @@ window.LocalCastEventSubscriptions = (() => {
     seen.add(identity);
    }
   }
-  streamerBotEventCatalog = catalog;
+  // Keep the known Twitch event inventory visible even before Streamer.bot
+  // capabilities have been refreshed. Merge discovered events rather than
+  // replacing the stable built-in list.
+  const normalizedCatalog = Object.assign({}, catalog);
+  const twitchKey = Object.keys(normalizedCatalog).find(key => key.toLowerCase() === "twitch") || "Twitch";
+  const discovered = Array.isArray(normalizedCatalog[twitchKey]) ? normalizedCatalog[twitchKey] : [];
+  const names = new Map(BUILTIN_TWITCH_EVENTS.map(name => [name.toLowerCase(), name]));
+  discovered.forEach(item => {
+   const name = typeof item === "string" ? item : item && typeof item.name === "string" ? item.name : null;
+   if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), item);
+  });
+  normalizedCatalog[twitchKey] = Array.from(names.values());
+  streamerBotEventCatalog = normalizedCatalog;
   renderCategoryVisibility();
   renderSubscriptions();
  }
@@ -74,6 +88,9 @@ function renderSubscriptions(){
  const status=$("event-subscription-status");status.setAttribute("role","status");status.setAttribute("aria-live","polite");const fragment=document.createDocumentFragment();
  let saved={},responseSaved={},guidanceSaved={};
  try{saved=JSON.parse($("stream-events-json").value||"{}");if(!saved||typeof saved!=="object"||Array.isArray(saved))saved={}}catch(e){saved={}}
+ const twitchSavedKey=Object.keys(saved).find(key=>key.toLowerCase()==="twitch");
+ const legacySaved=twitchSavedKey&&Array.isArray(saved[twitchSavedKey])&&saved[twitchSavedKey].length===LEGACY_DEFAULT_TWITCH_EVENTS.length&&LEGACY_DEFAULT_TWITCH_EVENTS.every(name=>saved[twitchSavedKey].some(item=>typeof item==="string"&&item.toLowerCase()===name.toLowerCase()));
+ if(legacySaved){setOwnValue(saved,twitchSavedKey,BUILTIN_TWITCH_EVENTS.slice());$("stream-events-json").value=JSON.stringify(saved);notifyEventSettingsChanged();}
  try{responseSaved=JSON.parse($("event-response-events-json").value||"{}");if(!responseSaved||typeof responseSaved!=="object"||Array.isArray(responseSaved))responseSaved={}}catch(e){responseSaved={}}
  try{guidanceSaved=JSON.parse($("event-reaction-guidance-json").value||"{}");if(!guidanceSaved||typeof guidanceSaved!=="object"||Array.isArray(guidanceSaved))guidanceSaved={}}catch(e){guidanceSaved={}}
  const getReactionGuidance=(source,name)=>{const sourceKey=Object.keys(guidanceSaved).find(key=>key.toLowerCase()===source.toLowerCase());const events=sourceKey&&guidanceSaved[sourceKey]&&typeof guidanceSaved[sourceKey]==="object"&&!Array.isArray(guidanceSaved[sourceKey])?guidanceSaved[sourceKey]:{};const eventKey=Object.keys(events).find(key=>key.toLowerCase()===name.toLowerCase());return eventKey&&typeof events[eventKey]==="string"?events[eventKey]:null};
