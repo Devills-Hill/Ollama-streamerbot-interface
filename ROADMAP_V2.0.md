@@ -1,3 +1,10 @@
+### P1 Persistent global-write executor test supplies the required immutable viewer identity — December 30, 2026
+
+- Localcast on `15849f0c0615219fd1f0aa209f320ca7ef996212`: **530 passed, 1 failed**. The first failure was `GlobalVariableStoreTests.test_action_service_executors_share_store_and_write_execution_variables`. The previous fixture correction added the runtime safety grant, but the context still supplied only compatibility fields (`platform/account_id/actor_id`) and omitted the required immutable `actor_identity` object.
+- The production executor intentionally fails closed unless the normalized identity contract is present; no production change is warranted. Added the complete provider/platform/account/actor/key identity to the isolated executor fixture.
+- Test-only change: `bddd532b6378332fe6ea58349754e14114f41caa`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
+
 ### P1 Persistent global-write regression supplies the runtime safety grant — December 30, 2026
 
 - Full Localcast pytest on `15849f0c0615219fd1f0aa209f320ca7ef996212`: **530 passed, 1 failed**. `GlobalVariableStoreTests.test_action_service_executors_share_store_and_write_execution_variables` constructed a persisted `global.set` executor context without the runtime safety callback. The executor correctly failed closed because persistent writes require an explicit current runtime safety grant.
