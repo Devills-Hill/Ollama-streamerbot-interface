@@ -2,7 +2,7 @@
 
 - Cross-checked the reward-redemption EventSub and Helix contracts. Twitch's Create/Update Custom Rewards API limits reward titles to 45 characters; the action-definition schema, EventSub normalizer, and Native Action trigger matcher now enforce the same bound. The trigger matcher also rejects overlong configured title filters rather than accepting values the provider cannot produce.
 - Redemption status filters are normalized case-insensitively at definition save and matched against Twitch's documented status set. Status type is checked before normalization.
-- Added EventSub regression coverage for a 46-character reward title. Status: IMPLEMENTED — NOT VERIFIED. Required commands: `python -m unittest tests.test_action_definitions.ActionDefinitionTests.test_reward_redemption_trigger_filters_are_typed_and_bounded tests.test_action_trigger_router.NativeActionTriggerRouterTests.test_reward_redemption_trigger_filters tests.test_twitch_eventsub.TwitchEventSubTests.test_reward_redemption_enforces_runtime_field_limits`.
+- Added EventSub regression coverage for a 46-character reward title. Status: IMPLEMENTED — NOT VERIFIED. Required commands: `python -m unittest tests.test_action_definitions.ActionDefinitionTests.test_reward_redemption_trigger_filters_are_typed_and_bounded tests.test_action_trigger_router.NativeActionTriggerRouterTests.test_reward_redemption_status_filters_match_case_insensitively tests.test_twitch_eventsub.TwitchEventSubTests.test_reward_redemption_enforces_runtime_field_limits`.
 
 ### P0 Native Sub Counter rollover trigger is now configurable and previewable in Actions — December 30, 2026
 
