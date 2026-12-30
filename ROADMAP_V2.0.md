@@ -2,7 +2,7 @@
 
 - Removed the manual Save event listening & reactions button. Listen/React checkboxes, per-event cooldown changes and per-event reaction guidance now debounce and persist automatically through the existing guarded bulk-settings API.
 - Autosave waits 650 ms after the last edit, reports saving/saved/error state inline, preserves drafts on failed or conflicting writes, and queues newer edits made while a save is in flight. It keeps the existing expected-value concurrency check and exact server acknowledgement validation.
-- Status: IMPLEMENTED — NOT VERIFIED. Added UI regression coverage; CI execution and browser interaction against a deployed dashboard remain pending.
+- Status: IMPLEMENTED — NOT VERIFIED. Added UI regression coverage. Full pytest collection on revision `66c22aa4ef9aa22a7d1991c320b96dea6582bc91` failed before tests ran because the existing `action_trigger_router.py:4032-4033` has an `IndentationError` (`expected an indented block after 'if' statement`). This is outside the autosave changes and blocks all pytest collection; browser interaction against a deployed dashboard also remains pending.
 
 ### Twitch application credential editor visibility — December 30, 2026
 
