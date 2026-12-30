@@ -12084,7 +12084,8 @@ class TwitchFollowTimestampParityTests(unittest.TestCase):
 
 class TwitchShoutoutTimestampParityTests(unittest.TestCase):
     def make_event(self, *, started_at="2026-12-27T00:00:00+02:00",
-                   cooldown_ends_at=None, include_cooldown=False):
+                   cooldown_ends_at=None, include_cooldown=False,
+                   cooldown_field="cooldown_ends_at", delivery_id="shoutout-time"):
         data={"broadcaster_user_id":"123","broadcaster_user_login":"broadcaster",
             "broadcaster_user_name":"Broadcaster","viewer_count":12,
             "moderator_user_id":"300","moderator_user_login":"mod",
@@ -12093,10 +12094,10 @@ class TwitchShoutoutTimestampParityTests(unittest.TestCase):
         if started_at is not None:
             data["started_at"]=started_at
         if include_cooldown:
-            data["cooldown_ends_at"]=cooldown_ends_at
+            data[cooldown_field]=cooldown_ends_at
         return NormalizedEvent(provider="twitch",platform="twitch",
             event_type="channel.shoutout.create",channel_id="123",account_id="123",
-            actor_id="300",occurred_at=started_at,delivery_id="shoutout-time",
+            actor_id="300",occurred_at=started_at,delivery_id=delivery_id,
             data=data)
 
     def test_accepts_offset_timestamp_and_null_optional_cooldown(self):
@@ -12105,12 +12106,23 @@ class TwitchShoutoutTimestampParityTests(unittest.TestCase):
         self.assertEqual(len(router.route(event,[action("match","channel.shoutout")])),1)
 
     def test_requires_start_timestamp_and_validates_cooldown_chronology(self):
-        router=NativeActionTriggerRouter()
-        for event in (
-            self.make_event(started_at=None),
-            self.make_event(cooldown_ends_at="2026-12-26T23:59:59Z",include_cooldown=True),
-            self.make_event(cooldown_ends_at="not-a-timestamp",include_cooldown=True),
-        ):
+        invalid_events = (
+            self.make_event(started_at=None, delivery_id="missing-start"),
+            self.make_event(cooldown_ends_at="2026-12-26T23:59:59Z",
+                            include_cooldown=True, delivery_id="early-global-cooldown"),
+            self.make_event(cooldown_ends_at="not-a-timestamp",
+                            include_cooldown=True, delivery_id="invalid-global-cooldown"),
+            self.make_event(cooldown_ends_at="2026-12-26T23:59:59Z",
+                            include_cooldown=True, cooldown_field="target_cooldown_ends_at",
+                            delivery_id="early-target-cooldown"),
+            self.make_event(cooldown_ends_at="not-a-timestamp",
+                            include_cooldown=True, cooldown_field="target_cooldown_ends_at",
+                            delivery_id="invalid-target-cooldown"),
+        )
+        for event in invalid_events:
+            # Keep each malformed payload independent so duplicate-delivery
+            # suppression cannot make a later assertion pass accidentally.
+            router=NativeActionTriggerRouter()
             self.assertEqual(router.route(event,[action("reject","channel.shoutout")]),[])
 
 
