@@ -6910,6 +6910,31 @@ void initialiseDashboardAccess();
      for(const key of keys)if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim();
      return result;
     };
+   }else if(["twitch.automod.message.hold","twitch.automod.message.update"].includes(trigger.type)){
+    const draft={...trigger.config};
+    const field=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=typeof draft[key]==="string"?draft[key]:"";input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
+    field("Broadcaster ID (optional)","broadcaster_user_id",32);field("Broadcaster login (optional)","broadcaster_user_login",25);
+    field("Affected user ID (optional)","user_id",32);field("Affected user login (optional)","user_login",25);field("Affected user display name (optional)","user_name",100);
+    const messageFields=[["Message contains","message_contains"],["Message equals","message_equals"],["Message starts with","message_starts_with"],["Message ends with","message_ends_with"],["Message does not contain","message_not_contains"]];
+    for(const [label,key] of messageFields)field(label+" (optional)",key,500);
+    if(trigger.type==="twitch.automod.message.hold"){
+     field("AutoMod category (optional)","category",128);
+     const wrap=make("label","AutoMod level (optional)");const input=make("input");input.type="number";input.min="0";input.max="100";input.step="1";input.value=draft.level===undefined?"":String(draft.level);input.addEventListener("input",()=>{draft.level=input.value===""?undefined:Number(input.value)});wrap.append(input);row.append(wrap);
+    }else{
+     const wrap=make("label","Moderation decision (optional)");const select=make("select");
+     [["","Any decision"],["approved","Approved"],["denied","Denied"]].forEach(([value,label])=>select.append(new Option(label,value)));
+     select.value=draft.status||"";select.addEventListener("change",()=>{draft.status=select.value||undefined});wrap.append(select);row.append(wrap);
+    }
+    row.append(make("p",trigger.type.endsWith(".hold")?"Matches held AutoMod messages. Category and level filters apply only to hold events.":"Matches AutoMod approval or denial updates. Decision status applies only to update events."));
+    readConfig=()=>{
+     const result={};
+     for(const key of ["broadcaster_user_id","broadcaster_user_login","user_id","user_login","user_name",...messageFields.map(([,key])=>key)])if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim();
+     if(trigger.type==="twitch.automod.message.hold"){
+      if(typeof draft.category==="string"&&draft.category.trim())result.category=draft.category.trim();
+      if(draft.level!==undefined&&draft.level!==""){if(!Number.isSafeInteger(draft.level)||draft.level<0||draft.level>100)throw new Error("AutoMod level must be a whole number from 0 to 100.");result.level=draft.level;}
+     }else if(draft.status)result.status=draft.status;
+     return result;
+    };
    }else if(trigger.type==="channel.chat_settings"){
     const draft={...trigger.config};
     const booleanKeys=["emote_mode","follower_mode","slow_mode","subscriber_mode","unique_chat_mode","non_moderator_chat_delay"];
@@ -7256,8 +7281,8 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "channel.warning":{...identity,...(eventType==="channel.warning.acknowledge"?{}:{reason:config.reason_contains||"Sample warning",chat_rules_cited:["Be respectful"]})},
   "channel.chat.clear":{broadcaster_user_id:identity.broadcaster_user_id,broadcaster_user_login:identity.broadcaster_user_login,broadcaster_user_name:identity.broadcaster_user_name,...(eventType==="channel.chat.clear_user_messages"?{target_user_id:config.target_user_id||actorId,target_user_login:config.target_user_login||"sample_user",target_user_name:"Sample User"}:{})},
   "channel.chat.message_delete":{broadcaster_user_id:identity.broadcaster_user_id,broadcaster_user_login:identity.broadcaster_user_login,broadcaster_user_name:identity.broadcaster_user_name,target_user_id:actorId,target_user_login:config.user_login||"sample_user",target_user_name:config.user_name||"Sample User",message_id:"sample-message"},
-  "twitch.automod.message.hold":{...identity,held_at:"2026-12-27T12:00:00Z",message:{text:"Sample held message"},level:50,category:"sexuality"},
-  "twitch.automod.message.update":{...identity,held_at:"2026-12-27T12:00:00Z",message:{text:"Sample reviewed message",fragments:[]},status:"approved",moderator_message:"Sample moderation decision"}
+  "twitch.automod.message.hold":{...identity,held_at:"2026-12-27T12:00:00Z",message_id:"sample-automod-message",message:{text:config.message_contains||"Sample held message",fragments:[]},level:config.level??50,category:config.category||"sexuality"},
+  "twitch.automod.message.update":{...identity,message_id:"sample-automod-message",message:{text:config.message_contains||"Sample reviewed message",fragments:[]},status:config.status||"approved"}
  };
  data=fixtures[trigger.type];
 }if(trigger.type==="channel.ad_break.begin")data={broadcaster_user_id:config.channel_id||"sample-channel",duration_seconds:30,started_at:"2026-12-24T12:00:00Z",is_automatic:true,requester_user_id:config.actor_id||"sample-requester"};if(trigger.type==="channel.reward_redemption"||trigger.type==="channel.reward_redemption_update"){
