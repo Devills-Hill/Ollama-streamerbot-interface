@@ -3246,6 +3246,7 @@ class JournalBoundedReadRaceTests(unittest.TestCase):
             path.write_bytes(original)
             if os.name == "posix":
                 path.chmod(0o600)
+            initial_mtime_ns = path.stat().st_mtime_ns
             real_fdopen = os.fdopen
 
             class RewritingStream:
@@ -3260,6 +3261,9 @@ class JournalBoundedReadRaceTests(unittest.TestCase):
                         target.write(replacement)
                         target.flush()
                         os.fsync(target.fileno())
+                    # Force a deterministic metadata change even on filesystems
+                    # whose timestamp resolution is coarser than this test's run.
+                    os.utime(path, ns=(initial_mtime_ns, initial_mtime_ns + 2_000_000_000))
                     return data
 
                 def fileno(self):
