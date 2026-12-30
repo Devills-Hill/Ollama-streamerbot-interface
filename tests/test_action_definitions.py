@@ -2178,7 +2178,7 @@ class RewardRedemptionUpdateTriggerDefinitionTests(unittest.TestCase):
                          {"reward_id": "reward-1", "status": "fulfilled", "minimum_cost": 10})
 
     def test_reward_update_trigger_rejects_invalid_status_and_unknown_fields(self):
-        for config in ({"status": "pending"}, {"redemption_id": "id"}):
+        for config in ({"status": "pending"}, {"unsupported_filter": "value"}):
             definition = sample_action()
             definition["triggers"] = [{"id": "reward-update",
                 "type": "channel.reward_redemption_update", "enabled": True, "config": config}]
