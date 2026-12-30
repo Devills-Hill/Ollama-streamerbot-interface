@@ -710,3 +710,19 @@ test("Native AutoMod hold and update triggers expose supported filters and valid
   assert.match(preview, /held_at:"2026-12-27T12:00:00Z",message_id:"sample-automod-message",message:\{text:config\.message_contains\|\|"Sample held message",fragments:\[\]\},level:config\.level\?\?50,category:config\.category\|\|"sexuality"/);
   assert.match(preview, /"twitch\.automod\.message\.update":\{\.\.\.identity,message_id:"sample-automod-message",message:\{text:config\.message_contains\|\|"Sample reviewed message",fragments:\[\]\},status:config\.status\|\|"approved"\}/);
 });
+
+test("Sub-counter rollover trigger editor and preview preserve local event contract", () => {
+  const editorStart = dashboard.indexOf('else if(trigger.type==="sub_counter.rollover")');
+  const editorEnd = dashboard.indexOf('else if(trigger.type==="custom.event")', editorStart);
+  assert.ok(editorStart >= 0 && editorEnd > editorStart, "Sub-counter rollover editor should be present");
+  const editor = dashboard.slice(editorStart, editorEnd);
+  for (const key of ["channel_id","account_id","minimum_crossings","maximum_crossings","minimum_rollover_count"]) assert.ok(editor.includes(key), key+" should be configurable");
+  assert.match(editor, /Number\.isSafeInteger\(draft\[key\]\)/);
+  assert.match(editor, /result\.minimum_crossings>result\.maximum_crossings/);
+  const previewStart = dashboard.indexOf('const actions=make("div");const copyTrigger');
+  const previewEnd = dashboard.indexOf('const invokeManual=', previewStart);
+  const preview = dashboard.slice(previewStart, previewEnd);
+  assert.match(preview, /"sub_counter\.rollover":"sub_counter\.rollover"/);
+  assert.match(preview, /if\(trigger\.type==="sub_counter\.rollover"\)data=\{channel_id:config\.channel_id\|\|"sample-channel",count:/);
+  assert.match(preview, /provider:trigger\.type==="sub_counter\.rollover"\?"local"/);
+});
