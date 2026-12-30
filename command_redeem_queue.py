@@ -59,6 +59,18 @@ class BoundedDispatchQueue:
     def size(self) -> int:
         return self._queue.qsize()
 
+    def wait_for_capacity(self, *, timeout: float = 0.25) -> bool:
+        """Wait briefly for a consumer to free one bounded queue slot."""
+        timeout = _bounded_timeout(timeout)
+        deadline = time.monotonic() + timeout
+        with self._queue.not_full:
+            while self._queue._qsize() >= self._queue.maxsize:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return False
+                self._queue.not_full.wait(remaining)
+            return True
+
     def submit(self, provider_event_id: str, profile: dict[str, Any],
                context: dict[str, Any]) -> tuple[bool, str]:
         """Never block the WebSocket reader; unknown IDs and full queues fail closed."""
