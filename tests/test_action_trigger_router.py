@@ -8396,7 +8396,7 @@ class TwitchModerationActionVariableTests(unittest.TestCase):
     def test_ban_exposes_target_moderator_reason_and_permanence(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.ban",
-            channel_id="100", account_id="100", actor_id="300",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="ban-action-context",
             data={
                 "broadcaster_user_id": "100", "broadcaster_user_name": "Channel",
