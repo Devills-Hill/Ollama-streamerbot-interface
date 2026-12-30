@@ -4700,6 +4700,7 @@ class NativeActionService:
         event: NormalizedEvent,
         *,
         safety_check: Callable[[], bool],
+        queue_wait_timeout: float = 0.0,
     ) -> list[str]:
         """Queue each enabled action matching one normalized provider event."""
         if not isinstance(event, NormalizedEvent):
@@ -4714,11 +4715,23 @@ class NativeActionService:
             raise ValueError("Twitch action delivery is not bound to its broadcaster account.")
         if not callable(safety_check) or not _safety_check_allows(safety_check):
             raise PermissionError("Runtime safety interlocks do not permit trigger execution.")
+        if (isinstance(queue_wait_timeout, bool)
+                or not isinstance(queue_wait_timeout, (int, float))
+                or not math.isfinite(float(queue_wait_timeout))
+                or not 0 <= float(queue_wait_timeout) <= 30):
+            raise ValueError("Event queue wait timeout must be between 0 and 30 seconds.")
+        queue_deadline = (
+            time.monotonic() + float(queue_wait_timeout)
+            if queue_wait_timeout > 0 else None
+        )
         with self._event_dispatch_guard(event):
-            return self._dispatch_event_snapshot(event, safety_check=safety_check)
+            return self._dispatch_event_snapshot(
+                event, safety_check=safety_check, queue_deadline=queue_deadline,
+            )
 
     def _dispatch_event_snapshot(
         self, event: NormalizedEvent, *, safety_check: Callable[[], bool],
+        queue_deadline: float | None = None,
     ) -> list[str]:
         definitions = self.definitions.snapshot()["actions"]
         # A corrupt or externally injected snapshot can contain duplicate action
@@ -4762,10 +4775,16 @@ class NativeActionService:
                         separators=(",", ":"),
                     ).encode("utf-8")
                     idempotency_key = hashlib.sha256(identity).hexdigest()
+                queue_timeout = (
+                    max(0.0, queue_deadline - time.monotonic())
+                    if queue_deadline is not None else None
+                )
                 job_id = self._submit_definition(
                     action, safety_check=safety_check, context=context,
                     idempotency_key=idempotency_key,
                     source_event_type=event.event_type,
+                    queue_block=queue_deadline is not None,
+                    queue_timeout=queue_timeout,
                 )
                 job_ids.append(job_id)
                 admitted = True
