@@ -3073,6 +3073,7 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(result["session_id"], "fresh-session")
 
     def test_reconnect_adopts_transferred_subscriptions_without_resubmitting(self):
+        import copy
         client = self.client
         initial = client._subscribe("old-session")
         self.assertTrue(client._session_ready)
