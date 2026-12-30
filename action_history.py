@@ -180,8 +180,12 @@ class ActionExecutionHistoryStore:
             self._write(document)
         return record
 
-    def snapshot(self, *, limit: int = 100) -> dict[str, Any]:
-        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= self.max_records:
+    def snapshot(self, *, limit: int | None = None) -> dict[str, Any]:
+        # A store configured below the usual 100-record view size should still
+        # support an ordinary snapshot() call. Explicit limits remain strict.
+        if limit is None:
+            limit = min(100, self.max_records)
+        elif isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= self.max_records:
             raise ValueError("History limit is outside the supported range.")
         with self._lock:
             document = self._read()
