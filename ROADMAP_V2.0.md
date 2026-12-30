@@ -2860,3 +2860,11 @@
 - The failing donation fixture contained only the amount. The production matcher correctly requires broadcaster identity, parent `campaign_id`, donor `user_id`, and a canonical amount envelope before evaluating currency/amount filters. Neighboring donor identity and progress-event tests were similarly incomplete, so they could pass/fail before reaching their intended predicates.
 - Added `charity_donation_event()` with canonical campaign and donor fields, explicit normalized broadcaster/account/actor identity, and valid amount metadata. Migrated donation currency, amount, donor login/ID, display-name, missing-name, and non-donation donor-filter cases to complete provider-shaped events and isolated delivery identities. Test-only commit: `0cbf5ed8c133fe0b21bd73bde9c507865b96c8d7`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Stream marker routing fixture includes all required EventSub marker fields
+
+- Localcast job `2fdae74f26cb1a9e4b7a547c615607ee` on revision `cd7c0e2341cc087f26a28e26d2533b1a01f75593` passed the charity start identity and donation filter tests, then failed after **1,393 passed, 1 failed** at `TwitchStreamMarkerTriggerTests.test_stream_marker_description_and_position_filters`.
+- The marker fixture omitted the required broadcaster ID, marker ID, and `created_at` timestamp. The production matcher correctly rejected the incomplete normalized EventSub payload before applying description/position predicates. The low-position negative assertion also reused the same delivery ID on the same router.
+- Replaced it with a complete broadcaster-scoped marker envelope and separate delivery identity/router for the negative threshold case. Test-only commit: `aa49687904e67f7a8edc13f989acd9120bd5d498`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
