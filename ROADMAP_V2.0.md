@@ -1,3 +1,8 @@
+### P0 Chat-command named argument defaults reject duplicate aliases and escaped control sequences — December 30, 2026
+
+- Fail-fast CI reached the command-trigger definition suite and exposed an invalid-default case that was not rejected. Named argument defaults are normalized case-insensitively; duplicate keys that differ only by case must be rejected rather than silently overwriting one another. Both named and positional defaults now reject escaped newline/carriage-return/tab sequences as well as literal control characters, with bounded values and entry counts retained.
+- Status: IMPLEMENTED — NOT VERIFIED. Required command: `python -m unittest tests.test_action_definitions.ActionDefinitionTests.test_chat_command_validates_named_argument_defaults tests.test_action_definitions.ActionDefinitionTests.test_chat_command_validates_positional_argument_defaults`. CI job `d81ac6ee0c62def32176cd0023ebebf3` tested the preceding revision.
+
 ### P0 Native Twitch chat-settings preview now exercises configured settings — December 30, 2026
 
 - Traced the chat-settings editor filters into the preview fixture. The editor allowed operators to select exact booleans and duration values, but every preview hard-coded settings to disabled/null. Consequently, a saved trigger filtering for enabled follower mode, slow mode, or non-moderator delay was previewed with contradictory values.
