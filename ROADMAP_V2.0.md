@@ -1,3 +1,9 @@
+### P0 Reward-redemption page-variable regression uses a canonical Twitch redeemer identity — December 30, 2026
+
+- Localcast full pytest on `39902e7696d7d4ba87feea50628b314c29c75671`: **1,234 passed, 1 failed**. The failing page-variable projection test used the descriptive actor/user ID `actor-1`, while the production EventSub matcher correctly requires Twitch's numeric user ID.
+- Updated the fixture's actor, `data.user_id`, and expected projected identity variables to the same valid numeric redeemer ID. No production code changed.
+- Status: IMPLEMENTED — NOT VERIFIED. Re-run the focused reward-redemption router tests and full suite.
+
 ### P0 Redemption identity-filter regression uses distinct delivery IDs for independent admissions — December 30, 2026
 
 - Full-suite run on `d317b40f83e5be50d82630393e945192b69dc3ce`: **1,231 passed, 1 failed**. The test reused one EventSub delivery ID for three independent router calls. The router's exactly-once delivery claim correctly suppresses subsequent deliveries with the same ID, so the test was inadvertently asserting identity-filter outcomes after deduplication had already claimed the event.
