@@ -72,7 +72,7 @@ window.LocalCastEventSubscriptions = (() => {
   const enabledLabel=document.createElement("label");enabledLabel.className="event-catalog-enabled";const enabled=document.createElement("input");enabled.type="checkbox";enabled.id="native-event-enabled-only";enabled.setAttribute("aria-label","Show only events enabled under Listen");const enabledText=document.createElement("span");enabledText.textContent="Listen enabled only";enabledLabel.append(enabled,enabledText);
   toolbar.append(searchLabel,enabledLabel);fragment.appendChild(toolbar);
   const card=document.createElement("article");card.className="card event-source-card";card.style.margin="0";card.dataset.source="Twitch";
-  const heading=document.createElement("div");heading.className="event-source-heading";const title=document.createElement("h3");title.textContent="Native Twitch";const count=document.createElement("small");count.className="muted";count.textContent=NATIVE_TWITCH_EVENTS.length+" events";
+  const heading=document.createElement("div");heading.className="event-source-heading";const title=document.createElement("h3");title.textContent="Twitch events";const count=document.createElement("small");count.className="muted";count.textContent=NATIVE_TWITCH_EVENTS.length+" events";
   const actions=document.createElement("div");actions.className="event-source-actions";
   const listenAll=document.createElement("button");listenAll.type="button";listenAll.className="secondary";listenAll.textContent="Listen to all";
   const stopAll=document.createElement("button");stopAll.type="button";stopAll.className="secondary";stopAll.textContent="Stop all";
