@@ -2661,6 +2661,12 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             CapturingWorker.instances = []
             bot_oauth = FakeOAuth("bot-1")
             broadcaster_oauth = FakeOAuth("channel-1")
+            moderator_oauth = FakeOAuth("channel-1")
+            moderator_oauth.store.status.return_value = {
+                "connected": True, "user_id": "channel-1",
+                "scopes": ["moderator:read:moderators", "moderator:manage:automod"],
+                "missing_required_scopes": [],
+            }
             broadcaster_oauth.store.status.return_value = {
                 "connected": True, "user_id": "channel-1",
                 "scopes": ["channel:read:subscriptions", "channel:read:redemptions",
@@ -2669,6 +2675,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             }
             adapter = self.make_adapter(root, oauth=bot_oauth)
             adapter.broadcaster_oauth = broadcaster_oauth
+            adapter._moderation_oauth = moderator_oauth
             adapter._start_redemption_reconciliation = lambda: None
             adapter._stop_redemption_reconciliation = lambda: None
 
@@ -2692,6 +2699,10 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     broadcaster_worker.kwargs["subscription_client"],
                 )
                 self.assertTrue(broadcaster_worker.kwargs["broadcaster_only"])
+                self.assertIs(
+                    broadcaster_worker.kwargs["moderator_subscription_client"].token_provider,
+                    moderator_oauth,
+                )
                 self.assertEqual([item.started for item in CapturingWorker.instances], [1, 1])
 
                 adapter.disconnect()
