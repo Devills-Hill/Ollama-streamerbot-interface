@@ -16,8 +16,10 @@ class NativeEventSubscriptionTests(unittest.TestCase):
         self.assertEqual(parsed, {"Twitch": ["ChatMessage", "Follow"]})
         self.assertEqual(subscription_events(parsed, "TWITCH"), ["ChatMessage", "Follow"])
 
-    def test_parser_rejects_empty_malformed_and_oversized_input(self):
-        for raw in ("[]", "null", "{}", "{", " " * (256 * 1024 + 1)):
+    def test_parser_allows_empty_listening_and_rejects_malformed_or_oversized_input(self):
+        self.assertEqual(parse_subscriptions("{}"), {})
+        self.assertEqual(parse_subscriptions('{"Twitch": []}'), {})
+        for raw in ("[]", "null", "{", " " * (256 * 1024 + 1)):
             with self.subTest(raw=raw[:12]), self.assertRaises(ValueError):
                 parse_subscriptions(raw)
 
