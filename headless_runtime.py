@@ -4230,45 +4230,60 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             viewer_conversation_active=False,
         )
 
-    def _check_ad_schedule(self) -> None:
-        """Dispatch the separately permissioned five-minute scheduled-ad event."""
+    def _check_ad_schedule(self) -> float | None:
+        """Dispatch the scheduled-ad event at its five-minute wall-clock deadline.
+
+        Returns the delay until the next check. While the ad is more than five
+        minutes away, the worker can sleep directly to the threshold (bounded
+        by the normal refresh interval) instead of relying on a fixed poll to
+        discover that the threshold has already passed.
+        """
         if (self.stop_event.is_set() or self._stop_requested.is_set()
                 or emergency_stop_active(self.data_dir)
                 or not self.connected.is_set() or not self.stream_live.is_set()):
-            return
+            return None
         try:
             settings = self.settings_provider()
             if (not isinstance(settings, dict)
                     or settings.get("event_reactions_enabled") is not True
                     or settings.get("chat_output_enabled", True) is not True
                     or not self._event_reaction_is_enabled(settings, "Twitch", "AdBreakUpcoming")):
-                return
+                return None
             adapter = self._active_provider_adapter()
             broadcaster_id = getattr(adapter, "broadcaster_user_id", None)
             if not isinstance(broadcaster_id, str):
-                return
+                return None
             schedule = self.get_twitch_ad_schedule(broadcaster_id)
             next_ad_at = schedule.get("next_ad_at")
             if type(next_ad_at) is not int or next_ad_at <= 0:
-                return
-            seconds_until = next_ad_at - int(time.time())
-            # A 15-second poll observes the five-minute threshold with at most 15s drift.
-            if not 0 < seconds_until <= 300:
-                return
+                return None
+            seconds_until = float(next_ad_at) - time.time()
+            with self._lock:
+                already_announced = next_ad_at in self.ad_schedule_announced_at
+            if already_announced or seconds_until <= 0:
+                return None
+            if seconds_until > 300:
+                # Refresh schedule periodically, but wake exactly at the
+                # five-minute boundary when it is close enough to do so.
+                return min(15.0, max(0.05, seconds_until - 300.0))
             with self._lock:
                 if next_ad_at in self.ad_schedule_announced_at:
-                    return
+                    return None
                 self.ad_schedule_announced_at.add(next_ad_at)
                 if len(self.ad_schedule_announced_at) > 32:
                     self.ad_schedule_announced_at = set(sorted(self.ad_schedule_announced_at)[-16:])
                 generation = self.session_generation
-            self._log(f"Upcoming Twitch ad break detected; announcing approximately {seconds_until}s ahead.")
+            seconds_until_display = max(0, math.ceil(seconds_until))
+            self._log(
+                "Upcoming Twitch ad break reached its five-minute deadline "
+                f"({seconds_until_display}s remaining by Twitch schedule)."
+            )
             self._maybe_react_to_event(
                 "Twitch", "AdBreakUpcoming", generation,
                 {
                     "scheduled_ad_notice": True,
                     "next_ad_at": next_ad_at,
-                    "seconds_until": seconds_until,
+                    "seconds_until": seconds_until_display,
                     "duration": schedule.get("duration", 0),
                 },
             )
@@ -4276,11 +4291,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log(f"Upcoming ad announcement unavailable: {str(exc)[:180]}")
         except Exception as exc:
             self._log(f"Twitch ad schedule check failed ({type(exc).__name__}); will retry.")
+        return None
 
     def _ad_schedule_worker_loop(self) -> None:
-        """Poll Twitch's authoritative schedule for the separate upcoming-ad event."""
-        while not self._background_shutdown.wait(15):
-            self._check_ad_schedule()
+        """Track Twitch's authoritative ad timestamp and wake at the five-minute deadline."""
+        while not self._background_shutdown.is_set():
+            delay = self._check_ad_schedule()
+            self._background_shutdown.wait(15.0 if delay is None else delay)
 
     def _proactive_worker(self) -> None:
         while not self._background_shutdown.wait(5):
