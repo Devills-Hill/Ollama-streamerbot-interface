@@ -6089,7 +6089,14 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
 
     def test_diagnostics_merge_bot_and_broadcaster_subscription_health(self):
         with tempfile.TemporaryDirectory() as root:
-            adapter = self.make_adapter(root)
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=Mock(), chat_sender=Mock(),
+            )
             adapter._websocket = Mock()
             adapter._websocket.diagnostics.return_value = {
                 "state": "connected", "worker_alive": True,
