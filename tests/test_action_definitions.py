@@ -2726,8 +2726,9 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
             invalid = sample_action()
             invalid["subactions"] = [{"id": "shout", "type": "twitch.shoutout.create",
                                       "enabled": True, "config": config}]
-            with self.subTest(config=config), self.assertRaises(ValueError):
-                validate_action_definition(invalid)
+            with self.subTest(config=config):
+                with self.assertRaises(ValueError, msg=f"accepted invalid shoutout config: {config!r}"):
+                    validate_action_definition(invalid)
 
 
 class TwitchChatMessageDeleteDefinitionTests(unittest.TestCase):
