@@ -1,3 +1,9 @@
+### P0 Native Twitch chat action-context camelCase token redaction — December 30, 2026
+
+- Traced provider chat payload handling through `_strip_sensitive_provider_fields()` before data is exposed to Native Actions. The redactor normalized camelCase keys and compared their compact form, but its sensitive-name set omitted the compact forms `accesstoken` and `idtoken`. Consequently `accessToken` and `idToken` values survived sanitization in reply metadata, user context, and message fragments even though their snake_case equivalents were removed.
+- Added both compact aliases to the denylist and extended the existing native-chat context integration regression with camelCase secrets at all three nesting points, asserting none reach the action context.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_headless_runtime.HeadlessRuntimeTests.test_native_chat_action_event_preserves_reply_badges_and_roles`, followed by `python -m unittest tests.test_headless_runtime`. No live Twitch delivery is claimed.
+
 ### P1 Commands & Redeems safe-retry UTF-8 identity length consistency — December 30, 2026
 
 - Traced provider event identity validation from initial dispatch to exact safe-retry lookup. The canonical `_valid_delivery_identity()` limit is 256 UTF-8 bytes, while the new direct lookup and HTTP boundary only limited Python character count. A 129-character multibyte ID (for example `é` repeated 129 times) passed the HTTP route and direct lookup even though it could never be a valid retained delivery identity, yielding a misleading not-authorized result instead of validation failure.
