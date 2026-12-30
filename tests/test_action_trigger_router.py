@@ -400,9 +400,9 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscribe",
-            channel_id="100", account_id="100", actor_id="recipient-1",
+            channel_id="100", account_id="100", actor_id="1",
             occurred_at="2026-12-28T12:00:00Z", delivery_id="malformed-gift-config",
-            data={"broadcaster_user_id": "100", "user_id": "recipient-1",
+            data={"broadcaster_user_id": "100", "user_id": "1",
                   "user_login": "recipient", "user_name": "Recipient",
                   "tier": "1000", "is_gift": True},
         )
