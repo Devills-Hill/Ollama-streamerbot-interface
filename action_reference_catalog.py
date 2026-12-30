@@ -14,7 +14,7 @@ _DEFAULT_INDEX = Path(__file__).resolve().parent / "data" / "reference" / "sub_a
 _MAX_INDEX_BYTES = 512 * 1024
 _MAX_RECORDS = 500
 _MAX_QUERY_LENGTH = 160
-_KEY_RE = re.compile(r"^core/[a-z0-9-]+/[a-z0-9-]+$")
+_KEY_RE = re.compile(r"^core(?:/[a-z0-9-]+){1,3}$")
 _CATEGORY_RE = re.compile(r"^[a-z0-9-]{1,48}$")
 
 
