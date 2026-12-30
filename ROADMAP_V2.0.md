@@ -1,3 +1,10 @@
+### P0 Raw journal descriptor-close fault tests use private journal fixtures — December 30, 2026
+
+- Full Localcast pytest on `307016eb4b9d46bb815bf038c2592fb4fcfedf00`: **701 passed, 1 failed**. `JournalRawDescriptorClosePrecedenceTests.test_fdopen_error_is_not_masked_by_fatal_raw_descriptor_close` attempted to test descriptor-close precedence, but its valid journal fixture was created with default permissions and the hardened reader rejected it before reaching the injected `fdopen` failure.
+- Applied mode `0600` to both valid journal fixtures in this test class on POSIX. Production permission enforcement is unchanged.
+- Test commit: `57e9c89f073c34211f90798207d8ef0685d9708e`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Journal stream-close fault-injection wrapper forwards the underlying file descriptor — December 30, 2026
 
 - Full-suite run on `c02cecbd77a00e72231b864efbca12d27b20a63b`: **700 passed, 1 failed**. The stream-close regression wrapper implemented `read()` and `close()` but omitted `fileno()`. The hardened journal reader now uses the wrapped stream descriptor to compare file identity/metadata after reading, so the wrapper itself caused an `AttributeError` before the intended close-precedence assertion.
