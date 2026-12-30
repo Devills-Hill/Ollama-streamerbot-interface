@@ -1,3 +1,10 @@
+### P0 llama.cpp readiness contains recursive model-inventory decode failures — December 30, 2026
+
+- Traced dashboard/runtime readiness through `llama_check()`: it first confirms the llama.cpp `/health` endpoint, then decodes `/v1/models`. The existing error boundary handled request, JSON-value and type errors, but not `RecursionError`. A pathological deeply nested model-inventory response could therefore escape the diagnostics function and break whichever dashboard/API request was collecting readiness, despite the health endpoint having succeeded.
+- Added a dedicated `RecursionError` boundary. The service remains reported as reachable, but readiness is `degraded`, the model list is empty, and the detail is bounded and actionable. No model is falsely reported ready.
+- Added `LlamaReadinessTests.test_reports_degraded_when_model_inventory_json_exceeds_recursion_limit`.
+- Status: IMPLEMENTED — NOT VERIFIED. Required host command: `python -m unittest tests.test_webapp.LlamaReadinessTests.test_reports_degraded_when_model_inventory_json_exceeds_recursion_limit`, followed by `python -m unittest tests.test_webapp.LlamaReadinessTests` and the broader webapp suite. Tests could not execute in this session because the repository working tree and Python test environment are not mounted.
+
 ### P0 Core llama.cpp inference rejects arbitrarily large integer timeouts without conversion overflow — December 30, 2026
 
 - Traced timeout validation in `llama_chat_completion()`. The previous finite-value check called `math.isfinite(timeout)` for both integers and floats. Python converts integers to float for this operation, so a sufficiently large integer raised `OverflowError` before the intended bounded-timeout `ValueError` contract could run.
