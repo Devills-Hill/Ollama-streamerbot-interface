@@ -10706,7 +10706,8 @@ class TwitchShoutoutCharityPayloadScopeRegressionTests(unittest.TestCase):
         self.assertFalse(matches_trigger(trigger, event))
 
     def _charity(self, kind="donate", data=None, channel_id="100"):
-        payload = {"broadcaster_user_id": "100", "broadcaster_user_name": "Streamer",
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "campaign_id": "campaign-1",
             "charity_name": "Good Cause", "user_id": "200", "user_login": "donor",
             "user_name": "Donor", "amount": {"value": 500, "currency": "USD"},
             "current_amount": {"value": 1500, "currency": "USD"},
