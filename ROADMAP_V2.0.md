@@ -2602,3 +2602,10 @@
 - Localcast job `2eda85f0ae15cae34ccb34a87e4acb0c` on revision `11733e51877bbced10fa418720effcf12c97bcfc` failed after **1,346 passed, 1 failed** at `AccountScopedTriggerFilterRoutingTests.test_platform_channel_and_actor_filters_are_enforced`.
 - Direct `_matches` assertion passed. The test reused one router and one delivery ID for three independent positive scope-filter cases; the first successful route correctly claimed the delivery, so subsequent positive routes were suppressed by deduplication. Changed each route assertion to use a fresh router, keeping the same event/filter semantics and preserving the deduplication contract. Test-only commit: `b8447c751ed56b7b3ed5617795bb54e73be9352b`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Common scope filter test now uses unique delivery IDs per independent route
+
+- Localcast job `7a45acea1fa8b217a5013197125b2d32` on revision `ad82eac45a3ac711180c6b219344e7480467d9fc` showed the direct `_matches()` assertion passes for each of the platform/channel/actor filters, but the second `route()` call returned no action after **1,346 passed, 1 failed**.
+- Root cause: the test reused one router and one delivery ID across multiple logically independent route calls. The router correctly deduplicates already-seen deliveries, so later assertions were suppressed even though their matchers returned true. Each case now uses a distinct delivery ID via `dataclasses.replace`. Test-only commit: `c9a7accfceeab84e7bbaf067a01fe4dbddacd007`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
