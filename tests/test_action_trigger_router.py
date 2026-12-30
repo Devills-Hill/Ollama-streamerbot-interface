@@ -9127,10 +9127,16 @@ class TwitchUnbanRequestModeratorFilterTests(unittest.TestCase):
             event_type="channel.unban_request.resolve", channel_id="100", account_id="100",
             actor_id="400", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="unban-resolve-moderator",
-            data={"broadcaster_user_id": "100", "user_id": "200",
-                  "user_login": "viewer", "status": "approved",
-                  "moderator_user_id": "400", "moderator_user_login": "ModName",
-                  "resolution_text": "Reviewed"})
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+                "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+                "text": "Please review my ban appeal",
+                "created_at": "2026-12-27T11:55:00Z", "status": "approved",
+                "moderator_user_id": "400", "moderator_user_login": "ModName",
+                "moderator_user_name": "Moderator", "resolution_text": "Reviewed",
+                "resolved_at": "2026-12-27T12:00:00Z",
+            })
         router = NativeActionTriggerRouter()
         definition = [action("unban", "channel.unban_request", config={
             "event_types": ["resolve"], "moderator_user_id": "400",
