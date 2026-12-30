@@ -1,3 +1,10 @@
+### P0 Startup recovery regression fixture uses the legal completion transition — December 30, 2026
+
+- Full Localcast pytest on `d0effd23bc2067ce5d954a5876b232cc6ec3d74f`: **600 passed, 1 failed**. The startup-recovery test created a completed record with an illegal direct `pending → completed` transition, despite the journal state machine requiring `pending → running → completed`.
+- Corrected the fixture to pass through `running`; no production state-transition rules were relaxed.
+- Test commit: `11d3ed0f94012a9d3b705cb3734cb31e2bb7ee7a`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Invocation retention regression fixture follows the journal state machine — December 30, 2026
 
 - Full Localcast pytest on `d7c41d6e8616b8196b371a2a45dfb96dabf8b737`: **598 passed, 1 failed**. The retention test attempted to transition an invocation directly from `pending` to `completed`, which is intentionally invalid; valid terminal completion requires `pending → running → completed`.
