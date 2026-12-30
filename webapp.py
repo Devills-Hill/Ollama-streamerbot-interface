@@ -2228,7 +2228,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
             if type(value) is not str or value not in {"command", "redeem"}:
                 raise ValueError("Audit command/redeem kind is invalid.")
         elif key == "status":
-            if type(value) is not str or value not in {"UNFULFILLED", "FULFILLED", "CANCELED"}:
+            if type(value) is not str or value not in {"UNKNOWN", "UNFULFILLED", "FULFILLED", "CANCELED"}:
                 raise ValueError("Audit redemption status is invalid.")
         elif key.endswith("filename"):
             if (type(value) is not str or Path(value).name != value
