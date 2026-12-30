@@ -53,12 +53,20 @@ _SENSITIVE_PROVIDER_FIELD_NAMES = frozenset({
     "passwd", "secret", "token",
 })
 
+def _is_opaque_provider_payload_field(key: Any) -> bool:
+    """Identify transport-only raw payload aliases that must not enter Actions."""
+    if not isinstance(key, str):
+        return False
+    normalized_key = key.casefold().replace("-", "_").replace(" ", "_")
+    return normalized_key.replace("_", "") == "rawpayload"
+
+
 def _strip_sensitive_provider_fields(value: Any) -> Any:
-    """Return detached provider context with credentials removed at every depth."""
+    """Return detached provider context without credentials or opaque raw payloads."""
     if isinstance(value, dict):
         cleaned = {}
         for key, item in value.items():
-            if not isinstance(key, str):
+            if not isinstance(key, str) or _is_opaque_provider_payload_field(key):
                 continue
             normalized_key = key.casefold().replace("-", "_").replace(" ", "_")
             compact_key = normalized_key.replace("_", "")
@@ -4965,6 +4973,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                     key: _strip_sensitive_provider_fields(value)
                                     for key, value in data.items()
                                     if key not in {"meta", "event_type"}
+                                    and not _is_opaque_provider_payload_field(key)
                                 },
                                 "text": message.get("text") if isinstance(message.get("text"), str) else "",
                                 "message": message.get("text") if isinstance(message.get("text"), str) else "",
@@ -4991,11 +5000,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "reply_data": {
                                     key: _strip_sensitive_provider_fields(value)
                                     for key, value in data.get("reply_data", {}).items()
-                                    if not (
-                                        isinstance(key, str)
-                                        and key.casefold().replace("-", "_").replace(" ", "_").replace("_", "")
-                                        == "rawpayload"
-                                    )
+                                    if not _is_opaque_provider_payload_field(key)
                                 } if isinstance(data.get("reply_data"), dict) else {},
                                 "badges": user.get("badges") if isinstance(user.get("badges"), list) else [],
                                 "roles": user.get("roles") if isinstance(user.get("roles"), list) else [],
