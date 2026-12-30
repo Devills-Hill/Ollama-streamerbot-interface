@@ -1,3 +1,9 @@
+### P0 Generic subscription subtype regression supplies the required broadcaster scope — December 30, 2026
+
+- Full-suite run on `8acf6309438874d57612f4dcee66f56a4ccfc860`: **1,255 passed, 1 failed**. The generic subscription subtype test expected the legacy explicit-`is_gift` envelope to route, but its event omitted the now-required Twitch broadcaster identity fields. Both the unknown-subtype and valid legacy cases were rejected at broadcaster-scope validation, before subtype logic.
+- Updated both envelopes with matching broadcaster/channel/account identity, canonical numeric user identity, and valid login/display-name fields. The unknown subtype still must fail without claiming the delivery; the valid legacy boolean classification must then route using the same delivery ID.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Chat actor-mismatch test asserts absence of unverified role evidence — December 30, 2026
 
 - Full-suite run on `c81bb458c23e10a7ecd7738ad162e12e7ee91e12`: **1,249 passed, 1 failed**. The actor-mismatch test expected a `role` key containing null, but the action-context contract omits role entirely when the payload chatter does not match the normalized event actor. This prevents spoofed moderator badges from becoming role evidence.
