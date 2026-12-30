@@ -1,3 +1,10 @@
+### P0 Chat moderation identity fixtures use the target-user actor supplied by EventSub normalizers — December 30, 2026
+
+- Full-suite run on `b1184d5fefd00f3f45612b5b31742ba63b983b76`: **1,273 passed, 1 failed**. The chat message deletion fixture attributed `actor_id` to an invented moderator ID even though the normalized contract intentionally attributes the affected target user; the corresponding clear-user-messages normalizer does the same. Full-chat-clear events have no target actor.
+- Updated the message-delete and clear-user-messages fixtures to use `actor_id=target_user_id`, and the full-clear fixture to use `actor_id=None`. The message ID is now a valid UUID and the target identity includes its display name, matching Twitch's documented EventSub payload.
+- Reference: Twitch Chat EventSub Channel Chat Message Delete payload. citeturn498573search0
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Chat-clear target identity regression includes required broadcaster scope — December 30, 2026
 
 - Full-suite run on `402c4b9d2d6dc6f1f8f0304b2ba104b987c1a8d6`: **1,272 passed, 1 failed**. The positive `channel.chat.clear_user_messages` filter fixture omitted `broadcaster_user_id`, so the router correctly rejected the event before matching its target-user identity and event subtype.
