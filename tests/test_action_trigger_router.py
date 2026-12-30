@@ -3837,44 +3837,50 @@ class TwitchSubscriptionEventTierValidationTests(unittest.TestCase):
 
 
 class TwitchRewardRedemptionPayloadValidationTests(unittest.TestCase):
+    @staticmethod
+    def _event(reward, delivery_id):
+        return NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id=delivery_id,
+            data={"redemption_id": "redemption-1", "broadcaster_user_id": "100",
+                "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+                "user_input": "", "status": "UNFULFILLED",
+                "redeemed_at": "2026-12-27T12:00:00Z", "reward": reward})
+
     def test_reward_payload_requires_id_title_and_nonnegative_integer_cost(self):
         router = NativeActionTriggerRouter()
         invalid_rewards = (
-            {"id": "", "title": "Reward", "cost": 1},
-            {"id": "bad id", "title": "Reward", "cost": 1},
-            {"id": "12345", "title": "", "cost": 1},
-            {"id": "12345", "title": "Reward", "cost": -1},
-            {"id": "12345", "title": "Reward", "cost": True},
-            {"id": "12345", "title": "Reward", "cost": 1.5},
-            {"id": "12345", "title": "Reward", "cost": "100"},
-            {"title": "Reward", "cost": 1},
-            {"id": "12345", "cost": 1},
-            {"id": "12345", "title": "Reward"},
+            {"id": "", "title": "Reward", "prompt": "", "cost": 1},
+            {"id": "bad id", "title": "Reward", "prompt": "", "cost": 1},
+            {"id": "12345", "title": "", "prompt": "", "cost": 1},
+            {"id": "12345", "title": "Reward", "prompt": "", "cost": -1},
+            {"id": "12345", "title": "Reward", "prompt": "", "cost": True},
+            {"id": "12345", "title": "Reward", "prompt": "", "cost": 1.5},
+            {"id": "12345", "title": "Reward", "prompt": "", "cost": "100"},
+            {"title": "Reward", "prompt": "", "cost": 1},
+            {"id": "12345", "prompt": "", "cost": 1},
+            {"id": "12345", "title": "Reward", "prompt": ""},
         )
         for index, reward in enumerate(invalid_rewards):
-            event = NormalizedEvent(provider="twitch", platform="twitch",
-                event_type="channel.reward_redemption", channel_id="100",
-                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
-                delivery_id=f"reward-invalid-payload-{index}",
-                data={"reward": reward, "status": "UNFULFILLED"})
+            event = self._event(reward, f"reward-invalid-payload-{index}")
             with self.subTest(reward=reward):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.reward_redemption")]), [])
 
     def test_valid_reward_payload_matches_without_cost_threshold(self):
         router = NativeActionTriggerRouter()
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.reward_redemption", channel_id="100",
-            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
-            delivery_id="reward-valid-payload",
-            data={"reward": {"id": "12345", "title": "Reward", "cost": 0},
-                  "status": "UNFULFILLED"})
+        event = self._event(
+            {"id": "12345", "title": "Reward", "prompt": "", "cost": 100},
+            "reward-valid-payload",
+        )
         self.assertEqual(len(router.route(event, [action("match",
             "channel.reward_redemption")])), 1)
         uuid_event = replace(event, data={
+            **event.data,
             "reward": {"id": "92af127c-7326-4483-a52b-b0da0be61c01",
-                       "title": "Reward", "cost": 0},
-            "status": "UNFULFILLED",
+                       "title": "Reward", "prompt": "", "cost": 100},
         })
         self.assertEqual(len(router.route(uuid_event, [action(
             "uuid-match", "channel.reward_redemption",
