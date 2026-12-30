@@ -456,7 +456,7 @@ test("dashboard API queue rejects an already-aborted request before admission", 
   assert.equal(queue.waiting, 0);
 });
 
-test("subscription trigger editor exposes every normalized Twitch subscription event variant", () => {
+test("subscription trigger editor exposes only native Twitch EventSub subscription variants", () => {
   const start = dashboard.indexOf('const subtypeWrap=make("label","Event types (optional; empty means all)")');
   const end = dashboard.indexOf('readConfig=()=>{const result={};', start);
   const editor = start >= 0 && end > start ? dashboard.slice(start, end) : "";
@@ -466,11 +466,15 @@ test("subscription trigger editor exposes every normalized Twitch subscription e
     "channel.subscription.gift",
     "channel.subscription.message",
     "channel.subscription.end",
+  ]) {
+    assert.ok(editor.includes(JSON.stringify(eventType)), `Missing native subscription event: ${eventType}`);
+  }
+  for (const unsupported of [
     "channel.subscription.community_gift",
     "channel.subscription.gift_upgrade",
     "channel.subscription.prime_upgrade",
   ]) {
-    assert.ok(editor.includes(JSON.stringify(eventType)), `Missing selectable subscription event: ${eventType}`);
+    assert.ok(!editor.includes(JSON.stringify(unsupported)), `Unsupported synthetic event must not be selectable: ${unsupported}`);
   }
-  assert.ok(editor.includes("subtype.size=7"), "selector should show all seven supported variants without scrolling");
+  assert.ok(editor.includes("subtype.size=4"), "selector should show all four provider-normalized variants");
 });
