@@ -4202,29 +4202,34 @@ class TwitchRewardRedemptionStringBoundaryTests(unittest.TestCase):
     def test_reward_id_and_title_respect_provider_length_limits(self):
         router = NativeActionTriggerRouter()
         invalid_rewards = (
-            {"id": "r" * 65, "title": "Reward", "cost": 1},
-            {"id": "12345", "title": "T" * 46, "cost": 1},
+            {"id": "1" * 65, "title": "Reward", "prompt": "", "cost": 1},
+            {"id": "12345", "title": "T" * 46, "prompt": "", "cost": 1},
         )
         for index, reward in enumerate(invalid_rewards):
-            event = NormalizedEvent(provider="twitch", platform="twitch",
+            event = redemption_event(
+                provider="twitch", platform="twitch",
                 event_type="channel.reward_redemption", channel_id="100",
                 account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
-                delivery_id=f"reward-overlong-string-{index}",
-                data={"reward": reward, "status": "unfulfilled"})
+                delivery_id=f"reward-overlong-string-{index}", data={"reward": reward},
+            )
             with self.subTest(reward_lengths=(len(reward["id"]), len(reward["title"]))):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.reward_redemption")]), [])
 
     def test_maximum_reward_id_and_title_lengths_are_accepted(self):
         router = NativeActionTriggerRouter()
-        event = NormalizedEvent(provider="twitch", platform="twitch",
+        event = redemption_event(
+            provider="twitch", platform="twitch",
             event_type="channel.reward_redemption", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="reward-maximum-string-lengths",
-            data={"reward": {"id": "r" * 64, "title": "T" * 45, "cost": 0},
-                  "status": "unfulfilled"})
+            data={"reward": {"id": "1" * 64, "title": "T" * 45,
+                             "prompt": "", "cost": 1}},
+        )
         self.assertEqual(len(router.route(event, [action("match",
             "channel.reward_redemption")])), 1)
+
+
 
 
 class TwitchSubscriptionActorPayloadValidationTests(unittest.TestCase):
