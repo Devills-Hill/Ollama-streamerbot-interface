@@ -314,6 +314,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.on_status = on_status or (lambda value: None)
         self.on_log = on_log or logging.getLogger("localcast-ai-runtime").info
         self.stop_event = threading.Event()
+        # Set before Stop waits for the event-execution fence so a producer
+        # applying backpressure can release that fence promptly.
+        self._stop_requested = threading.Event()
         self.connected = threading.Event()
         self.stream_live = threading.Event()
         # Unknown is distinct from confirmed offline until Twitch/OBS confirms stream state.
@@ -1027,6 +1030,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return
 
     def stop(self) -> None:
+        # Publish an interruptible request before waiting for the event
+        # execution fence. Queue backpressure waits observe this signal and
+        # release the consumer so shutdown cannot deadlock behind a full queue.
+        self._stop_requested.set()
         # A handler may synchronously request Stop from the event-consumer
         # thread. Defer that request until dispatch releases its execution
         # fence; committing shutdown inline would let the handler continue
@@ -1043,6 +1050,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not isinstance(broadcaster_id, str) or not broadcaster_id.strip().isdigit():
             raise ValueError("Connect the broadcaster account or configure its numeric Twitch user ID before starting the chatbot.")
         self.stop_event.clear()
+        self._stop_requested.clear()
         # Keep provider generation changes atomic with event admission so no
         # old-session callback can publish an item between the two checks.
         with self._event_admission_lock:
@@ -1834,28 +1842,48 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if emergency_stop_active(self.data_dir) and current_settings.get("offline_mode") is not True:
             self._log("Addressed chat reply blocked: emergency stop is active.")
             return False
-        with self._lock:
-            if self.stop_event.is_set() or generation != self.session_generation:
-                self._log("Addressed chat reply discarded: the Twitch session is no longer current.")
+        parent_id = (reply_parent_message_id if isinstance(reply_parent_message_id, str)
+                     and 0 < len(reply_parent_message_id) <= 256
+                     and reply_parent_message_id.isascii()
+                     and all(33 <= ord(char) <= 126 for char in reply_parent_message_id)
+                     else None)
+        while True:
+            with self._lock:
+                if (self.stop_event.is_set() or self._stop_requested.is_set()
+                        or generation != self.session_generation):
+                    self._log("Addressed chat reply discarded: the Twitch session is stopping or no longer current.")
+                    return False
+                # qsize() and put_nowait() are serialized with other producers
+                # so the configured pending-reply limit remains authoritative.
+                if self.reply_queue.qsize() < limit:
+                    try:
+                        self.reply_queue.put_nowait(
+                            (display, text, current_settings, generation, viewer_id, parent_id)
+                        )
+                        return True
+                    except queue.Full:
+                        # The physical queue can race the configured-limit
+                        # snapshot; fall through to the same capacity wait.
+                        pass
+            worker = self.reply_worker
+            if worker is None or not worker.is_alive():
+                self._record_output_diagnostic(
+                    "chat", "twitch", "retryable_failure", "reply_worker_unavailable",
+                )
+                self._record_usage(record_delivery_failure)
+                self._record_activity(
+                    "An addressed reply was not queued because the reply worker is unavailable.",
+                    "chat",
+                )
+                self._log("Addressed chat reply blocked before queue admission: reply worker unavailable.")
                 return False
-            # qsize() and put_nowait() must be one atomic producer operation
-            # relative to other producers to enforce the configured limit.
-            if self.reply_queue.qsize() >= limit:
-                accepted = False
-            else:
-                try:
-                    parent_id = (reply_parent_message_id if isinstance(reply_parent_message_id, str)
-                                 and 0 < len(reply_parent_message_id) <= 256
-                                 and reply_parent_message_id.isascii()
-                                 and all(33 <= ord(char) <= 126 for char in reply_parent_message_id)
-                                 else None)
-                    self.reply_queue.put_nowait((display, text, current_settings, generation, viewer_id, parent_id))
-                    accepted = True
-                except queue.Full:
-                    accepted = False
-        if not accepted:
-            self._log("Addressed chat reply discarded: reply queue is full.")
-        return accepted
+            # The event consumer retains this message while waiting. New
+            # provider events fill the bounded runtime queue and eventually
+            # trigger EventSub's retryable admission path instead of silently
+            # dropping this already-acknowledged message.
+            with self.reply_queue.not_full:
+                if self.reply_queue._qsize() >= limit:
+                    self.reply_queue.not_full.wait(0.25)
 
     def _reply_worker_loop(self) -> None:
         """Generate replies away from the event consumer so stream lifecycle stays responsive."""
