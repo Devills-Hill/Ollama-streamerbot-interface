@@ -625,3 +625,7 @@
 
 ### Follow-up correction: startup rollback fixture target
 - The prior adapter-fixture edit matched a different `FakeNativeAdapter` occurrence, leaving `test_native_startup_rollback_reports_workers_that_fail_to_stop` unchanged. The reported failure correctly exposed that missed target. Added the required inert `send_chat` method to this exact fixture; this allows `ProviderRegistry` protocol validation to pass so the test reaches its intended simulated `connect failed` rollback path. No production code changed.
+
+
+### Native startup rollback retained-provider fixture
+- The companion rollback regression, `test_native_startup_rollback_retains_provider_when_workers_remain_live`, had a separate local `Adapter` fake that also omitted `send_chat`. As with the preceding rollback test, the registry's runtime-checkable `ProviderAdapter` protocol correctly rejected the fake before the intended connection-failure/worker-retention assertions. Added an inert `send_chat` guard to this exact fixture. This is test-only; the production adapter contract and rollback behavior are unchanged.
