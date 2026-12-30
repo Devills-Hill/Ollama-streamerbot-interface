@@ -850,7 +850,7 @@ def settings_inventory() -> list[dict]:
         "obs_websocket_host": "OBS WebSocket host reachable from the LocalCast AI backend container. Leave blank to use native Twitch lifecycle events only.",
         "obs_websocket_port": "OBS WebSocket v5 server port; the OBS default is 4455.",
         "stream_url": "Retired legacy setting; retained only for migration and never used by the standalone runtime.",
-        "stream_events_json": "Twitch event subscriptions used by the native runtime. Manage these through the event subscription controls, not raw JSON.",
+        "stream_events_json": "Native Twitch event listening selections used for stream context and reaction eligibility. Manage these through the event controls, not raw JSON.",
         "event_response_events_json": "Event types the bot is allowed to react to. Manage these through the event reaction selectors, not raw JSON.",
         "event_reaction_guidance_json": "Owner-written per-event reaction guidance. Manage this beneath each event React checkbox, not raw JSON.",
         "event_reaction_cooldowns_json": "Per-event reaction cooldowns in seconds. Manage these in Stream → Events & reactions beside each event, not as raw JSON.",
@@ -997,7 +997,7 @@ def settings_inventory() -> list[dict]:
             "key": key,
             "label": {
                 "bot_login": "Twitch bot account login", "obs_websocket_host": "OBS WebSocket host", "obs_websocket_port": "OBS WebSocket port", "stream_url": "Legacy connection URL",
-                "stream_events_json": "Native Twitch event subscriptions", "event_response_events_json": "Enabled event reactions", "event_reaction_guidance_json": "Per-event reaction guidance", "event_reaction_cooldowns_json": "Per-event reaction cooldowns",
+                "stream_events_json": "Native Twitch event listening", "event_response_events_json": "Enabled event reactions", "event_reaction_guidance_json": "Per-event reaction guidance", "event_reaction_cooldowns_json": "Per-event reaction cooldowns",
                 "send_platform": "Chat output platform", "provider_mode": "Twitch provider mode", "twitch_broadcaster_user_id": "Twitch broadcaster user ID", "twitch_command_prefix": "Twitch chat-command prefix", "chat_output_enabled": "Public chat output", "inference_timeout": "Inference request timeout", "model": "Preferred model", "custom_instructions": "Additional character guidance",
                 "personality_state": "Character mood", "personality_preset": "Personality preset", "personality_intensity": "Personality intensity", "trait_curiosity": "Curiosity", "trait_humour": "Humour", "trait_enthusiasm": "Enthusiasm", "trait_sarcasm": "Playful sarcasm", "trait_friendliness": "Friendliness", "trait_eccentricity": "Quirkiness",
                 "response_length": "Response length", "humour_level": "Overall humour level", "temperature": "Sampling temperature", "top_p": "Top-P sampling threshold", "top_k": "Top-K candidate limit", "repeat_penalty": "Repetition penalty", "num_ctx": "Model suitability context target", "num_predict": "Maximum generated tokens", "context_messages": "Conversation context messages", "max_pending_replies": "Pending reply queue limit",
@@ -1205,10 +1205,7 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
         if key == "stream_events_json":
             if len(value) > 4000:
                 raise ValueError("stream_events_json is too large")
-            subscriptions = parse_subscriptions(value)
-            twitch_events = {name.casefold() for name in subscription_events(subscriptions, "Twitch")}
-            if not {"chatmessage", "streamonline", "streamoffline"}.issubset(twitch_events):
-                raise ValueError("Twitch subscriptions must include ChatMessage, StreamOnline and StreamOffline.")
+            parse_subscriptions(value)
             # Persist canonical provider category casing.
             value = json.dumps(subscriptions, separators=(",", ":"))
         if key == "event_reaction_guidance_json":
