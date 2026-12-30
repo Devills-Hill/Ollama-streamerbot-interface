@@ -1,3 +1,9 @@
+### P0 Chat command role-filter fixture binds the broadcaster account identity — December 30, 2026
+
+- Full-suite run on `bc77ca735171fd93533c815b946f612fa3d4ccac`: **1,178 passed, 1 failed**. The role-filter regression included a matching channel ID and broadcaster ID in the payload, but omitted the normalized event's account identity. The newer routing contract preserves account attribution separately from the legacy channel fallback, and role-filter fixtures should carry the authoritative broadcaster account binding.
+- Added `account_id="100"` to the Twitch command event fixture; the role checks still require the payload broadcaster ID, event channel ID and actor ID to agree.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Chat-command role filter regression supplies authoritative Twitch identity — December 30, 2026
 
 - Localcast full pytest on `bc77ca735171fd93533c815b946f612fa3d4ccac`: **1,178 passed, 1 failed**. The VIP role test supplied only a role badge and a non-platform actor label; it omitted the Twitch `user_id` and `broadcaster_user_id` fields required by the production role authorization guard.
