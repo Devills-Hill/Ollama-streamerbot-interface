@@ -10639,8 +10639,7 @@ class TwitchChatSettingsPayloadValidationRegressionTests(unittest.TestCase):
 
     def test_chat_settings_rejects_wrong_event_type(self):
         trigger = {"type": "channel.chat_settings", "config": {}}
-        event = self._event()
-        event.event_type = "channel.chat_settings.unknown"
+        event = replace(self._event(), event_type="channel.chat_settings.unknown")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_chat_settings_accepts_valid_update(self):
