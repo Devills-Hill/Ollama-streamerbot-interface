@@ -1461,14 +1461,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 }),
             ]), [])
 
+        # NormalizedEvent rejects invalid Unicode in provider data before
+        # routing. Exercise malformed configured identifiers against a valid
+        # event so this test reaches the router's own fail-closed validation.
         for invalid_name in ("InputVolumeChanged\n", "x" * 257, "bad" + chr(0xD800)):
-            malformed_event = NormalizedEvent(
-                provider="obs", platform="obs", event_type="obs.event",
-                channel_id=None, actor_id=None, occurred_at=None,
-                delivery_id="obs-invalid-name",
-                data={"event_name": invalid_name, "obs_event": {}},
-            )
-            self.assertEqual(router.route(malformed_event, [
+            self.assertEqual(router.route(event, [
                 action("invalid-name", "obs.event", config={
                     "event_name": invalid_name,
                 }),
