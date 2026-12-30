@@ -3593,30 +3593,41 @@ class NativeActionTriggerRouter:
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
                     "broadcaster_user_name"):
                 return False
-            anonymous_gift = (
-                subscription_event_type in {
-                    "channel.subscription.gift", "channel.subscription.community_gift",
-                }
-                and event.data.get("is_anonymous") is True
-            )
-            # Twitch explicitly sends null user_* fields for anonymous gift
-            # batches. The optional gifter_* tuple is also nullable on
-            # subscription-message events. Validate non-null values without
-            # treating documented nulls as malformed IDs or names.
+            gift_event = subscription_event_type in {
+                "channel.subscription.gift", "channel.subscription.community_gift",
+            }
+            anonymous_gift = gift_event and event.data.get("is_anonymous") is True
+            if gift_event:
+                gifter_identity = tuple(event.data.get(key) for key in (
+                    "user_id", "user_login", "user_name",
+                ))
+                if anonymous_gift:
+                    # Twitch explicitly sends null user_* fields and no
+                    # normalized actor for anonymous gift batches.
+                    if any(value is not None for value in gifter_identity) or event.actor_id is not None:
+                        return False
+                elif (
+                    not _is_twitch_user_id(gifter_identity[0])
+                    or event.actor_id != gifter_identity[0]
+                    or not isinstance(gifter_identity[1], str)
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", gifter_identity[1], flags=re.ASCII)
+                    or not isinstance(gifter_identity[2], str)
+                    or not gifter_identity[2].strip() or len(gifter_identity[2]) > 100
+                    or any(ord(char) < 32 or ord(char) == 127 for char in gifter_identity[2])
+                ):
+                    return False
+            # The optional gifter_* tuple is nullable when Twitch has no
+            # separate tenure-gifter identity. Validate every supplied value.
             for identity_key in ("user_id", "gifter_user_id"):
                 value = event.data.get(identity_key)
-                if value is None:
-                    if identity_key == "user_id" and identity_key in event.data and not anonymous_gift:
-                        return False
-                    continue
-                if not _is_twitch_user_id(value):
+                if value is not None and not _is_twitch_user_id(value):
                     return False
             for login_key in ("user_login", "broadcaster_user_login", "gifter_user_login"):
                 value = event.data.get(login_key)
                 if value is None:
-                    if login_key == "user_login" and login_key in event.data and not anonymous_gift:
-                        return False
                     if login_key == "broadcaster_user_login" and login_key in event.data:
+                        return False
+                    if login_key == "user_login" and login_key in event.data and not anonymous_gift:
                         return False
                     continue
                 if (not isinstance(value, str)
@@ -3625,9 +3636,9 @@ class NativeActionTriggerRouter:
             for name_key in ("user_name", "broadcaster_user_name", "gifter_user_name"):
                 display_name = event.data.get(name_key)
                 if display_name is None:
-                    if name_key == "user_name" and name_key in event.data and not anonymous_gift:
-                        return False
                     if name_key == "broadcaster_user_name" and name_key in event.data:
+                        return False
+                    if name_key == "user_name" and name_key in event.data and not anonymous_gift:
                         return False
                     continue
                 if (not isinstance(display_name, str) or not display_name.strip()
