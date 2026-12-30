@@ -2987,3 +2987,11 @@
 - Localcast job `829d2244b84fa8a6affc4156fd4a1bcc` on revision `079e7496054920e2b6a4aaadc0459d2585c4823b` failed after **1,414 passed, 1 failed** at `TwitchUnbanRequestActionTriggerTests.test_unban_request_text_filters_support_all_match_modes` (assertion at `tests/test_action_trigger_router.py:6218`).
 - The neighboring `test_unban_request_filters_create_and_resolution` passes against the same `_event()` fixture and verifies `message_contains="UNBAN"`, while the first positive case in the failing test uses the same event payload, event type and predicate. Production matcher code maps create-message filters to `event.data["text"]` and compares case-insensitively; no defensible production change has yet been isolated from this evidence.
 - Stopped fixture churn rather than altering assertions or weakening validation. Status: BLOCKED — WITH EVIDENCE pending focused reproduction of the direct matcher versus router admission path. Exact failing command in Localcast: `pytest -q --disable-warnings --maxfail=1`; local focused reproduction: `pytest -q tests/test_action_trigger_router.py::TwitchUnbanRequestActionTriggerTests::test_unban_request_text_filters_support_all_match_modes`.
+
+
+### Unban-request negative substring filters no longer run the positive contains predicate
+
+- Diagnostic Localcast job `3234825257603d69b9c03facd1627a1b` on revision `ff205800635a83ca482eb6fc1907e851b7981194` failed after **1,414 passed, 1 failed**. Added a direct `NativeActionTriggerRouter._matches()` assertion ahead of route admission; it isolated the failure to the matcher itself: `message_not_contains='spam'` returned false for `text='Please unban me today'`.
+- Root cause: the unban-request loop checked `key.endswith("_contains")` before its `_not_contains` branch. Since `message_not_contains` also ends with `_contains`, the positive contains predicate ran first and rejected the correct negative-filter match. Same defect affected `resolution_not_contains`.
+- Corrected the positive predicate to exclude keys ending in `_not_contains`; the negative predicate remains unchanged. This is a production matcher fix, not a fixture or assertion relaxation. Commit: `f012efd75c580e1e1306fcda49eccb5fa60e6421`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
