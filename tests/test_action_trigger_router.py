@@ -1461,7 +1461,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 }),
             ]), [])
 
-        for invalid_name in ("InputVolumeChanged\n", "x" * 257, "bad\\ud800"):
+        for invalid_name in ("InputVolumeChanged\n", "x" * 257, "bad" + chr(0xD800)):
             malformed_event = NormalizedEvent(
                 provider="obs", platform="obs", event_type="obs.event",
                 channel_id=None, actor_id=None, occurred_at=None,
