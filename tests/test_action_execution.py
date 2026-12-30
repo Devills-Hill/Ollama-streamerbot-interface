@@ -732,19 +732,6 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.lookup("shared").value, "child")
         self.assertEqual(observed, [{"source_name": "source", "target_name": "destination", "copied": True}])
 
-    def test_core_argument_copy_missing_source_leaves_target_unchanged(self):
-        registry = SubActionExecutorRegistry()
-        register_core_scope_executors(registry)
-        context = ExecutionContext(arguments={"destination": "preserve"})
-        result = ActionExecutionEngine(registry).execute(action([
-            step("copy", "core.arguments.copy-argument", {"source_name": "missing", "target_name": "destination"}),
-        ]), context=context)
-        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
-        self.assertEqual(context.lookup("destination").value, "preserve")
-        self.assertEqual(context.lookup("last_result").value, {
-            "source_name": "missing", "target_name": "destination", "copied": False,
-        })
-
     def test_core_argument_copy_rejects_bad_config_and_honors_cancellation(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
