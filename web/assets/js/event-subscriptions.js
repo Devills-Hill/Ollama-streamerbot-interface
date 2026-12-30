@@ -15,13 +15,6 @@ window.LocalCastEventSubscriptions = (() => {
  const getNames = obj => { const key=categoryKey(obj); return key&&Array.isArray(obj[key])?obj[key].filter(name=>typeof name==="string"):[]; };
  const migrateNames = names => Array.from(new Set(names.map(name=>LEGACY_EVENT_ALIASES[name]||name).filter(name=>typeof name==="string"&&NATIVE_NAMES.has(name.toLowerCase()))));
  function configure(dependencies){$=dependencies.getElement;announceStatus=dependencies.announceStatus;announceStatusNode=dependencies.announceStatusNode;}
- function renderCategoryVisibility(){
-  const root=$("event-category-visibility");if(!root)return;
-  root.replaceChildren();
-  const note=document.createElement("p");note.className="muted";note.textContent="Native Twitch event types are managed directly in Stream → Events & reactions. There is no external event catalogue or category discovery step.";
-  root.appendChild(note);
-  announceStatus("event-category-visibility-status","Native Twitch event inventory is managed in Events & reactions.");
- }
  function saveNames(id,names){
   const next=parseObject(id);const key=categoryKey(next)||"Twitch";
   Object.keys(next).forEach(existing=>{if(existing.toLowerCase()==="twitch")delete next[existing];});
@@ -149,5 +142,5 @@ window.LocalCastEventSubscriptions = (() => {
   announceStatusNode(status,NATIVE_TWITCH_EVENTS.length+" native Twitch events available. Listen is enabled by default; React is off by default. Every event has an independent Listen control.");
   applyFilter();
  }
- return Object.freeze({configure,renderCategoryVisibility,renderSubscriptions,setCatalog:renderSubscriptions});
+ return Object.freeze({configure,renderSubscriptions,setCatalog:renderSubscriptions});
 })();
