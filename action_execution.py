@@ -3153,12 +3153,6 @@ class ActionExecutionEngine:
                         else:
                             selected_branch = selected_branch or default_branch
                             outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
-                            record_skipped(
-                                (branch for branch in branches if branch is not selected_branch),
-                                # Reserve the Switch step itself and, when present,
-                                # the selected branch completion record.
-                                reserve_records=1 + (1 if selected_branch is not None else 0),
-                            )
                             if selected_branch is not None:
                                 branch_started = time.monotonic()
                                 records.append(StepExecutionRecord(
@@ -3169,6 +3163,12 @@ class ActionExecutionEngine:
                                     selected_branch["children"], context, cancellation, deadline,
                                     counter, records, depth=depth + 1,
                                 )
+                            # Record unselected branches after selected work so
+                            # the remaining history budget reflects real child records.
+                            record_skipped(
+                                (branch for branch in branches if branch is not selected_branch),
+                                reserve_records=1,
+                            )
             elif step_type in {"logic.case", "logic.default"}:
                 outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Switch branches can only execute inside a Switch."
             elif step_type in {"group", "condition", "logic.while"}:
@@ -3567,46 +3567,15 @@ class ActionExecutionEngine:
                         except (TypeError, ValueError):
                             outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison is invalid."
                         else:
-                            def record_skipped(items: list[Any]) -> None:
-                                # Bound visits as well as records: comment-only
-                                # branches otherwise bypass the telemetry cap.
-                                pending = [iter(items)]
-                                visited = 0
-                                recorded = 0
-                                remaining = max(0, self.max_steps - counter[0] - len(records))
-                                while pending and visited < remaining and recorded < remaining:
-                                    try:
-                                        child = next(pending[-1])
-                                    except StopIteration:
-                                        pending.pop()
-                                        continue
-                                    visited += 1
-                                    if not isinstance(child, Mapping):
-                                        continue
-                                    if child.get("type") != "comment":
-                                        skipped_at = time.monotonic()
-                                        child_id = child.get("id", "")
-                                        child_type = child.get("type", "")
-                                        records.append(StepExecutionRecord(
-                                            child_id if isinstance(child_id, str) else "",
-                                            child_type if isinstance(child_type, str) else "",
-                                            StepExecutionStatus.SKIPPED, skipped_at, skipped_at,
-                                        ))
-                                        recorded += 1
-                                    for branch_name in ("else_children", "children"):
-                                        nested = child.get(branch_name)
-                                        if isinstance(nested, list) and nested:
-                                            pending.append(iter(nested))
                             else_children = step.get("else_children", [])
                             if matched:
-                                if isinstance(else_children, list):
-                                    record_skipped(else_children)
                                 outcome_status, outcome_error = self._run_sequence(
                                     children, context, cancellation, deadline,
                                     counter, records, depth=depth + 1,
                                 )
+                                if isinstance(else_children, list):
+                                    record_skipped(else_children, reserve_records=1)
                             else:
-                                record_skipped(children)
                                 if isinstance(else_children, list):
                                     outcome_status, outcome_error = self._run_sequence(
                                         else_children, context, cancellation, deadline,
@@ -3614,6 +3583,7 @@ class ActionExecutionEngine:
                                     )
                                 else:
                                     outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
+                                record_skipped(children, reserve_records=1)
                 elif config.get("random", False) is True:
                     # Start from a deterministic success state; malformed branch
                     # validation below overrides it before any selection occurs.
@@ -3659,12 +3629,15 @@ class ActionExecutionEngine:
                                         "Random group selection failed safely.",
                                     )
                                 else:
-                                    record_skipped(
-                                        child for child in children if child is not selected
-                                    )
                                     outcome_status, outcome_error = self._run_sequence(
                                         [selected], context, cancellation, deadline,
                                         counter, records, depth=depth + 1,
+                                    )
+                                    # Let selected child execution consume its
+                                    # records before filling the remaining budget.
+                                    record_skipped(
+                                        (child for child in children if child is not selected),
+                                        reserve_records=1,
                                     )
                 elif config.get("random", False) is False:
                     if any(not isinstance(child, Mapping)
