@@ -1,3 +1,12 @@
+### P0 Correct native Twitch subscription trigger catalogue to match actual EventSub contracts — December 30, 2026
+
+- Re-audited the previous subscription-editor change against the actual native adapter output boundary rather than the trigger router's synthetic acceptance map.
+- Found that the three recently exposed values — `channel.subscription.community_gift`, `channel.subscription.gift_upgrade` and `channel.subscription.prime_upgrade` — are not Twitch EventSub subscription event types and are never emitted by `twitch_provider_adapter.py`. The adapter normalizes only `channel.subscribe`, `channel.subscription.gift`, `channel.subscription.message` and `channel.subscription.end`. The router had incorrectly accepted the three synthetic names, so the prior editor expansion advertised filters that could never match a real native delivery.
+- Removed the unsupported event aliases from the router and removed them from the dashboard selector. The editor now exposes only the four event types actually normalized by the native adapter.
+- Replaced the prior synthetic-variant routing regression with coverage asserting the four real normalized variants match and the three unsupported names do not. Updated the dashboard contract test to enforce the same provider-backed catalogue.
+- This supersedes the earlier roadmap entry claiming seven normalized variants. The earlier implementation was a false capability and is not considered complete.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `python -m unittest tests.test_action_trigger_router` and `node --test tests/test_action_editor_coverage.js`. Then browser-check the four real options and save/reload behavior. Tests were not executed in this session.
+
 ### P0 Native Twitch subscription trigger editor exposes all normalized EventSub variants — December 30, 2026
 
 - Traced subscription trigger configuration from the Actions editor through `channel.subscription` matching in `action_trigger_router.py` and the normalized EventSub event map.
