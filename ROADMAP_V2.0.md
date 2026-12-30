@@ -1,3 +1,9 @@
+### P0 Hype Train contribution filter tests use complete progress envelopes — December 30, 2026
+
+- Full-suite run on `4d4614f6efa27098e5c296674ecffcd0617db74e`: **1,301 passed, 1 failed**. The positive contribution-filter event contained only broadcaster ID and `top_contributions`, omitting the normalized Hype Train ID, level, total, progress, goal and `started_at`. The contribution validator was therefore never reached. The negative-type and negative-total tests also used incomplete events and could pass for the wrong reason.
+- Updated all three fixtures to complete Twitch `channel.hype_train.progress` envelopes, with `actor_id=None`, valid train counters and timestamps. Each test now isolates the contribution-specific validation.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Goal-type filter tests use complete broadcaster-scoped normalized goal events — December 30, 2026
 
 - Full-suite run on `a625e8deff09796a477669e4336e04ff24c47603`: **1,295 passed, 1 failed**. The positive goal-type test supplied only `type/current_amount/target_amount`; the Native Action goal matcher requires broadcaster scope, goal ID, description and `started_at`, and the normalized envelope has no actor ID. The invalid-value cases also used the same incomplete payload, so they could pass for the wrong reason.
