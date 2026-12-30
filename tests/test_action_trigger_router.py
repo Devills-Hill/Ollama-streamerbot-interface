@@ -183,7 +183,10 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                           "broadcaster_user_name": "Channel", "user_id": "200",
                           "user_login": "viewer", "user_name": "Viewer",
                           "tier": "1000", "is_gift": is_gift,
-                          **({"is_anonymous": False, "total": 1} if is_gift else {})},
+                          **({"is_anonymous": False, "total": 1} if is_gift else {}),
+                          **({"cumulative_months": 12, "duration_months": 1,
+                              "streak_months": 12, "message": {"text": "Thanks!"}}
+                             if event_type == "channel.subscription.message" else {})},
                 )
                 definition = action("subscription", "channel.subscription")
                 self.assertTrue(
