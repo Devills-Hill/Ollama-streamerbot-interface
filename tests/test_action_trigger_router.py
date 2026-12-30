@@ -10216,8 +10216,12 @@ class TwitchFollowRewardIdentityPayloadRegressionTests(unittest.TestCase):
                 "title": "Reward", "cost": 100}}
         if data:
             payload.update(data)
-        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10079", provider="twitch", event_type="channel.reward_redemption",
-            channel_id=channel_id, data=payload)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id=channel_id, account_id="100", actor_id=payload.get("user_id"),
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="redemption-identity-payload",
+            data={**payload, "user_input": ""},
+        )
 
     def test_redemption_rejects_broadcaster_channel_mismatch(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
