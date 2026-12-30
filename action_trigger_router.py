@@ -3581,7 +3581,8 @@ class NativeActionTriggerRouter:
                 )):
                     return False
                 if key == "status":
-                    if expected.casefold() not in {"unfulfilled", "fulfilled", "canceled"}:
+                    if (not isinstance(expected, str) or not expected.strip()
+                            or expected.casefold() not in {"unfulfilled", "fulfilled", "canceled"}):
                         return False
                     if expected.casefold() != actual:
                         return False
@@ -3591,8 +3592,7 @@ class NativeActionTriggerRouter:
                 expected_redemption_id = config["redemption_id"]
                 actual_redemption_id = event.data.get("redemption_id")
                 if (not isinstance(expected_redemption_id, str)
-                        or not expected_redemption_id.strip()
-                        or len(expected_redemption_id) > 64
+                        or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", expected_redemption_id, flags=re.ASCII)
                         or actual_redemption_id != expected_redemption_id):
                     return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
