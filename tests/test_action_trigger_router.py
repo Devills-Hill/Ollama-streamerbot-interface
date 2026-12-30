@@ -3201,7 +3201,7 @@ class SubscriptionEventTypeConfigurationValidationTests(unittest.TestCase):
             event_type="channel.subscription.end", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="subscription-event-type-validation",
-            data={"tier": "1000", "is_gift": False})
+            data={"broadcaster_user_id": "100", "tier": "1000", "is_gift": False})
         for invalid in ("channel.subscription.end", [], ["unknown"],
                         ["channel.subscription.end", "channel.subscription.end"],
                         ["channel.subscription.end", None]):
@@ -3215,7 +3215,7 @@ class SubscriptionEventTypeConfigurationValidationTests(unittest.TestCase):
             event_type="channel.subscription.end", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="subscription-event-type-valid",
-            data={"tier": "1000", "is_gift": False})
+            data={"broadcaster_user_id": "100", "tier": "1000", "is_gift": False})
         self.assertEqual(len(router.route(event, [action("valid",
             "channel.subscription", config={"event_types": [
                 "channel.subscription.end", "channel.subscription.gift"
