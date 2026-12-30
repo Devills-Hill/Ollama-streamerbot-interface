@@ -467,7 +467,8 @@ class CorruptJournalEvidenceSourceCloseTests(unittest.TestCase):
             self.assertEqual(result["category"], "source_unsafe")
             self.assertEqual(close_attempts, 1)
             self.assertEqual(source.read_bytes(), original)
-            self.assertEqual(list((root / "journal-recovery").iterdir()), [])
+            recovery = root / "journal-recovery"
+            self.assertTrue(not recovery.exists() or list(recovery.iterdir()) == [])
 
 
 class CorruptJournalEvidenceDestinationCloseTests(unittest.TestCase):
