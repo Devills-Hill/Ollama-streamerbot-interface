@@ -8170,7 +8170,7 @@ class TwitchCharityNotificationActionVariableTests(unittest.TestCase):
                         "charity_description": "Supporting local families",
                         "charity_logo": "https://example.org/charity.png",
                         "amount": {"value": 1250, "decimal_places": 2, "currency": "USD"},
-                        "user_id": "donor-42", "user_login": "donor",
+                        "user_id": "420", "user_login": "donor",
                         "user_name": "Donor Name",
                     },
                 },
@@ -8187,7 +8187,7 @@ class TwitchCharityNotificationActionVariableTests(unittest.TestCase):
         self.assertEqual(args["charityAmount"], 1250)
         self.assertEqual(args["charityAmountDecimalPlaces"], 2)
         self.assertEqual(args["charityCurrency"], "USD")
-        self.assertEqual(args["charityDonorId"], "donor-42")
+        self.assertEqual(args["charityDonorId"], "420")
         self.assertEqual(args["charityDonorLogin"], "donor")
         self.assertEqual(args["charityDonorName"], "Donor Name")
 
