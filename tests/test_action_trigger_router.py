@@ -3085,15 +3085,16 @@ class TwitchChatModerationTargetIdentityTests(unittest.TestCase):
             delivery_id="chat-message-delete-target",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
                   "broadcaster_user_name": "Channel", "target_user_id": "200",
-                  "target_user_login": "TargetViewer", "message_id": "message-1"})
+                  "target_user_login": "TargetViewer", "target_user_name": "Target Viewer",
+                  "message_id": "11111111-1111-4111-8111-111111111111"})
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event, [action("match",
             "channel.chat.message_delete", config={"target_user_id": "200",
-            "target_user_login": "targetviewer", "message_id": "message-1"})])), 1)
+            "target_user_login": "targetviewer", "message_id": "11111111-1111-4111-8111-111111111111"})])), 1)
         for config in ({"target_user_id": "２00"}, {"target_user_id": "201"},
                        {"target_user_login": "invalid login"},
                        {"target_user_login": "other"},
-                       {"message_id": "message-2"}, {"message_id": ""}):
+                       {"message_id": "22222222-2222-4222-8222-222222222222"}, {"message_id": ""}):
             with self.subTest(config=config):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.chat.message_delete", config=config)]), [])
