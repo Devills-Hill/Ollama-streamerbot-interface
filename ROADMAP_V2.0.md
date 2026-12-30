@@ -3624,3 +3624,12 @@
 - Added the canonical event-type mapping to `channel.guest_star`. This is a production routing fix, not a fixture change.
 - Commit: `8d435af469fd0fed094e709cb4efe436200b6e14`.
 - Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite verification.
+
+
+### Guest Star settings trigger taxonomy correction — December 30, 2026
+
+- Localcast CI job `757aa2c8fae2a26d1fe895152a813d6f` on revision `3f3ecdc524c63c4341ce64e7ed38c4834b240319` failed at **1,236 passed, 1 failed** in `NativeActionTriggerRouterTests.test_every_twitch_native_trigger_rejects_foreign_provider_events`.
+- Root cause: `channel.guest_star_settings.update` is a normalized EventSub event type, not a native Action trigger type. It was incorrectly inserted into `TWITCH_NATIVE_TRIGGER_TYPES`, whose members are trigger types, causing the reverse-map test to find no event mapping for it. The canonical event-to-trigger mapping already correctly routes it to `channel.guest_star`.
+- Removed the event name from the trigger-type allowlist and removed the duplicate identical event mapping. No event admission or payload validation was weakened; the actual `channel.guest_star` trigger remains Twitch-only.
+- Production commit: `e16812ff7b8789bcbeddcc670d9baed7892285c5`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
