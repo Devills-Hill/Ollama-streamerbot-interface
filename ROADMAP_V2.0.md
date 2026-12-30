@@ -3760,3 +3760,11 @@
 - Traced the rejection to the create-event contract: the fixture omitted required RFC3339 `started_at`. The production matcher correctly rejected the incomplete event before checking moderator identity. Added the required timestamp; kept the display-name filter and expected result unchanged.
 - Test-only commit: `780b4ec64a1c9205cae94739dc1a080c64b1308e`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Twitch shoutout create envelope identity fixture — December 30, 2026
+
+- Full-suite job `45e201fd44024f778a12ac306eacf794`, revision `1f486bbc7a6dacfb433e1b5b5e14b2a873113aba`: **1 failed, 1,831 passed**; stopped at `TwitchModeratorDisplayNameParityTests.test_shoutout_can_filter_moderator_display_name`.
+- The prior fixture completion exposed a second contract mismatch: Twitch shoutout-create is broadcaster-scoped EventSub, so normalized `actor_id` must be `None`; moderator identity remains in payload fields. Changed only the fixture envelope identity. Required timestamp remains present and assertions unchanged.
+- Test-only commit: `e640873d5f181f17956131bfe0dfb714f8b2b8e7`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
