@@ -5439,6 +5439,8 @@ class TwitchGoalBroadcasterIdentityFilterTests(unittest.TestCase):
         )):
             with self.subTest(config=config):
                 case_event = replace(event, delivery_id=f"goal-identity-match-{index}")
+                trigger = action("identity-match", "channel.goal", config=config)["triggers"][0]
+                self.assertTrue(matches_trigger(trigger, case_event), msg=f"direct matcher rejected {config!r}")
                 self.assertEqual(len(NativeActionTriggerRouter().route(case_event, [
                     action("identity-match", "channel.goal", config=config)
                 ])), 1)
