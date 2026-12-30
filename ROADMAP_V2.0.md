@@ -1,3 +1,9 @@
+### P0 Native Action flow-stop steps now terminate through the interpreter-owned path — December 30, 2026
+
+- The fail-fast suite reached `NativeActionFlowControlTests.test_core_break_stops_action_and_records_remaining_steps_as_skipped` after 482 passing tests. `flow.stop` and `logic.break` set the stop flag correctly but were omitted from the interpreter's terminal control-step recording/continue branch, so they fell through to the generic executor registry and returned UNSUPPORTED.
+- Added both step types to the same interpreter-owned terminal handling used by loop break/continue and Switch. Successful flow stop now records its completion and lets the next iteration mark remaining steps skipped; malformed configuration still fails with its explicit diagnostic.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused flow-control tests and the full suite are pending.
+
 ### P0 Native Action case-insensitive string operators call the shared Unicode matcher — December 30, 2026
 
 - The fail-fast suite reached `ConditionalStringOperatorExecutionTests.test_case_insensitive_string_operators_use_unicode_casefold_boundaries` after 472 passing tests. The native condition interpreter called `casefold_text_match`, a helper scoped inside Core executor registration, instead of the module-level `_casefold_text_match`; the call raised `NameError` and converted valid case-insensitive conditions into failed actions.
