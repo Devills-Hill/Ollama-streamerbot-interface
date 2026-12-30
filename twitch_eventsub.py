@@ -6459,10 +6459,10 @@ class TwitchEventSubWebSocketClient:
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=[{"type": kind, "version": SHIELD_MODE_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id,
-                                  "moderator_user_id": self.bot_user_id},
+                                  "moderator_user_id": self.broadcaster_user_id},
                     "transport": {"method": "websocket", "session_id": session_id}}
                     for kind in sorted(SHIELD_MODE_EVENT_TYPES)],
-                expected_session_generation=session_generation, moderator_user_id=self.bot_user_id, **common,
+                expected_session_generation=session_generation, moderator_user_id=self.broadcaster_user_id, **common,
             )
             if not self._session_matches(session_id, session_generation):
                 return result
@@ -6502,10 +6502,10 @@ class TwitchEventSubWebSocketClient:
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=[build_automod_message_subscription(
                     event_type=kind, broadcaster_user_id=self.broadcaster_user_id,
-                    moderator_user_id=self.bot_user_id, session_id=session_id,
+                    moderator_user_id=self.broadcaster_user_id, session_id=session_id,
                 ) for kind in sorted(AUTOMOD_MESSAGE_EVENT_TYPES)],
                 expected_session_generation=session_generation,
-                moderator_user_id=self.bot_user_id, **common,
+                moderator_user_id=self.broadcaster_user_id, **common,
             )
             if not self._session_matches(session_id, session_generation):
                 return result
@@ -6513,9 +6513,9 @@ class TwitchEventSubWebSocketClient:
                 "warnings", getattr(self.broadcaster_subscription_client, "subscribe_warnings", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=[{"type": kind, "version": WARNING_EVENT_VERSION,
-                    "condition": {"broadcaster_user_id": self.broadcaster_user_id, "moderator_user_id": self.bot_user_id},
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id, "moderator_user_id": self.broadcaster_user_id},
                     "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(WARNING_EVENT_TYPES)],
-                expected_session_generation=session_generation, moderator_user_id=self.bot_user_id, **common,
+                expected_session_generation=session_generation, moderator_user_id=self.broadcaster_user_id, **common,
             )
             if not self._session_matches(session_id, session_generation):
                 return result
@@ -6523,10 +6523,10 @@ class TwitchEventSubWebSocketClient:
                 "unban_requests", getattr(self.broadcaster_subscription_client, "subscribe_unban_requests", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=[{"type": kind, "version": UNBAN_REQUEST_EVENT_VERSION,
-                    "condition": {"broadcaster_user_id": self.broadcaster_user_id, "moderator_user_id": self.bot_user_id},
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id, "moderator_user_id": self.broadcaster_user_id},
                     "transport": {"method": "websocket", "session_id": session_id}}
                     for kind in sorted(UNBAN_REQUEST_EVENT_TYPES)],
-                expected_session_generation=session_generation, moderator_user_id=self.bot_user_id, **common,
+                expected_session_generation=session_generation, moderator_user_id=self.broadcaster_user_id, **common,
             )
             if not self._session_matches(session_id, session_generation):
                 return result
@@ -6534,10 +6534,10 @@ class TwitchEventSubWebSocketClient:
                 "suspicious_users", getattr(self.broadcaster_subscription_client, "subscribe_suspicious_users", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=[{"type": kind, "version": SUSPICIOUS_USER_EVENT_VERSION,
-                    "condition": {"broadcaster_user_id": self.broadcaster_user_id, "moderator_user_id": self.bot_user_id},
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id, "moderator_user_id": self.broadcaster_user_id},
                     "transport": {"method": "websocket", "session_id": session_id}}
                     for kind in sorted(SUSPICIOUS_USER_EVENT_TYPES)],
-                expected_session_generation=session_generation, moderator_user_id=self.bot_user_id, **common,
+                expected_session_generation=session_generation, moderator_user_id=self.broadcaster_user_id, **common,
             )
             if not self._session_matches(session_id, session_generation):
                 return result
