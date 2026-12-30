@@ -2813,7 +2813,7 @@ class DeliveryClaimRetentionTests(unittest.TestCase):
         def event(delivery_id):
             return NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.chat.message",
-                channel_id="100", actor_id="actor-1", occurred_at=None,
+                channel_id="100", account_id="100", actor_id="actor-1", occurred_at=None,
                 delivery_id=delivery_id, data={"text": "hello"},
             )
 
