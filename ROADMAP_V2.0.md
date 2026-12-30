@@ -2752,3 +2752,10 @@
 - Localcast job `668cbcc63d0037d289e4e4d8d0203d50` on revision `2bb6d31682567377c211aa771b03c8f2745917c6` failed after **1,361 passed, 1 failed** in `TwitchAutoModIdentityFilterTests.test_automod_hold_broadcaster_and_user_identity_filters`.
 - Root cause: the test reused one router and the same provider delivery ID across six independent positive identity-filter cases. The router correctly deduplicates a previously handled delivery, so subsequent positive cases were suppressed. Each positive/negative case now uses a fresh router instance; production routing unchanged. Test-only commit: `270e92b068e524fbc0f7dc8498140ef614515d0e`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### AutoMod hold regression adds direct matcher evidence before route admission
+
+- Localcast job `668cbcc63d0037d289e4e4d8d0203d50` on revision `2bb6d31682567377c211aa771b03c8f2745917c6` failed after **1,361 passed, 1 failed** in the AutoMod broadcaster/user identity route assertion even after its fixture included moderator identity, message ID and held timestamp.
+- Added a direct `NativeActionTriggerRouter._matches()` assertion for the first broadcaster-ID filter, with the full event payload in the failure message. This isolates schema/filter matching from route-level admission and delivery bookkeeping before any further production changes. Diagnostic test commit: `8a7bc99714bebe3dfad6051c4375f66059fd5a9c`.
+- Status: IMPLEMENTED — NOT VERIFIED pending diagnostic rerun.
