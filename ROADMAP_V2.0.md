@@ -1,3 +1,9 @@
+### P0 Twitch membership account-fallback test uses a valid follow envelope — December 30, 2026
+
+- Full-suite run on `12b92086d13c90a48dcd5ddb00eb1d11b3d2291b`: **1,248 passed, 1 failed**. The account-fallback regression used descriptive channel/actor IDs and an empty follow payload, which no longer satisfies the native Twitch follow contract.
+- Kept the intended scenario (missing explicit `account_id`) but supplied canonical numeric broadcaster/channel and actor/user identities, login/display names and the required RFC3339 `followed_at`. The assertion now verifies fallback to channel ID `100`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Explicit-null subscription tier test invokes the router matcher directly — December 30, 2026
 
 - Full-suite run on `17ccf149519bd928f5206f601dc84c2f8bc8cd0f`: **1,246 passed, 1 failed**. The explicit-null tier regression called an undefined `matches_trigger` helper, causing a test-side `NameError` before the assertion.
