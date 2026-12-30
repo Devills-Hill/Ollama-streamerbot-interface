@@ -8826,6 +8826,28 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
         )
         self.assertEqual(normalized_twitch_event_to_runtime(created)["data"]["reward"]["id"], reward_id)
         self.assertEqual(normalized_twitch_event_to_runtime(updated)["data"]["redemption"]["reward"]["id"], reward_id)
+        for status in ("fulfilled", "canceled", "unknown"):
+            documented = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+                channel_id="123", account_id="123", actor_id="viewer-1",
+                occurred_at="2026-12-29T10:00:00Z", delivery_id=f"uuid-add-{status}",
+                data={**base, "status": status},
+            )
+            self.assertEqual(
+                normalized_twitch_event_to_runtime(documented)["data"]["redemption"]["status"],
+                status,
+            )
+        for status in ("unknown", "unfulfilled"):
+            documented_update = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
+                channel_id="123", account_id="123", actor_id="viewer-1",
+                occurred_at="2026-12-29T10:01:00Z", delivery_id=f"uuid-update-{status}",
+                data={**base, "status": status},
+            )
+            self.assertEqual(
+                normalized_twitch_event_to_runtime(documented_update)["data"]["redemption"]["status"],
+                status,
+            )
 
     def test_reward_redemption_query_rejects_noncanonical_reward_ids(self):
         with tempfile.TemporaryDirectory() as root:
