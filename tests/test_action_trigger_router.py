@@ -8933,13 +8933,20 @@ class TwitchModerationCanonicalEventFilterTests(unittest.TestCase):
         cases = (
             ("channel.chat.message_moderation", "channel.chat.user_message_hold",
              {"event_types": ["channel.chat.user_message_hold"]},
-             {"user_id": "200", "message": {"text": "held"}}),
+             {"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+              "broadcaster_user_name": "Channel", "user_id": "200",
+              "user_login": "viewer", "user_name": "Viewer", "message_id": "message-1",
+              "message": {"text": "held"}, "held_at": "2026-12-27T12:00:00Z"}),
             ("channel.chat.clear", "channel.chat.clear_user_messages",
              {"event_types": ["channel.chat.clear_user_messages"], "target_user_id": "200"},
-             {"broadcaster_user_id": "100", "target_user_id": "200"}),
+             {"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+              "broadcaster_user_name": "Channel", "target_user_id": "200"}),
             ("channel.warning", "channel.warning.acknowledge",
              {"event_types": ["channel.warning.acknowledge"], "user_id": "200"},
-             {"broadcaster_user_id": "100", "user_id": "200"}),
+             {"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+              "broadcaster_user_name": "Channel", "user_id": "200",
+              "user_login": "viewer", "user_name": "Viewer",
+              "is_acknowledged": True, "acknowledged_at": "2026-12-27T12:00:00Z"}),
         )
         for trigger_type, event_type, config, data in cases:
             event = NormalizedEvent(provider="twitch", platform="twitch",
