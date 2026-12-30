@@ -627,3 +627,23 @@ test("Dedicated Twitch subscription gift triggers expose their supported configu
   assert.match(bomb, /channel\.subscription\.gift/);
   assert.match(forward, /Pay It Forward/);
 });
+
+test("Native moderation role and suspicious-user triggers expose router-supported filters", () => {
+  for (const [type, keys] of [
+    ["channel.suspicious_user", ["event_types", "low_trust_status", "user_id", "user_login", "message_contains", "classification", "classifications_any", "classifications_all", "classifications_none"]],
+    ["channel.shield_mode", ["event_types", "moderator_user_id", "moderator_user_login", "moderator_user_name"]],
+    ["channel.moderator", ["event_types", "user_id", "user_login", "user_name"]],
+    ["channel.vip", ["event_types", "user_id", "user_login", "user_name"]],
+  ]) {
+    const start = dashboard.indexOf('trigger.type==="'+type+'"');
+    assert.notEqual(start, -1, "Missing editor branch for "+type);
+    const end = dashboard.indexOf('}else if(', start + 20);
+    const branch = dashboard.slice(start, end === -1 ? dashboard.length : end);
+    for (const key of keys) assert.ok(branch.includes(key), type+" missing "+key);
+  }
+  assert.match(dashboard, /active_monitoring/);
+  assert.match(dashboard, /classifications_any/);
+  assert.match(dashboard, /Shield Mode activated/);
+  assert.match(dashboard, /Moderator added/);
+  assert.match(dashboard, /VIP removed/);
+});
