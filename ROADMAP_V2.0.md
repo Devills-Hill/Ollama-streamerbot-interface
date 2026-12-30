@@ -1,3 +1,11 @@
+### P0 Native Variable Power dashboard/runtime mismatch resolved — December 30, 2026
+
+- The previous full-suite failure was a real configuration-contract mismatch: duplicate nested `power_variable` definitions shadowed each other; the active registered executor consumed `exponent`, while the stale test and one new-action default supplied `amount`. Removed the shadowed implementation and aligned the UI default, executor limit, and regression fixtures to the documented `exponent` contract and ±1,024 range.
+- Regression coverage now includes direct executor invocation and end-to-end execution for integer, fractional, negative and rejected complex/unbounded results.
+- Commits: `8241054b9ab2cc8fcbfad22d0dc4d11a350086a5`, `7339154898d512c526b1126100356c8a2189e378`, `bb3b645da7fe5db2dc9480056629791c05d919a8`, `ccf5f0f7bad3848dcb54546582a2026aacf467bb`, `3bb44cd3a347ba35bf35b7b9c768a9dbcdf2e23a`.
+- Localcast full pytest progressed from the Power Variable failure to 392 passed, then exposed an outdated clear-variable assertion; the assertion was updated to account for the engine-owned `last_result` and `step.clear.result` values. A subsequent run on `09b5ed3751291e09c369b1335cbc9ece5cc18e75` progressed to 398 passed and exposed a malformed-switch test using an empty executor registry, so its switch branch was never reached. The test now registers the core executors before testing malformed switch branches.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite must pass after the test setup correction. Browser action creation/save/reload remains unverified.
+
 ### P0 Native Action Get Variable Or Default now matches the dashboard destination contract — December 30, 2026
 
 - Full pytest execution reached `NativeActionExecutionContractTests.test_core_variable_get_or_default_preserves_present_and_json_defaults` after 365 passing tests. The dashboard serialized `destination`, but the executor required `variable_name`, so a valid saved action failed at runtime. The executor also omitted the destination from its result metadata.
