@@ -4991,7 +4991,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "reply_data": {
                                     key: _strip_sensitive_provider_fields(value)
                                     for key, value in data.get("reply_data", {}).items()
-                                    if key != "raw_payload"
+                                    if not (
+                                        isinstance(key, str)
+                                        and key.casefold().replace("-", "_").replace(" ", "_").replace("_", "")
+                                        == "rawpayload"
+                                    )
                                 } if isinstance(data.get("reply_data"), dict) else {},
                                 "badges": user.get("badges") if isinstance(user.get("badges"), list) else [],
                                 "roles": user.get("roles") if isinstance(user.get("roles"), list) else [],
