@@ -7674,7 +7674,7 @@ class TwitchUnbanRequestActionVariableTests(unittest.TestCase):
                     replace(event, actor_id=mismatched_actor,
                             delivery_id=f"unban-request-wrong-actor-{index}"),
                     [action("wrong-actor", "channel.unban_request")]), [])
-                args = matches[0][1].arguments
+                args = matches[0][1].arguments.snapshot()
                 self.assertEqual(args["unbanRequestId"], f"request-{index}")
                 for key, value in expected.items():
                     self.assertEqual(args[key], value)
@@ -12206,7 +12206,7 @@ class TwitchBitsBadgeTierActionVariableTests(unittest.TestCase):
             event, [action("bits-tier-vars", "channel.chat.notification",
                            config={"notice_types": ["bits_badge_tier"]})])
         self.assertEqual(len(matches), 1)
-        self.assertEqual(matches[0][1].arguments["bitsBadgeTier"], 10000)
+        self.assertEqual(matches[0][1].arguments.lookup("bitsBadgeTier").value, 10000)
 
     def test_invalid_bits_badge_tier_is_omitted(self):
         event = NormalizedEvent(
