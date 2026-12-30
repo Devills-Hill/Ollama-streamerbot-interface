@@ -88,7 +88,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         step_id = _validate_id(raw.get("id"), "Sub-action id")
         normalized_step_id = step_id.casefold()
         if normalized_step_id in ids:
-            raise ValueError("Sub-action IDs must be unique within an action (case-insensitive).")
+            raise ValueError("Sub-action ids must be unique within an action (case-insensitive).")
         ids.add(normalized_step_id)
         kind = raw.get("type")
         if not isinstance(kind, str) or kind not in _ALLOWED_SUBACTION_TYPES:
