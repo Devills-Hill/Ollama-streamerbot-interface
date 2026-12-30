@@ -3,7 +3,7 @@
 - Removed the remaining standalone external-integration modules: `streamerbot_action_policy.py`, `streamerbot_diagnostics.py`, `streamerbot_protocol.py` and `streamerbot_request_policy.py`.
 - Removed the obsolete Streamer.bot protocol reference audit. Native Twitch EventSub/chat and the application's own Native Actions and Commands & Redeems remain the supported implementation paths.
 - The legacy desktop-entrypoint shim named `streamerbot_ai.py` is not an external Streamer.bot client; it remains only as the retired desktop launcher notice pending its separate compatibility-test retirement.
-- `streamerbot_data.py` still contains generic prompt-style classifiers alongside a legacy active-viewer response parser. It has not been deleted or renamed blindly because classifier call sites and tests must be migrated without changing prompt behaviour. This is a remaining source-cleanup item, not an active external connection.
+- Moved the provider-independent prompt classifiers into `chat_prompt_profiles.py`; removed the legacy active-viewer response parser with the retired provider module. Focused classifier regressions now import the provider-neutral module.
 - This is a code-removal change only. It does not claim live Twitch verification. Focused regression tests and the current-head Dell1 CI run are pending.
 
 ### Twitch event subscriptions have a built-in per-event visual inventory — December 30, 2026
