@@ -2492,8 +2492,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         recipient_gift = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscribe",
-            channel_id="100", actor_id="200", occurred_at="2026-12-23T12:30:00Z",
-            delivery_id="recipient-gift", data={"broadcaster_user_id": "100",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-23T12:30:00Z",
+            delivery_id="recipient-gift", data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
                 "user_id": "200", "user_login": "recipient", "user_name": "Recipient",
                 "tier": "1000", "is_gift": True})
         self.assertEqual([item[0] for item in router.route(recipient_gift, [
@@ -2504,8 +2507,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
         gift_batch = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscription.gift",
-            channel_id="100", actor_id="300", occurred_at="2026-12-23T12:31:00Z",
-            delivery_id="gift-batch", data={"broadcaster_user_id": "100",
+            channel_id="100", account_id="100", actor_id="300",
+            occurred_at="2026-12-23T12:31:00Z",
+            delivery_id="gift-batch", data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
                 "tier": "1000", "is_anonymous": False, "total": 5,
                 "user_id": "300", "user_login": "gifter", "user_name": "Gifter"})
         batch_trigger = action("gift-bomb", "channel.subscription", config={"minimum_gifts": 5})
