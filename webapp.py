@@ -2167,6 +2167,10 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "imported", "replaced", "skipped", "count", "set_count",
         "profile_count", "retention_limit", "removed", "disabled_count",
         "pending", "recovered", "failed", "action_count",
+        "checked", "outside_recovery_window", "rewards_scanned", "pages_scanned",
+        "retried", "archive_records", "source_journal_revision",
+        "current_journal_revision", "records_removed", "revision", "entry_count",
+        "imported_count", "card_count",
     }
     for key, value in safe_metadata.items():
         if key in {"changed_keys", "reset_keys", "keys"}:
