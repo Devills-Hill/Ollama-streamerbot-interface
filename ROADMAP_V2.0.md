@@ -2658,3 +2658,10 @@
 - Localcast job `6e248b702297588a4104fcd9aa41029c` on revision `a9dce4a91d2cfb987674d5f8036e92e65b6071f7` failed after **1,357 passed, 1 failed** at `SubscriptionEventTypeFilterRoutingTests.test_non_twitch_channel_scope_is_not_inferred_as_account_identity`.
 - Root cause: `channel.follow` was included in the Twitch-only trigger set and its matcher unconditionally required Twitch broadcaster/user IDs, logins, and follow timestamp. This contradicted the existing provider-neutral follow contract (the test explicitly verifies a YouTube follow event routes without inferring account identity). Removed `channel.follow` from the Twitch-only set and scoped the Twitch EventSub payload validation to Twitch events only; other providers use their normalized `channel.follow` envelope. Production commit: `4170dd97f11fdcd35442996b3f28a147489d3ca8`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite and provider-adapter integration rerun.
+
+
+### Twitch legacy account context alias remains a compatibility projection
+
+- Localcast job `ba287d2d56917a5f0fd04f938906e2e0` on revision `ecd0926c554a65f46b436229fe252291092ba2a0` failed after **1,357 passed, 1 failed** because the revised identity test expected `account_id=None` on a legacy Twitch event without explicit account identity.
+- The production context projection intentionally preserves a Twitch-only legacy `account_id=channel_id` compatibility alias for old EventSub consumers; canonical `actor_identity` remains absent unless explicit account identity exists, and the shared scope-filter matcher still compares only `event.account_id` (never the channel fallback). Restored the legacy alias assertion to `"100"`; the separate non-Twitch test continues to assert no channel-to-account inference. Test-only commit: `8b665de5bdc373225ad44e57293bab4b7a7c302a`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
