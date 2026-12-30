@@ -775,6 +775,34 @@ class TwitchHelixTests(unittest.TestCase):
             with self.assertRaises(TwitchHelixMutationUnknownError):
                 self.client.update_channel_title("123", "A new title", "broadcaster-token")
 
+    def test_get_ad_schedule_uses_broadcaster_grant_and_validates_schedule(self):
+        self.session.response = FakeResponse(payload={"data": [{
+            "next_ad_at": 1798639800, "last_ad_at": 1798636200,
+            "snooze_refresh_at": 1798640000, "duration": 90,
+            "preroll_free_time": 0, "snooze_count": 1,
+        }]})
+        result = self.client.get_ad_schedule("123", "broadcaster-token")
+        self.assertEqual(result["next_ad_at"], 1798639800)
+        self.assertEqual(result["duration"], 90)
+        url, call = self.session.calls[0]
+        self.assertEqual(url, "https://api.twitch.tv/helix/channels/ads")
+        self.assertEqual(call["params"], [("broadcaster_id", "123")])
+        self.assertEqual(call["headers"]["Authorization"], "Bearer broadcaster-token")
+        self.assertTrue(call["stream"])
+        self.assertTrue(self.session.response.closed)
+
+    def test_get_ad_schedule_fails_closed_for_missing_scope_and_invalid_response(self):
+        self.session.response = FakeResponse(status=403)
+        with self.assertRaises(TwitchHelixAuthorizationError):
+            self.client.get_ad_schedule("123", "broadcaster-token")
+        self.assertTrue(self.session.response.closed)
+        self.session.response = FakeResponse(payload={"data": [{
+            "next_ad_at": -1, "duration": 90,
+        }]})
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.get_ad_schedule("123", "broadcaster-token")
+        self.assertTrue(self.session.response.closed)
+
     def test_get_streams_returns_only_validated_current_stream_fields(self):
         self.session.response = FakeResponse(payload={"data": [{
             "id": "987654321", "user_id": "123", "started_at": "2026-12-23T12:00:00Z",
