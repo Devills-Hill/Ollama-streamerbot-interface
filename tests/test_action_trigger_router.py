@@ -2969,12 +2969,13 @@ class TwitchSuspiciousUserIdentityNormalizationTests(unittest.TestCase):
     def test_suspicious_user_identity_matches_case_insensitively_and_rejects_malformed_values(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.suspicious_user.update", channel_id="100",
-            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            account_id="100", actor_id="300", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="suspicious-user-identity",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
-                  "broadcaster_user_name": "Channel", "user_id": "200",
-                  "user_login": "SuspiciousViewer", "user_name": "Suspicious Viewer",
-                  "low_trust_status": "restricted"})
+                  "broadcaster_user_name": "Channel", "moderator_user_id": "300",
+                  "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+                  "user_id": "200", "user_login": "SuspiciousViewer",
+                  "user_name": "Suspicious Viewer", "low_trust_status": "restricted"})
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event, [action("match",
             "channel.suspicious_user", config={"user_id": "200",
@@ -2990,14 +2991,17 @@ class TwitchSuspiciousUserIdentityNormalizationTests(unittest.TestCase):
 
 class TwitchSuspiciousUserLifecycleActionContextTests(unittest.TestCase):
     def test_low_trust_status_updates_expose_exclusive_state_flags(self):
-        for status in ("none", "low_trust", "restricted"):
+        for status in ("active_monitoring", "restricted", "no_treatment"):
             with self.subTest(status=status):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch",
                     event_type="channel.suspicious_user.update",
-                    channel_id="100", account_id="100", actor_id="200",
+                    channel_id="100", account_id="100", actor_id="300",
                     occurred_at=None, delivery_id="suspicious-state-" + status,
-                    data={"broadcaster_user_id": "100", "user_id": "200",
+                    data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                          "broadcaster_user_name": "Channel", "moderator_user_id": "300",
+                          "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+                          "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
                           "low_trust_status": status},
                 )
                 args = NativeActionTriggerRouter().route(
@@ -3005,20 +3009,24 @@ class TwitchSuspiciousUserLifecycleActionContextTests(unittest.TestCase):
                 )[0][1].arguments.snapshot()
                 self.assertEqual(args["lowTrustStatus"], status)
                 self.assertTrue(args["suspiciousUserStatusUpdated"])
-                self.assertEqual(args["isLowTrust"], status == "low_trust")
+                self.assertEqual(args["isLowTrust"], status in {"active_monitoring", "restricted"})
                 self.assertEqual(args["isRestricted"], status == "restricted")
-                self.assertEqual(args["hasNoLowTrust"], status == "none")
+                self.assertEqual(args["hasNoLowTrust"], status == "no_treatment")
 
     def test_shared_ban_and_suspicious_type_collections_expose_counts(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.suspicious_user.update",
+            event_type="channel.suspicious_user.message",
             channel_id="100", account_id="100", actor_id="200",
             occurred_at=None, delivery_id="suspicious-collections",
-            data={"broadcaster_user_id": "100", "user_id": "200",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer",
                   "low_trust_status": "restricted",
                   "shared_ban_channel_ids": ["300", "300", "400"],
-                  "types": ["ban_evader", "manual", "ban_evader"]},
+                  "types": ["ban_evader", "manually_added", "ban_evader"],
+                  "ban_evasion_evaluation": "likely",
+                  "message": {"message_id": "message-1", "text": "spam", "fragments": []}},
         )
         args = NativeActionTriggerRouter().route(
             event, [action("suspicious", "channel.suspicious_user")]
@@ -3033,19 +3041,23 @@ class TwitchSuspiciousUserLifecycleActionContextTests(unittest.TestCase):
     def test_empty_valid_collections_have_zero_counts_and_false_flags(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.suspicious_user.update",
+            event_type="channel.suspicious_user.message",
             channel_id="100", account_id="100", actor_id="200",
             occurred_at=None, delivery_id="suspicious-empty-collections",
-            data={"broadcaster_user_id": "100", "user_id": "200",
-                  "shared_ban_channel_ids": [], "types": []},
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer",
+                  "low_trust_status": "restricted", "shared_ban_channel_ids": [],
+                  "types": ["manually_added"], "ban_evasion_evaluation": "unknown",
+                  "message": {"message_id": "message-2", "text": "hello", "fragments": []}},
         )
         args = NativeActionTriggerRouter().route(
             event, [action("suspicious", "channel.suspicious_user")]
         )[0][1].arguments.snapshot()
         self.assertEqual(args["sharedBanChannelCount"], 0)
         self.assertFalse(args["hasSharedBanChannels"])
-        self.assertEqual(args["suspiciousUserTypeCount"], 0)
-        self.assertFalse(args["hasSuspiciousUserTypes"])
+        self.assertEqual(args["suspiciousUserTypeCount"], 1)
+        self.assertTrue(args["hasSuspiciousUserTypes"])
 
     def test_message_event_is_distinguished_from_status_update(self):
         event = NormalizedEvent(
