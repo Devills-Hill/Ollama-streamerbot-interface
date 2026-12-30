@@ -3606,3 +3606,12 @@
 - Root cause: `channel.guest_star_settings.update` was present in the event-to-trigger mapping but absent from `TWITCH_NATIVE_TRIGGER_TYPES`. The provider guard rejected the valid Twitch-native event before context projection.
 - Added the exact EventSub event type to the native Twitch provider-only set. Existing test verifies canonical metadata projection and spoofed metadata replacement; no validation was relaxed.
 - Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite rerun.
+
+
+### Guest Star settings metadata-context fixture now matches the normalized EventSub schema — December 30, 2026
+
+- Full Localcast job `c85d19420287552f759dfe0c25f0c8ab` on revision `f41fee7dd770bfc1d1d8bb9cfb02cabb5f25cd12` reached **1,812 passed, 1 failed** at `CanonicalEventMetadataContextTests.test_native_twitch_trigger_context_exposes_canonical_metadata`.
+- Traced the direct matcher path: settings-update events require both boolean settings fields, a supported `group_layout`, and a bounded slot count. The context-projection fixture supplied only `slot_count`, so the strict production matcher correctly rejected it before context projection.
+- Added the two documented boolean settings and valid `group_layout="tiled"` to the fixture. Production validation is unchanged.
+- Fixture commit: `a4cac9b3d6b99d7422d659c284c7f39fb0da42f6`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a current-head full-suite run.
