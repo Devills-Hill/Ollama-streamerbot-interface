@@ -1,9 +1,10 @@
 ### Provider-neutral custom event action routing — December 30, 2026
 
 - Full-suite job `1f8bf38fcff822858f258f7392abdc2d` on revision `055b2673e17a50762f5607891977381e64871715` stopped at **1,813 passed, 1 failed**: `CanonicalEventMetadataContextTests.test_non_twitch_event_also_gets_provider_neutral_metadata`.
-- Root cause: the router builds provider-neutral metadata for every normalized event, but its event-to-trigger admission table omitted the generic `custom.event` event type. Consequently the existing custom-event trigger matcher never ran, and no execution context was created.
-- Added the canonical `custom.event` → `custom.event` admission mapping. Existing configured `event_name` equality validation remains in place; Twitch-only trigger restrictions are unchanged.
-- Production commit: `58073ac4f043da25ced00d683f0e00ebdb9c1428`.
+- Root cause: the regression test built a `custom.event` trigger without its required `config.event_name`. The production router already maps `custom.event` to the corresponding trigger and correctly rejects incomplete trigger configuration. The earlier attempted production mapping was a duplicate dictionary key and had no effect; removed it.
+- Corrected the test envelope to configure `event_name="sample"`, matching the event payload. No production matching or validation was weakened.
+- Production cleanup commit: `898ae92ffb8cf5c8301756d2e5eebf11f75c9eed`.
+- Test commit: `2bc7c27ebe1ee0975e8404622943f52b93068cc6`.
 - Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite execution.
 
 ### AutoMod malformed-status context test envelope — December 30, 2026
