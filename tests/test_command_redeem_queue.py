@@ -55,13 +55,17 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         self.assertEqual(dispatch.submit("invalid-a", {}, {}), (True, "queued"))
         self.assertEqual(dispatch.submit("invalid-b", {}, {}), (True, "queued"))
 
-        started = threading.Barrier(2)
+        started = threading.Event()
         release = threading.Event()
         processed = []
         processed_lock = threading.Lock()
+        entered = []
 
         def processor(envelope):
-            started.wait(timeout=2)
+            with processed_lock:
+                entered.append(envelope.provider_event_id)
+                if len(entered) == 2:
+                    started.set()
             release.wait(timeout=2)
             with processed_lock:
                 processed.append(envelope.provider_event_id)
@@ -79,7 +83,7 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         try:
             # Both workers must claim a distinct malformed-key envelope before
             # either processor is released. A shared sentinel deadlocks here.
-            started.wait(timeout=2)
+            self.assertTrue(started.wait(timeout=2))
         finally:
             release.set()
         for item in workers:
