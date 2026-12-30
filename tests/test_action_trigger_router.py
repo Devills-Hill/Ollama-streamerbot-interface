@@ -11229,14 +11229,16 @@ class TwitchChannelUpdateScopeRegressionTests(unittest.TestCase):
 
 class TwitchRewardRedemptionPayloadValidationRegressionTests(unittest.TestCase):
     def _event(self, trigger_type="channel.reward_redemption", data=None, channel_id="100"):
-        payload = {"broadcaster_user_id": "100", "user_id": "200",
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200",
             "user_login": "viewer", "user_name": "Viewer", "id": "redemption-1",
             "redemption_id": "redemption-1", "status": "unfulfilled", "user_input": "hello",
+            "redeemed_at": "2026-12-30T12:00:00Z",
             "reward": {"id": "12345", "title": "VIP", "cost": 1000, "prompt": "Say hello"}}
         if data:
             payload.update(data)
-        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-11036", provider="twitch", event_type=trigger_type,
-            channel_id=channel_id, data=payload)
+        return NormalizedEvent(platform="twitch", actor_id=payload.get("user_id"), occurred_at=None, delivery_id="test-event-11036", provider="twitch", event_type=trigger_type,
+            channel_id=channel_id, account_id=payload.get("broadcaster_user_id"), data=payload)
 
     def test_redemption_requires_matching_broadcaster_channel(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
