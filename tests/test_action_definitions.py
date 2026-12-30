@@ -792,7 +792,7 @@ class ActionDefinitionTests(unittest.TestCase):
         action = sample_action()
         action["triggers"] = [{
             "id": "reward-trigger", "type": "channel.reward_redemption", "enabled": True,
-            "config": {"reward_id": "123456", "redemption_id": "redemption-123",
+            "config": {"reward_id": "92af127c-7326-4483-a52b-b0da0be61c01", "redemption_id": "redemption-123",
                        "status": "unfulfilled", "minimum_cost": 100, "maximum_cost": 500,
                        "user_input_contains": "hello",
                        "user_input_equals": "Hello world",
