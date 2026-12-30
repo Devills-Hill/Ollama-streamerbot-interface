@@ -2487,3 +2487,11 @@
 - Localcast job `aeb163b3e3a85eaef45e0df6a1119c72` on revision `461470ef3dee8d86153323c4dbe134f19221077f` failed after **1,340 passed, 1 failed** at `TwitchSubscriptionOptionalCounterPayloadValidationTests.test_zero_and_omitted_subscription_counters_remain_valid`.
 - The counter tests were another older fixture family omitting mandatory `broadcaster_user_id`, which the matcher requires to equal `event.channel_id`. Reused `subscription_event` for both malformed-counter and positive zero/omitted-counter cases so each case isolates its intended counter field. Test-only commit: `21cee7760549b71da6d95dfa530d25168c116feb`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Subscription counter tests preserve mandatory message fields while varying counters
+
+- Localcast job `aeb163b3e3a85eaef45e0df6a1119c72` on revision `461470ef3dee8d86153323c4dbe134f19221077f` failed after **1,340 passed, 1 failed** at `TwitchSubscriptionOptionalCounterPayloadValidationTests.test_zero_and_omitted_subscription_counters_remain_valid`.
+- The positive and invalid counter fixtures omitted broadcaster identity and mandatory subscription-message fields. In addition, the no-counter case omitted `cumulative_months` and `duration_months`, which are mandatory for a subscription message; only `streak_months`, `total`, and `cumulative_total` are optional. Rebuilt tests with complete broadcaster/redeemer/message envelopes, kept cumulative/duration present in the omission case, and varied each invalid counter independently.
+- Test-only commit: `e0e30b87a80eeb5e533c851ede1e1cda63cd530f`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
