@@ -1,3 +1,9 @@
+### P0 Redemption page-variable test fixture includes required RFC3339 redeemed_at — December 30, 2026
+
+- Full-suite run on `39902e7696d7d4ba87feea50628b314c29c75671`: **1,234 passed, 1 failed**. The page-variable fixture omitted the required `redeemed_at` timestamp, so the router correctly rejected the malformed redemption before projecting variables.
+- Added the documented RFC3339 timestamp to the fixture. The actor identity in the current branch fixture is numeric and matches the payload; the remaining failure was the missing timestamp.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Reward-redemption page-variable regression uses a canonical Twitch redeemer identity — December 30, 2026
 
 - Localcast full pytest on `39902e7696d7d4ba87feea50628b314c29c75671`: **1,234 passed, 1 failed**. The failing page-variable projection test used the descriptive actor/user ID `actor-1`, while the production EventSub matcher correctly requires Twitch's numeric user ID.
