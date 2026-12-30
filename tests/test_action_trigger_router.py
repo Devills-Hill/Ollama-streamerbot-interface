@@ -4496,7 +4496,7 @@ class AdBreakTriggerRoutingTests(unittest.TestCase):
         )
         definition = [action("ad-break-action","channel.ad_break.begin",config={"channel_id":"100"})]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
-        follow = self.event(event_type="channel.follow",delivery_id="follow-not-ad-break")
+        follow = replace(event, event_type="channel.follow", delivery_id="follow-not-ad-break")
         self.assertEqual(NativeActionTriggerRouter().route(follow, definition), [])
 
 
