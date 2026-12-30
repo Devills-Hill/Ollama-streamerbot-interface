@@ -3440,3 +3440,11 @@
 - Root cause: the positive fixture replaced the valid two-choice poll with one choice and retained `total_votes=0` while the choice carried three votes. Twitch poll payloads require at least two choices and consistent total/choice counts. The fixture now has two choices and `total_votes=3`; production checks and assertions are unchanged.
 - Fixture correction commit: d309671c15abd5d94066306f0071b5bcf5adaf16.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Goal lifecycle timestamp fixture corrected — December 30, 2026
+
+- Full-suite job `e0656a1262c37cb9d2e09697d61f6ed2` on revision `4f0eaabe2a7024fe7060283e4cf6c6d5bcfb4899` stopped at 1,755 passed on `TwitchLifecycleTriggerTimestampContractTests.test_goal_lifecycle_timestamps`.
+- Root cause: the timestamp test helper built only a broadcaster ID and timestamps. The goal matcher correctly requires the complete Twitch goal event payload (`id`, `type`, `description`, `current_amount`, `target_amount`, and `started_at`) before it can validate timestamp variants. The helper now provides those required fields, while each test still overrides the timestamp under examination. Production validation and assertions are unchanged.
+- Fixture correction commit: c5ded94d1d09e43939d3c63c736c6bde6309e841.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
