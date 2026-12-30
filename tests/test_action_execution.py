@@ -4724,10 +4724,14 @@ class SwitchSkippedBranchBudgetTests(unittest.TestCase):
             iterations = []
             def __iter__(self):
                 count = 0
-                for item in super().__iter__():
-                    count += 1
-                    yield item
-                self.iterations.append(count)
+                try:
+                    for item in super().__iter__():
+                        count += 1
+                        yield item
+                finally:
+                    # The bounded skipped-branch traversal intentionally stops
+                    # early; record partial iteration when that iterator closes.
+                    self.iterations.append(count)
 
         branches = CountingBranches([
             {"id": f"case-{index}", "type": "logic.case", "enabled": True,
