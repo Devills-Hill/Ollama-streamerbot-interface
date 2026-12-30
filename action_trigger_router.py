@@ -507,6 +507,12 @@ class NativeActionTriggerRouter:
                 "reason_equals", "reason_starts_with", "reason_ends_with", "is_permanent"}
         elif trigger.get("type") == "channel.ad_break.begin":
             allowed = common_keys | {"minimum_duration_seconds", "maximum_duration_seconds", "is_automatic", "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "requester_user_id", "requester_user_login", "requester_user_name"}
+        elif trigger.get("type") == "channel.shared_chat":
+            allowed = common_keys | {
+                "event_types", "host_broadcaster_user_id", "host_broadcaster_user_login",
+                "host_broadcaster_user_name", "participant_user_id", "participant_user_login",
+                "participant_user_name", "minimum_participants",
+            }
         elif trigger.get("type", "").startswith("obs."):
             allowed = {"connection_id"}
             if trigger.get("type") == "obs.scene.changed":
