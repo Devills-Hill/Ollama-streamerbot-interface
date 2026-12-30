@@ -2870,7 +2870,7 @@ class DeliveryClaimRetentionTests(unittest.TestCase):
             ("reason_ends_with", "SPAM"),
         ):
             self.assertEqual(len(router.route(ban, [
-                action("reason-filter", "channel.ban", config={key: value}),
+                action(f"reason-filter-{key}", "channel.ban", config={key: value}),
             ])), 1)
         for key, value in (
             ("reason_not_contains", "SPAM"),
@@ -2879,7 +2879,7 @@ class DeliveryClaimRetentionTests(unittest.TestCase):
             ("reason_ends_with", "repeated"),
         ):
             self.assertEqual(router.route(ban, [
-                action("reason-mismatch", "channel.ban", config={key: value}),
+                action(f"reason-mismatch-{key}", "channel.ban", config={key: value}),
             ]), [])
         for invalid in ("", "x" * 501, None):
             self.assertEqual(router.route(ban, [
