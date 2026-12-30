@@ -1,3 +1,9 @@
+### P0 Hype Train counter and contribution regressions isolate malformed fields on complete event envelopes — December 30, 2026
+
+- Extended the Hype Train fixture audit beyond the first positive contribution failure. The level/total validation, begin-event positive path, malformed contribution records, valid contribution identity and unhashable-type tests all previously omitted required train metadata. Those tests could reject on missing broadcaster/train state before reaching the field under test.
+- Rebuilt progress fixtures with broadcaster ID, train ID, level, total, progress, goal, start timestamp and contributions. The begin positive path now supplies the required level/total/goal/start fields; renamed it to reflect the actual Twitch schema (level and total are not optional for begin). Invalid field variants remain the only malformed values in each targeted case.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Hype Train contribution filter tests use complete progress envelopes — December 30, 2026
 
 - Full-suite run on `4d4614f6efa27098e5c296674ecffcd0617db74e`: **1,301 passed, 1 failed**. The positive contribution-filter event contained only broadcaster ID and `top_contributions`, omitting the normalized Hype Train ID, level, total, progress, goal and `started_at`. The contribution validator was therefore never reached. The negative-type and negative-total tests also used incomplete events and could pass for the wrong reason.
