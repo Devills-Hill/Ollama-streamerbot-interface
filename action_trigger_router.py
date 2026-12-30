@@ -994,7 +994,8 @@ class NativeActionTriggerRouter:
                     or config["status"] not in {"approved", "denied", "invalid"}
                     or event.data.get("status") != config["status"]):
                 return False
-            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
+            if not _matches_twitch_identity_filter(
+                    config, event, "user_id", "user_login", "user_name"):
                 return False
             text_message = event.data.get("message")
             text = text_message.get("text") if isinstance(text_message, Mapping) else None
