@@ -40,7 +40,7 @@ class NativeTwitchEventSubscriptionUITests(unittest.TestCase):
         self.assertIn('item.key==="stream_events_json"?"Managed in Events & reactions"', app)
         self.assertIn('control.placeholder="Managed in Stream → Events & reactions"', app)
         self.assertIn('control.value=""', app)
-        self.assertNotIn(r'}\\n    else if(item.key.endsWith("_json")', app)
+        self.assertNotIn(r'}\n    else if(item.key.endsWith("_json")', app)
 
     def test_legacy_external_host_defaults_migrate_to_native_inventory(self):
         self.assertNotIn("STREAMERBOT", self.editor)
