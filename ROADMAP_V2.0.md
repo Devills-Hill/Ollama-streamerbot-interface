@@ -1,3 +1,10 @@
+### P0 Explicit subscription-subtype regression uses a valid broadcaster-scoped EventSub envelope — December 30, 2026
+
+- Localcast full pytest on `4364b6b85e12d07aba0cc3573b3055fc887a9c74`: **1,211 passed, 1 failed**. The test intended to verify that the normalized envelope's explicit `channel.subscription.gift` subtype cannot be overridden by a conflicting `data.event_type`, but its synthetic event omitted the required broadcaster ID/login/display name and valid account scope. The production subscription matcher correctly rejected that incomplete EventSub envelope before subtype precedence could be exercised.
+- Added matching broadcaster/account identity and a numeric gifter identity to both the positive and contradictory-metadata cases. The conflicting payload subtype and contradictory `is_gift=False` assertion remain intact.
+- Test commit: `e59b4ad3329b77ccd60ce1472db984f3037f0e5c`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Router fixture account scope is explicit only in delivery-deduplication cases — December 30, 2026
 
 - Localcast full pytest on `180ff05a2ed52097bab79ba5e5cf93894ed5e822`: **1,205 passed, 1 failed**. The actor-context regression explicitly supplies an account ID and correctly receives a derived actor identity; the shared helper had also been changed to inject an account ID into every test event, changing unrelated identity semantics.
