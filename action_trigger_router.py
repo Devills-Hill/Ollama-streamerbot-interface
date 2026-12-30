@@ -2135,6 +2135,10 @@ class NativeActionTriggerRouter:
                     if key == "message_ends_with" and not folded_message.endswith(needle):
                         return False
             classifications = event.data.get("types")
+            if "ban_evasion_evaluation" in config and (
+                    config["ban_evasion_evaluation"] not in {"possible", "likely", "unknown"}
+                    or event.data.get("ban_evasion_evaluation") != config["ban_evasion_evaluation"]):
+                return False
             if "classification" in config:
                 classification = config["classification"]
                 if (not isinstance(classification, str) or classification not in supported_types
