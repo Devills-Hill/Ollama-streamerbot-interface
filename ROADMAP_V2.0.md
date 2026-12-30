@@ -3505,3 +3505,10 @@
 - Root cause: the raid test helper used legacy source/target field names and left normalized `actor_id` and `account_id` unset. The production matcher correctly requires canonical `from_broadcaster_user_id` / `to_broadcaster_user_id`, source actor identity, target account identity, and a channel ID matching the target broadcaster. The fixture now supplies those normalized identities and separately verifies both source- and target-channel deliveries; a third-channel delivery remains rejected.
 - Test-only correction commit: `2f65be24ab61386ebec6cc40b3094d8e3b6156d3`. Production validation and assertions were not weakened.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Incoming raid target-channel routing assertion correction — December 30, 2026
+
+- Full-suite job `e2d0fa7f87fe6dc827c1d6a68fa9453d` on revision `9fc9ae9ff856ddc812290a8a628bdb02d2bef03c` reached **1,777 passed, 1 failed**. The first canonical fixture correction exposed a mistaken test expectation: the router intentionally admits an incoming raid only for the target broadcaster channel. A source-channel-scoped normalized event is not an accepted action event for this target-channel workflow.
+- Changed the regression to assert target-channel acceptance and explicit source/third-channel rejection. Production routing is unchanged. Test commit: `1a8198f15ac63b84755abcaa4ea7425f9df86f11`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
