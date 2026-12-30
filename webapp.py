@@ -7941,8 +7941,12 @@ class Handler(BaseHTTPRequestHandler):
                 accepted, reason = dispatch.retry_safe_delivery(
                     event_id, raw_profile=current_profile)
                 if accepted:
-                    append_audit_event("command_redeem_safe_retry_queued", {"outcome": reason})
-                    self.send_json(202, {"accepted": True, "outcome": reason})
+                    audit_recorded = _append_activity_audit_best_effort(
+                        "command_redeem_safe_retry_queued", {"outcome": reason})
+                    self.send_json(202, {
+                        "accepted": True, "outcome": reason,
+                        "audit_recorded": audit_recorded,
+                    })
                 else:
                     self.send_json(409, {"accepted": False, "outcome": reason,
                                          "error": "The delivery is not currently eligible for safe recovery."})
