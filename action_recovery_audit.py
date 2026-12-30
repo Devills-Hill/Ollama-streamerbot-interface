@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 
+import errno
 import hashlib
 import hmac
 import json
@@ -1219,7 +1220,7 @@ def preserve_unavailable_anchor_evidence(path: str | Path, evidence_key: str | N
     except FileNotFoundError:
         return {"status": "not_present", "source_unchanged": True}
     except Exception as exc:
-        category = "source_unsafe" if isinstance(exc, (ValueError, PermissionError)) else "preservation_failed"
+        category = "source_unsafe" if isinstance(exc, (ValueError, PermissionError)) or (isinstance(exc, OSError) and exc.errno == errno.ELOOP) else "preservation_failed"
         return {"status": "not_preserved", "category": category, "source_unchanged": True}
 
 
