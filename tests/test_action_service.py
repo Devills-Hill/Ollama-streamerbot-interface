@@ -195,7 +195,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 with self.assertLogs("native_actions.execution", level="WARNING") as captured:
                     result = service.engine.execute(definition())
                 self.assertEqual(result.status.value, "failed")
-                self.assertEqual(result.error, "Action execution failed unexpectedly (RuntimeError).")
+                self.assertEqual(result.error, "Action execution failed unexpectedly.")
                 self.assertEqual(len(captured.output), 1)
                 self.assertIn("RuntimeError", captured.output[0])
                 self.assertNotIn("sensitive provider response", captured.output[0])
