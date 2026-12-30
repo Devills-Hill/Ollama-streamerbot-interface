@@ -732,9 +732,9 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
         reward.get("id"), reward.get("title"), reward.get("prompt"), reward.get("cost")
     )
     if (not isinstance(reward_id, str)
-            or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", reward_id, flags=re.ASCII)
+            or not re.fullmatch(r"(?:[0-9]{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})", reward_id, flags=re.ASCII)
             or not isinstance(redemption_id, str)
-            or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", redemption_id, flags=re.ASCII)
+            or not re.fullmatch(r"[!-~]{1,64}", redemption_id, flags=re.ASCII)
             or not _safe_eventsub_text(title, maximum=45)
             or not _safe_eventsub_text(prompt, maximum=1000, allow_empty=True)
             or isinstance(cost, bool) or not isinstance(cost, int) or not 1 <= cost <= 10000000):
