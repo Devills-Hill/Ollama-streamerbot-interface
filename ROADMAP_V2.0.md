@@ -1,3 +1,11 @@
+### P0 Native Twitch chat-notification trigger editor exposes actual EventSub notice filters — December 30, 2026
+
+- Traced native chat notice delivery from `twitch_provider_adapter.py` through the `ChatNotification` runtime payload and `channel.chat.notification` trigger matcher.
+- Found that the backend already normalized and matched a broad set of Twitch notice types (subscription, gift/paid/Prime upgrades, pay-it-forward, shared-chat notices, raid, charity and other chat notices), and supported anonymity, tier, gift/upgrade state and participant identity filters. The Actions editor had no `channel.chat.notification` configuration branch, so operators could add the trigger but could not configure any of these filters in the dashboard.
+- Added a dedicated editor with a multi-select of exact Twitch notice types, chatter anonymity, subscription tier, gift/upgrade flags, upgrade type, subscriber identity and gifter identity. `readConfig()` persists supported values using the same keys consumed by the existing router.
+- Added a dashboard source-contract regression covering the notice catalogue, filter controls and config serialization.
+- Status: IMPLEMENTED — NOT VERIFIED. Required command: `node --test tests/test_action_editor_coverage.js`. Then run `python -m unittest tests.test_action_trigger_router` and browser-verify selecting notice types and participant filters, saving, reloading, and previewing a synthetic notice. No tests were executed in this session.
+
 ### P0 Correct native Twitch subscription trigger catalogue to match actual EventSub contracts — December 30, 2026
 
 - Re-audited the previous subscription-editor change against the actual native adapter output boundary rather than the trigger router's synthetic acceptance map.
