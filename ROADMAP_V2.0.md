@@ -1,3 +1,10 @@
+### P0 Reward redemption Add and Update events now reach Native Actions as well as Commands/Redeems — December 30, 2026
+
+- Traced the legacy/native runtime event handler and found two independent dispatch defects. A successful Commands/Redeems admission returned from `_handle_event()` before the later Native Action dispatch block, so a redemption matching a command/redeem profile could never trigger its Native Action. Separately, the Native Action path passed the raw nested `redemption` object, which omitted normalized broadcaster and redeemer identity fields required by the trigger router.
+- Removed the successful-admission early return so independent Native Action routing still runs after Commands/Redeems queue admission. Both Add and Update Native Action events are now rebuilt from the complete runtime envelope: broadcaster ID, redemption ID, redeemer ID/login/display name, user input, redemption timestamp, lifecycle status, and reward object.
+- Added regressions proving an Add event is admitted to Commands/Redeems and dispatched to Native Actions with UUID reward identity, and that an Update event synchronizes status and dispatches a complete Native Action event.
+- Status: IMPLEMENTED — NOT VERIFIED. Run the focused `NativeRewardRedemptionReconciliationTests` and all reward EventSub, router, provider-adapter and Commands/Redeems tests before marking either workflow verified.
+
 ### P0 Twitch UUID redemption recovery checkpoints now survive restart — December 30, 2026
 
 - Extended the reward identity correction into EventSub's durable redemption-history checkpoint store. Two persistence boundaries still accepted decimal-only reward IDs, which meant a UUID-shaped reward could be admitted and processed but its Helix pagination cursor could not be saved or restored. A restart during recovery could therefore lose its checkpoint and repeat the history scan.
