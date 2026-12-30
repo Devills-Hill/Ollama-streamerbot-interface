@@ -71,7 +71,10 @@ class NativeActionFileTailSchedulerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             target = root / "events.log"
-            target.write_bytes(b"x" * (NativeActionFileTailScheduler.MAX_LINE_BYTES + 100))
+            # Existing file content is intentionally skipped when a tail is
+            # first registered; create the watcher at EOF before appending
+            # the oversized record that this regression needs to observe.
+            target.write_bytes(b"")
             submitted = []
             scheduler = NativeActionFileTailScheduler(
                 _Definitions(), root,
@@ -82,6 +85,9 @@ class NativeActionFileTailSchedulerTests(unittest.TestCase):
             )
             scheduler._safety_check = lambda: True
             try:
+                scheduler._tick()
+                with target.open("ab") as stream:
+                    stream.write(b"x" * (NativeActionFileTailScheduler.MAX_LINE_BYTES + 100))
                 scheduler._tick()
                 state = scheduler._states[("action-one", "tail-one")]
                 self.assertTrue(state["discarding_oversize"])
