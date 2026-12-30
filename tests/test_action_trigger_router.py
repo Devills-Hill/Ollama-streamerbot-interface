@@ -7305,7 +7305,7 @@ class TwitchBanLoginCaseInsensitiveTests(unittest.TestCase):
                 "user_login": "someviewer", "moderator_user_login": "MODNAME"})
             with self.subTest(event_type=event_type):
                 self.assertEqual(len(router.route(event, [trigger])), 1)
-                mismatched_actor = replace(event, actor_id="300",
+                mismatched_actor = replace(event, actor_id="200",
                     delivery_id=f"{event_type}-moderator-as-actor")
                 self.assertEqual(NativeActionTriggerRouter().route(
                     mismatched_actor, [trigger]), [])
