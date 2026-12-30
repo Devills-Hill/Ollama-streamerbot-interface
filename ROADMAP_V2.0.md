@@ -1,3 +1,10 @@
+### P0 Native Twitch moderation role and suspicious-user trigger configuration — December 30, 2026
+
+- Traced the moderator, VIP, Shield Mode and suspicious-user triggers through catalogue definitions and the native router. The router already accepted lifecycle filters, affected-user/moderator identity, low-trust status, moderator-only message matching and classification predicates, but the Actions editor did not expose dedicated configuration for any of these four trigger types. As a result, catalogue-visible native moderation triggers were largely unusable beyond their defaults.
+- Added lifecycle selectors and identity filters for moderator add/remove, VIP add/remove and Shield Mode begin/end. Added suspicious-user message/update selection, treatment status, user identity, moderator-only message matching, exact classification and any/all/none classification lists. Classification list input is normalized and validated before save.
+- Added source-contract regression coverage for all four editor branches and their supported filter keys.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js` and `node --check web/assets/js/app.js`; integration command: `python -m unittest tests.test_action_trigger_router`. Browser save/reload and real moderator-scope EventSub delivery remain outstanding. Tests were not executed in this session.
+
 ### P0 Native Twitch dedicated subscription gift trigger configuration — December 30, 2026
 
 - Traced the three dedicated catalogue trigger types through the catalogue, native router aliases and dashboard editor. The router already supports individual gift recipients (`channel.subscribe` with `is_gift=true`), gift-batch events (`channel.subscription.gift`) and Pay It Forward notice variants. The catalogue exposed all three, but the Actions editor had no dedicated branches; new definitions therefore had no usable controls for recipient/gifter identity, tier or batch-size constraints.
