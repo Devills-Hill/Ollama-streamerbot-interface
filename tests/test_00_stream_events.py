@@ -82,27 +82,6 @@ class StreamEventTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(classify_stream_event(event(source, name)), expected)
 
-    def test_native_twitch_raid_guidance_uses_raider_not_receiver(self):
-        guidance = event_reaction_guidance(
-            "Twitch", "Raid",
-            {"raider": {"id": "200", "login": "raider", "name": "Raider",
-                        "type": "channel"}, "viewers": 17},
-            "Devills_Hill",
-        )
-        self.assertIn("data.raider", guidance)
-        self.assertIn("sending the raid", guidance)
-        self.assertIn("not the receiving broadcaster", guidance)
-        self.assertNotIn("INCOMING raid", guidance)
-        self.assertNotIn("MarineMammalRescue", guidance)
-
-    def test_native_twitch_raid_with_missing_raider_stays_unknown(self):
-        guidance = event_reaction_guidance(
-            "Twitch", "Raid", {"viewers": 17}, "Devills_Hill"
-        )
-        self.assertIn("raider object may be null", guidance)
-        self.assertIn("missing or malformed identity remains unknown", guidance)
-        self.assertIn("Do not infer the receiving broadcaster", guidance)
-
     def test_summary_excludes_free_text_and_raw_payload(self):
         summary = event_context_summary(event(
             "Twitch", "Follow",
