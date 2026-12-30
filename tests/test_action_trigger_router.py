@@ -12058,7 +12058,7 @@ class TwitchFollowTimestampParityTests(unittest.TestCase):
     def make_event(self, followed_at):
         return NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.follow",
             channel_id="123",account_id="123",actor_id="456",
-            occurred_at=followed_at,delivery_id="follow-time",data={
+            occurred_at=followed_at,delivery_id=f"follow-time-{followed_at}",data={
                 "broadcaster_user_id":"123","broadcaster_user_login":"broadcaster",
                 "broadcaster_user_name":"Broadcaster","user_id":"456",
                 "user_login":"follower","user_name":"Follower","followed_at":followed_at})
