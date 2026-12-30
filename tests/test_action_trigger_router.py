@@ -11700,7 +11700,7 @@ class CanonicalEventMetadataContextTests(unittest.TestCase):
         for identity in (
             None, {}, {"platform": "twitch"}, {"actor_id": "123"},
             {"platform": "", "actor_id": "123"},
-            {"platform": "twitch\\n", "actor_id": "123"},
+            {"platform": "twitch\n", "actor_id": "123"},
             {"platform": "twitch", "actor_id": ""},
             {"platform": "twitch", "actor_id": 123},
             {"platform": True, "actor_id": "123"},
