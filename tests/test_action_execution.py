@@ -963,7 +963,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         register_core_scope_executors(registry)
         context = ExecutionContext(variables={"coins": 3})
         outcome = registry.get("core.variables.power")(
-            {"name": "coins", "amount": 3}, context, threading.Event(),
+            {"name": "coins", "exponent": 3}, context, threading.Event(),
         )
         self.assertIsNone(outcome, msg=f"executor returned {outcome!r}")
         self.assertEqual(context.variables.lookup("coins").value, 27)
@@ -980,7 +980,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             with self.subTest(variable=name, exponent=exponent):
                 context = ExecutionContext(variables={name: initial})
                 result = ActionExecutionEngine(registry).execute(action([
-                    step("power", "core.variables.power", {"name": name, "amount": exponent}),
+                    step("power", "core.variables.power", {"name": name, "exponent": exponent}),
                 ]), context=context)
                 self.assertEqual(result.status, ActionExecutionStatus.COMPLETED,
                                  msg=f"{result.error!r}; steps={result.steps!r}")
@@ -992,7 +992,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         context = ExecutionContext(variables={"enabled": True, "negative": -2, "large": 2})
         for name, exponent in (("missing", 2), ("enabled", 2), ("negative", 0.5), ("large", 1025)):
             result = ActionExecutionEngine(registry).execute(action([
-                step("power-invalid", "core.variables.power", {"name": name, "amount": exponent}),
+                step("power-invalid", "core.variables.power", {"name": name, "exponent": exponent}),
             ]), context=context)
             self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertIs(context.variables.lookup("enabled").value, True)
