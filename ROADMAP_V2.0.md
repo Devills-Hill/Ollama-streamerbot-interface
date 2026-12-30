@@ -1,3 +1,10 @@
+### P0 Failed corrupt-journal evidence preservation leaves no newly created empty recovery directory — December 30, 2026
+
+- Full Localcast pytest on `af5fa0ba96aaf2ba041de41673c7058b8f5b2155`: **584 passed, 1 failed**. `CorruptJournalEvidenceSourceStabilityTests.test_source_mode_change_during_copy_rejects_evidence` showed that a rejected source left behind an empty `journal-recovery` directory created before source validation.
+- Production correction tracks whether this invocation created the directory and removes it on failure when still empty. Existing directories and any concurrent writer's files are preserved.
+- Production commit: `a8f851322a679badb0f9983f41dee40370f25c53`.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused evidence-preservation tests and full suite pending.
+
 ### P0 External archive canonical-identity regression fixture — December 30, 2026
 
 - Full Localcast pytest on `ae6ed52091f35ed5e7d15071cf0023050480b461`: **580 passed, 1 failed**. The test initially failed constructor isolation because the archive was inside the active runtime directory. After moving it outside, the next run exposed a missing required `status` argument in the test's journal record call.
