@@ -1,3 +1,9 @@
+### P0 Restart/shutdown journal wrapper forwards idempotency metadata — December 30, 2026
+
+- Full-suite run on `39d55859d13803a461e68ad0f3e74783da06a2bc`: **653 passed, 1 failed**. The restart integration test wraps the production invocation journal to inject terminal-write failures, but its test double retained the old four-argument `record()` signature. The scheduler now correctly supplies `idempotency_key` for pending admissions, so the wrapper rejected the new supported keyword before exercising shutdown/restart recovery.
+- Updated the test double to accept and forward keyword metadata while continuing to fail only terminal status writes.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Journal restart integration regression imports its thread synchronization primitive — December 30, 2026
 
 - Full Localcast pytest on `64c02292c46aabfa01fabc2cafb87105b06e78ee`: **653 passed, 1 failed**. The batch-shutdown restart regression referenced `threading.Event()` without importing `threading`, so execution stopped before the production behavior was exercised.
