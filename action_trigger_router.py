@@ -3448,6 +3448,19 @@ class NativeActionTriggerRouter:
                     if not isinstance(candidate_type, str) or candidate_type not in subscription_types:
                         return False
                     subscription_event_type = candidate_type
+            # A subscription message carries positive cumulative/duration
+            # month counts. Optional streak, when supplied, is also positive
+            # and cannot exceed cumulative months. Keep matcher and projection
+            # acceptance identical so route() never reports a false match.
+            if subscription_event_type == "channel.subscription.message":
+                cumulative = event.data.get("cumulative_months")
+                duration = event.data.get("duration_months")
+                streak = event.data.get("streak_months")
+                if (type(cumulative) is not int or not 1 <= cumulative <= 10_000_000
+                        or type(duration) is not int or not 1 <= duration <= 10_000_000
+                        or (streak is not None and
+                            (type(streak) is not int or not 1 <= streak <= cumulative))):
+                    return False
             configured_event_types = config.get("event_types")
             if "event_types" in config and (
                     not _valid_unique_string_options(configured_event_types, subscription_types)
