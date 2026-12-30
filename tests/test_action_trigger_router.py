@@ -12239,3 +12239,72 @@ class TwitchSubscriptionOptionalMetadataParityTests(unittest.TestCase):
         })
         self.assertEqual(len(self._route(data)), 1)
 
+
+class TwitchShoutoutDirectionalIdentityConfigurationTests(unittest.TestCase):
+    def make_event(self, event_type):
+        data = {
+            "broadcaster_user_id": "123",
+            "broadcaster_user_login": "broadcaster",
+            "broadcaster_user_name": "Broadcaster",
+            "viewer_count": 25,
+            "started_at": "2026-12-30T12:00:00Z",
+        }
+        if event_type == "channel.shoutout.create":
+            data.update({
+                "moderator_user_id": "222",
+                "moderator_user_login": "moderator",
+                "moderator_user_name": "Moderator",
+                "to_broadcaster_user_id": "456",
+                "to_broadcaster_user_login": "target",
+                "to_broadcaster_user_name": "Target",
+            })
+        else:
+            data.update({
+                "from_broadcaster_user_id": "789",
+                "from_broadcaster_user_login": "source",
+                "from_broadcaster_user_name": "Source",
+            })
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="123", account_id="123", actor_id=None,
+            occurred_at="2026-12-30T12:00:00Z",
+            delivery_id="shoutout-direction-" + event_type.rsplit(".", 1)[-1],
+            data=data,
+        )
+
+    def test_both_directional_filters_can_coexist_for_create_and_receive(self):
+        router = NativeActionTriggerRouter()
+        config = {
+            "event_types": ["create", "receive"],
+            "from_broadcaster_user_id": "789",
+            "from_broadcaster_user_login": "source",
+            "from_broadcaster_user_name": "Source",
+            "to_broadcaster_user_id": "456",
+            "to_broadcaster_user_login": "target",
+            "to_broadcaster_user_name": "Target",
+            "moderator_user_id": "222",
+            "moderator_user_login": "moderator",
+            "moderator_user_name": "Moderator",
+        }
+        for event_type in ("channel.shoutout.create", "channel.shoutout.receive"):
+            with self.subTest(event_type=event_type):
+                event = self.make_event(event_type)
+                self.assertEqual(
+                    [item[0] for item in router.route(
+                        event, [action("both-directions", "channel.shoutout", config=config)]
+                    )],
+                    ["both-directions"],
+                )
+
+    def test_directional_filter_still_rejects_mismatch_on_its_own_event(self):
+        router = NativeActionTriggerRouter()
+        create = self.make_event("channel.shoutout.create")
+        receive = self.make_event("channel.shoutout.receive")
+        self.assertEqual(router.route(create, [action(
+            "bad-target", "channel.shoutout",
+            config={"to_broadcaster_user_id": "999"},
+        )]), [])
+        self.assertEqual(router.route(receive, [action(
+            "bad-source", "channel.shoutout",
+            config={"from_broadcaster_user_login": "other"},
+        )]), [])
