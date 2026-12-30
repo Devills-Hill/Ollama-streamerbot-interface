@@ -7960,8 +7960,12 @@ class TwitchSubscriptionDetailVariableTests(unittest.TestCase):
                 ]},
             },
         )
-        matches = NativeActionTriggerRouter().route(
-            event, [action("resub", "channel.subscription")])
+        definition = action("resub", "channel.subscription")
+        self.assertTrue(
+            NativeActionTriggerRouter._matches(definition["triggers"][0], event),
+            "valid native resub message should pass subscription trigger validation",
+        )
+        matches = NativeActionTriggerRouter().route(event, [definition])
         self.assertEqual(len(matches), 1)
         args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["message"], "Hi Kappa!")
