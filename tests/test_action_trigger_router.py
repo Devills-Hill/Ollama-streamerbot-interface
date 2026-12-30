@@ -2283,9 +2283,13 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.subscription.gift", channel_id="100",
-            actor_id="gifter-1", occurred_at="2026-12-24T05:00:00Z",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-24T05:00:00Z",
             delivery_id="malformed-gift-filter",
-            data={"tier": "1000"},
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "gifter", "user_name": "Gifter",
+                  "tier": "1000", "is_gift": True, "is_anonymous": False, "total": 1},
         )
         for invalid_value in ("true", 1, None, [], {}):
             with self.subTest(value=invalid_value):
@@ -2302,17 +2306,27 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
     def test_subscription_trigger_rejects_explicit_null_tier_filter(self):
         trigger = {"type": "channel.subscription", "config": {"tier": None}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.subscription.message",
-            channel_id="123", data={"tier": "1000", "event_type": "channel.subscription.message"})
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.subscription.message", channel_id="123",
+            account_id="123", actor_id="456",
+            occurred_at="2026-12-23T12:30:00Z", delivery_id="null-tier-filter",
+            data={"broadcaster_user_id": "123", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "456",
+                  "user_login": "viewer", "user_name": "Viewer",
+                  "tier": "1000", "event_type": "channel.subscription.message"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_subscription_trigger_matches_tier_and_gift_status(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.subscription.gift", channel_id="100",
-            actor_id="gifter-1", occurred_at="2026-12-23T12:30:00Z",
-            delivery_id="gift-1", data={"broadcaster_user_id": "100",
-                "tier": "2000", "event_type": "channel.subscription.gift"})
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-23T12:30:00Z", delivery_id="gift-1",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "gifter", "user_name": "Gifter",
+                  "tier": "2000", "is_gift": True, "is_anonymous": False, "total": 1,
+                  "event_type": "channel.subscription.gift"})
         matching = [action("gift-tier-two", "channel.subscription",
             config={"tier": "2000", "is_gift": True})]
         self.assertEqual([item[0] for item in router.route(event, matching)], ["gift-tier-two"])
@@ -2321,15 +2335,19 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(event, [
             action("wrong-tier", "channel.subscription", config={"tier": "3000"})]), [])
         non_gift_resub = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.subscription", channel_id="100",
-            actor_id="viewer-2", occurred_at="2026-12-23T12:31:00Z",
+            event_type="channel.subscription", channel_id="100", account_id="100",
+            actor_id="201", occurred_at="2026-12-23T12:31:00Z",
             delivery_id="resub-1", data={"broadcaster_user_id": "100",
+                "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel",
+                "user_id": "201", "user_login": "viewer", "user_name": "Viewer",
                 "tier": "2000", "event_type": "channel.subscription.message"})
         self.assertEqual(NativeActionTriggerRouter().route(non_gift_resub, matching), [])
         explicit_non_gift = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.subscription", channel_id="100",
-            actor_id="viewer-3", occurred_at="2026-12-23T12:32:00Z",
+            event_type="channel.subscription", channel_id="100", account_id="100",
+            actor_id="202", occurred_at="2026-12-23T12:32:00Z",
             delivery_id="explicit-non-gift", data={"broadcaster_user_id": "100",
+                "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel",
+                "user_id": "202", "user_login": "viewer", "user_name": "Viewer",
                 "tier": "2000", "event_type": "channel.subscription.gift", "is_gift": False})
         self.assertEqual(NativeActionTriggerRouter().route(explicit_non_gift, matching), [])
 
