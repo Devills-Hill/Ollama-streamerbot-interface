@@ -4745,14 +4745,25 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with self._lock:
                 if generation != self.session_generation or self.stop_event.is_set():
                     return False, "runtime_stopping"
+            dispatch_queue = self.command_redeem_dispatch.queue
+            if dispatch_queue.size >= dispatch_queue.capacity:
+                # Avoid recording a false "dropped" metric for a delivery that
+                # is deliberately waiting for capacity before it is submitted.
+                if self.command_redeem_dispatch.worker_count <= 0:
+                    return False, "dispatch_workers_unavailable"
+                self.command_redeem_dispatch.wait_for_capacity(timeout=0.25)
+                continue
+            with self._lock:
+                if generation != self.session_generation or self.stop_event.is_set():
+                    return False, "runtime_stopping"
                 accepted, reason = self.command_redeem_dispatch.submit_normalized_twitch_event(
                     event, profiles, runtime_generation=generation, **options,
                 )
             if accepted or reason != "queue_full":
                 return accepted, reason
-            # A full queue with no live consumer cannot make progress. Surface
-            # that terminal state instead of spinning forever; otherwise wait
-            # for a worker dequeue and retry the same verified delivery ID.
+            # A concurrent producer can fill the slot between the capacity
+            # snapshot and submit. Treat that race as backpressure and retry
+            # the same verified delivery identity after a consumer dequeue.
             if self.command_redeem_dispatch.worker_count <= 0:
                 return False, "dispatch_workers_unavailable"
             self.command_redeem_dispatch.wait_for_capacity(timeout=0.25)
