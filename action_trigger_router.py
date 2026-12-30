@@ -3593,22 +3593,47 @@ class NativeActionTriggerRouter:
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
                     "broadcaster_user_name"):
                 return False
+            anonymous_gift = (
+                subscription_event_type in {
+                    "channel.subscription.gift", "channel.subscription.community_gift",
+                }
+                and event.data.get("is_anonymous") is True
+            )
+            # Twitch explicitly sends null user_* fields for anonymous gift
+            # batches. The optional gifter_* tuple is also nullable on
+            # subscription-message events. Validate non-null values without
+            # treating documented nulls as malformed IDs or names.
             for identity_key in ("user_id", "gifter_user_id"):
-                if identity_key in event.data and not _is_twitch_user_id(event.data[identity_key]):
+                value = event.data.get(identity_key)
+                if value is None:
+                    if identity_key == "user_id" and identity_key in event.data and not anonymous_gift:
+                        return False
+                    continue
+                if not _is_twitch_user_id(value):
                     return False
             for login_key in ("user_login", "broadcaster_user_login", "gifter_user_login"):
-                if login_key in event.data and (
-                        not isinstance(event.data[login_key], str)
-                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}",
-                                            event.data[login_key], flags=re.ASCII)):
+                value = event.data.get(login_key)
+                if value is None:
+                    if login_key == "user_login" and login_key in event.data and not anonymous_gift:
+                        return False
+                    if login_key == "broadcaster_user_login" and login_key in event.data:
+                        return False
+                    continue
+                if (not isinstance(value, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
                     return False
             for name_key in ("user_name", "broadcaster_user_name", "gifter_user_name"):
-                if name_key in event.data:
-                    display_name = event.data[name_key]
-                    if (not isinstance(display_name, str) or not display_name.strip()
-                            or len(display_name) > 100
-                            or any(ord(char) < 32 or ord(char) == 127 for char in display_name)):
+                display_name = event.data.get(name_key)
+                if display_name is None:
+                    if name_key == "user_name" and name_key in event.data and not anonymous_gift:
                         return False
+                    if name_key == "broadcaster_user_name" and name_key in event.data:
+                        return False
+                    continue
+                if (not isinstance(display_name, str) or not display_name.strip()
+                        or len(display_name) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in display_name)):
+                    return False
             for counter_field in (
                     "cumulative_months", "streak_months", "duration_months",
                     "total", "cumulative_total"):
