@@ -1,3 +1,10 @@
+### P0 Scheduled Twitch ad-break announcements — December 30, 2026
+
+- Added a broadcaster-scoped GET /helix/channels/ads lookup using the existing channel:read:ads OAuth grant, with bounded response parsing, status classification, and validation of the schedule fields.
+- Added a runtime poller that checks the authoritative next_ad_at timestamp and, when AdBreakStarting is enabled under both Listen and React, dispatches one advance announcement within a 75-second lead window. The announcement explicitly says the break is expected, not already underway. It does not start or snooze ads.
+- Added focused Helix tests for endpoint, broadcaster token, successful schedule parsing, missing-scope rejection, malformed timing and response closure.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused and full test execution, actual broadcaster channel:read:ads authorization, and live Twitch chat delivery are pending.
+
 ### P0 Native EventSub identity and gift-batch routing hardening — December 30, 2026
 
 - Fixed gift-batch gifter filters to use Twitch's native `user_id/user_login/user_name` tuple when the normalized payload does not contain a separate gifter tuple. Added ID, login and display-name match/mismatch regressions.
