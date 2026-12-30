@@ -1571,19 +1571,23 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             if (not isinstance(positional_defaults, list) or len(positional_defaults) > 20
                     or any(not isinstance(value, str) or len(value) > 256
                            or any(ord(char) < 32 or ord(char) == 127 for char in value)
+                           or "\\" in value
                            or re.search(r"\\[nrt]", value, flags=re.IGNORECASE)
                            for value in positional_defaults)):
                 raise ValueError("Chat command positional_argument_defaults must be a list of at most 20 bounded strings.")
         if "named_argument_defaults" in config:
             defaults = config["named_argument_defaults"]
-            if not isinstance(defaults, dict) or len(defaults) > 20:
-                raise ValueError("Chat command named_argument_defaults must be an object with at most 20 entries.")
+            if (not isinstance(defaults, dict) or len(defaults) > 20
+                    or any(not isinstance(key, str) for key in defaults)
+                    or len({key.casefold() for key in defaults}) != len(defaults)):
+                raise ValueError("Chat command named_argument_defaults must contain at most 20 unique string keys.")
             validated_defaults = {}
             for key, value in defaults.items():
                 if (not isinstance(key, str) or not re.fullmatch(
                     r"[A-Za-z_][A-Za-z0-9_-]{0,63}", key, flags=re.ASCII,
                 ) or not isinstance(value, str) or len(value) > 256
                         or any(ord(char) < 32 or ord(char) == 127 for char in value)
+                        or "\\" in value
                         or re.search(r"\\[nrt]", value, flags=re.IGNORECASE)):
                     raise ValueError("Chat command named_argument_defaults contains an invalid key or value.")
                 folded_key = key.casefold()
