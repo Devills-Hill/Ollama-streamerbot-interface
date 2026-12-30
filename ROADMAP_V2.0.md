@@ -3456,3 +3456,11 @@
 - Root cause: the shared timestamp helper still contained only a goal payload. Poll and prediction matchers correctly reject incomplete event envelopes. Expanded the helper with valid poll title/status/voting/choices and prediction title/outcomes/locks timestamp fields, while preserving the deliberately varied timestamp values in each assertion. No production code or assertions changed.
 - Fixture correction commit: `f0f4c2e55f1771f90d6bdec5c2f53fefe1370f1d`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Timestamp helper Python boolean typo corrected — December 30, 2026
+
+- Full-suite job `2d280fc0e72c5712d01017669e8bb98c` on revision `49dc2bacf81c4e0f36cab732b676a245820d88a6` reached **1,755 passed, 1 failed**. The expanded timestamp helper used JSON-style `false` literals in Python, causing a `NameError` when the goal timestamp test constructed its event.
+- Corrected both voting flags to Python `False`. This is a test fixture syntax correction; production and assertions remain unchanged.
+- Correction commit: `748eeae37ff3bd8c7022753812ba157dba856a15`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
