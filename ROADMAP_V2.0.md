@@ -2465,3 +2465,11 @@
 - Localcast job `8b769c02b680fe6728a8145cd97a7867` on revision `b7db5754293ca5c904ed28acaa0ce3201df7193c` passed collection and failed after **1,333 passed, 1 failed** at `TwitchRewardRedemptionStringBoundaryTests.test_maximum_reward_id_and_title_lengths_are_accepted`.
 - The boundary tests supplied only reward/status and omitted required normalized envelope fields. They also used `"r" * 64` as a supposedly valid reward ID even though the Twitch ID contract accepts numeric IDs or UUIDs, not arbitrary letters. Rebuilt the cases with the shared complete `redemption_event` fixture, 65/64-digit numeric IDs, 46/45-character titles, valid prompt and positive integer cost. Test-only commit: `c5b164d63b50b5131cf9046283c00eb80cc8f078`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Subscription actor validation fixtures include broadcaster and message envelopes
+
+- Localcast job `50918f85dbe79fa0aa16fb2bf3fc029d` on revision `9da7626199bb594520144083b46a1108d694a226` failed after **1,336 passed, 1 failed** at `TwitchSubscriptionActorPayloadValidationTests.test_valid_mixed_case_login_and_omitted_identity_remain_supported`.
+- Both positive and negative actor identity cases omitted mandatory broadcaster identity and subscription-message payload fields. The router correctly rejected the event before reaching the actor-field validation. Rebuilt the class around a complete broadcaster-scoped message envelope; malformed actor fields are now the only invalid values, and the second positive case still omits optional redeemer identity fields.
+- Test-only commit: `6dad9587f4be175891eff0085875168006a2aa8b`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
