@@ -12236,7 +12236,8 @@ class TwitchCheerIdentityParityTests(unittest.TestCase):
         data.update(overrides)
         return NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.cheer",
             channel_id="100",account_id="100",actor_id=None if anonymous else "200",
-            occurred_at="2026-12-27T12:00:00Z",delivery_id="cheer-identity",data=data)
+            occurred_at="2026-12-27T12:00:00Z",
+            delivery_id=f"cheer-identity-{'anonymous' if anonymous else 'identified'}",data=data)
 
     def test_accepts_anonymous_and_identified_cheers_with_exact_identity_shape(self):
         router=NativeActionTriggerRouter()
