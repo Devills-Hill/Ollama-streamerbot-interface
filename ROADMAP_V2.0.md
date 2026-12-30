@@ -1,4 +1,12 @@
 
+### Received shoutout source-login fixture identity — December 30, 2026
+
+- Dell1 full-suite run `a1894a0dcc84f70c8bac279e37dcc629` on revision `cb2a4a940767628ee3bd1391963bbf9c41927174` reached **1,428 passed, 1 failed** at `NativeShoutoutTriggerTests.test_shoutout_source_login_filter_and_malformed_identity_filters`.
+- Its synthetic receive event supplied `from_broadcaster_user_id=789` but left normalized `actor_id` null. Corrected the fixture to bind actor ID to the source broadcaster; production receive validation remains strict.
+- Test commit: `1da130b66032276adb0dac0ef8c3f77de058671e`.
+- Status: IMPLEMENTED — NOT VERIFIED pending CI.
+
+
 ### Received shoutout actor identity — December 30, 2026
 
 - Cross-checked `normalize_shoutout_notification` against the native action router. The normalizer correctly sets `actor_id` to `from_broadcaster_user_id` for `channel.shoutout.receive`, but a later router validation incorrectly rejected every non-null actor on receive events. That would have dropped every real received-shoutout notification after normalization.
