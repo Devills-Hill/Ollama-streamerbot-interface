@@ -4801,7 +4801,7 @@ class RandomGroupSkippedHistoryTests(unittest.TestCase):
                 "config": {"random": True}, "children": children,
             }]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
-        self.assertEqual(len(children.iterations), 2)
+        self.assertEqual(len(children.iterations), 2, msg=f"iterations={children.iterations!r}")
         self.assertLessEqual(children.iterations[-1], 64)
 
     def test_random_group_records_all_descendants_of_unselected_branch(self):
