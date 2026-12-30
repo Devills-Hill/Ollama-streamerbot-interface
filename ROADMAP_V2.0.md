@@ -2790,3 +2790,10 @@
 - The poll identity fixture omitted the required poll ID/title/status, start/end timestamps, voting configuration and choices. It also reused one router and delivery ID for multiple positive identity assertions, so subsequent matching routes would be deduplicated. The adjacent prediction identity fixture had the same repeated-delivery issue and lacked required prediction ID/title, start/lock timestamps and valid outcome records.
 - Added complete `poll_event()` and `prediction_event()` fixtures, including canonical broadcaster scope and all schema-required payload fields. Each positive/negative identity filter route now uses an isolated delivery ID and router; direct account/actor mismatch checks remain matcher-level assertions. Test-only commit: `9044e573216e4933680695d2b40d30764f5534e1`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Poll lifecycle matcher now derives the event kind before status validation
+
+- Localcast job `4914ea2fa80e09e3b1a958fcff7fb5d9` on revision `10a45a93b5c3321a5da66e1481a31899730fd008` failed after **1,372 passed, 1 failed** at `TwitchPollPredictionBroadcasterIdentityTests.test_poll_broadcaster_identity_filters` with `UnboundLocalError: cannot access local variable 'kind' where it is not associated with a value`.
+- This was a production defect, not a fixture issue: the poll matcher selected required status values from `kind` without assigning it in the poll branch (the prediction branch derives its own kind). Added `kind = event.event_type.rsplit(".", 1)[-1]` immediately before lifecycle status validation. The complete poll EventSub helper added in the preceding commit now reaches this production branch. Production commit: `13dbd007ad6b0ae0f4833299fa40e35bc5ab8cea`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
