@@ -3689,7 +3689,10 @@ class TwitchPollOptionalCounterValidationTests(unittest.TestCase):
 class TwitchPredictionTopPredictorIdentityValidationTests(unittest.TestCase):
     def test_end_event_rejects_malformed_predictor_login(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.end",
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.prediction.end", channel_id="100", account_id="100",
+            actor_id=None, occurred_at="2026-12-27T12:06:00Z",
+            delivery_id="prediction-malformed-top-predictor-login",
             data={"broadcaster_user_id": "100", "id": "prediction-1", "title": "Winner?",
                 "started_at": "2026-12-27T12:00:00Z", "locks_at": "2026-12-27T12:05:00Z",
                 "locked_at": "2026-12-27T12:05:00Z", "ended_at": "2026-12-27T12:06:00Z",
