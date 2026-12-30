@@ -2104,3 +2104,12 @@
 - Added fail-closed validation for optional generic-envelope subtype metadata and exact boolean classification matching when legacy subtype metadata is absent. No test expectations were weakened.
 - Production change: `057e73cbacf70b15ac013e1bf2ea4ac31989ef17`.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun job `5c2aec35c98d265e1e312057de6d1db3` is running; integration verification pending.
+
+
+### Native Actions generic Twitch subscription envelope — verification result
+
+- Localcast job `5c2aec35c98d265e1e312057de6d1db3` on production revision `057e73cbacf70b15ac013e1bf2ea4ac31989ef17` completed **FAILED**: **1,255 passed, 1 failed** in 38.26s.
+- Exact failure: `tests/test_action_trigger_router.py::NativeActionTriggerRouterTests::test_unknown_generic_subscription_subtype_fails_closed_without_claiming_delivery`, line 2696. The malformed subtype is rejected and leaves the delivery cache empty; the subsequent valid legacy generic event still returns no route where `non-gift` is expected.
+- Inspection traced the event through `route()`, the accepted event map, early generic-envelope checks, and the subscription-specific matcher. The positive legacy case is still rejected despite absent subtype metadata and an explicit boolean `is_gift: false`; the precise rejecting predicate has not yet been isolated.
+- The previous diagnosis was incomplete: the production change rejects the malformed subtype, but it does not restore the valid legacy route. No further production change is made on this evidence.
+- Status: IMPLEMENTED — NOT VERIFIED. This remains a blocker for Native Actions subscription routing; integration verification pending.
