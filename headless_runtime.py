@@ -5245,7 +5245,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     )
                     if accepted:
                         self._log("Native Twitch reward redemption admitted to the command/redeem queue.")
-                        return
                     elif reason == "non_actionable_status_ignored":
                         self._log(
                             "Native Twitch reward redemption was acknowledged with a non-actionable "
@@ -5416,7 +5415,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         actor_id=redemption.get("user_id") if isinstance(redemption.get("user_id"), str) else None,
                         occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                         delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
-                        data=redemption,
+                        data={
+                            "broadcaster_user_id": data["meta"].get("channel_id"),
+                            "redemption_id": redemption.get("id"),
+                            "user_id": user.get("userId"),
+                            "user_login": user.get("userLogin"),
+                            "user_name": user.get("userName"),
+                            "user_input": redemption.get("user_input", ""),
+                            "redeemed_at": redemption.get("redeemed_at", ""),
+                            "status": (
+                                redemption.get("status").casefold()
+                                if isinstance(redemption.get("status"), str) else "unfulfilled"
+                            ),
+                            "reward": reward,
+                        },
                     ),
                     safety_check=lambda: self._native_action_safety_check(generation),
                         generation=generation,
@@ -5597,10 +5609,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         provider="twitch", platform="twitch",
                         event_type="channel.reward_redemption_update",
                         channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("account_id") if isinstance(data["meta"].get("account_id"), str) else None,
-                        actor_id=redemption.get("user_id") if isinstance(redemption.get("user_id"), str) else None,
+                        actor_id=user.get("userId") if isinstance(user.get("userId"), str) else None,
                         occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                         delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
-                        data=redemption,
+                        data={
+                            "broadcaster_user_id": data["meta"].get("channel_id"),
+                            "redemption_id": redemption.get("id"),
+                            "user_id": user.get("userId"),
+                            "user_login": user.get("userLogin"),
+                            "user_name": user.get("userName"),
+                            "user_input": redemption.get("user_input", ""),
+                            "redeemed_at": redemption.get("redeemed_at", ""),
+                            "status": (
+                                redemption.get("status").casefold()
+                                if isinstance(redemption.get("status"), str) else "unknown"
+                            ),
+                            "reward": reward,
+                        },
                     ),
                     safety_check=lambda: self._native_action_safety_check(generation),
                         generation=generation,
