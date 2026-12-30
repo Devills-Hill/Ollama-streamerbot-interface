@@ -5416,7 +5416,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                         delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
                         data={
-                            "broadcaster_user_id": data["meta"].get("channel_id"),
+                            "broadcaster_user_id": meta.get("channel_id"),
                             "redemption_id": redemption.get("id"),
                             "user_id": user.get("userId"),
                             "user_login": user.get("userLogin"),
@@ -5602,13 +5602,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native Twitch event action dispatch was blocked: {type(exc).__name__}.")
         if native_reward_update_event:
+            meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
             redemption = data.get("redemption") if isinstance(data.get("redemption"), dict) else {}
+            reward = data.get("reward") if isinstance(data.get("reward"), dict) else {}
+            user = data.get("user") if isinstance(data.get("user"), dict) else {}
             try:
                 self._dispatch_native_action_event(
                     NormalizedEvent(
                         provider="twitch", platform="twitch",
                         event_type="channel.reward_redemption_update",
-                        channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("account_id") if isinstance(data["meta"].get("account_id"), str) else None,
+                        channel_id=meta.get("channel_id"), account_id=meta.get("account_id") if isinstance(meta.get("account_id"), str) else None,
                         actor_id=user.get("userId") if isinstance(user.get("userId"), str) else None,
                         occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                         delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
