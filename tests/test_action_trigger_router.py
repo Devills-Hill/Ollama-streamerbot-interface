@@ -2672,10 +2672,13 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.subscription", channel_id="100",
-            actor_id="viewer-1", occurred_at="2026-12-24T05:00:00Z",
+            event_type="channel.subscription", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-24T05:00:00Z",
             delivery_id="unknown-generic-subtype",
-            data={"tier": "1000", "event_type": "channel.subscription.gifted",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer",
+                  "tier": "1000", "event_type": "channel.subscription.gifted",
                   "is_gift": False},
         )
         non_gift_action = action(
@@ -2688,10 +2691,13 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         # classification for a legacy generic envelope.
         valid_legacy_event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.subscription", channel_id="100",
-            actor_id="viewer-1", occurred_at="2026-12-24T05:00:00Z",
+            event_type="channel.subscription", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-24T05:00:00Z",
             delivery_id="unknown-generic-subtype",
-            data={"tier": "1000", "is_gift": False},
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer",
+                  "tier": "1000", "is_gift": False},
         )
         self.assertEqual(
             [item[0] for item in router.route(valid_legacy_event, [non_gift_action])],
