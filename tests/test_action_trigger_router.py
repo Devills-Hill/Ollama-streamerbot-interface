@@ -3535,9 +3535,9 @@ class TwitchHypeTrainContributionValidationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.hype_train.progress", channel_id="100",
-            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id="hype-train-invalid-contribution-type",
-            data={"top_contributions": [{"user_id": "200", "type": "bits", "total": 10}]})
+            data={"broadcaster_user_id": "100", "top_contributions": [{"user_id": "200", "type": "bits", "total": 10}]})
         for invalid in ([], {}, None, 42, ""):
             with self.subTest(contribution_type=repr(invalid)):
                 self.assertEqual(router.route(event, [action("reject",
@@ -3547,9 +3547,9 @@ class TwitchHypeTrainContributionValidationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.hype_train.progress", channel_id="100",
-            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id="hype-train-negative-contribution",
-            data={"top_contributions": [{"user_id": "200", "type": "bits", "total": -1}]})
+            data={"broadcaster_user_id": "100", "top_contributions": [{"user_id": "200", "type": "bits", "total": -1}]})
         self.assertEqual(router.route(event, [action("reject",
             "channel.hype_train", config={"minimum_contribution_total": 0})]), [])
 
@@ -3557,9 +3557,9 @@ class TwitchHypeTrainContributionValidationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.hype_train.progress", channel_id="100",
-            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id="hype-train-valid-contribution",
-            data={"top_contributions": [{"user_id": "200", "type": "bits", "total": 10}]})
+            data={"broadcaster_user_id": "100", "top_contributions": [{"user_id": "200", "type": "bits", "total": 10}]})
         self.assertEqual(len(router.route(event, [action("match",
             "channel.hype_train", config={"contribution_type": "bits",
                 "minimum_contribution_total": 10})])), 1)
