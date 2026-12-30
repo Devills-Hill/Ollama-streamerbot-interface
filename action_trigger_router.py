@@ -804,9 +804,14 @@ class NativeActionTriggerRouter:
                 if any(key in event.data for key in (
                         "moderator_user_id", "moderator_user_login", "moderator_user_name",
                         "to_broadcaster_user_id", "to_broadcaster_user_login",
-                        "to_broadcaster_user_name")) or event.actor_id is not None:
+                        "to_broadcaster_user_name")):
                     return False
-                if not _is_twitch_user_id(event.data.get("from_broadcaster_user_id")):
+                source_id = event.data.get("from_broadcaster_user_id")
+                # For a received shoutout the source broadcaster is the actor.
+                # The EventSub normalizer deliberately carries that identity in
+                # actor_id; rejecting every non-null actor would drop all real
+                # channel.shoutout.receive notifications.
+                if not _is_twitch_user_id(source_id) or event.actor_id != source_id:
                     return False
                 for key in ("from_broadcaster_user_login",):
                     value = event.data.get(key)
