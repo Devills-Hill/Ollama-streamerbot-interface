@@ -1,3 +1,9 @@
+### P0 Subscription subscriber/gifter filter regressions use canonical identity and required subtype fields — December 30, 2026
+
+- Full-suite run on `eb8285f505062a5cd0f0ec2b62b1812db32fb334`: **1,241 passed, 1 failed**. The subscriber/gifter role test used descriptive non-numeric actor IDs, omitted broadcaster login/display-name and gift-batch fields, and represented a resubscription without its required months/message data. The matcher correctly rejected the malformed provider events.
+- Rebuilt the gift, resubscription and explicit-gifter fixtures with canonical numeric actor/user IDs, broadcaster-scoped account identity, valid login/display-name fields, gift anonymity/count metadata, and the required resubscription months/message envelope. Updated the role filter IDs to match.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Native Action subscription trigger accepts every normalized subscription subtype — December 30, 2026
 
 - Localcast full pytest on `50692433af7722fa2d8bd0c231810926281894eb`: **1,240 passed, 1 failed**. The failing regression exercised the explicit event-type filter for subscription subtypes; `channel.subscription.community_gift`, `channel.subscription.gift_upgrade`, and `channel.subscription.prime_upgrade` were accepted by the subtype validator but absent from the top-level event-to-trigger dispatch map. The matcher therefore rejected them before applying the configured subtype filter.
