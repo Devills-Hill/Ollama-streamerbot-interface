@@ -1,3 +1,10 @@
+### P0 Router result assertions consume the documented action-ID tuple — December 30, 2026
+
+- Localcast full pytest on `6bb09c6111072346f714b76a85b3dd8e1da01f19`: **1,200 passed, 1 failed**. The pay-it-forward route test indexed the first result tuple as though it contained an action dictionary (`item[0]["id"]`), but `NativeActionTriggerRouter.route()` returns `(action_id, ExecutionContext)`. The adjacent resubscription-month regression used the same stale result shape.
+- Corrected both assertions to inspect the returned action ID string directly. Routing and execution-context behavior are unchanged.
+- Test commit: `dccfbf656bd9977e9677d879b29d5b5421477d18`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Dedicated gift trigger fixtures use canonical Twitch participant IDs — December 30, 2026
 
 - Full-suite run on `7942d3d34610d84847643e5eb4d3bee5d025d64d`: **1,198 passed, 1 failed**. The dedicated gift subscription fixture used labels such as `recipient-1` and `gifter-7` as Twitch user IDs. The runtime correctly validates EventSub user IDs as decimal strings, so these synthetic labels were rejected.
