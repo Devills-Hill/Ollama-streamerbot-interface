@@ -2300,3 +2300,11 @@
 - Added the canonical Twitch platform/channel/account scope, no actor, timestamp and delivery ID to the fixture. The malformed predictor login assertion is unchanged; production code is unchanged.
 - Test-only commit: `c49446fb36a977f969fddb57b8f6c7e800d98666`.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
+
+
+### Prediction top-predictor test invokes the repository's native matcher
+
+- Localcast job `a8f6677b7f11488182059a4c6957a3a7` on revision `1074bdb5384ac3cae581b242851b2f6028d6f94a` failed after **1,309 passed, 1 failed**. Exact failure: `TwitchPredictionTopPredictorIdentityValidationTests.test_end_event_rejects_malformed_predictor_login` raised `NameError: matches_trigger is not defined`.
+- The test module exposes `NativeActionTriggerRouter`, whose `_matches(trigger, event)` is the established matcher entry point. Replaced the stale, undefined helper call with `NativeActionTriggerRouter()._matches(...)`. The malformed-predictor assertion remains unchanged; production code unchanged.
+- Test-only commit: `7151a7087380db34d2a29e0be79bad65b8876231`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
