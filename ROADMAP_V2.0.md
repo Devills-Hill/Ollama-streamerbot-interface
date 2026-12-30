@@ -1,3 +1,9 @@
+### P0 Native Action Random-group descendant regression uses deterministic selection — December 30, 2026
+
+- The Localcast run on `ac6466aedb11b7a7a07829be2531a5a1f30d4936` passed 512 tests before `RandomGroupSkippedHistoryTests.test_random_group_records_all_descendants_of_unselected_branch` failed because the fixture relied on `random.SystemRandom` without injecting a deterministic source. The production selector correctly chose either eligible branch; the test's expected selected branch was not guaranteed.
+- Injected a deterministic first-choice source into the regression so it specifically verifies that the unselected nested group's descendants are recorded as SKIPPED and never executed. No production random-selection behavior changed.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused Random-group skipped-history tests and full-suite verification are pending.
+
 ### P0 Native Action Random groups validate and collect eligible branches in one pass — December 30, 2026
 
 - The fail-fast suite reached `RandomGroupSkippedHistoryTests.test_many_comment_only_unselected_branches_share_one_visit_budget` after 510 passing tests. The bounded skipped-history traversal was correct, but Random-group admission traversed the entire 5,001-child list twice before selection (`any(...)` validation followed by a second eligible-list comprehension), then performed the bounded skipped traversal. This contradicted the one-validation-pass budget regression and wasted an O(n) pass.
