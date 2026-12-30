@@ -6785,7 +6785,9 @@ class TwitchFollowTriggerFilterTests(unittest.TestCase):
                        {"broadcaster_user_login": "STREAMER"},
                        {"broadcaster_user_name": "streamer"}):
             with self.subTest(config=config):
-                self.assertEqual(len(self.router.route(self.event, [
+                # Each route call claims a delivery identity. Use a fresh
+                # router so each independent filter assertion sees the event.
+                self.assertEqual(len(NativeActionTriggerRouter().route(self.event, [
                     action("broadcaster", "channel.follow", config=config),
                 ])), 1)
         for config in ({"broadcaster_user_id": "101"},
