@@ -3080,6 +3080,8 @@ class JournalReadStreamClosePrecedenceTests(unittest.TestCase):
             path = Path(directory) / "invocations.json"
             journal = ActionInvocationJournal(path)
             path.write_text("{", encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
             real_fdopen = os.fdopen
             close_attempts = []
 
