@@ -2745,8 +2745,18 @@ class NativeActionTriggerRouter:
                             or len(display_name) > 100
                             or any(ord(char) < 32 or ord(char) == 127 for char in display_name)):
                         return False
-            if "started_at" in event.data and not _is_rfc3339_timestamp(event.data["started_at"]):
+            if not _is_rfc3339_timestamp(event.data.get("started_at")):
                 return False
+            if kind == "create":
+                started_at = _parse_rfc3339_timestamp(event.data["started_at"])
+                for cooldown_key in ("cooldown_ends_at", "target_cooldown_ends_at"):
+                    if cooldown_key not in event.data or event.data[cooldown_key] is None:
+                        continue
+                    cooldown_value = event.data[cooldown_key]
+                    if not _is_rfc3339_timestamp(cooldown_value):
+                        return False
+                    if _parse_rfc3339_timestamp(cooldown_value) < started_at:
+                        return False
             for key in ("minimum_viewers", "maximum_viewers"):
                 value = config.get(key)
                 if key in config and (
