@@ -2367,3 +2367,10 @@
 - Localcast job `c8c87a9cd6fbb6dbe4809f9b6f149777` on revision `a482ec581d87be997958a3c165949905f2ca53cb` failed after **1,317 passed, 1 failed** at the subscription tier positive test. Removing the unconditional tier guard did not yet produce a route, so the projection path still has another rejection condition or the fixture is incomplete.
 - Added the exact `data` case to the assertion failure message to identify whether the failure is a specific subtype or the generic legacy case. Diagnostic-only commit: `85d7b4c9b3506b53c02eaf3f55693b15bc50fd17`.
 - Status: IMPLEMENTED — NOT VERIFIED; investigate this same workflow from the remaining projection predicates rather than repeating the tier edit.
+
+
+### Legacy generic subscription route test isolates matcher versus projection
+
+- Localcast job `d48eb47e26e86dec3620ee5aadf26378` on revision `bc2302326386b3679bc3da5d2280bcac508bbe71` failed after **1,317 passed, 1 failed**. The failing subcase is specifically the legacy generic envelope with no subtype and no tier (`data={}` before common fixture fields are merged).
+- Added a direct matcher assertion for that exact event before calling `route()`. This distinguishes the matcher's generic-envelope compatibility gate from the later Native Action projection path. Diagnostic-only commit: `417ea2da34ea0eab1742cd5c5d97b2df024938d9`.
+- Status: IMPLEMENTED — NOT VERIFIED pending diagnostic rerun.
