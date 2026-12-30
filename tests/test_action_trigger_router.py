@@ -4233,6 +4233,18 @@ class TwitchRewardRedemptionStringBoundaryTests(unittest.TestCase):
 
 
 class TwitchSubscriptionActorPayloadValidationTests(unittest.TestCase):
+    @staticmethod
+    def _event(delivery_id, actor_fields):
+        return NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.subscription", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id=delivery_id,
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer",
+                  "event_type": "channel.subscription.message", "is_gift": False,
+                  "cumulative_months": 1, "duration_months": 1,
+                  "message": {"text": "Thanks for the support!"}, **actor_fields})
+
     def test_present_actor_identity_fields_are_validated_without_filters(self):
         router = NativeActionTriggerRouter()
         malformed = (
@@ -4246,23 +4258,16 @@ class TwitchSubscriptionActorPayloadValidationTests(unittest.TestCase):
             {"user_login": None},
         )
         for index, fields in enumerate(malformed):
-            event = NormalizedEvent(provider="twitch", platform="twitch",
-                event_type="channel.subscription", channel_id="100",
-                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
-                delivery_id=f"subscription-invalid-actor-{index}",
-                data={"event_type": "channel.subscription.message", **fields})
+            event = self._event(f"subscription-invalid-actor-{index}", fields)
             with self.subTest(fields=fields):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.subscription")]), [])
 
     def test_valid_mixed_case_login_and_omitted_identity_remain_supported(self):
         router = NativeActionTriggerRouter()
-        for index, fields in enumerate(({"user_id": "200", "user_login": "Some_User"}, {})):
-            event = NormalizedEvent(provider="twitch", platform="twitch",
-                event_type="channel.subscription", channel_id="100",
-                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
-                delivery_id=f"subscription-valid-actor-{index}",
-                data={"event_type": "channel.subscription.message", **fields})
+        for index, fields in enumerate(({"user_id": "200", "user_login": "Some_User",
+                                         "user_name": "Some User"}, {})):
+            event = self._event(f"subscription-valid-actor-{index}", fields)
             with self.subTest(fields=fields):
                 self.assertEqual(len(router.route(event, [action("match",
                     "channel.subscription")])), 1)
