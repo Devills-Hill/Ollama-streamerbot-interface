@@ -8790,6 +8790,7 @@ class TwitchAutoModDecisionContextTests(unittest.TestCase):
                 })
             else:
                 data["status"] = status
+                data["held_at"] = "2026-12-27T12:30:00Z"
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type=event_type,
                 channel_id="100", actor_id="200", occurred_at=None,
@@ -8831,7 +8832,7 @@ class TwitchAutoModDecisionContextTests(unittest.TestCase):
                         "moderator_user_name": "Moderator",
                         "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
                         "message_id": "message-1", "message": {"text": "held message"},
-                        "status": status,
+                        "held_at": "2026-12-27T12:30:00Z", "status": status,
                     },
                 )
                 args = NativeActionTriggerRouter().route(
@@ -8855,7 +8856,7 @@ class TwitchAutoModDecisionContextTests(unittest.TestCase):
                 "moderator_user_name": "Moderator",
                 "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
                 "message_id": "message-1", "message": {"text": "held message"},
-                "status": "invalid",
+                "held_at": "2026-12-27T12:30:00Z", "status": "invalid",
             },
         )
         self.assertEqual(
