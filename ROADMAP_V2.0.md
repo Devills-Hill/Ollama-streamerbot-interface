@@ -1,3 +1,10 @@
+### P0 Timer definition-change tests mutate configuration during the admission safety check — December 30, 2026
+
+- Localcast full pytest on `761c0bf1657a761e3486142015f17d0ce972b485`: **1,133 passed, 1 failed**. `test_definition_disabled_during_safety_check_is_not_submitted` mutated the action only on the second safety callback, but the mutation needed to occur during the first pre-admission callback. The second callback is the deferred worker guard, after the queue admission has already happened. The adjacent interval-edit test had the same off-by-one fixture.
+- Changed both tests to mutate on the first callback. This now exercises the intended production path: after safety returns, the scheduler re-reads the latest definition and refuses admission if the action is disabled or its interval changed.
+- Test commit: `ece2ac4a1706bcb3f63b3f7cbb10eb7bb0f56677`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Deferred timer safety exception regression uses the captured admission callback — December 30, 2026
 
 - Full-suite run on `1d66c15a2e72c8722902d2a2bd6ebe1ef3c9784b`: **1,132 passed, 1 failed**. The test changed `_safety_check` after the deferred timer guard captured the original callback, so the guard never saw the injected exception and the expected submission did not occur.
