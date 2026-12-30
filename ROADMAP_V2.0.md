@@ -1,3 +1,10 @@
+### P0 Gift recipient filters fail closed because Twitch EventSub does not identify individual gift recipients — December 30, 2026
+
+- Full-suite run on `e308e1b0e274b973eb0b180b44de700cc9653b13`: **1,245 passed, 1 failed**. The test expected a Twitch `channel.subscription.gift` notification to provide a recipient identity through an arbitrary `notice_data` extension. Twitch's official EventSub schema identifies the gifter (or null for anonymous gifts), broadcaster, gift count, tier and anonymity; it does not identify each recipient.
+- Kept production behavior fail-closed for recipient filters on gift-batch EventSub events. Rewrote the regression to use a valid canonical gift envelope with a spoofable `notice_data.recipient` extension and assert that the recipient filter is rejected rather than trusting undocumented data.
+- Reference: Twitch EventSub Channel reference, Channel Subscription Gift payload. citeturn428783search0
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Gift lifecycle filter test binds canonical broadcaster and gifter identities — December 30, 2026
 
 - Full-suite run on `530db1e264385467640bbaf6a10781695c7f67f5`: **1,243 passed, 1 failed**. The gift lifecycle filter test constructed four synthetic subscription subtypes with no broadcaster identity, non-numeric actor/user IDs and no gift-batch metadata for gift/community-gift events. The matcher correctly rejected them before checking `is_gift` and tier filters.
