@@ -6385,7 +6385,10 @@ class TwitchChatClearActionTriggerTests(unittest.TestCase):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.chat.clear_user_messages", channel_id="100", account_id="100",
             actor_id="300", occurred_at="2026-12-27T05:00:00Z", delivery_id="clear-1",
-            data={"target_user_id": "300", "target_user_login": "viewer"})
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer",
+                  "target_user_id": "300", "target_user_login": "viewer",
+                  "target_user_name": "Viewer"})
         definition = [action("clear", "channel.chat.clear", config={
             "event_types": ["clear_user_messages"], "target_user_id": "300"})]
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
