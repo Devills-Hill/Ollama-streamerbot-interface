@@ -1,3 +1,10 @@
+### Continued EventSub fixture contract cleanup — December 30, 2026
+
+- Further full-suite failures exposed older native regression fixtures that were incomplete rather than production defects: Hype Train contributor records omitted Twitch-required `user_login` / `user_name`, and a positive poll-choice test omitted broadcaster/account identity and the required per-choice vote counters. Updated those fixtures without weakening runtime validation.
+- Hype Train identity validation now covers every discovered test fixture in `tests/test_action_trigger_router.py`; the poll positive case now uses the shared complete EventSub fixture builder.
+- The prior CI run `f207bf19acb4ca9905eca062e308a320` reached 1,626 passed before the invalid poll fixture. New full-suite run `9323b039a6b43b3583f60e1ac9f5db84` is running against `develop`.
+- These are code-side test/contract corrections only. Live EventSub connection and actual bot-account message delivery remain unverified.
+
 ### Hype Train contributor identity schema follow-up — December 30, 2026
 
 - Expanded the Twitch EventSub contract check to every native Hype Train test fixture. `top_contributions` entries require the documented Twitch surrogate/user account ID, login, display name, valid contribution type, and nonnegative bounded total. Corrected old regression fixtures that omitted login/display-name fields; these were not valid Twitch EventSub payloads.
