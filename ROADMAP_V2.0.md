@@ -1382,3 +1382,10 @@
 - Moved the three status-monotonicity test fixtures' active journal into a dedicated `runtime/` subdirectory while retaining the archive in the sibling `external/` directory. Production validation is unchanged.
 - Test-only commit: `2286106b2b2506c3a0e46e3a31509bd20c31de17`.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun on the updated `develop` revision pending.
+
+
+### P0 Startup archive retry regression fixture uses an external archive directory
+- Localcast full pytest on `8d93e7dd6c841671fa53d8da40c067a0058d58e0`: **578 passed, 1 failed**. The next failure was `StartupArchiveSynchronizationRetryTests.test_next_startup_repairs_archive_after_first_sync_failure`; its active journal lived at the temporary-directory root while the external archive was a child of that same directory.
+- The production constructor correctly rejects archives inside the active runtime data directory. Moved this fixture's active journal into a sibling `runtime/` directory, preserving the external archive under `external/`. No production validation was relaxed.
+- Test-only commit: `a75ff7c6660a205ea2c5fd5ff5899a5c880c1626`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
