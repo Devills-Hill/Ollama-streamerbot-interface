@@ -1,3 +1,11 @@
+### P0 Native Twitch provider preserves retryable EventSub queue rejections — December 30, 2026
+
+- Traced EventSub's explicit admission contract through `TwitchEventSubWebSocketClient._handle_frame()`, `NativeTwitchProviderAdapter._receive_normalized_event()`, and `HeadlessChatbotRuntime.queue_normalized_provider_event()`. The runtime returns `False` only when it has not admitted an event (for example, both bounded queue tiers are exhausted or the runtime generation is stale). EventSub treats that exact result as safe no-admission and retains the delivery for bounded retry.
+- The adapter converted every `False` result into `RuntimeError`. EventSub therefore classified a known no-admission result as an ambiguous callback failure, marked the provider delivery terminal, and suppressed its retry. This defeated the transport's pending-admission recovery path precisely under queue pressure.
+- The adapter now propagates explicit `False` results for ordinary events and redemption events. Redemption reservations are removed before returning `False`, so no status ledger is committed for work the runtime did not admit. Raised callback exceptions still propagate as ambiguous failures; successful admissions still persist the redemption ledger after runtime admission.
+- Updated adapter regressions to assert the retryable `False` contract and corrected an inconsistent attempt-count assertion in the adjacent raised-exception regression.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `python -m unittest tests.test_twitch_provider_adapter` and `python -m unittest tests.test_twitch_eventsub_delivery_retry`, followed by `python -m unittest tests.test_twitch_eventsub tests.test_headless_runtime`. The current CI run predates this fix.
+
 ### P0 Native Twitch chat ingress accepts documented GIF message fragments — December 30, 2026
 
 - Compared `normalize_chat_notification()` with Twitch's current `channel.chat.message` EventSub reference. Twitch documents five fragment types: `text`, `cheermote`, `emote`, `mention`, and `gif`. The normalizer accepted only the first four, so a valid chat message containing a GIF fragment was rejected before runtime admission. This could silently discard an otherwise valid incoming chat event.
