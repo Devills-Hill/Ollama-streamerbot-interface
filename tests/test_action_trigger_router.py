@@ -11748,7 +11748,7 @@ class NativeShoutoutViewerRangeTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.shoutout.create", channel_id="123",
-            account_id="123", actor_id="123",
+            account_id="123", actor_id="789",
             occurred_at="2026-12-27T00:00:00Z",
             delivery_id="shoutout-viewer-range",
             data={
@@ -11775,7 +11775,7 @@ class NativeShoutoutViewerRangeTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.shoutout.create", channel_id="123",
-            account_id="123", actor_id="123",
+            account_id="123", actor_id="789",
             occurred_at="2026-12-27T00:00:00Z",
             delivery_id="shoutout-viewer-range-invalid",
             data={
