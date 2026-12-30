@@ -2868,3 +2868,11 @@
 - The marker fixture omitted the required broadcaster ID, marker ID, and `created_at` timestamp. The production matcher correctly rejected the incomplete normalized EventSub payload before applying description/position predicates. The low-position negative assertion also reused the same delivery ID on the same router.
 - Replaced it with a complete broadcaster-scoped marker envelope and separate delivery identity/router for the negative threshold case. Test-only commit: `aa49687904e67f7a8edc13f989acd9120bd5d498`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Stream lifecycle identity and metadata fixtures include normalized broadcaster account scope
+
+- Localcast job `8054d0a848b97e2668ef08007437440f` on revision `d86932b4e3cc56dc19a4841c0420cef07be7b17c` passed the stream marker and charity test cases, then failed after **1,395 passed, 1 failed** at `StreamLifecycleBroadcasterIdentityFilterTests.test_stream_lifecycle_matches_broadcaster_id_login_and_display_name`.
+- The online stream fixture omitted `account_id`, while the production matcher explicitly requires broadcaster ID to equal channel ID and account ID, with no actor. The identity assertions also reused the same delivery ID on a single router, which would deduplicate later attempts.
+- Rebuilt stream lifecycle identity and metadata fixtures with explicit broadcaster account scope, valid online/offline fields, and a fresh event/router per assertion. This also fixes adjacent stream ID/type tests that omitted account scope and reused delivery IDs. Test-only commit: `bff77d48e80c1a23f276cc9570d738ac6355d82e`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
