@@ -7399,10 +7399,13 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
     def test_warning_identity_filters_use_twitch_login_rules(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.warning.send", channel_id="123456789", account_id="123456789",
-            actor_id="345678901", occurred_at="2026-12-27T12:00:00Z",
+            actor_id="456789012", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="warning-identity-case",
             data={"broadcaster_user_id": "123456789", "user_id": "234567890",
-                  "user_login": "SomeUser", "reason": "warning"})
+                  "user_login": "SomeUser", "reason": "warning",
+                  "moderator_user_id": "456789012",
+                  "moderator_user_login": "moderator",
+                  "moderator_user_name": "Moderator"})
         self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match", "channel.warning",
             config={"user_id": "200", "user_login": "someuser"})])), 1)
         invalid_event = replace(event, delivery_id="warning-identity-invalid")
