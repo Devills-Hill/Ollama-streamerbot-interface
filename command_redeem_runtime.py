@@ -5,6 +5,7 @@ or rate-limit budget. Pending reservations still block concurrent events.
 """
 from __future__ import annotations
 
+import copy
 import math
 import threading
 import time
@@ -117,7 +118,7 @@ class DispatchGate:
             if permission_resolver is None:
                 return False, "permission_unverified", None
             try:
-                allowed = permission_resolver(permission, dict(context))
+                allowed = permission_resolver(permission, copy.deepcopy(context))
             except Exception:
                 # Ordinary authorization failures deny dispatch. Process-control
                 # exceptions must still reach the runtime shutdown boundary.
@@ -235,7 +236,7 @@ class DispatchGate:
             if permission_resolver is None:
                 return False, "permission_unverified"
             try:
-                if permission_resolver(permission, dict(context)) is not True:
+                if permission_resolver(permission, copy.deepcopy(context)) is not True:
                     return False, "permission_denied"
             except Exception:
                 # Inspection fails closed for ordinary resolver errors, while
