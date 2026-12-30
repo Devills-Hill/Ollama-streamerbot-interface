@@ -10967,7 +10967,21 @@ class TwitchLifecycleTriggerTimestampContractTests(unittest.TestCase):
             data={
                 "broadcaster_user_id": "100", "id": "goal-1", "type": "follower",
                 "description": "Followers", "current_amount": 10, "target_amount": 100,
-                "started_at": "2026-12-27T12:00:00Z", **timestamps,
+                "started_at": "2026-12-27T12:00:00Z", "title": "Community goal",
+                "status": "ACTIVE", "ends_at": "2026-12-27T12:05:00Z",
+                "locks_at": "2026-12-27T12:05:00Z",
+                "bits_voting": {"is_enabled": false, "amount_per_vote": 0},
+                "channel_points_voting": {"is_enabled": false, "amount_per_vote": 0},
+                "total_votes": 0,
+                "choices": [
+                    {"id": "choice-1", "title": "Yes", "votes": 0},
+                    {"id": "choice-2", "title": "No", "votes": 0},
+                ],
+                "outcomes": [
+                    {"id": "outcome-1", "title": "Yes", "color": "BLUE", "channel_points": 0, "users": 0},
+                    {"id": "outcome-2", "title": "No", "color": "PINK", "channel_points": 0, "users": 0},
+                ],
+                **timestamps,
             },
         )
 
