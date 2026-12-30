@@ -9533,24 +9533,30 @@ class TwitchRewardRedemptionCostBoundsRegressionTests(unittest.TestCase):
 class TwitchRewardRedemptionCostRegressionTests(unittest.TestCase):
     def test_redemption_rejects_oversized_cost_without_cost_filter(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9481", provider="twitch", event_type="channel.reward_redemption",
-            data={"reward": {"id": "r1", "title": "Reward", "cost": 10_000_001},
-                "status": "unfulfilled"})
+        event = redemption_event(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="redemption-cost-over",
+            data={"reward": {"id": "r1", "cost": 10_000_001}})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_redemption_rejects_oversized_configured_cost_threshold(self):
         trigger = {"type": "channel.reward_redemption",
             "config": {"minimum_cost": 10_000_001}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9489", provider="twitch", event_type="channel.reward_redemption",
-            data={"reward": {"id": "r1", "title": "Reward", "cost": 10},
-                "status": "unfulfilled"})
+        event = redemption_event(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="redemption-config-cost-over",
+            data={"reward": {"id": "r1", "cost": 10}})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_redemption_accepts_cost_at_upper_bound(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9496", provider="twitch", event_type="channel.reward_redemption",
-            data={"reward": {"id": "r1", "title": "Reward", "cost": 10_000_000},
-                "status": "unfulfilled"})
+        event = redemption_event(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="redemption-cost-upper-bound",
+            data={"reward": {"id": "r1", "cost": 10_000_000}})
         self.assertTrue(matches_trigger(trigger, event))
 
 
