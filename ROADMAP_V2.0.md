@@ -1362,3 +1362,11 @@
 - Removed the redundant While-internal check. The interpreter still checks authorization at every step boundary, including the first body step on each iteration; the next iteration is therefore stopped before further work after revocation.
 - Production change: `5e48ee2fc44717307a7f8ac45eaed7870b906e7b`.
 - Status: IMPLEMENTED — NOT VERIFIED. Focused While authorization tests and full-suite rerun pending.
+
+
+### Idempotency archive status-monotonicity regression fixture
+- Localcast full pytest on `f2805736302811fc26b867b9c1fc9db76aa42307`: **574 passed, 1 failed**. The failing test constructed the active invocation journal at the temporary-directory root and the configured idempotency archive beneath that same root's `external/` directory.
+- The production constructor correctly rejects an archive stored anywhere inside the active runtime data directory; this is a deliberate isolation/security invariant, not a production defect.
+- Moved the three status-monotonicity test fixtures' active journal into a dedicated `runtime/` subdirectory while retaining the archive in the sibling `external/` directory. Production validation is unchanged.
+- Test-only commit: `2286106b2b2506c3a0e46e3a31509bd20c31de17`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun on the updated `develop` revision pending.
