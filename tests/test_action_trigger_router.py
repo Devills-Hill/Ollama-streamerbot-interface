@@ -6070,7 +6070,7 @@ class TwitchSuspiciousUserBroadcasterAndDisplayNameFilterTests(unittest.TestCase
             return NormalizedEvent(
                 provider="twitch", platform="twitch",
                 event_type="channel.suspicious_user.message",
-                channel_id="123456789", account_id="123456789", actor_id=None,
+                channel_id="123456789", account_id="123456789", actor_id="234567890",
                 occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery_id,
                 data={
                     "broadcaster_user_id": "123456789",
@@ -6079,8 +6079,10 @@ class TwitchSuspiciousUserBroadcasterAndDisplayNameFilterTests(unittest.TestCase
                     "user_id": "234567890", "user_login": "viewer",
                     "user_name": "Viewer Display",
                     "low_trust_status": "active_monitoring",
-                    "message": {"text": "Hello chat"},
+                    "shared_ban_channel_ids": [],
                     "types": ["manually_added"],
+                    "ban_evasion_evaluation": "unknown",
+                    "message": {"message_id": "message-1", "text": "Hello chat", "fragments": []},
                 },
             )
         matching_configs = (
