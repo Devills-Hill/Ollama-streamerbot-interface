@@ -26,6 +26,37 @@ MAX_EXECUTION_DEPTH = 12
 MAX_EXECUTION_SECONDS = 60.0
 
 
+def _casefold_text_match(source: str, search: str, mode: str) -> bool:
+    """Casefold text while requiring matches to align with original character boundaries."""
+    folded_parts = []
+    boundaries = {0}
+    folded_length = 0
+    for character in source:
+        folded_character = character.casefold()
+        folded_parts.append(folded_character)
+        folded_length += len(folded_character)
+        boundaries.add(folded_length)
+    folded_source = "".join(folded_parts)
+    folded_search = search.casefold()
+    if mode == "starts":
+        return folded_source.startswith(folded_search) and len(folded_search) in boundaries
+    if mode == "ends":
+        start = len(folded_source) - len(folded_search)
+        return start in boundaries and folded_source.endswith(folded_search)
+    if mode != "contains":
+        raise ValueError("Unsupported case-insensitive match mode.")
+    cursor = 0
+    while cursor <= len(folded_source) - len(folded_search):
+        position = folded_source.find(folded_search, cursor)
+        if position < 0:
+            return False
+        end = position + len(folded_search)
+        if position in boundaries and end in boundaries:
+            return True
+        cursor = position + 1
+    return False
+
+
 class ActionExecutionStatus(str, Enum):
     COMPLETED = "completed"
     FAILED = "failed"
@@ -2186,31 +2217,8 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             "width": width, "side": side, "length": len(result)}, has_result=True)
 
     def casefold_text_match(source: str, search: str, mode: str) -> bool:
-        folded_parts = []
-        boundaries = {0}
-        folded_length = 0
-        for character in source:
-            folded_character = character.casefold()
-            folded_parts.append(folded_character)
-            folded_length += len(folded_character)
-            boundaries.add(folded_length)
-        folded_source = "".join(folded_parts)
-        folded_search = search.casefold()
-        if mode == "starts":
-            return folded_source.startswith(folded_search) and len(folded_search) in boundaries
-        if mode == "ends":
-            start = len(folded_source) - len(folded_search)
-            return start in boundaries and folded_source.endswith(folded_search)
-        cursor = 0
-        while cursor <= len(folded_source) - len(folded_search):
-            position = folded_source.find(folded_search, cursor)
-            if position < 0:
-                return False
-            end = position + len(folded_search)
-            if position in boundaries and end in boundaries:
-                return True
-            cursor = position + 1
-        return False
+        return _casefold_text_match(source, search, mode)
+
     def ends_with_text(config: Mapping[str, Any], context: ExecutionContext,
                        cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
