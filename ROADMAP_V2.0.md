@@ -3392,3 +3392,11 @@
 - The failing test used `is_permanent: true` together with a non-null `ends_at`. That is a contradictory fixture: a timed ban with an expiry must be represented as non-permanent. The RFC3339 offset timestamps themselves are supported by the production parser; the fixture now sets `is_permanent: false` while retaining the timezone-offset timestamp assertions.
 - This is a test-contract correction, not a relaxation of production validation. Focused and full-suite reruns are required.
 - Status: IMPLEMENTED — NOT VERIFIED.
+
+
+### Shield-mode actor identity regression fixture corrected — December 30, 2026
+
+- Full Localcast CI job `32f4a8ae52f4e603afb107a1af34e54d` on revision `aa160a95382cc775f75b926684cd56dd103fc4d2` reached 1,722 passed before stopping at `TwitchModeratorVipShieldPayloadRegressionTests.test_shield_mode_requires_actor_to_match_moderator`.
+- Root cause was test-only: `NormalizedEvent` is a frozen dataclass, but the test attempted to mutate `event.actor_id` twice. The regression now uses `dataclasses.replace` to construct mismatched and matching immutable events, preserving the intended negative and positive assertions. Production routing was not changed.
+- Test correction commit: e3e285a2e75bc58abb1d5f5f876ccec93d423fdd.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
