@@ -2797,3 +2797,10 @@
 - Localcast job `4914ea2fa80e09e3b1a958fcff7fb5d9` on revision `10a45a93b5c3321a5da66e1481a31899730fd008` failed after **1,372 passed, 1 failed** at `TwitchPollPredictionBroadcasterIdentityTests.test_poll_broadcaster_identity_filters` with `UnboundLocalError: cannot access local variable 'kind' where it is not associated with a value`.
 - This was a production defect, not a fixture issue: the poll matcher selected required status values from `kind` without assigning it in the poll branch (the prediction branch derives its own kind). Added `kind = event.event_type.rsplit(".", 1)[-1]` immediately before lifecycle status validation. The complete poll EventSub helper added in the preceding commit now reaches this production branch. Production commit: `13dbd007ad6b0ae0f4833299fa40e35bc5ab8cea`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Poll triggers now enforce configured broadcaster identity filters
+
+- Localcast job `4ffd0247e46cf2855f6cfcda8e45f845` on revision `68794fc86c9e8aafffc7bfdd1889e8b4e8e99eae` passed the poll `kind` lifecycle branch after the preceding fix, then failed after **1,372 passed, 1 failed** at the negative broadcaster identity cases: a mismatching broadcaster filter still routed an action.
+- Root cause: unlike the adjacent prediction matcher, the poll matcher validated that the normalized broadcaster ID matched channel/account scope but never called `_matches_twitch_identity_filter()` for configured broadcaster ID/login/display name. Added the same shared identity-filter enforcement used by prediction and other broadcaster-scoped triggers. Production commit: `25b1370638ae6704202301a472e118bcfbf4c011`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
