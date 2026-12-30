@@ -4190,6 +4190,33 @@ class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(event, [action("update","channel.reward_redemption_update")])
         self.assertEqual([item[0] for item in matches], ["update"])
 
+    def test_status_update_only_routes_fulfilled_or_canceled_transitions(self):
+        router = NativeActionTriggerRouter()
+        base = {
+            "redemption_id": "redemption-1",
+            "broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
+            "broadcaster_user_name": "Broadcaster", "user_id": "200",
+            "user_login": "viewer", "user_name": "Viewer", "user_input": "",
+            "status": "fulfilled", "redeemed_at": "2026-12-24T12:15:00Z",
+            "reward": {"id": "12345", "title": "Reward", "prompt": "", "cost": 10},
+        }
+        def event_for(status):
+            return NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption_update", channel_id="100",
+                account_id="100", actor_id="200",
+                occurred_at="2026-12-24T12:16:00Z",
+                delivery_id=f"redemption-update-{status}",
+                data={**base, "status": status},
+            )
+        trigger = action("update", "channel.reward_redemption_update")
+        for status in ("fulfilled", "canceled"):
+            with self.subTest(status=status):
+                self.assertEqual(len(router.route(event_for(status), [trigger])), 1)
+        for status in ("unfulfilled", "unknown"):
+            with self.subTest(status=status):
+                self.assertEqual(router.route(event_for(status), [trigger]), [])
+
     def test_status_update_rejects_malformed_present_string_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
