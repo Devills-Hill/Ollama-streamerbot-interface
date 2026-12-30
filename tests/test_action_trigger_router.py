@@ -5689,14 +5689,32 @@ class TwitchCharityTriggerTests(unittest.TestCase):
 
 class TwitchStreamMarkerTriggerTests(unittest.TestCase):
     def test_stream_marker_description_and_position_filters(self):
-        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.stream_marker",
-            channel_id="123",actor_id=None,occurred_at="2026-12-27T00:00:00Z",
-            delivery_id="marker-route",data={"description":"Boss fight","position_seconds":420})
-        router=NativeActionTriggerRouter()
-        self.assertEqual(len(router.route(event,[action("marker","channel.stream_marker",config={
-            "description_contains":"BOSS","minimum_position_seconds":300})])),1)
-        self.assertEqual(router.route(event,[action("marker-low","channel.stream_marker",
-            config={"minimum_position_seconds":500})]),[])
+        def event_for(delivery_id):
+            return NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.stream_marker", channel_id="123",
+                account_id="123", actor_id=None,
+                occurred_at="2026-12-27T00:00:00Z",
+                delivery_id=delivery_id,
+                data={
+                    "broadcaster_user_id": "123",
+                    "broadcaster_user_login": "streamer",
+                    "broadcaster_user_name": "Streamer",
+                    "id": "marker-1", "description": "Boss fight",
+                    "position_seconds": 420,
+                    "created_at": "2026-12-27T00:00:00Z",
+                },
+            )
+        event = event_for("marker-route")
+        matching = action("marker", "channel.stream_marker", config={
+            "description_contains": "BOSS", "minimum_position_seconds": 300,
+        })
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [matching])), 1)
+        low_position = event_for("marker-low-position")
+        self.assertEqual(NativeActionTriggerRouter().route(low_position, [
+            action("marker-low", "channel.stream_marker",
+                   config={"minimum_position_seconds": 500})
+        ]), [])
 
 
 class StreamLifecycleBroadcasterIdentityFilterTests(unittest.TestCase):
