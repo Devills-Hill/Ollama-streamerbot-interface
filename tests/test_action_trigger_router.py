@@ -7546,17 +7546,19 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
             event_type="channel.reward_redemption", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="reward-redemption-identity",
-            data={"user_id": "200", "user_login": "SomeViewer", "user_name": "Some Viewer",
-                  "reward": {"id": "12345", "title": "Reward", "cost": 100},
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer", "user_id": "200",
+                  "user_login": "SomeViewer", "user_name": "Some Viewer",
+                  "redemption_id": "redemption-identity", "redeemed_at": "2026-12-27T12:00:00Z",
+                  "reward": {"id": "12345", "title": "Reward", "prompt": "", "cost": 100},
                   "status": "unfulfilled", "user_input": ""})
-        router = NativeActionTriggerRouter()
-        self.assertEqual(len(router.route(event, [action("match",
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match",
             "channel.reward_redemption", config={"user_id": "200",
             "user_login": "someviewer", "user_name": "Some Viewer"})])), 1)
         for config in ({"user_id": "２00"}, {"user_id": "200x"},
                        {"user_login": "invalid login"}, {"user_login": "someviewer2"}):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("reject",
+                self.assertEqual(NativeActionTriggerRouter().route(event, [action("reject",
                     "channel.reward_redemption", config=config)]), [])
 
 
