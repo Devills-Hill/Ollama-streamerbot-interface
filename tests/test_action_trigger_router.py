@@ -11850,14 +11850,16 @@ class TwitchPollMaximumVoteFilterTests(unittest.TestCase):
 
     def test_choice_vote_range_and_invalid_configuration(self):
         router = NativeActionTriggerRouter()
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.poll.progress", channel_id="100",
-            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
-            delivery_id="poll-choice-range",
-            data={"broadcaster_user_id": "100", "status": "ACTIVE",
-                  "total_votes": 8, "choices": [
-                      {"id": "yes", "title": "Yes", "votes": 8},
-                      {"id": "no", "title": "No", "votes": 0}]})
+        event = poll_event(delivery_id="poll-choice-range", channel_id="100",
+            event_type="channel.poll.progress", data={
+                "total_votes": 8,
+                "choices": [
+                    {"id": "yes", "title": "Yes", "votes": 8,
+                     "channel_points_votes": 0, "bits_votes": 0},
+                    {"id": "no", "title": "No", "votes": 0,
+                     "channel_points_votes": 0, "bits_votes": 0},
+                ],
+            })
         self.assertEqual(len(router.route(event, [action("choice", "channel.poll",
             config={"choice_id": "yes", "minimum_choice_votes": 5,
                     "maximum_choice_votes": 8})])), 1)
