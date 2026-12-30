@@ -3133,4 +3133,5 @@
 - Kept `stream_events_json` as the persisted backend setting and the data source for the Listen controls.
 - Changed the Advanced settings inventory presentation to show an owner-managed placeholder instead of the saved JSON or its runtime default. The field remains read-only and links to Stream → Events & reactions.
 - Added a focused UI regression asserting the raw value is not rendered.
-- Status: IMPLEMENTED — NOT VERIFIED. Focused test execution and dashboard browser verification remain pending.
+- Verification: the full pytest run at `d1edf37e0957a796f7e68dd16c34fefcf47b27c2` reached **1,258 passed, 1 failed**. It stopped at the unrelated `tests/test_action_trigger_router.py::NativeActionTriggerRouterTests::test_reward_redemption_rejects_ids_and_input_outside_eventsub_bounds` assertion. The UI regression file was collected before that failure; no full-suite pass is claimed. A final escaped-newline guard was added to the test after this run.
+- Status: IMPLEMENTED — NOT VERIFIED. Browser verification on the user's Docker deployment remains pending.
