@@ -5910,18 +5910,41 @@ class NativeShoutoutTriggerTests(unittest.TestCase):
 
 class NativeSharedChatTriggerTests(unittest.TestCase):
     def test_shared_chat_lifecycle_host_and_participant_filters(self):
-        router=NativeActionTriggerRouter()
-        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.shared_chat.update",
-            channel_id="123",account_id="123",actor_id=None,occurred_at="2026-12-27T00:00:00Z",
-            delivery_id="shared-chat-1",data={"host_broadcaster_user_id":"456","participants":[{},{}]})
-        matching=action("match","channel.shared_chat",config={"event_types":["update"],
-            "host_broadcaster_user_id":"456","minimum_participants":2})
-        self.assertEqual(len(router.route(event,[matching])),1)
-        self.assertEqual(router.route(event, [action("null-types", "channel.shared_chat", config={"event_types": None})]), [])
-        rejected=[action("kind","channel.shared_chat",config={"event_types":["begin"]}),
-                  action("host","channel.shared_chat",config={"host_broadcaster_user_id":"789"}),
-                  action("count","channel.shared_chat",config={"minimum_participants":3})]
-        self.assertEqual(router.route(event,rejected),[])
+        def event_for(delivery_id):
+            return NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.shared_chat.update",
+                channel_id="123", account_id="123", actor_id=None,
+                occurred_at="2026-12-27T00:00:00Z", delivery_id=delivery_id,
+                data={
+                    "broadcaster_user_id": "123",
+                    "broadcaster_user_login": "streamer",
+                    "broadcaster_user_name": "Streamer",
+                    "host_broadcaster_user_id": "456",
+                    "host_broadcaster_user_login": "hostchannel",
+                    "host_broadcaster_user_name": "Host Channel",
+                    "participants": [
+                        {"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
+                         "broadcaster_user_name": "Streamer"},
+                        {"broadcaster_user_id": "456", "broadcaster_user_login": "hostchannel",
+                         "broadcaster_user_name": "Host Channel"},
+                    ],
+                },
+            )
+        matching = action("match", "channel.shared_chat", config={
+            "event_types": ["update"], "host_broadcaster_user_id": "456",
+            "minimum_participants": 2,
+        })
+        self.assertEqual(len(NativeActionTriggerRouter().route(
+            event_for("shared-chat-match"), [matching])), 1)
+        rejected = [
+            action("null-types", "channel.shared_chat", config={"event_types": None}),
+            action("kind", "channel.shared_chat", config={"event_types": ["begin"]}),
+            action("host", "channel.shared_chat", config={"host_broadcaster_user_id": "789"}),
+            action("count", "channel.shared_chat", config={"minimum_participants": 3}),
+        ]
+        self.assertEqual(NativeActionTriggerRouter().route(
+            event_for("shared-chat-rejected"), rejected), [])
 
 
 class TwitchChatSettingsActionTriggerTests(unittest.TestCase):
