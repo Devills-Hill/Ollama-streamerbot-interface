@@ -118,9 +118,12 @@ class GlobalVariableStoreTests(unittest.TestCase):
             global_variable_store=self.store,
         )
         try:
-            context = ExecutionContext(arguments={
-                "platform": "twitch", "account_id": "broadcaster-a", "actor_id": "viewer-1"
-            })
+            context = ExecutionContext(
+                arguments={
+                    "platform": "twitch", "account_id": "broadcaster-a", "actor_id": "viewer-1"
+                },
+                metadata={"_native_action_safety_check": lambda: True},
+            )
             cancel = threading.Event()
             set_result = service.executors.get("global.set")(
                 {"name": "score", "scope": "user", "persisted": True, "mode": "increment", "value": 4},
