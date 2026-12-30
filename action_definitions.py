@@ -2062,7 +2062,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                              ("account_id", 256), ("actor_id", 256),
                              ("reward_id", 64), ("redemption_id", 64),
                              ("reward_title", 45), ("status", 16),
-                             ("user_id", 32), ("user_login", 25), ("user_name", 100),
+                             ("user_id", 32), ("user_login", 25), ("user_name", 25),
                              ("user_input_contains", 500), ("user_input_equals", 500),
                              ("user_input_starts_with", 500), ("user_input_ends_with", 500)):
             if key in config:
