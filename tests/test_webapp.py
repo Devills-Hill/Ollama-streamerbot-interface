@@ -943,7 +943,7 @@ class NativeActionInputPromptHTTPIntegrationTests(unittest.TestCase):
 
 
 class CommandRedeemSafeRetryHTTPIntegrationTests(unittest.TestCase):
-    def _post(self, dispatch, current_profile):
+    def _post(self, dispatch, current_profile, *, audit_failure=False):
         from types import SimpleNamespace
         store = Mock()
         store.get.return_value = current_profile
@@ -952,6 +952,8 @@ class CommandRedeemSafeRetryHTTPIntegrationTests(unittest.TestCase):
              patch.object(webapp, "RUNTIME", runtime), \
              patch.object(webapp, "COMMAND_REDEEM_PROFILE_STORE", store), \
              patch.object(webapp, "append_audit_event") as audit:
+            if audit_failure:
+                audit.side_effect = OSError("audit storage unavailable")
             captured, body = WaitressWSGIAdapterTests._request(
                 "/api/v1/commands-redeems/retry-safe-delivery",
                 method="POST",
@@ -971,7 +973,7 @@ class CommandRedeemSafeRetryHTTPIntegrationTests(unittest.TestCase):
         captured, body, store, audit = self._post(dispatch, current_profile)
 
         self.assertTrue(captured["status"].startswith("202 "), body)
-        self.assertEqual(body, {"accepted": True, "outcome": "queued"})
+        self.assertEqual(body, {"accepted": True, "outcome": "queued", "audit_recorded": True})
         store.get.assert_called_once_with("command", "hello")
         dispatch.safe_retry_candidate.assert_called_once_with("delivery-123")
         dispatch.retry_safe_delivery.assert_called_once_with(
@@ -980,6 +982,27 @@ class CommandRedeemSafeRetryHTTPIntegrationTests(unittest.TestCase):
         audit.assert_called_once_with(
             "command_redeem_safe_retry_queued", {"outcome": "queued"},
         )
+
+    def test_http_safe_retry_stays_accepted_when_secondary_audit_write_fails(self):
+        current_profile = {"kind": "command", "id": "hello", "output": "repaired"}
+        dispatch = Mock()
+        dispatch.safe_retry_candidate.return_value = {
+            "kind": "command", "profile_id": "hello",
+        }
+        dispatch.retry_safe_delivery.return_value = (True, "queued")
+
+        captured, body, store, audit = self._post(
+            dispatch, current_profile, audit_failure=True,
+        )
+
+        self.assertTrue(captured["status"].startswith("202 "), body)
+        self.assertEqual(body, {
+            "accepted": True, "outcome": "queued", "audit_recorded": False,
+        })
+        dispatch.retry_safe_delivery.assert_called_once_with(
+            "delivery-123", raw_profile=current_profile,
+        )
+        audit.assert_called_once()
 
     def test_http_safe_retry_does_not_dispatch_when_saved_profile_was_deleted(self):
         dispatch = Mock()
