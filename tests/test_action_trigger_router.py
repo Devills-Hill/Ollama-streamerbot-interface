@@ -11834,12 +11834,16 @@ class TwitchPollMaximumVoteFilterTests(unittest.TestCase):
     def test_total_vote_range_is_inclusive_and_rejects_outside_values(self):
         router = NativeActionTriggerRouter()
         def make_event(total, delivery):
-            return NormalizedEvent(provider="twitch", platform="twitch",
-                event_type="channel.poll.progress", channel_id="100",
-                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
-                delivery_id=delivery,
-                data={"broadcaster_user_id": "100", "status": "ACTIVE",
-                      "total_votes": total, "choices": [{"id": "yes", "title": "Yes", "votes": total}]})
+            return poll_event(delivery_id=delivery, channel_id="100",
+                event_type="channel.poll.progress", data={
+                    "total_votes": total,
+                    "choices": [
+                        {"id": "yes", "title": "Yes", "votes": total,
+                         "channel_points_votes": 0, "bits_votes": 0},
+                        {"id": "no", "title": "No", "votes": 0,
+                         "channel_points_votes": 0, "bits_votes": 0},
+                    ],
+                })
         config = {"minimum_votes": 5, "maximum_votes": 10}
         for total in (5, 10):
             self.assertEqual(len(router.route(make_event(total, f"poll-range-{total}"),
