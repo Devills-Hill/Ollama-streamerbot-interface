@@ -1,3 +1,9 @@
+### P0 Native Twitch chat action context excludes raw provider payload aliases at every depth — December 30, 2026
+
+- Re-traced `_handle_event()`'s normalized `channel.chat.message` projection. The existing projection removed `raw_payload` aliases only from `reply_data`; the general top-level provider-data copy and recursively cleaned nested objects still admitted `raw_payload`, `rawPayload`, and `Raw-Payload` fields into user-configurable Native Actions. These fields are transport/debug envelopes, not supported action context, and can carry opaque provider payloads beyond the explicitly projected chat fields.
+- Added a shared alias detector and applied it recursively in `_strip_sensitive_provider_fields`, to the top-level provider-data projection, and to `reply_data`. Ordinary provider context remains preserved; credential filtering remains unchanged. Extended the chat-action projection regression with top-level and nested raw-payload aliases while asserting safe sibling fields remain.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_headless_runtime.HeadlessRuntimeTests.test_native_chat_action_event_preserves_reply_badges_and_roles`, followed by `python -m unittest tests.test_headless_runtime`. No live Twitch delivery or outbound action execution is claimed.
+
 ### P1 Commands & Redeems post-admission history preserves process-control exceptions — December 30, 2026
 
 - Rechecked the committed service regression `test_process_control_exception_from_history_write_is_not_swallowed` against production. The test explicitly expected `SystemExit` to propagate, but `NativeDispatchService._submit_locked()` caught `BaseException` around the optional history append and silently returned a successful admission result. This was a real test/implementation contract contradiction in a user-facing dispatch path.
