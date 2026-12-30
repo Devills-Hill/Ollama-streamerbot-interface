@@ -3424,3 +3424,11 @@
 - Root cause: this separate charity donation fixture omitted the required parent `campaign_id`; it also lacked the broadcaster login used by the shared identity-filter contract. The fixture now supplies both. Production validation was not changed.
 - Test correction commit: 00fa516a8dd09cc6311c575af43d71d85e9b9129.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Hype Train normalized account identity fixture corrected — December 30, 2026
+
+- Full Localcast CI job `b5f3751d27caf97f78db8f8e496f88b6` on revision `4533d63e6b6118250fe9d482f645c893c0d0f7db` reached 1,741 passed before failing `TwitchHypeTrainPayloadScopeRegressionTests.test_hype_train_accepts_valid_rfc3339_offset_timestamps`.
+- Root cause: the shared Hype Train fixture supplied the broadcaster channel and payload identity but omitted the normalized envelope's required `account_id`. The matcher intentionally requires `event.account_id == broadcaster_user_id`; the offset timestamp itself is accepted by the RFC3339 parser. The fixture now supplies `account_id="100"`, preserving production validation and the timestamp assertions.
+- Fixture correction commit: 06316182c1bc3aff732d9044f64a94adb1e6b10c.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
