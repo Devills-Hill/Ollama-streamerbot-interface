@@ -1,3 +1,9 @@
+### P0 Restore the shared Native Action trigger matcher test helper — December 30, 2026
+
+- Full-suite run on `1074bdb5384ac3cae581b242851b2f6028d6f94a`: **1,309 passed, 1 failed**. The first failure was a `NameError` in the malformed prediction top-predictor regression: the test module contained many calls to `matches_trigger(trigger, event)` but no helper definition. This was a test harness defect, not a production prediction-routing failure.
+- Restored a single module-level helper delegating to `NativeActionTriggerRouter()._matches(trigger, event)`, the actual production matcher. This also repairs the remaining matcher contract tests that use the shared helper.
+- Status: IMPLEMENTED — NOT VERIFIED. The current CI job was already running against the preceding revision; the new helper requires a subsequent run.
+
 ### P0 Hype Train counter and contribution regressions isolate malformed fields on complete event envelopes — December 30, 2026
 
 - Extended the Hype Train fixture audit beyond the first positive contribution failure. The level/total validation, begin-event positive path, malformed contribution records, valid contribution identity and unhashable-type tests all previously omitted required train metadata. Those tests could reject on missing broadcaster/train state before reaching the field under test.
