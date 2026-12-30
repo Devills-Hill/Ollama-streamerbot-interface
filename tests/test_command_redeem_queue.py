@@ -202,6 +202,20 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         )
         self.assertEqual((accepted, reason), (True, "queued"))
 
+    def test_wait_for_capacity_observes_full_queue_and_consumer_dequeue(self):
+        dispatch = BoundedDispatchQueue(maxsize=1)
+        self.assertEqual(dispatch.submit(
+            "full-queue-event", {"kind": "command", "id": "profile-1"}, {},
+        ), (True, "queued"))
+        self.assertFalse(dispatch.wait_for_capacity(timeout=0.01))
+        processed, _ = dispatch.process_one_available(
+            lambda _item: None,
+            profile_key=lambda item: item.profile["id"],
+            timeout=0,
+        )
+        self.assertTrue(processed)
+        self.assertTrue(dispatch.wait_for_capacity(timeout=0.01))
+
     def test_release_event_id_is_idempotent_after_historical_eviction(self):
         dispatch = BoundedDispatchQueue(maxsize=4, dedupe_entries=1)
         self.assertEqual(dispatch.submit("completed", {}, {}), (True, "queued"))
