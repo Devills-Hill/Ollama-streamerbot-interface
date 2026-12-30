@@ -4327,7 +4327,7 @@ class TwitchSubscriptionOptionalCounterPayloadValidationTests(unittest.TestCase)
         invalid_values = (-1, True, 1.5, "2", [], {})
         for field in fields:
             for index, value in enumerate(invalid_values):
-                event = NormalizedEvent(provider="twitch", platform="twitch",
+                event = subscription_event(provider="twitch", platform="twitch",
                     event_type="channel.subscription", channel_id="100",
                     account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
                     delivery_id=f"subscription-counter-{field}-{index}",
@@ -4344,7 +4344,7 @@ class TwitchSubscriptionOptionalCounterPayloadValidationTests(unittest.TestCase)
              "cumulative_total": 0},
             {"event_type": "channel.subscription.message"},
         )):
-            event = NormalizedEvent(provider="twitch", platform="twitch",
+            event = subscription_event(provider="twitch", platform="twitch",
                 event_type="channel.subscription", channel_id="100",
                 account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
                 delivery_id=f"subscription-counter-valid-{index}", data=data)
