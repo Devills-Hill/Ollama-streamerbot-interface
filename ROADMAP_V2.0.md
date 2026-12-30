@@ -3793,3 +3793,12 @@
 - Root cause: both independent timestamp cases reused the same EventSub `delivery_id`; router deduplication correctly suppressed the second delivery. Changed the fixture to derive a distinct delivery ID per timestamp. Production deduplication and assertions unchanged.
 - Test-only commit: `27da39d933305624f6930dba1b72a7d80b906338`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Native Twitch shoutout envelope validation — December 30, 2026
+
+- Full-suite job `6f572be1d82ce31550f2d01eff0e4d6d` at revision `27da39d933305624f6930dba1b72a7d80b906338` reached **1,835 passed, 1 failed**.
+- Failure: `TwitchShoutoutTimestampParityTests.test_requires_start_timestamp_and_validates_cooldown_chronology`. The router accepted shoutout-create events without a valid RFC3339 `started_at`, and did not validate optional cooldown timestamps against the start time.
+- Added native Twitch shoutout envelope validation for broadcaster scope, create/receive directional identity fields, moderator actor identity on create, viewer count, required RFC3339 start timestamp, optional cooldown timestamp chronology, and configured identity/viewer filters.
+- Production change commit: `6fb4bab9649abdd48518d7223588134c880cb5d1`.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused and full-suite tests must execute on the new revision.
