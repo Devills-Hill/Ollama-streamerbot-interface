@@ -3038,3 +3038,10 @@
 - Replaced the stale `streamerbot_protocol.NormalizedEvent` test fixture with the current provider-neutral `NormalizedEvent` contract, and updated stream-context helpers to consume its `provider` and `occurred_at` fields.
 - CI on revision `a8d8ecbaabd510522a59ca2c5cf1b4337e97fb4f` stopped at collection because `tests/test_stream_events.py` still imported the removed `streamerbot_protocol` module. The fixture and stream-context contract were corrected in `dc4f1289f24fe12628299dfc7e0e7caed1cfd897`; current-head CI is pending.
 - Status: IMPLEMENTED — NOT VERIFIED pending current-head regression run and live Twitch acceptance.
+
+
+### Retired desktop-entrypoint compatibility test removed with its deleted shim
+
+- Current-head Localcast job `cbe6c0e9026b0a4c42a9a53b033041a6` on revision `dc4f1289f24fe12628299dfc7e0e7caed1cfd897` stopped during collection: `tests/test_desktop_entrypoint_retired.py` imported `streamerbot_ai`, but the legacy launcher shim had already been removed as part of the documented retirement cleanup.
+- The test only asserted behavior of the removed shim (`Chatbot`/`Settings`/`NormalizedEvent` absent and legacy `main()` exits with migration guidance). With the shim intentionally deleted, that compatibility contract is no longer an executable product surface. Removed the orphan test rather than reintroducing retired code. Commit: `67a855370c5760090a275f728059eeee0bdffe07`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
