@@ -5968,12 +5968,12 @@ class TwitchModeratorRoleActionTriggerTests(unittest.TestCase):
     def test_moderator_role_trigger_filters_lifecycle_and_user(self):
         def event(event_type, delivery):
             return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
-                channel_id="100", account_id="100", actor_id="moderator-1",
+                channel_id="100", account_id="100", actor_id="789",
                 occurred_at="2026-12-27T03:00:00Z", delivery_id=delivery,
-                data={"broadcaster_user_id": "100", "user_id": "moderator-1",
+                data={"broadcaster_user_id": "100", "user_id": "789",
                       "user_login": "newmod", "user_name": "NewMod"})
         definition = [action("mod-added", "channel.moderator", config={
-            "event_types": ["add"], "user_id": "moderator-1", "user_login": "newmod"})]
+            "event_types": ["add"], "user_id": "789", "user_login": "newmod"})]
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event("channel.moderator.add", "mod-add"), definition)), 1)
         self.assertEqual(router.route(event("channel.moderator.remove", "mod-remove"), definition), [])
@@ -5986,11 +5986,11 @@ class TwitchVIPRoleActionTriggerTests(unittest.TestCase):
     def test_vip_role_trigger_matches_add_and_remove_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.vip.add", channel_id="100", account_id="100",
-            actor_id="vip-1", occurred_at="2026-12-27T03:30:00Z", delivery_id="vip-add-1",
-            data={"broadcaster_user_id": "100", "user_id": "vip-1",
+            actor_id="790", occurred_at="2026-12-27T03:30:00Z", delivery_id="vip-add-1",
+            data={"broadcaster_user_id": "100", "user_id": "790",
                   "user_login": "newvip", "user_name": "NewVIP"})
         definition = [action("vip-added", "channel.vip", config={
-            "event_types": ["add"], "user_id": "vip-1", "user_login": "newvip"})]
+            "event_types": ["add"], "user_id": "790", "user_login": "newvip"})]
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["event_types"] = ["remove"]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
@@ -6000,18 +6000,18 @@ class TwitchShieldModeActionTriggerTests(unittest.TestCase):
     def test_shield_mode_trigger_filters_lifecycle_and_moderator(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.shield_mode.begin", channel_id="100", account_id="100",
-            actor_id="moderator-1", occurred_at="2026-12-27T04:00:00Z",
+            actor_id="789", occurred_at="2026-12-27T04:00:00Z",
             delivery_id="shield-mode-1",
-            data={"broadcaster_user_id": "100", "moderator_user_id": "moderator-1",
+            data={"broadcaster_user_id": "100", "moderator_user_id": "789",
                   "moderator_user_login": "mod", "active": True})
         definition = [action("shield-on", "channel.shield_mode", config={
-            "event_types": ["begin"], "moderator_user_id": "moderator-1",
+            "event_types": ["begin"], "moderator_user_id": "789",
             "moderator_user_login": "mod"})]
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["moderator_user_id"] = "other"
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
         definition[0]["triggers"][0]["config"] = {
-            "event_types": ["begin"], "moderator_user_id": "moderator-1",
+            "event_types": ["begin"], "moderator_user_id": "789",
             "moderator_user_login": "mod",
         }
         definition[0]["triggers"][0]["config"]["event_types"] = ["end"]
@@ -8572,7 +8572,7 @@ class TwitchWarningFilterRegressionTests(unittest.TestCase):
     def _event(self, *, message="please stop", reason="Repeated harassment"):
         return NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.warning.send",
-            channel_id="broadcaster-1", actor_id="moderator-1",
+            channel_id="broadcaster-1", actor_id="789",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="warning-filter-regression",
             data={"user_id": "viewer-1", "user_login": "viewer",
                   "message": message, "reason": reason},
