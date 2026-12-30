@@ -1,3 +1,12 @@
+### Native moderation routing regression pass — December 30, 2026
+
+- Continued full-suite pytest -q -x runs on Dell1 against develop. Each run is isolated and stops at the first failing test; this CI does not exercise a live Twitch account or production runtime.
+- Corrected stale native Action regression fixtures to match the current Twitch EventSub contract: broadcaster/channel identity binding, requester-versus-moderator actor identity for unban-request resolution, and canonical Action trigger types for chat deletion/clear and warning events.
+- Matched AutoMod fixtures to Twitch's documented payload: both hold and update events carry the original message's held_at timestamp. The shared test event builder now supplies it for update events too. Official reference: https://dev.twitch.tv/docs/eventsub/reference/automod.
+- Corrected received-shoutout context to distinguish the source broadcaster from the target broadcaster, and aligned the receive-event regression fixture with the documented source identity and viewer count. Tightened invalid raid and moderation scope assertions to reject malformed or cross-channel events.
+- Successive runs have advanced through 1,559 passing tests before the next fixture-only failure. The newest run is queued/running against develop; the complete suite is not yet green.
+- Status: code-side fixes and focused regression assertions are committed to develop; overall V2.0 remains IMPLEMENTED — NOT VERIFIED pending a clean full suite and live Twitch EventSub / bot-send verification.
+
 ### Subscription action-router regression blocker — December 30, 2026
 
 - Fixed a production defect in `NativeActionTriggerRouter._matches`: subscription subtype classification was initialized after the first gift-event branch read it, causing `UnboundLocalError` on dedicated gift subscription matching.
