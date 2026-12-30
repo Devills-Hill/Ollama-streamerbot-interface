@@ -1,3 +1,9 @@
+### Unban-request resolution timestamp fixture follow-up — December 30, 2026
+
+- Full-suite CI at `6c62598c9596cd43eefbbbff260e8481e766f899` stopped after 1,710 passed with the positive ISO timestamp test failing on its resolution-event case.
+- The case changed the event type to `resolve` while retaining the creation fixture's `pending` status and omitting resolution moderator identity and resolution text. Updated the positive resolution fixture to use a coherent approved resolution with moderator identity and resolution text, preserving timezone-offset timestamp assertions. Production matching remains unchanged.
+- Exact run result: `1 failed, 1710 passed`. Full-suite rerun pending; focused command: `pytest -q tests/test_action_trigger_router.py -k TwitchUnbanRequestPayloadValidationRegressionTests`.
+
 ### Ban EventSub actor identity fixture correction — December 30, 2026
 
 - Full-suite CI at `6df83895c17f01e91e4964d46c71559d7fffeee5` stopped after 1,685 passed with `TwitchBanUnbanPayloadValidationRegressionTests.test_ban_accepts_rfc3339_timezone_offset_timestamps` failing.
