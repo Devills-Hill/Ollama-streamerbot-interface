@@ -1189,3 +1189,11 @@
 - Production change: `4455f0eb5d2e6c45a7fc8ff292a35a62dedba7fe`.
 - The follow-up Localcast run on `75fb8ec7f2c6d8addb6994df9cd29e9d586907c7` reached the capture assertions with **464 passed, 1 failed**; the regex action itself returned COMPLETED. The failure was a stale test API call (`ExecutionVariableScope.get`, which does not exist), not a regex runtime failure. Updated the regression to use the supported typed `lookup(...).value` API for all capture assertions. Test-only correction: `daaf8bc6abcf86d27f152e311ec05bc2a752c5a5`.
 - Status: IMPLEMENTED — NOT VERIFIED. Focused regex regressions and full-suite rerun pending.
+
+
+### Native Actions case-insensitive membership list handling
+- Localcast full pytest on `99f23aa054512d336ea5dd1c4534fe6fedddd34c`: **470 passed, 1 failed**. The failing Unicode casefold regression returned FAILED before evaluating membership.
+- Root cause: with `auto_type=false`, expected arrays were preserved only for case-sensitive `one_of` / `not_one_of`. Case-insensitive membership candidates were instead stringified as one scalar, violating the operator's list contract.
+- Extended the disabled-auto-type list-preservation path to `one_of_ignore_case` and `not_one_of_ignore_case`; the existing Unicode `casefold()` comparison remains unchanged.
+- Production change: `1e05a88654cf7493406c186f3136ce5a5683ef64`.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused conditional-string regressions and full-suite rerun pending.
