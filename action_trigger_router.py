@@ -72,7 +72,8 @@ EVENT_TRIGGER_TYPES = {
     "channel.charity_campaign.stop": {"channel.charity"},
     "channel.charity_campaign.donate": {"channel.charity"},
     "channel.update": {"channel.update"},
-    "channel.stream_marker": {"channel.stream_marker", "channel.stream.marker.create"},
+    "channel.stream.marker.create": {"channel.stream_marker"},
+    "channel.stream_marker": {"channel.stream_marker"},
     "channel.shoutout.create": {"channel.shoutout"},
     "channel.shoutout.receive": {"channel.shoutout"},
     "channel.guest_star_session.begin": {"channel.guest_star"},
@@ -98,7 +99,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.chat.message_delete": {"channel.chat.message_delete"},
     "channel.warning.send": {"channel.warning"},
     "channel.warning.acknowledge": {"channel.warning"},
-    "channel.stream_marker": {"channel.stream_marker", "channel.stream.marker.create"},
+    "channel.stream_marker": {"channel.stream_marker"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
     "channel.reward_redemption": {"channel.reward_redemption"},
@@ -2728,7 +2729,8 @@ class NativeActionTriggerRouter:
                     or event.data.get("stream_type") != config["stream_type"]):
                 return False
         if trigger.get("type") == "channel.stream_marker":
-            if event.provider != "twitch" or event.event_type != "channel.stream_marker":
+            if event.provider != "twitch" or event.event_type not in {
+                    "channel.stream_marker", "channel.stream.marker.create"}:
                 return False
             broadcaster_id = event.data.get("broadcaster_user_id")
             if (not _is_twitch_user_id(broadcaster_id)
