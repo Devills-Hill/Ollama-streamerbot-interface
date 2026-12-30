@@ -15,7 +15,7 @@ const eventDescriptions={
  UserUnbanned:"A moderation ban is lifted; the companion acknowledges the change without guessing why.",
  Whisper:"A private message is received; never repeat private content in public chat.",
  StreamUpdate:"Stream title/category/game metadata changes; acknowledge supplied new values.",
- SceneChanged:"The active OBS scene changes; comment on the scene name, not imagined visuals.",
+ AdBreakUpcoming:"Twitch reports a scheduled ad break approximately five minutes ahead; give viewers a clear heads-up.",\n AdBreakStarting:"Twitch reports that an ad break has actually started.",\n SceneChanged:"The active OBS scene changes; comment on the scene name, not imagined visuals.",
  StreamingStarted:"OBS starts streaming; give a brief opening welcome.", StreamingStopped:"OBS stops streaming; give a brief sign-off.",
  NewSubscriber:"A new subscriber is detected; thank the subscriber by name.",
  SuperChat:"A viewer sends a YouTube Super Chat; thank the sender by name.",
@@ -48,7 +48,8 @@ function describeEventReaction(source,name){
  if(k.includes("poll")||k.includes("prediction")||k.includes("goal"))return "For this "+category+" "+readable+" event: explain or acknowledge the supplied status/result and invite participation without guessing outcomes.";
  if(k.includes("streamonline")||k.includes("streamstarted")||k.includes("streamingstarted")||k.includes("livestart"))return "For this "+category+" start event: give the room a concise, in-character opening welcome grounded in the supplied stream context.";
  if(k.includes("streamoffline")||k.includes("streamstopped")||k.includes("streamingstopped")||k.includes("livestop"))return "For this "+category+" stop event: give the room a brief, warm sign-off without implying the stream is still live.";
- if(k==="adbreakupcoming")return "A scheduled Twitch ad break is expected in approximately five minutes. Give viewers a clear, calm heads-up; do not claim the break has started, and do not praise ads.";\n  if(k==="adbreakstarting"||k.includes("commercial")||k.includes("adstarted"))return "The Twitch ad break has actually started. Keep any reaction brief and factual; do not claim it was announced in advance or praise ads.";
+ if(k==="adbreakupcoming")return "A scheduled Twitch ad break is expected in approximately five minutes. Give viewers a clear, calm heads-up; do not claim the break has started, and do not praise ads.";
+ if(k==="adbreakstarting"||k.includes("commercial")||k.includes("adstarted"))return "The Twitch ad break has actually started. Keep any reaction brief and factual; do not claim it was announced in advance or praise ads.";
  if(k.includes("scene")||k.includes("recording")||k.includes("sourcevisibility")||tokens.includes("obs")||k.includes("obsstudio"))return "For this "+category+" production event ("+readable+"): make a short production-aware aside using supplied names/status only; never claim to see the scene or infer visuals.";
  if(tokens.some(token=>["ban","banned","unban","unbanned","timeout","timedout","moderation","delete","deleted"].includes(token))||k.includes("timeout")||k.includes("timedout"))return "For this "+category+" moderation event ("+readable+"): remain neutral, protect private/deleted content, do not shame anyone, celebrate punishment, or speculate about the reason.";
  if(k.includes("whisper")||k.includes("directmessage")||k.includes("private"))return "For this "+category+" private-message event: never repeat private content in public chat; only provide a discreet acknowledgement if the event payload and configured destination make that appropriate.";
