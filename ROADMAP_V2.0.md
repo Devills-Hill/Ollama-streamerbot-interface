@@ -2075,3 +2075,10 @@
 - Localcast full pytest on `c81bb458c23e10a7ecd7738ad162e12e7ee91e12`: **1,249 passed, 1 failed**. The failing regression confirmed mismatched payload user identity is not exported, but then asserted both that `role` was absent and that the absent key returned `None`, causing a `KeyError` before the remaining identity assertions.
 - Corrected the test to consistently assert absence for omitted `role`, `userId`, and `user` fields. The first rerun still failed because `userId` retained a contradictory `assertIsNone` lookup; the second correction now asserts the actual omitted-field contract. No production code changed.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending; this correction is test-only and does not establish Twitch chat integration completion.
+
+
+### Twitch founder badge subscriber-role regression asserts router return contract
+
+- Localcast full pytest on `19598325c8bc2f97c0fc23fb6125213344c4a572`: **1,250 passed, 1 failed**. The founder-badge role regression attempted to read `.id` from the first route result element. The production router contract returns `(action_id: str, ExecutionContext)` tuples, so the assertion raised `AttributeError` before checking the intended role-filter behavior.
+- Corrected the test to compare the returned action ID string directly. Production routing and role-filter behavior are unchanged.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending; this test correction alone does not establish Twitch chat integration completion.
