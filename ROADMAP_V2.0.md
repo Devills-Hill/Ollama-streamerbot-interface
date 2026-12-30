@@ -1,3 +1,10 @@
+### P0 Native Twitch suspicious-user trigger validates provider classification filters — December 30, 2026
+
+- A full pytest run reached the suspicious-user trigger definition regression after 194 passing tests. The schema accepted arbitrary strings for the singular `classification` filter even though Twitch documents a finite set of user types. This allowed configurations that could never match a valid normalized EventSub payload.
+- Added strict validation for the documented values: `manually_added`, `ban_evader`, and `banned_in_shared_channel`. Existing `low_trust_status` validation remains separate.
+- Backend commit: `8417feb93d3d7619b42208477cb00e9a6ef9a317`.
+- Status: IMPLEMENTED — NOT VERIFIED. The exposing run failed at `TwitchModerationDefinitionTests.test_twitch_suspicious_user_trigger_validates_identity_and_classification_filters` after 194 passed. Re-run full pytest on the post-fix branch and verify router matching with native EventSub payloads before completion.
+
 ### P0 Twitch custom reward IDs now match the documented UUID wire format end to end — December 30, 2026
 
 - The official Twitch Channel Points redemption example uses a UUID-shaped `reward.id`, not a decimal-only ID. The EventSub normalizer and Native Action router had incorrectly required numeric reward IDs, so real Twitch UUID rewards were rejected before queue admission even though the Helix adapter, command/redeem service, and durable status store already supported UUIDs. citeturn498573view0
