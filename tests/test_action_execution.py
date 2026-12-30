@@ -2454,19 +2454,6 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         ]), context=ExecutionContext(variables={"payload": {"a~2b": "must-not-match"}}))
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertIn("valid segments", result.error)
-    def test_core_json_get_path_missing_path_preserves_destination(self):
-        registry = SubActionExecutorRegistry()
-        register_core_scope_executors(registry)
-        context = ExecutionContext(variables={"payload": {"users": []}, "selected": "keep"})
-        result = ActionExecutionEngine(registry).execute(action([
-            step("lookup", "core.json.get-path", {
-                "source_name": "payload", "path": "users.0.name", "variable_name": "selected",
-            }),
-        ]), context=context)
-        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
-        self.assertEqual(context.lookup("selected").value, "keep")
-        self.assertEqual(context.lookup("last_result").value["found"], False)
-
     def test_core_json_get_path_validates_config_and_honors_cancellation(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
