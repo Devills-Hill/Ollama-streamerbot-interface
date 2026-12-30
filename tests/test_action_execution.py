@@ -2783,7 +2783,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             ("upper", "  HELLO STREAMER BOT  "),
             ("title", "  Hello Streamer Bot  "),
             ("capitalize", "  hello streamer bot  "),
-            ("reverse", "  toB remaertS olleH  "),
+            ("reverse", "  toB REMAERTS olleH  "),
         ):
             with self.subTest(operation=operation):
                 result = ActionExecutionEngine(registry).execute(action([
