@@ -673,3 +673,12 @@ test("Unban, warning and chat-clear previews use configured native EventSub vari
   assert.match(preview, /eventType==="channel\.warning\.acknowledge"\?\{\}/);
   assert.match(preview, /eventType==="channel\.chat\.clear_user_messages"\?\{target_user_id:/);
 });
+ 
+test("Chat message moderation previews honor held and decision-updated EventSub variants", () => {
+  const previewStart = dashboard.indexOf("const typeMap=", dashboard.indexOf("const preview"));
+  const previewEnd = dashboard.indexOf("if(trigger.type===\"channel.ad_break.begin\")", previewStart);
+  assert.ok(previewStart >= 0 && previewEnd > previewStart, "preview builder should be discoverable");
+  const preview = dashboard.slice(previewStart, previewEnd);
+  assert.match(preview, /trigger\.type==="channel\.chat\.message_moderation"&&Array\.isArray\(config\.event_types\)/);
+  assert.match(preview, /eventType==="channel\.chat\.user_message_update"\?\{status:config\.status\|\|"approved"\}:\{\}/);
+});
