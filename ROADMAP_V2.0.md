@@ -2892,3 +2892,11 @@
 - The older create lifecycle fixture omitted broadcaster ID/login/display name, moderator identity, target display name, and start timestamp. The adjacent receive fixture omitted broadcaster identity, source display name and start timestamp. Both therefore failed strict Twitch EventSub validation before the targeted viewer/target/login filters.
 - Rebuilt both create and receive fixtures with complete directional EventSub identity envelopes, numeric Twitch IDs and unique delivery IDs/router instances for positive and negative checks. Test-only commit: `c21a196fcc7b15452db8d206ae6f923ed4b0cdf9`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Shared Chat update test uses valid broadcaster/host identities and participant records
+
+- Localcast job `2bdf324a4a3dda9d1aa73672be4ff403` on revision `cbf7a10045a08a7f1006b638343d7336a3abd25c` passed the shoutout lifecycle and moderator identity tests, then failed after **1,401 passed, 1 failed** at `NativeSharedChatTriggerTests.test_shared_chat_lifecycle_host_and_participant_filters`.
+- The shared-chat update fixture omitted the required broadcaster identity envelope; the configured host ID was present but the event broadcaster ID was absent, so the strict Twitch matcher rejected it before host/participant-count predicates. Empty participant objects were accepted structurally but did not represent realistic provider records.
+- Added broadcaster and host ID/login/display-name fields and two valid participant records. Positive and negative cases now use separate delivery IDs and router instances. Test-only commit: `89e91dca05770bfae439b27284e15cca4b7ee69a`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
