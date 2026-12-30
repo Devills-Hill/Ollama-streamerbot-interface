@@ -693,3 +693,20 @@ test("Chat settings preview reflects configured boolean and duration filters", (
   assert.match(preview, /slow_mode_wait_time_seconds:config\.slow_mode_wait_time_seconds\?\?null/);
   assert.match(preview, /non_moderator_chat_delay_duration_seconds:config\.non_moderator_chat_delay_duration_seconds\?\?null/);
 });
+
+test("Native AutoMod hold and update triggers expose supported filters and valid previews", () => {
+  const editorStart = dashboard.indexOf('else if(["twitch.automod.message.hold","twitch.automod.message.update"].includes(trigger.type))');
+  const editorEnd = dashboard.indexOf('else if(trigger.type==="channel.chat_settings")', editorStart);
+  assert.ok(editorStart >= 0 && editorEnd > editorStart, "AutoMod trigger editor should be present");
+  const editor = dashboard.slice(editorStart, editorEnd);
+  for (const key of ["broadcaster_user_id","broadcaster_user_login","user_id","user_login","user_name","message_contains","message_equals","message_starts_with","message_ends_with","message_not_contains"]) assert.ok(editor.includes(key), key+" filter should be exposed");
+  assert.match(editor, /trigger\.type==="twitch\.automod\.message\.hold"/);
+  assert.match(editor, /result\.category=draft\.category\.trim\(\)/);
+  assert.match(editor, /result\.level=draft\.level/);
+  assert.match(editor, /result\.status=draft\.status/);
+  const previewStart = dashboard.indexOf("const typeMap=", dashboard.indexOf("const preview"));
+  const previewEnd = dashboard.indexOf("if(trigger.type===\"channel.ad_break.begin\")", previewStart);
+  const preview = dashboard.slice(previewStart, previewEnd);
+  assert.match(preview, /held_at:"2026-12-27T12:00:00Z",message_id:"sample-automod-message",message:\{text:config\.message_contains\|\|"Sample held message",fragments:\[\]\},level:config\.level\?\?50,category:config\.category\|\|"sexuality"/);
+  assert.match(preview, /"twitch\.automod\.message\.update":\{\.\.\.identity,message_id:"sample-automod-message",message:\{text:config\.message_contains\|\|"Sample reviewed message",fragments:\[\]\},status:config\.status\|\|"approved"\}/);
+});
