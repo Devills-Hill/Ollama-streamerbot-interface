@@ -1,3 +1,9 @@
+### P0 Deferred timer safety exception regression uses the captured admission callback — December 30, 2026
+
+- Full-suite run on `1d66c15a2e72c8722902d2a2bd6ebe1ef3c9784b`: **1,132 passed, 1 failed**. The test changed `_safety_check` after the deferred timer guard captured the original callback, so the guard never saw the injected exception and the expected submission did not occur.
+- Reworked the fixture so the callback captured before admission returns true for the scheduler's admission check and raises only when the deferred worker guard invokes it. This directly verifies fail-closed exception handling.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Deferred timer safety regression captures the callback actually admitted — December 30, 2026
 
 - Full-suite run on `351830f9be55081a9940e5c0522c9fcd6f0d5f95`: **1,131 passed, 1 failed**. The test replaced `scheduler._safety_check` after the timer's deferred guard had already captured the original callback as a default argument. The worker therefore correctly invoked the original always-true callback and never entered the test's blocking callback.
