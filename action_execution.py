@@ -3053,7 +3053,7 @@ class ActionExecutionEngine:
                     # Progress observers are optional UI/telemetry hooks. They
                     # must never terminate an execution worker.
                     logging.getLogger("native_actions.progress").debug("Progress observer unavailable.")
-            if step_type in {"flow.stop", "logic.break"}:
+            # Every control-flow branch starts from a deterministic outcome;\n            # otherwise a first-step random group reads an unbound local.\n            outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None\n            if step_type in {"flow.stop", "logic.break"}:
                 if step.get("config", {}) != {}:
                     outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Stop-flow step configuration is invalid."
                 else:
