@@ -80,6 +80,26 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
                 urllib.request.urlopen(request, timeout=3)
             self.assertEqual(caught.exception.code, 401)
 
+    def test_twitch_credentials_from_environment_are_reported_as_environment_source(self):
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(webapp, "DATA_DIR", Path(directory)), \
+             patch.dict("os.environ", {
+                 "TWITCH_CLIENT_ID": "environment-client-id",
+                 "TWITCH_CLIENT_SECRET": "environment-client-secret",
+             }):
+            status, payload, _ = self.request("/api/v1/twitch/credentials/status")
+            self.assertEqual(status, 200)
+            self.assertTrue(payload["configured"])
+            self.assertEqual(payload["source"], "environment")
+            self.assertNotIn("environment-client-secret", json.dumps(payload))
+
+    def test_twitch_application_credentials_editor_starts_hidden_and_is_revealed_only_without_env_source(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="twitch-application-credentials" class="card" data-tab-section="stream" hidden', html)
+        self.assertIn('credentialsPanel.hidden=result.configured&&result.source==="environment"?true:false', script)
+
     def test_twitch_credential_status_reads_consistent_snapshot_under_lock(self):
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(webapp, "DATA_DIR", Path(directory)), \
