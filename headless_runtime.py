@@ -3464,7 +3464,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "OWNER-CURATED REACTION GUIDANCE (optional style/handling preference; subordinate to event facts, platform rules and all safety boundaries): "
             + guidance + "\n"
         ) if guidance else ""
-        if isinstance(event_data, dict) and event_data.get("scheduled_ad_notice") is True:
+        if isinstance(event_data, dict) and event_data.get("scheduled_ad_notice") is True and str(event_type).casefold() == "adbreakupcoming":
             seconds_until = event_data.get("seconds_until")
             user_prompt = (
                 f"A scheduled Twitch ad break is expected to begin in about {seconds_until} seconds. "
@@ -4230,54 +4230,57 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             viewer_conversation_active=False,
         )
 
+    def _check_ad_schedule(self) -> None:
+        """Dispatch the separately permissioned five-minute scheduled-ad event."""
+        if (self.stop_event.is_set() or self._stop_requested.is_set()
+                or emergency_stop_active(self.data_dir)
+                or not self.connected.is_set() or not self.stream_live.is_set()):
+            return
+        try:
+            settings = self.settings_provider()
+            if (not isinstance(settings, dict)
+                    or settings.get("event_reactions_enabled") is not True
+                    or settings.get("chat_output_enabled", True) is not True
+                    or not self._event_reaction_is_enabled(settings, "Twitch", "AdBreakUpcoming")):
+                return
+            adapter = self._active_provider_adapter()
+            broadcaster_id = getattr(adapter, "broadcaster_user_id", None)
+            if not isinstance(broadcaster_id, str):
+                return
+            schedule = self.get_twitch_ad_schedule(broadcaster_id)
+            next_ad_at = schedule.get("next_ad_at")
+            if type(next_ad_at) is not int or next_ad_at <= 0:
+                return
+            seconds_until = next_ad_at - int(time.time())
+            # A 15-second poll observes the five-minute threshold with at most 15s drift.
+            if not 0 < seconds_until <= 300:
+                return
+            with self._lock:
+                if next_ad_at in self.ad_schedule_announced_at:
+                    return
+                self.ad_schedule_announced_at.add(next_ad_at)
+                if len(self.ad_schedule_announced_at) > 32:
+                    self.ad_schedule_announced_at = set(sorted(self.ad_schedule_announced_at)[-16:])
+                generation = self.session_generation
+            self._log(f"Upcoming Twitch ad break detected; announcing approximately {seconds_until}s ahead.")
+            self._maybe_react_to_event(
+                "Twitch", "AdBreakUpcoming", generation,
+                {
+                    "scheduled_ad_notice": True,
+                    "next_ad_at": next_ad_at,
+                    "seconds_until": seconds_until,
+                    "duration": schedule.get("duration", 0),
+                },
+            )
+        except PermissionError as exc:
+            self._log(f"Upcoming ad announcement unavailable: {str(exc)[:180]}")
+        except Exception as exc:
+            self._log(f"Twitch ad schedule check failed ({type(exc).__name__}); will retry.")
+
     def _ad_schedule_worker_loop(self) -> None:
-        """Announce an upcoming scheduled ad once, using Twitch's authoritative schedule."""
+        """Poll Twitch's authoritative schedule for the separate upcoming-ad event."""
         while not self._background_shutdown.wait(15):
-            if (self.stop_event.is_set() or self._stop_requested.is_set()
-                    or emergency_stop_active(self.data_dir)
-                    or not self.connected.is_set() or not self.stream_live.is_set()):
-                continue
-            try:
-                settings = self.settings_provider()
-                if (not isinstance(settings, dict)
-                        or settings.get("event_reactions_enabled") is not True
-                        or settings.get("chat_output_enabled", True) is not True
-                        or not self._event_reaction_is_enabled(settings, "Twitch", "AdBreakStarting")):
-                    continue
-                adapter = self._active_provider_adapter()
-                broadcaster_id = getattr(adapter, "broadcaster_user_id", None)
-                if not isinstance(broadcaster_id, str):
-                    continue
-                schedule = self.get_twitch_ad_schedule(broadcaster_id)
-                next_ad_at = schedule.get("next_ad_at")
-                if type(next_ad_at) is not int or next_ad_at <= 0:
-                    continue
-                seconds_until = next_ad_at - int(time.time())
-                # Poll every 15 seconds and announce within a 75-second lead window.
-                if not 0 < seconds_until <= 75:
-                    continue
-                with self._lock:
-                    if next_ad_at in self.ad_schedule_announced_at:
-                        continue
-                    self.ad_schedule_announced_at.add(next_ad_at)
-                    if len(self.ad_schedule_announced_at) > 32:
-                        self.ad_schedule_announced_at = set(sorted(self.ad_schedule_announced_at)[-16:])
-                    generation = self.session_generation
-                self._log(f"Upcoming Twitch ad break detected; announcing approximately {seconds_until}s ahead.")
-                self._maybe_react_to_event(
-                    "Twitch", "AdBreakStarting", generation,
-                    {
-                        "scheduled_ad_notice": True,
-                        "next_ad_at": next_ad_at,
-                        "seconds_until": seconds_until,
-                        "duration": schedule.get("duration", 0),
-                    },
-                )
-            except PermissionError as exc:
-                # Missing optional scope is an actionable setup condition, not a worker crash.
-                self._log(f"Upcoming ad announcement unavailable: {str(exc)[:180]}")
-            except Exception as exc:
-                self._log(f"Twitch ad schedule check failed ({type(exc).__name__}); will retry.")
+            self._check_ad_schedule()
 
     def _proactive_worker(self) -> None:
         while not self._background_shutdown.wait(5):
