@@ -1205,7 +1205,7 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
         if key == "stream_events_json":
             if len(value) > 4000:
                 raise ValueError("stream_events_json is too large")
-            parse_subscriptions(value)
+            subscriptions = parse_subscriptions(value)
             # Persist canonical provider category casing.
             value = json.dumps(subscriptions, separators=(",", ":"))
         if key == "event_reaction_guidance_json":
