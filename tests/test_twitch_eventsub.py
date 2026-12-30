@@ -237,7 +237,7 @@ class TwitchEventSubCreateRejectionDiagnosticTests(unittest.TestCase):
         cases = (
             ("The specified version is not supported.", "unsupported_version"),
             ("The condition is missing a required field.", "invalid_condition"),
-            ("The user associated with this token must match the moderator.", "authorization_requirement"),
+            ("The user associated with this token must match the moderator.", "authorization_identity"),
             ("The transport session is invalid.", "invalid_transport"),
         )
         for provider_message, expected in cases:
