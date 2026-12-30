@@ -50,6 +50,28 @@ def redemption_event(*, omit_fields=(), **kwargs):
 
 
 
+def subscription_event(**kwargs):
+    """Build a normalized Twitch subscription envelope with broadcaster scope."""
+    data = {
+        "broadcaster_user_id": "100",
+        "broadcaster_user_login": "streamer",
+        "broadcaster_user_name": "Streamer",
+        "user_id": "200",
+        "user_login": "viewer",
+        "user_name": "Viewer",
+        "event_type": "channel.subscription.message",
+        "is_gift": False,
+        "tier": "1000",
+        "cumulative_months": 1,
+        "duration_months": 1,
+        "message": {"text": "Thanks for subscribing!"},
+    }
+    data.update(dict(kwargs.pop("data", {})))
+    return NormalizedEvent(**kwargs, data=data)
+
+
+
+
 class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_every_native_eventsub_type_has_a_native_action_trigger_route(self):
         event_types = set()
@@ -4235,7 +4257,7 @@ class TwitchRewardRedemptionStringBoundaryTests(unittest.TestCase):
 class TwitchSubscriptionActorPayloadValidationTests(unittest.TestCase):
     @staticmethod
     def _event(delivery_id, actor_fields):
-        return NormalizedEvent(provider="twitch", platform="twitch",
+        return subscription_event(provider="twitch", platform="twitch",
             event_type="channel.subscription", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id=delivery_id,
