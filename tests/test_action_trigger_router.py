@@ -7476,12 +7476,12 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
 
     def test_hype_train_contribution_identity_requires_valid_twitch_id(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.hype_train.progress", channel_id="100",
-            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
+            event_type="channel.hype_train.progress", channel_id="123456789",
+            account_id="123456789", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id="hype-train-contribution-identity",
-            data={"broadcaster_user_id": "100", "top_contributions": [{"user_id": "200", "type": "bits", "total": 500}]})
+            data={"broadcaster_user_id": "123456789", "top_contributions": [{"user_id": "234567890", "type": "bits", "total": 500}]})
         self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match", "channel.hype_train",
-            config={"contribution_user_id": "200"})])), 1)
+            config={"contribution_user_id": "234567890"})])), 1)
         for invalid in ("２00", "200x", "", "1" * 33):
             with self.subTest(invalid=invalid):
                 self.assertEqual(NativeActionTriggerRouter().route(event, [action("reject",
