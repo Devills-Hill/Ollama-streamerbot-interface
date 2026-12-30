@@ -2053,10 +2053,11 @@ class NativeActionTriggerRouter:
                 return False
             for key in ("level", "total"):
                 event_value = event.data.get(key)
+                maximum_event_value = 10_000_000_000 if key == "total" else 10**15
                 if key in event.data and (
                         isinstance(event_value, bool)
                         or not isinstance(event_value, int)
-                        or not 0 <= event_value <= 10**15):
+                        or not 0 <= event_value <= maximum_event_value):
                     return False
             for key in ("minimum_level", "maximum_level", "minimum_total", "maximum_total"):
                 value = config.get(key)
@@ -2073,8 +2074,9 @@ class NativeActionTriggerRouter:
                 if minimum_key not in config and maximum_key not in config:
                     continue
                 value = event.data.get(field)
+                maximum_event_value = 10_000_000_000 if field == "total" else 10**15
                 if (isinstance(value, bool) or not isinstance(value, int)
-                        or not 0 <= value <= 10**15
+                        or not 0 <= value <= maximum_event_value
                         or minimum_key in config and value < config[minimum_key]
                         or maximum_key in config and value > config[maximum_key]):
                     return False
@@ -2086,7 +2088,7 @@ class NativeActionTriggerRouter:
                                or item.get("type") not in {"bits", "subscription", "other"}
                                or isinstance(item.get("total"), bool)
                                or not isinstance(item.get("total"), int)
-                               or not 0 <= item["total"] <= 10**15
+                               or not 0 <= item["total"] <= 10_000_000_000
                                or (item.get("user_id") is not None
                                    and not _is_twitch_user_id(item.get("user_id")))
                                or (item.get("user_name") is not None
