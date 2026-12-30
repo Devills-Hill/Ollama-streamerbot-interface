@@ -708,12 +708,12 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
         raise TwitchEventSubError("EventSub reward redemption is for a different broadcaster.")
     broadcaster_login = event.get("broadcaster_user_login")
     broadcaster_name = event.get("broadcaster_user_name")
-    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
+    if any(not isinstance(value, str) or not value.strip() or len(value) > 25
            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
            for value in (broadcaster_login, broadcaster_name)):
         raise TwitchEventSubError("EventSub reward broadcaster identity is incomplete.")
     user_id, login, display = event.get("user_id"), event.get("user_login"), event.get("user_name")
-    if not _safe_twitch_user_id(user_id) or not all(_safe_eventsub_text(value, maximum=256)
+    if not _safe_twitch_user_id(user_id) or not all(_safe_eventsub_text(value, maximum=25)
                for value in (login, display)):
         raise TwitchEventSubError("EventSub reward redeemer identity is incomplete.")
     redemption_id = event.get("id")
@@ -2513,7 +2513,7 @@ def normalize_chat_notification(frame: dict[str, Any], *,
     # login/display-name pairs. Treating them as optional silently drops common
     # Twitch identity variables and makes incomplete provider payloads look valid.
     for value in (login, display_name, broadcaster_login, broadcaster_name):
-        if (not isinstance(value, str) or not value.strip() or len(value) > 256
+        if (not isinstance(value, str) or not value.strip() or len(value) > 25
                 or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
             raise TwitchEventSubError("EventSub chat participant profile is incomplete or invalid.")
     # Preserve Twitch's message subtype separately from the runtime's
