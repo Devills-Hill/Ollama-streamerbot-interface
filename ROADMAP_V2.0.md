@@ -3581,3 +3581,12 @@
 - Added the specific created/updated/deleted/user-updated trigger types to the incoming `global.variable.changed` event admission set. Existing matcher checks still enforce global/user scope, exact operation, valid persisted flag, and complete user identity; no validation was relaxed.
 - Production commit: `86fac3607bb278219a4ac060a5efc7627407d8cd`.
 - Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite execution.
+
+
+### Global-variable malformed-name regression fixture uses an actual newline — December 30, 2026
+
+- Full Localcast job `e0f91a530e57a42e23a464d3147ce57a` on revision `e957ba00e819acc1642bc5720eacb0ab35fe094d` reached **1,811 passed, 1 failed** at `CanonicalEventMetadataContextTests.test_global_variable_triggers_reject_malformed_event_metadata`.
+- Traced the failing parameter in the test source: the purported newline name was encoded as the two literal characters backslash + `n` (Python source `"bad\\\\nname"`), not an embedded newline. The production validator correctly rejects control characters; changing production to reject otherwise valid backslashes would impose an unsupported variable-name restriction.
+- Corrected the regression input to a Python newline escape (`"bad\\nname"` in source), so the runtime value contains the actual newline the test intends to reject. No production validation or assertions were weakened.
+- Fixture correction commit: `0dd126f6ea32de02fe2bd8eae5efc6c3828f5e63`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
