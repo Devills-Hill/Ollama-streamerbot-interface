@@ -6,14 +6,13 @@
 - Removed the obsolete external event inventory from the native Twitch editor. Existing saved event names are still normalized through a bounded legacy-alias migration, while the editor's authoritative inventory is native Twitch EventSub.
 - This is code-side cleanup, not a claim of live Twitch verification. Current-head CI is being rerun after the cleanup.
 
-### Twitch event subscriptions have a built-in per-event visual inventory — December 30, 2026
+### Native Twitch EventSub inventory and per-event controls — December 30, 2026
 
-- Added the 30 supplied Streamer.bot Twitch event names to the Events & reactions editor as individual rows, even before a live capability catalogue has been refreshed. Discovered Streamer.bot events are merged into the built-in inventory rather than hiding known events.
-- Every row retains independent **On** (listen) and **React** (AI response) checkboxes. React remains off by default and disabled until On is enabled; reaction guidance and cooldown controls remain event-specific.
-- New-install starter configuration selects all 30 supplied Twitch events for listening. The legacy shipped three-event starter selection is migrated to the 30-event inventory in the editor and marked for saving; any other explicit subscription selection is preserved. No React selections are enabled by this change.
-- Regression coverage added for the complete event inventory, independent controls, legacy-default migration and cache-busted asset.
-- Verification: Localcast CI on revision `079e7496054920e2b6a4aaadc0459d2585c4823b` ran **1,414 passed, 1 failed** before stopping at 17%. The three focused Twitch event-editor regressions passed. The run is blocked by the separate `TwitchUnbanRequestActionTriggerTests.test_unban_request_text_filters_support_all_match_modes` failure in `tests/test_action_trigger_router.py:6218`; the full suite is not green.
-- Status: IMPLEMENTED — focused regression tests passed; live Streamer.bot subscription confirmation remains outstanding. Listening changes require saving and a runtime restart, as indicated by the existing settings lifecycle.
+- The Events & reactions editor exposes the explicit native Twitch EventSub event inventory; it does not depend on a third-party event catalogue or external event-provider connection.
+- Every native event has independent Listen and React controls. React remains off by default and is disabled until Listen is enabled; reaction guidance and cooldown controls remain event-specific.
+- New installs enable the required native chat and stream lifecycle events by default. Existing saved event selections are normalized against supported native event names, and known legacy aliases are migrated without restoring any external transport.
+- Regression coverage verifies the complete native event inventory, independent controls, saved-setting migration and cache-busted assets.
+- Verification history: the earlier focused editor regressions passed, but the full suite was not green at that historical revision. Current-head CI is tracked separately below; no live Twitch subscription is claimed here.
 
 ### P0 Invalid redemption input test now asserts the event is rejected at the validation boundary — December 30, 2026
 
