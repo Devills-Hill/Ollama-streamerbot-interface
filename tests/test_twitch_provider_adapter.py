@@ -2893,9 +2893,12 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             }
             adapter = self.make_adapter(root, socket=FakeSocket())
             adapter.broadcaster_oauth = broadcaster_oauth
+            broadcaster_socket = FakeSocket("channel-1")
+            adapter._broadcaster_websocket = broadcaster_socket
             adapter.connect()
             self.assertIsNotNone(adapter._broadcaster_subscription_client)
             self.assertIs(adapter._broadcaster_subscription_client.token_provider, broadcaster_oauth)
+            self.assertEqual(broadcaster_socket.started, 1)
 
     def test_broadcaster_grant_for_different_channel_is_not_used(self):
         with tempfile.TemporaryDirectory() as root:
