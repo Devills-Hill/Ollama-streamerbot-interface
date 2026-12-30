@@ -8381,7 +8381,8 @@ class TwitchCheerPayloadBoundsRegressionTests(unittest.TestCase):
     def test_cheer_accepts_valid_unfiltered_payload(self):
         trigger = {"type": "channel.cheer", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.cheer",
-            channel_id="100", data={"broadcaster_user_id": "100",
+            channel_id="100", account_id="100", actor_id="200",
+            data={"broadcaster_user_id": "100",
                 "broadcaster_user_login": "broadcaster",
                 "broadcaster_user_name": "Broadcaster", "user_id": "200",
                 "user_login": "cheerer", "user_name": "Cheerer",
