@@ -2524,3 +2524,10 @@
 - Localcast job `702069a230c13fa89e7f20b2e11b7e50` on revision `61eed6b3a28dc8bdb9a4d857174437bf290506e4` failed after **1,340 passed, 1 failed**. The added direct `_matches` assertion passed, proving the counter payload satisfied trigger matching; `route()` then discarded it during subscription-message context projection.
 - Root cause: matcher validates present subscription counters as nonnegative integers (zero allowed), but the projection branch required `streak_months >= 1`. Changed projection validation to allow `0 <= streak_months <= cumulative_months`, aligning the action-routing stage with the matcher and optional counter contract. Production commit: `9d44cbeba0d8a4a2e38e8888893060f63479e895`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Twitch notice identity isolation tests snapshot execution arguments
+
+- Localcast job `c0e5b638ae0fd8ab02ec6603ec6428ba` on revision `f00542bfca483ae3f031124377de9a1d5540ee5a` failed after **1,342 passed, 1 failed** at `TwitchNoticeIdentityIsolationTests.test_non_raid_notice_user_does_not_populate_raid_variables`. The test indexed `ExecutionArgumentStack` directly, but that object exposes a snapshot API rather than mapping subscription.
+- Updated both watch-streak and raid notice tests to call `.arguments.snapshot()` before key assertions. Production code unchanged. Test-only commit: `7d8f32bf29fdc77d18bdc73acf407daedbd58e8c`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
