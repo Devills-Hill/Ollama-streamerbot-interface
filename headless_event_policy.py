@@ -15772,10 +15772,10 @@ def event_reaction_guidance(
         # to_broadcaster_* fields. The provider adapter preserves those roles as
         # data.from_broadcaster and data.to_broadcaster; there is no data.raider.
         sender = _raid_identity(
-            event_data, {"frombroadcasteruserlogin", "frombroadcasterusername", "frombroadcasteruserdisplayname"}
+            event_data, {"frombroadcaster", "frombroadcasteruserlogin", "frombroadcasterusername", "frombroadcasteruserdisplayname"}
         )
         destination = _raid_identity(
-            event_data, {"tobroadcasteruserlogin", "tobroadcasterusername", "tobroadcasteruserdisplayname"}
+            event_data, {"tobroadcaster", "tobroadcasteruserlogin", "tobroadcasterusername", "tobroadcasteruserdisplayname"}
         )
         owner = str(channel_login or "").strip().lstrip("@").casefold()
         sender_login = sender.casefold()
