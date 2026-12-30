@@ -1668,8 +1668,11 @@ class JournalRestartProcessIntegrationTests(unittest.TestCase):
                 )
                 self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
 
+                # Construction performs startup reconciliation exactly once.
+                # A second explicit call would correctly report "clear" because
+                # the pending/running records have already been durably interrupted.
                 restarted = ActionInvocationJournal(active)
-                recovery = restarted.reconcile_startup()
+                recovery = restarted.snapshot()["recovery"]
                 self.assertEqual(recovery["status"], "recovered")
                 self.assertEqual(recovery["interrupted_count"], 4)
                 after_restart = {
