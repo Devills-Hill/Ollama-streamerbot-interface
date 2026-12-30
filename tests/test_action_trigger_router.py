@@ -2248,10 +2248,14 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
         reward_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-            channel_id="100", actor_id="viewer-1",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-23T12:41:00Z", delivery_id="invalid-reward-range",
-            data={"status": "unfulfilled", "user_input": "",
-                  "reward": {"id": "12345", "title": "VIP", "cost": 250}},
+            data={"redemption_id": "redemption-1",
+                  "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer", "user_input": "",
+                  "status": "unfulfilled", "redeemed_at": "2026-12-23T12:41:00Z",
+                  "reward": {"id": "12345", "title": "VIP", "prompt": "", "cost": 250}},
         )
         for config in (
             {"minimum_cost": "100"},
