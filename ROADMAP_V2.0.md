@@ -3408,3 +3408,11 @@
 - Root cause was another test-only mutation of frozen `NormalizedEvent.event_type`. The test now uses `dataclasses.replace` to create the deliberately unsupported event type. Production validation is unchanged.
 - Test correction commit: bc3d772f9b1158ad8a507521afc0b69cf61ec41b.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Frozen-event test mutations removed from remaining trigger regressions — December 30, 2026
+
+- A source scan after the chat-settings fixture failure found eight additional tests assigning to frozen `NormalizedEvent.event_type`, plus cheer identity tests assigning `actor_id` and `account_id`.
+- Replaced those mutations with `dataclasses.replace` constructions. Assertions and production behavior are unchanged. This consolidates the same test-fixture root cause rather than waiting for each test to fail sequentially.
+- Test correction commit: b32c5006302c6b288dd92ecc3e1b8e3800aa97ca.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite execution.
