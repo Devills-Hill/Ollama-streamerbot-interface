@@ -1,3 +1,10 @@
+### P0 Restore temporary cleanup preserves the initiating fatal sync error — December 30, 2026
+
+- Full Localcast pytest on `41bd98b8eed309f865d3cfb00c82a1eac45bfeed`: **649 passed, 1 failed**. `JournalValidatedRestoreTests.test_restore_temp_is_removed_when_fatal_initial_file_sync_fails` showed that after the initial temporary-file fsync raised `SystemExit`, cleanup unlinked the unpublished temp but then attempted a second directory fsync. The injected persistent fsync failure masked the original fatal exception with `JournalRestoreTemporaryCleanupError`.
+- Removed the directory fsync from unpublished-temp cleanup. The temp file was never renamed into the active journal; its deletion is cleanup, not a durable active-state transition. Unlink failures still produce the explicit cleanup error, while the original write/fsync exception is preserved.
+- Production commit: `a11aea8524cecd95654abcd1025a47614915f6c9`.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused restore tests and full suite pending.
+
 ### P0 Pre-restore backup close regression targets the backup descriptor — December 30, 2026
 
 - Full-suite run on `960e76c2e9f90f0bb399934d53c6e8ccfd793d90`: **636 passed, 1 failed**. The test named for a backup descriptor close failure injected `SystemExit` on the first close call, which is the already-read source journal descriptor. The implementation correctly propagated that source-close failure before creating a backup; the test never reached the backup descriptor it intended to exercise.
