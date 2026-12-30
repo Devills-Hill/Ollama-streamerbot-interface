@@ -1,3 +1,10 @@
+### P0 Regex validation now accepts safe .NET named captures while rejecting lookarounds — December 30, 2026
+
+- Fail-fast CI reached the conditional-action schema tests and found the regex safety guard rejected every `(?<name>...)` construct because its generic `(?<` lookaround check ran before .NET named-capture normalization. The implementation already intended to support both .NET named-capture spellings, and the tests covered both.
+- Narrowed the unsafe-construct guard to reject lookahead `(?=` / `(?!`, lookbehind `(?<=` / `(?<!`, atomic groups, conditionals, and numeric backreferences without rejecting a valid named group. The existing normalization still converts .NET named groups to Python's safe named-group form before compilation.
+- Existing regressions cover both accepted named-capture syntaxes and rejected lookarounds/backreferences.
+- Status: IMPLEMENTED — NOT VERIFIED. Re-run `python -m unittest tests.test_action_definitions.ConditionalRegexSchemaTests`, then continue fail-fast full-suite execution.
+
 ### P0 Dashboard audit accepts the bounded numeric metadata emitted by real workflows — December 30, 2026
 
 - A full Localcast pytest run reached `tests/test_action_audit_privacy.py::ActionAuditPrivacyTests::test_dashboard_workflow_audit_metadata_allowlist_matches_call_sites` and failed because the audit allowlist accepted several numeric fields emitted by current workflows but the value-type validator did not classify them as integers. The first failing call was the recovery metric `checked`; the same omission affected recovery counters, retry/archive counts, journal revisions, restored-record counts, entry/import counts and continuity card counts.
