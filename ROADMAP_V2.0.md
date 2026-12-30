@@ -1,3 +1,9 @@
+### P0 Native Action trigger privacy regression reads the immutable argument stack through its public snapshot API — December 30, 2026
+
+- Localcast full pytest on `9791c7f90f5cd078b66e166677eec34994bbf537`: **1,236 passed, 1 failed**. The failing regression attempted dictionary subscripting on `ExecutionArgumentStack`, which intentionally exposes `lookup()` and `snapshot()` rather than mutable mapping/subscript semantics. The failure occurred in the test before any privacy assertions ran.
+- Updated the test to read the routed event through `arguments.snapshot()["event"]`. No production behavior changed.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused privacy regression and full Localcast rerun pending.
+
 ### P0 Reward router positive-path fixtures bind configured actor filters to normalized Twitch identity — December 30, 2026
 
 - The next full Localcast run on `8c03401c55723685218c3ecda6bc1a6aa6a5b176` reached the reward page-variable projection regression and failed because its descriptive actor ID did not satisfy the Twitch numeric redeemer contract.
