@@ -3593,6 +3593,9 @@ class ActionExecutionEngine:
                                 else:
                                     outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
                 elif config.get("random", False) is True:
+                    # Start from a deterministic success state; malformed branch
+                    # validation below overrides it before any selection occurs.
+                    outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
                     # Validate every branch before filtering. A malformed enabled
                     # flag must not silently turn a branch off or hide bad weights.
                     if any(not isinstance(child, Mapping)
