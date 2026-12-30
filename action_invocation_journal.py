@@ -2836,9 +2836,12 @@ def _restore_journal_evidence_unlocked(directory: str | Path, active_path: str |
                     pass
                 descriptor_open = False
             try:
+                # The temporary image has never been published as the active
+                # journal. Removing it is best-effort cleanup, not a durable
+                # state transition; syncing the parent here would mask the
+                # original write/fsync failure if the filesystem remains
+                # unable to sync.
                 os.unlink(temp_name, dir_fd=target_directory_fd)
-                if os.name == "posix":
-                    os.fsync(target_directory_fd)
             except FileNotFoundError:
                 pass
             except BaseException as cleanup_exc:
