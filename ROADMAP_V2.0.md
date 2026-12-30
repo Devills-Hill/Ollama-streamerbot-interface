@@ -1,3 +1,10 @@
+### P0 Explicit gift-subtype regression supplies metadata required by action-context projection — December 30, 2026
+
+- Localcast full pytest on `5df0fb0c45c6cd8b5aefb9334e825d94220b1fe9`: **1,211 passed, 1 failed**. The matcher accepted the explicit `channel.subscription.gift` subtype, but route context projection correctly withheld the action because the fixture omitted EventSub gift fields required to publish gift variables: `is_anonymous` and `total`. This was a fixture gap after matching, not subtype precedence failure.
+- Added `is_anonymous=False` and `total=1` to the positive identified-gift event while retaining the conflicting payload `event_type` and explicit normalized subtype. Production projection remains fail-closed.
+- Test commit: `72332f2cf5138ababc13ff4c08cc20d256b64cbe`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Explicit subscription-subtype regression uses a valid broadcaster-scoped EventSub envelope — December 30, 2026
 
 - Localcast full pytest on `4364b6b85e12d07aba0cc3573b3055fc887a9c74`: **1,211 passed, 1 failed**. The test intended to verify that the normalized envelope's explicit `channel.subscription.gift` subtype cannot be overridden by a conflicting `data.event_type`, but its synthetic event omitted the required broadcaster ID/login/display name and valid account scope. The production subscription matcher correctly rejected that incomplete EventSub envelope before subtype precedence could be exercised.
