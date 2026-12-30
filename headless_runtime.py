@@ -1116,7 +1116,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._runtime_start_settings = {
                 "provider_mode": "native_twitch",
                 "twitch_broadcaster_user_id": broadcaster_id.strip(),
-                "stream_events_json": str(settings.get("stream_events_json") or '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}'),
+                "stream_events_json": str(settings.get("stream_events_json") or '{"Twitch":["AdBreakStarting","AutoModMessageHeld","Ban","ChannelUpdate","ChannelWarningSent","CharityDonation","ChatMessage","ChatMessageDeleted","ChatMessageHeld","ChatMessagesCleared","ChatNotification","ChatSettings","Cheer","Follow","Goal","HypeTrain","ModeratorAdded","ModeratorRemoved","Poll","Prediction","Raid","RewardRedemption","SharedChat","ShieldModeBegin","ShieldModeEnd","Shoutout","StreamMarker","StreamOffline","StreamOnline","Subscription","SuspiciousUserMessage","UnbanRequestCreated","UnbanRequestResolved","Unban","VIPAdded","VIPRemoved"]}'),
             }
             self._runtime_connection_url_source = "native Twitch EventSub"
             self._runtime_started_monotonic = time.monotonic()
