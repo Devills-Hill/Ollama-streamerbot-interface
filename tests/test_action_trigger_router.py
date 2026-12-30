@@ -11506,7 +11506,16 @@ class NativeAutoModActionContextValidationTests(unittest.TestCase):
                     actor_id="200", occurred_at="2026-12-28T12:00:00Z",
                     delivery_id="automod-malformed-status",
                     data={
-                        "broadcaster_user_id": "100", "user_id": "200",
+                        "broadcaster_user_id": "100",
+                        "broadcaster_user_login": "broadcaster",
+                        "broadcaster_user_name": "Broadcaster",
+                        "moderator_user_id": "300",
+                        "moderator_user_login": "moderator",
+                        "moderator_user_name": "Moderator",
+                        "user_id": "200", "user_login": "viewer",
+                        "user_name": "Viewer",
+                        "message_id": "00000000-0000-4000-8000-000000000001",
+                        "message": {"text": "held message"},
                         "status": malformed_status,
                     },
                 )
