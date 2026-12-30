@@ -18,6 +18,33 @@ def action(action_id, trigger_type, *, enabled=True, config=None, trigger_enable
     }
 
 
+def redemption_event(*, omit_fields=(), **kwargs):
+    """Build a complete normalized Twitch redemption envelope for router tests."""
+    data = {
+        "redemption_id": "redemption-1",
+        "broadcaster_user_id": "100",
+        "broadcaster_user_login": "streamer",
+        "broadcaster_user_name": "Streamer",
+        "user_id": "200",
+        "user_login": "viewer",
+        "user_name": "Viewer",
+        "user_input": "",
+        "status": "UNFULFILLED",
+        "redeemed_at": "2026-12-27T12:00:00Z",
+        "reward": {"id": "12345", "title": "Reward", "prompt": "Prompt", "cost": 100},
+    }
+    supplied = dict(kwargs.pop("data", {}))
+    if isinstance(supplied.get("reward"), dict):
+        data["reward"] = {**data["reward"], **supplied["reward"]}
+        supplied.pop("reward")
+    data.update(supplied)
+    for field in omit_fields:
+        data.pop(field, None)
+    return NormalizedEvent(**kwargs, data=data)
+
+
+
+
 class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_every_native_eventsub_type_has_a_native_action_trigger_route(self):
         event_types = set()
@@ -3891,11 +3918,11 @@ class TwitchRewardRedemptionUpdateIdentityTests(unittest.TestCase):
     def test_status_update_requires_a_valid_redemption_id(self):
         router = NativeActionTriggerRouter()
         base = {
-            "reward": {"id": "12345", "title": "Reward", "cost": 100},
+            "reward": {"id": "12345", "title": "Reward", "prompt": "", "cost": 100},
             "status": "fulfilled",
         }
         for index, redemption_id in enumerate((None, "", " " , "r" * 65, 123)):
-            event = NormalizedEvent(
+            event = redemption_event(
                 provider="twitch", platform="twitch",
                 event_type="channel.reward_redemption_update", channel_id="100",
                 account_id="100", actor_id="200",
@@ -3906,7 +3933,7 @@ class TwitchRewardRedemptionUpdateIdentityTests(unittest.TestCase):
             with self.subTest(redemption_id=redemption_id):
                 self.assertEqual(router.route(event, [action(
                     "reject", "channel.reward_redemption_update")]), [])
-        event = NormalizedEvent(
+        event = redemption_event(
             provider="twitch", platform="twitch",
             event_type="channel.reward_redemption_update", channel_id="100",
             account_id="100", actor_id="200",
@@ -3924,16 +3951,16 @@ class TwitchRewardRedemptionStatusAndInputValidationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         invalid_statuses = (None, "", "pending", "unknown", 1, True, [], {})
         for index, status in enumerate(invalid_statuses):
-            event = NormalizedEvent(provider="twitch", platform="twitch",
+            event = redemption_event(provider="twitch", platform="twitch",
                 event_type="channel.reward_redemption", channel_id="100",
                 account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
                 delivery_id=f"reward-invalid-status-{index}",
-                data={"reward": {"id": "12345", "title": "Reward", "cost": 1},
+                data={"reward": {"id": "12345", "title": "Reward", "prompt": "", "cost": 1},
                       "status": status})
             with self.subTest(status=repr(status)):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.reward_redemption")]), [])
-        missing = NormalizedEvent(provider="twitch", platform="twitch",
+        missing = redemption_event(provider="twitch", platform="twitch",
             event_type="channel.reward_redemption", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="reward-missing-status",
@@ -3945,7 +3972,7 @@ class TwitchRewardRedemptionStatusAndInputValidationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         invalid_inputs = (None, 1, True, [], {}, "x" * 501)
         for index, user_input in enumerate(invalid_inputs):
-            event = NormalizedEvent(provider="twitch", platform="twitch",
+            event = redemption_event(provider="twitch", platform="twitch",
                 event_type="channel.reward_redemption", channel_id="100",
                 account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
                 delivery_id=f"reward-invalid-input-{index}",
@@ -3957,11 +3984,11 @@ class TwitchRewardRedemptionStatusAndInputValidationTests(unittest.TestCase):
 
     def test_status_matching_is_case_insensitive_and_empty_input_is_valid(self):
         router = NativeActionTriggerRouter()
-        event = NormalizedEvent(provider="twitch", platform="twitch",
+        event = redemption_event(provider="twitch", platform="twitch",
             event_type="channel.reward_redemption", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="reward-valid-status-input",
-            data={"reward": {"id": "12345", "title": "Reward", "cost": 0},
+            data={"reward": {"id": "12345", "title": "Reward", "prompt": "", "cost": 100},
                   "status": "UNFULFILLED", "user_input": ""})
         self.assertEqual(len(router.route(event, [action("match",
             "channel.reward_redemption", config={"status": "unfulfilled"})])), 1)
