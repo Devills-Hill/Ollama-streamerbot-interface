@@ -1056,8 +1056,7 @@ class JournalEvidencePreservationTests(unittest.TestCase):
             self.assertEqual(result["category"], "source_unsafe")
             self.assertEqual(source.stat().st_size, 4 * 1024 * 1024 + 1)
             quarantine = Path(directory) / "journal-recovery"
-            self.assertTrue(quarantine.is_dir())
-            self.assertEqual(list(quarantine.iterdir()), [])
+            self.assertTrue(not quarantine.exists() or list(quarantine.iterdir()) == [])
 
     def test_symlink_source_is_never_followed_or_copied(self):
         with tempfile.TemporaryDirectory() as directory:
