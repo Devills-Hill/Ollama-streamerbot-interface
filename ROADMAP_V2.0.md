@@ -1,3 +1,10 @@
+### P0 Native Twitch Guest Star trigger is configurable and previewable in Actions — December 30, 2026
+
+- Traced the supported Guest Star EventSub path from provider normalization through router filtering and the Actions dashboard. The native provider and router support session begin/end, guest updates and settings updates, with filters for session/guest identity, guest state/slot, layout, slot count and settings flags; the editor had no Guest Star-specific configuration or preview support.
+- Added a dedicated editor for all four normalized event families and the router's supported filter keys. Slot count is validated as an integer from 1 to 6; settings flags preserve explicit true/false values. Added provider-shaped synthetic preview fixtures for session begin/end, guest update (including nullable-schema companion fields) and settings update.
+- Added source-contract regressions for editor fields and preview event shapes.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js`, `node --check web/assets/js/app.js`, and `python -m unittest tests.test_action_trigger_router`. Browser verification must save/reload each event filter and exercise all four synthetic event variants. No tests or browser checks were executed in this session.
+
 ### P0 Native Commands & Redeems queue saturation now applies upstream backpressure — December 30, 2026
 
 - Traced native chat-command and reward-redemption dispatch after the provider callback has already admitted the normalized event to the runtime event queue. A second bounded `BoundedDispatchQueue` could return `queue_full`; the runtime then logged and discarded the already-acknowledged event. The durable dedupe claim was correctly released, but EventSub could not retry because its callback had already succeeded at the earlier runtime-queue boundary.
