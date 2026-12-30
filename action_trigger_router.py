@@ -304,7 +304,7 @@ def _safe_event_data(value: Any) -> Any:
 
 
 TWITCH_NATIVE_TRIGGER_TYPES = frozenset({
-    "channel.follow", "channel.subscription", "channel.subscription.gift_subscription",
+    "channel.subscription", "channel.subscription.gift_subscription",
     "channel.subscription.gift_bomb", "channel.subscription.pay_it_forward",
     "channel.raid",
     "channel.chat.notification", "channel.chat.message_moderation",
@@ -830,9 +830,7 @@ class NativeActionTriggerRouter:
                         or any(ord(char) < 32 or ord(char) == 127 for char in actual_name)
                         or expected_name.casefold() != actual_name.casefold()):
                     return False
-        if trigger.get("type") == "channel.follow":
-            if event.provider != "twitch":
-                return False
+        if trigger.get("type") == "channel.follow" and event.provider == "twitch":
             broadcaster_id = event.data.get("broadcaster_user_id")
             user_id = event.data.get("user_id")
             if (not _is_twitch_user_id(broadcaster_id)
