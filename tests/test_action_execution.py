@@ -4572,7 +4572,7 @@ class NativeActionFlowControlTests(unittest.TestCase):
 
         def safety_check():
             authorization["checks"] += 1
-            if authorization["checks"] >= 4:
+            if calls:
                 authorization["allowed"] = False
             return authorization["allowed"]
 
