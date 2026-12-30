@@ -5011,11 +5011,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
             ("Existing", "pending", {}, runtime.session_generation, "viewer-0", None),
         )
 
+        released = []
         def free_capacity():
             time.sleep(0.05)
-            item = runtime.reply_queue.get_nowait()
+            released.append(runtime.reply_queue.get_nowait())
             runtime.reply_queue.task_done()
-            self.assertEqual(item[0], "Existing")
 
         releaser = threading.Thread(target=free_capacity)
         releaser.start()
@@ -5025,6 +5025,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             ))
             releaser.join(timeout=1)
             self.assertFalse(releaser.is_alive())
+            self.assertEqual(released[0][0], "Existing")
             self.assertEqual(runtime.reply_queue.qsize(), 1)
             queued = runtime.reply_queue.get_nowait()
             self.assertEqual(queued[0:2], ("Viewer", "hello"))
