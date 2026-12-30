@@ -2558,7 +2558,7 @@ class TwitchChatAnnouncementDefinitionTests(unittest.TestCase):
         for config in (
             {"message": ""},
             {"message": "x" * 501},
-            {"message": "bad\\nmessage"},
+            {"message": "bad\nmessage"},
             {"message": "hello", "color": "yellow"},
             {"message": "hello", "extra": True},
         ):
