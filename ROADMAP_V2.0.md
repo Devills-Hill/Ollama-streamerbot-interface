@@ -3216,3 +3216,13 @@
 - Added focused regression tests for known categories, unknown-body fallback, response closure and non-disclosure.
 - CI job 5e0eed0542420199bb19e762e254b427 queued against the latest develop revision; verification pending.
 - Status: IMPLEMENTED — NOT VERIFIED. This change improves diagnosis; it does not claim the currently failing live subscriptions are repaired. After deployment, a fresh EventSub session/retry is needed to capture the new safe reason labels and fix the specific rejected contracts.
+
+
+### Bot-scoped chat EventSub subscriptions use the bot's own OAuth identity — December 30, 2026
+
+- Source trace found four chat EventSub families were being submitted with `user_id` set to the bot ID while the request was authenticated with the broadcaster OAuth token: `channel.chat.message_delete`, `channel.chat.user_message_hold` / `channel.chat.user_message_update`, `channel.chat.clear` / `channel.chat.clear_user_messages`, and `channel.chat_settings.update`.
+- Twitch's official Chat EventSub reference requires the user access token identity to match the `user_id` condition for these subscriptions. The implementation violated that contract by routing these bot-scoped conditions through the broadcaster subscription client. (Official reference: https://dev.twitch.tv/docs/eventsub/reference/chat)
+- Moved those four families to the bot subscription client and outside the broadcaster-grant guard. They now remain eligible whenever the bot grant is present, even if broadcaster authorization is absent. Their condition retains the bot user ID, now paired with the matching bot token.
+- Added regression coverage asserting all four families use the bot client, retain the bot identity, and are attempted without a broadcaster grant.
+- CI job 48b4a5afccf199379ba5bf0f05712d93 queued against the current develop head; verification pending.
+- Status: IMPLEMENTED — NOT VERIFIED. This directly repairs a proven identity/token mismatch; remaining red families still need diagnosis from their safe Twitch rejection categories and scope/version contracts.
