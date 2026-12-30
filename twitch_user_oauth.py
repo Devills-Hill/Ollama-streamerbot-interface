@@ -54,13 +54,6 @@ REQUESTED_MODERATOR_SCOPES = frozenset({
     "moderator:manage:blocked_terms",
     "moderator:manage:automod_settings",
     "moderator:manage:automod",
-    "moderator:read:automod_settings",
-    "moderator:read:shoutouts",
-    "moderator:read:shield_mode",
-    "moderator:read:suspicious_users",
-    "moderator:read:unban_requests",
-    "moderator:read:warnings",
-    "moderation:read",
 }) | OPTIONAL_MODERATOR_SCOPES
 _TIMEOUT = (5, 15)
 _MAX_TOKEN_BYTES = 32 * 1024
