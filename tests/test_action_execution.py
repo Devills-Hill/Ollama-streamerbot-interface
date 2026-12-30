@@ -4585,7 +4585,7 @@ class NativeActionFlowControlTests(unittest.TestCase):
         result = ActionExecutionEngine(registry).execute(definition, context)
 
         self.assertEqual(result.status, ActionExecutionStatus.CANCELLED)
-        self.assertEqual(calls, ["inside"], msg=f"checks={authorization[\"checks\"]}; result={result!r}")
+        self.assertEqual(calls, ["inside"])
         self.assertEqual(result.error, "Runtime authorization was revoked.")
 
     def test_while_rechecks_live_variable_until_condition_is_false(self):
