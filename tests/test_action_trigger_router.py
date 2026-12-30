@@ -11693,7 +11693,7 @@ class TwitchGoalMaximumThresholdTests(unittest.TestCase):
     def make_event(self, current, target, delivery):
         return NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.goal.progress", channel_id="100",
-            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id=delivery,
             data={"broadcaster_user_id":"100","type":"follower",
                   "current_amount":current,"target_amount":target})
@@ -11730,7 +11730,7 @@ class TwitchCharityMaximumAmountTests(unittest.TestCase):
             return NormalizedEvent(provider="twitch",platform="twitch",
                 event_type="channel.charity_campaign.donate",channel_id="100",
                 account_id="100",actor_id="200",occurred_at="2026-12-27T12:00:00Z",
-                delivery_id=delivery,data={"broadcaster_user_id":"100","user_id":"200",
+                delivery_id=delivery,data={"broadcaster_user_id":"100","campaign_id":"campaign-1","user_id":"200",
                     "amount":{"value":value,"currency":"USD"}})
         config={"minimum_amount":5,"maximum_amount":10,"currency":"USD"}
         for amount in (5,10):
@@ -11744,9 +11744,9 @@ class TwitchCharityMaximumAmountTests(unittest.TestCase):
         router=NativeActionTriggerRouter()
         event=NormalizedEvent(provider="twitch",platform="twitch",
             event_type="channel.charity_campaign.progress",channel_id="100",
-            account_id="100",actor_id="200",occurred_at="2026-12-27T12:00:00Z",
+            account_id="100",actor_id=None,occurred_at="2026-12-27T12:00:00Z",
             delivery_id="charity-campaign-max",
-            data={"broadcaster_user_id":"100","current_amount":{"value":50,"currency":"USD"}})
+            data={"broadcaster_user_id":"100","id":"campaign-1","current_amount":{"value":50,"currency":"USD"}})
         self.assertEqual(len(router.route(event,[action("match","channel.charity",
             config={"maximum_amount":50})])),1)
         for config in ({"maximum_amount":49},{"minimum_amount":60,"maximum_amount":50},
