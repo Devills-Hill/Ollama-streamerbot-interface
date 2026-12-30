@@ -6166,74 +6166,99 @@ class TwitchSuspiciousUserActionTriggerTests(unittest.TestCase):
 
 
 class TwitchUnbanRequestActionTriggerTests(unittest.TestCase):
-    def test_unban_request_filters_create_and_resolution(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.unban_request.create", channel_id="100", account_id="100",
-            actor_id="300", occurred_at="2026-12-27T05:00:00Z", delivery_id="unban-request-1",
-            data={"request_id": "request-1", "user_id": "300", "user_login": "viewer",
-                  "status": "pending", "text": "Please unban me"})
-        definition = [action("unban", "channel.unban_request", config={
-            "event_types": ["create"], "status": "pending", "user_id": "300", "message_contains": "UNBAN"})]
-        self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
-        self.assertEqual(NativeActionTriggerRouter().route(event, [action("null-types", "channel.unban_request", config={"event_types": None})]), [])
-        definition[0]["triggers"][0]["config"]["event_types"] = ["resolve"]
-        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+    def _event(self, delivery_id, *, kind="create"):
+        resolving = kind == "resolve"
+        return NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type=f"channel.unban_request.{kind}",
+            channel_id="100", account_id="100",
+            actor_id="400" if resolving else "300",
+            occurred_at="2026-12-27T05:00:00Z", delivery_id=delivery_id,
+            data={
+                "broadcaster_user_id": "100",
+                "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "request_id": "request-1", "user_id": "300",
+                "user_login": "viewer", "user_name": "Viewer",
+                "status": "approved" if resolving else "pending",
+                "text": "Please unban me today",
+                **({
+                    "moderator_user_id": "400", "moderator_user_login": "mod",
+                    "moderator_user_name": "Moderator",
+                    "resolved_at": "2026-12-27T05:01:00Z",
+                    "resolution_text": "Approved after review",
+                } if resolving else {"created_at": "2026-12-27T05:00:00Z"}),
+            },
+        )
 
+    def test_unban_request_filters_create_and_resolution(self):
+        event = self._event("unban-request-create")
+        definition = [action("unban", "channel.unban_request", config={
+            "event_types": ["create"], "status": "pending", "user_id": "300",
+            "message_contains": "UNBAN"})]
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(
+            self._event("unban-request-null-types"), [
+                action("null-types", "channel.unban_request", config={"event_types": None})
+            ]), [])
+        definition[0]["triggers"][0]["config"]["event_types"] = ["resolve"]
+        self.assertEqual(NativeActionTriggerRouter().route(
+            self._event("unban-request-wrong-kind"), definition), [])
 
     def test_unban_request_text_filters_support_all_match_modes(self):
-        router = NativeActionTriggerRouter()
-        create_event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.unban_request.create", channel_id="100", account_id="100",
-            actor_id="300", occurred_at="2026-12-27T05:00:00Z", delivery_id="unban-request-text-create",
-            data={"broadcaster_user_id": "100", "user_id": "300", "user_login": "viewer",
-                  "status": "pending", "text": "Please unban me today"})
-        for key, value in (("message_contains", "UNBAN"),
-                           ("message_not_contains", "spam"),
-                           ("message_equals", "PLEASE UNBAN ME TODAY"),
-                           ("message_starts_with", "please"),
-                           ("message_ends_with", "TODAY")):
+        create_matches = (
+            ("message_contains", "UNBAN"),
+            ("message_not_contains", "spam"),
+            ("message_equals", "PLEASE UNBAN ME TODAY"),
+            ("message_starts_with", "please"),
+            ("message_ends_with", "TODAY"),
+        )
+        for index, (key, value) in enumerate(create_matches):
             with self.subTest(key=key):
-                self.assertEqual(len(router.route(create_event, [
-                    action("create-filter", "channel.unban_request",
-                           config={"event_types": ["create"], key: value}),
-                ])), 1)
-        for key, value in (("message_contains", "harassment"),
-                           ("message_not_contains", "UNBAN"),
-                           ("message_equals", "unban me"),
-                           ("message_starts_with", "unban"),
-                           ("message_ends_with", "please")):
+                self.assertEqual(len(NativeActionTriggerRouter().route(
+                    self._event(f"unban-create-match-{index}"), [action(
+                        "create-filter", "channel.unban_request",
+                        config={"event_types": ["create"], key: value})])), 1)
+        create_misses = (
+            ("message_contains", "harassment"),
+            ("message_not_contains", "UNBAN"),
+            ("message_equals", "unban me"),
+            ("message_starts_with", "unban"),
+            ("message_ends_with", "please"),
+        )
+        for index, (key, value) in enumerate(create_misses):
             with self.subTest(key=key):
-                self.assertEqual(router.route(create_event, [
-                    action("create-mismatch", "channel.unban_request",
-                           config={"event_types": ["create"], key: value}),
-                ]), [])
+                self.assertEqual(NativeActionTriggerRouter().route(
+                    self._event(f"unban-create-miss-{index}"), [action(
+                        "create-mismatch", "channel.unban_request",
+                        config={"event_types": ["create"], key: value})]), [])
 
-        resolve_event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.unban_request.resolve", channel_id="100", account_id="100",
-            actor_id="400", occurred_at="2026-12-27T05:01:00Z", delivery_id="unban-request-text-resolve",
-            data={"broadcaster_user_id": "100", "user_id": "300", "user_login": "viewer",
-                  "moderator_user_id": "400", "moderator_user_login": "mod",
-                  "status": "approved", "resolution_text": "Approved after review"})
-        for key, value in (("resolution_contains", "AFTER"),
-                           ("resolution_not_contains", "denied"),
-                           ("resolution_equals", "APPROVED AFTER REVIEW"),
-                           ("resolution_starts_with", "approved"),
-                           ("resolution_ends_with", "REVIEW")):
+        resolve_matches = (
+            ("resolution_contains", "AFTER"),
+            ("resolution_not_contains", "denied"),
+            ("resolution_equals", "APPROVED AFTER REVIEW"),
+            ("resolution_starts_with", "approved"),
+            ("resolution_ends_with", "REVIEW"),
+        )
+        for index, (key, value) in enumerate(resolve_matches):
             with self.subTest(key=key):
-                self.assertEqual(len(router.route(resolve_event, [
-                    action("resolve-filter", "channel.unban_request",
-                           config={"event_types": ["resolve"], key: value}),
-                ])), 1)
-        for key, value in (("resolution_contains", "denied"),
-                           ("resolution_not_contains", "APPROVED"),
-                           ("resolution_equals", "approved"),
-                           ("resolution_starts_with", "review"),
-                           ("resolution_ends_with", "approved")):
+                self.assertEqual(len(NativeActionTriggerRouter().route(
+                    self._event(f"unban-resolve-match-{index}", kind="resolve"), [action(
+                        "resolve-filter", "channel.unban_request",
+                        config={"event_types": ["resolve"], key: value})])), 1)
+        resolve_misses = (
+            ("resolution_contains", "denied"),
+            ("resolution_not_contains", "APPROVED"),
+            ("resolution_equals", "approved"),
+            ("resolution_starts_with", "review"),
+            ("resolution_ends_with", "approved"),
+        )
+        for index, (key, value) in enumerate(resolve_misses):
             with self.subTest(key=key):
-                self.assertEqual(router.route(resolve_event, [
-                    action("resolve-mismatch", "channel.unban_request",
-                           config={"event_types": ["resolve"], key: value}),
-                ]), [])
+                self.assertEqual(NativeActionTriggerRouter().route(
+                    self._event(f"unban-resolve-miss-{index}", kind="resolve"), [action(
+                        "resolve-mismatch", "channel.unban_request",
+                        config={"event_types": ["resolve"], key: value})]), [])
 
 
 class TwitchWarningIdentityFilterParityTests(unittest.TestCase):
