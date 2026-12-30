@@ -14,7 +14,7 @@ def canonical_event_category(category: str) -> str:
 
 
 def parse_subscriptions(raw: str) -> dict[str, list[str]]:
-    """Parse bounded subscription JSON and merge duplicate categories/events."""
+    """Parse bounded native event-listening JSON and merge duplicate categories/events."""
     if not isinstance(raw, str):
         raise ValueError("Event subscriptions must be text no larger than 256 KiB.")
     # Reject by code-point count first: UTF-8 uses at least one byte per
@@ -27,7 +27,7 @@ def parse_subscriptions(raw: str) -> dict[str, list[str]]:
         value = json.loads(raw)
     except (json.JSONDecodeError, TypeError, RecursionError) as exc:
         raise ValueError(f"Event subscriptions must be valid bounded JSON: {exc}") from exc
-    if not isinstance(value, dict) or not 1 <= len(value) <= 100:
+    if not isinstance(value, dict) or len(value) > 100:
         raise ValueError("Event subscriptions must be a JSON object with at most 100 categories.")
     cleaned: dict[str, list[str]] = {}
     total_names = 0
@@ -53,8 +53,6 @@ def parse_subscriptions(raw: str) -> dict[str, list[str]]:
                 target.append(normalized)
                 seen.add(normalized.casefold())
     cleaned = {category: names for category, names in cleaned.items() if names}
-    if not cleaned:
-        raise ValueError("Choose at least one native event subscription.")
     return cleaned
 
 
