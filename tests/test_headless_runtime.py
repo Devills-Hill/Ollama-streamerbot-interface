@@ -3180,6 +3180,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 self.disconnect_calls += 1
             def capabilities(self):
                 return []
+            def send_chat(self, message):
+                raise AssertionError("startup rollback fixture must not send chat")
 
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"twitch_broadcaster_user_id": "123456789"}
