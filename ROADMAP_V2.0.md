@@ -2852,3 +2852,11 @@
 - Root cause was a malformed start-event test fixture: the matcher requires a campaign identifier and `target_amount` for `channel.charity_campaign.start`; the fixture supplied neither and instead supplied `current_amount`. It also omitted explicit normalized `account_id` and reused one delivery ID through a single router, which would mask later positive identity assertions via deduplication.
 - Rebuilt the fixture with `id` and `campaign_id`, a valid USD `target_amount`, explicit `account_id` and isolated delivery IDs/routers for each positive and negative broadcaster identity case. Test-only commit: `eb04d1043e5cebf703436493d8e4a182477ec337`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Charity donation filter fixtures now include the complete canonical campaign/donor envelope
+
+- Localcast job `1556826427eab76d16a02931dcbf9eac` on revision `5683052c437204504fe3778714533947d900b54e` passed the charity campaign start broadcaster identity test, then failed after **1,389 passed, 1 failed** at `TwitchCharityTriggerTests.test_charity_donation_currency_and_amount_filters`.
+- The failing donation fixture contained only the amount. The production matcher correctly requires broadcaster identity, parent `campaign_id`, donor `user_id`, and a canonical amount envelope before evaluating currency/amount filters. Neighboring donor identity and progress-event tests were similarly incomplete, so they could pass/fail before reaching their intended predicates.
+- Added `charity_donation_event()` with canonical campaign and donor fields, explicit normalized broadcaster/account/actor identity, and valid amount metadata. Migrated donation currency, amount, donor login/ID, display-name, missing-name, and non-donation donor-filter cases to complete provider-shaped events and isolated delivery identities. Test-only commit: `0cbf5ed8c133fe0b21bd73bde9c507865b96c8d7`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
