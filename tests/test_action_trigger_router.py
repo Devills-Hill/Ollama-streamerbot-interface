@@ -259,8 +259,28 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         )
         for index, event_type in enumerate(variants):
             with self.subTest(event_type=event_type):
-                event = self.event(
-                    event_type=event_type, delivery_id=f"subscription-filter-{index}"
+                data = {
+                    "broadcaster_user_id": "100",
+                    "broadcaster_user_login": "channel",
+                    "broadcaster_user_name": "Channel",
+                    "user_id": "200",
+                    "user_login": "viewer",
+                    "user_name": "Viewer",
+                    "tier": "1000",
+                }
+                if event_type in {"channel.subscription.gift",
+                                  "channel.subscription.community_gift"}:
+                    data.update({"is_anonymous": False, "total": 1})
+                elif event_type in {"channel.subscribe", "channel.subscription.end"}:
+                    data["is_gift"] = False
+                elif event_type == "channel.subscription.message":
+                    data.update({"cumulative_months": 12, "duration_months": 1,
+                                 "message": {"text": "Thanks!"}})
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100", actor_id="200",
+                    occurred_at="2026-12-28T12:00:00Z",
+                    delivery_id=f"subscription-filter-{index}", data=data,
                 )
                 trigger = {
                     "type": "channel.subscription", "enabled": True,
