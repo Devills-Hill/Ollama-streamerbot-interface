@@ -4970,7 +4970,7 @@ class JsonObjectRenameKeyTests(unittest.TestCase):
         definition = action([step("rename", "core.json.object-rename", {
             "source_name": "source", "key": key, "new_key": new_key, "target_name": "result"
         })])
-        return ActionExecutionEngine(registry).execute(definition, context=context)
+        return ActionExecutionEngine(registry).execute(definition, context=context), context
 
     def test_renames_property_without_mutating_source_and_preserves_order(self):
         source = {"first": 1, "old": None, "last": False}
