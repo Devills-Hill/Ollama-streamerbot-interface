@@ -3088,6 +3088,36 @@ class TwitchRewardMutationAuditTests(unittest.TestCase):
         self.assertIn('self.send_json(200, {', route)
 
 
+
+class TwitchRedemptionMutationAuditTests(unittest.TestCase):
+    def test_audit_failure_does_not_obscure_confirmed_redemption_operation(self):
+        with patch.object(webapp, "append_audit_event", side_effect=OSError("disk unavailable")):
+            with self.assertLogs(webapp.LOG, level="ERROR"):
+                self.assertFalse(webapp._append_twitch_redemption_audit_event(
+                    "twitch_reward_redemption_status_updated", {"status": "FULFILLED"}))
+
+    def test_successful_redemption_audit_records_operation_metadata(self):
+        metadata = {"reward_id": "reward-123", "redemption_id": "redemption-456",
+                    "status": "FULFILLED", "confirmed": True}
+        with patch.object(webapp, "append_audit_event") as append:
+            self.assertTrue(webapp._append_twitch_redemption_audit_event(
+                "twitch_reward_redemption_recovery_checked", metadata))
+        append.assert_called_once_with("twitch_reward_redemption_recovery_checked", metadata)
+
+    def test_redemption_api_separates_provider_confirmation_from_audit_health(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        route = source[source.index('if self.path == "/api/v1/commands-redeems/redemptions":'):
+                        source.index('if self.path == "/api/v1/commands-redeems/profile/save":')]
+        self.assertIn('_append_twitch_redemption_audit_event(', route)
+        self.assertGreaterEqual(route.count('"audit_recorded": audit_recorded'), 3)
+
+    def test_redemption_dashboard_surfaces_audit_failure_after_confirmation(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
+        self.assertIn('updateResult.audit_recorded===false', script)
+        self.assertIn('recovered.audit_recorded===false', script)
+        self.assertIn('auditWarnings+" confirmed operation(s) could not be written to the local audit log."', script)
+
+
 class NativeTwitchEventSubRetryApiContractTests(unittest.TestCase):
     def test_overflow_recovery_route_maps_invalid_adapter_summary_to_service_unavailable(self):
         source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
