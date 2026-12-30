@@ -802,6 +802,7 @@ class ActionDefinitionTests(unittest.TestCase):
         normalized = validate_action_definition(action)
         self.assertEqual(normalized["triggers"][0]["config"]["minimum_cost"], 100)
         self.assertEqual(normalized["triggers"][0]["config"]["redemption_id"], "redemption-123")
+        self.assertEqual(normalized["triggers"][0]["config"]["status"], "UNFULFILLED")
         action["triggers"][0]["config"] = {
             "user_id": "123456789", "user_login": "sample_viewer",
             "user_name": "Sample Viewer",
