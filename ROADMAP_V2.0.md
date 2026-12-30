@@ -3710,3 +3710,12 @@
 - Full-path inspection found two distinct contract cases: (1) canonical `actor_identity` is always present in event metadata, explicitly null when unavailable; (2) broadcaster login/name keys are projected only when the provider supplied those fields, with explicit null retained if a supplied identity fails broadcaster/channel scope validation. Previously the projector incorrectly added null login/name keys merely because `broadcaster_user_id` was present.
 - Corrected the production projector and aligned the Guest Star metadata fixture with the explicit-null actor identity contract. Production commit: `39fc8ff861a664b2b19bc1a70287b94bc5470d4e`; test commit: `263a431c5d6ffc7b6cd9ac724ab0cea2f4c5a99b`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Twitch poll total-vote range fixture — December 30, 2026
+
+- Full Localcast CI job `58c3c3896c541e0ee7c33743fb4ca5b5` on revision `bc71853207adbcb5516535d03bc249f8064c4e25` reached **1,821 passed, 1 failed**: `TwitchPollMaximumVoteFilterTests.test_total_vote_range_is_inclusive_and_rejects_outside_values`.
+- Root cause: this test hand-built a poll event with a single choice, omitted the poll ID/title and timestamps, omitted the required voting configuration, and supplied an actor ID even though poll lifecycle events are broadcaster-scoped with no actor. The production matcher correctly rejected the malformed event before reaching vote-range evaluation.
+- Replaced the partial event with the existing `poll_event()` normalized-event helper and supplied two complete choices whose vote totals reconcile with `total_votes`. No production validation or assertions were relaxed.
+- Test fixture commit: `c5524e12e8eefc78c150fe54fa81196c2c075025`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
