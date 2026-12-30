@@ -763,13 +763,11 @@ class NativeDispatchService:
                 try:
                     self.history_store.append(profile, provider_event_id, outcome)
                     self._history_error = False
-                except BaseException:
-                    # History is an optional post-admission adapter. Once the
-                    # queue accepted an event, even a process-control exception
-                    # from history persistence must not make submit() appear to
-                    # have failed: callers could otherwise retry an event that
-                    # is already queued. Record degraded health and preserve the
-                    # authoritative admission result.
+                except Exception:
+                    # History is an optional post-admission adapter. Ordinary
+                    # persistence failures must not change the authoritative
+                    # queue-admission result. Process-control exceptions are
+                    # deliberately allowed to propagate after admission.
                     self._history_error = True
         return accepted, reason
 
