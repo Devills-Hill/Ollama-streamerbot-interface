@@ -1,3 +1,10 @@
+### P0 Delivery-retention regression commits successful queue-admission claims before eviction — December 30, 2026
+
+- Localcast full pytest on `5dc900d09904f1639499f74b73769654f4b78c8a`: **1,202 passed, 1 failed**. The bounded-retention test routed three deliveries but never committed any claims. The router intentionally protects in-flight claims from eviction until the queue-admission boundary calls `commit_claim()`; exhausting capacity with only in-flight claims therefore correctly raises a temporary capacity error.
+- Updated the retention regression to commit each successfully routed action before submitting the next delivery. This now tests LRU retention of completed admissions while preserving the no-eviction guarantee for in-flight work.
+- Test commit: `fa156b75a12f2c063273c76e12094a1dc3dfd2de`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Router result assertions consume the documented action-ID tuple — December 30, 2026
 
 - Localcast full pytest on `6bb09c6111072346f714b76a85b3dd8e1da01f19`: **1,200 passed, 1 failed**. The pay-it-forward route test indexed the first result tuple as though it contained an action dictionary (`item[0]["id"]`), but `NativeActionTriggerRouter.route()` returns `(action_id, ExecutionContext)`. The adjacent resubscription-month regression used the same stale result shape.
