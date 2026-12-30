@@ -1,3 +1,10 @@
+### P0 Native Action Get Variable Or Default now matches the dashboard destination contract — December 30, 2026
+
+- Full pytest execution reached `NativeActionExecutionContractTests.test_core_variable_get_or_default_preserves_present_and_json_defaults` after 365 passing tests. The dashboard serialized `destination`, but the executor required `variable_name`, so a valid saved action failed at runtime. The executor also omitted the destination from its result metadata.
+- Aligned the executor schema and write target with the dashboard: source `name`, output `destination`, JSON `default_value`; present values including null are preserved, and the fallback is used only when absent. Result metadata now includes the destination and fallback state.
+- Backend commit: `82c3ae0c1716e4226130f66059dda9cc4f8add7d`.
+- Status: IMPLEMENTED — NOT VERIFIED. The exposing full run failed on pre-fix revision `e277d4171028ab31870f9e639c27bd57331b05c9` after 365 passed. Post-fix focused and full pytest verification is pending.
+
 ### P0 Native JSON Get Object Path is non-destructive when lookup misses — December 30, 2026
 
 - Full pytest execution reached the new missing-path regression after 277 passing tests. The lookup correctly reported `found=false` but overwrote an existing destination variable with an empty string. A missing object key or array index is a read miss, not a request to erase previously stored state.
