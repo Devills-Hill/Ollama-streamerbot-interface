@@ -1,4 +1,4 @@
-"""Regression guard for the retired external Streamer.bot integration."""
+"""Regression guard ensuring no retired external Streamer.bot integration remains."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -26,12 +26,10 @@ class NoExternalStreamerbotRuntimeTests(unittest.TestCase):
     def test_runtime_and_deployment_surfaces_do_not_reference_external_product(self):
         root = Path(__file__).resolve().parents[1]
         # Audit executable source, shipped browser assets, deployment manifests,
-        # and configuration inputs. The retired compatibility stub and the
-        # historical reference archive are intentionally outside the runtime.
+        # and configuration inputs. No Streamer.bot-named runtime shim is retained.
         protected_paths = sorted(
             path for pattern in ("*.py", "*.sh", "*.yml", "*.yaml", "*.toml", "*.ini", "*.conf", "*.service")
             for path in root.glob(pattern)
-            if path.name != "streamerbot_ai.py"
         )
         # Environment templates and dependency manifests are deployment inputs
         # too: stale endpoint variables or optional client packages must fail
