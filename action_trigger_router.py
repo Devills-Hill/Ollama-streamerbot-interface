@@ -304,7 +304,7 @@ def _safe_event_data(value: Any) -> Any:
 
 
 TWITCH_NATIVE_TRIGGER_TYPES = frozenset({
-    "channel.subscription", "channel.subscription.gift_subscription",
+    "channel.follow", "channel.subscription", "channel.subscription.gift_subscription",
     "channel.subscription.gift_bomb", "channel.subscription.pay_it_forward",
     "channel.raid",
     "channel.chat.notification", "channel.chat.message_moderation",
