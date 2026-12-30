@@ -1,3 +1,10 @@
+### P0 Native Twitch pinned-chat actions reject whitespace-corrupted message IDs — December 30, 2026
+
+- Full pytest execution reached the pinned-chat definition regression after 157 passing tests. The production validator called `_bounded_text()` before checking the message ID; that helper strips surrounding whitespace, so a message ID ending in a newline was silently normalized and accepted instead of rejected.
+- Changed pin, pin-duration-update and unpin definition validation to validate the raw message ID first, rejecting whitespace/control characters, oversized values and invalid Unicode before normalization. The existing pinned-message action regression covers the newline case.
+- Backend commit: `69ee018e610ce6377dfd15a341ffd1ad0e2336de`.
+- Status: IMPLEMENTED — NOT VERIFIED. The run that exposed the defect used the pre-fix revision and failed at `TwitchPinnedChatDefinitionTests.test_pinned_message_actions_reject_invalid_ids_and_durations` after 157 passed. A post-fix full run is still required; verify pin, duration update and unpin definitions plus provider execution and dashboard feedback before completion.
+
 ### P0 Twitch redemption ingress now accepts the complete documented status vocabulary — December 30, 2026
 
 - Cross-checked the custom Channel Points redemption Add and Update EventSub payloads against Twitch's official reference. Twitch documents four possible status values: `unknown`, `unfulfilled`, `fulfilled`, and `canceled`. A new redemption can already be `fulfilled` when the reward skips the request queue; the previous normalizer rejected every Add event except `unfulfilled`, and rejected `unknown` on both event types. citeturn981801view0
