@@ -502,19 +502,25 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 trigger["config"]["is_gift"] = False
                 self.assertFalse(router._matches(trigger, event))
 
-    def test_subscription_trigger_can_filter_recipient_identity(self):
+    def test_subscription_trigger_rejects_unverified_recipient_identity_for_gift_eventsub(self):
         router = NativeActionTriggerRouter()
+        # Twitch's channel.subscription.gift EventSub payload identifies
+        # the gifter and gift count, not individual recipients. An arbitrary
+        # notice_data extension must not be trusted as recipient identity.
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.subscription.gift",
-            channel_id="100", actor_id="gifter-1",
+            channel_id="100", account_id="100", actor_id="700",
             occurred_at="2026-12-28T12:00:00Z",
             delivery_id="gift-recipient-filter",
             data={
-                "tier": "2000", "is_gift": True, "user_id": "gifter-1",
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "700",
+                "user_login": "gifter", "user_name": "Gifter",
+                "tier": "2000", "is_anonymous": False, "total": 1,
                 "notice_data": {
                     "recipient": {
-                        "userId": "recipient-42",
+                        "userId": "800",
                         "userLogin": "recipient_login",
                         "userName": "Recipient Name",
                     },
@@ -522,12 +528,12 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             },
         )
         base = {"type": "channel.subscription", "enabled": True, "config": {
-            "recipient_user_id": "recipient-42",
+            "recipient_user_id": "800",
             "recipient_user_login": "recipient_login",
             "recipient_user_name": "Recipient Name",
             "tier": "2000", "is_gift": True,
         }}
-        self.assertTrue(router._matches(base, event))
+        self.assertFalse(router._matches(base, event))
         for key, wrong in (
             ("recipient_user_id", "recipient-43"),
             ("recipient_user_login", "someone_else"),
