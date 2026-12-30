@@ -2923,13 +2923,19 @@ class TwitchModerationDefinitionTests(unittest.TestCase):
                 self._validate("twitch.moderation.automod_settings.set", {"settings": settings})
 
     def test_subscription_trigger_accepts_and_validates_viewer_identity_filters(self):
-        valid = self._validate("channel.subscription", {"user_id": "123456", "user_login": "SomeViewer"})
+        def validate_trigger(config):
+            item = sample_action()
+            item["triggers"] = [{"id": "subscription", "type": "channel.subscription",
+                                 "enabled": True, "config": config}]
+            return validate_action_definition(item)["triggers"][0]["config"]
+
+        valid = validate_trigger({"user_id": "123456", "user_login": "SomeViewer"})
         self.assertEqual(valid["user_id"], "123456")
         self.assertEqual(valid["user_login"], "SomeViewer")
         for config in ({"user_id": "１２３"}, {"user_id": "x"},
                        {"user_login": "invalid login"}, {"user_login": "x" * 26}):
             with self.subTest(config=config), self.assertRaises(ValueError):
-                self._validate("channel.subscription", config)
+                validate_trigger(config)
 
     def test_native_moderation_triggers_validate_exact_event_and_identity_filters(self):
         cases = (
