@@ -424,7 +424,7 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"source_name": "payload", "keys_name": "excludedKeys", "target_name": "filtered"}},
             {"id": "object-pick", "type": "core.json.object-pick", "enabled": True,
              "config": {"source_name": "payload", "keys_name": "selectedKeys", "target_name": "picked"}},
-            {"id": "object-values", "type": "core.json.object-values", "enabled": True,
+            {"id": "object-values-2", "type": "core.json.object-values", "enabled": True,
              "config": {"source_name": "payload", "target_name": "values"}},
             {"id": "object-entries", "type": "core.json.object-entries", "enabled": True,
              "config": {"source_name": "payload", "target_name": "entries"}},
