@@ -3416,3 +3416,11 @@
 - Replaced those mutations with `dataclasses.replace` constructions. Assertions and production behavior are unchanged. This consolidates the same test-fixture root cause rather than waiting for each test to fail sequentially.
 - Test correction commit: b32c5006302c6b288dd92ecc3e1b8e3800aa97ca.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite execution.
+
+
+### Charity donation campaign fixture completed — December 30, 2026
+
+- Full Localcast CI job `d54e5c8455e4f45f83078b4e9cd705e9` on revision `3f9647873078071249ffb2c3d5fdcabf63247cc3` reached 1,734 passed before failing `TwitchShoutoutCharityPayloadScopeRegressionTests.test_charity_accepts_valid_donation`.
+- Root cause: this separate charity donation fixture omitted the required parent `campaign_id`; it also lacked the broadcaster login used by the shared identity-filter contract. The fixture now supplies both. Production validation was not changed.
+- Test correction commit: 00fa516a8dd09cc6311c575af43d71d85e9b9129.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
