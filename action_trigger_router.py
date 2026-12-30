@@ -2510,26 +2510,20 @@ class NativeActionTriggerRouter:
             if ("minimum_viewers" in config and viewers < config["minimum_viewers"]
                     or "maximum_viewers" in config and viewers > config["maximum_viewers"]):
                 return False
-            for id_key, login_key, name_key in (
-                    ("from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name"),
-                    ("to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name"),
-                    ("moderator_user_id", "moderator_user_login", "moderator_user_name")):
+            # Source identity exists only on receive events; target and
+            # moderator identities exist only on create events. Apply each
+            # configured filter to its own event direction so one trigger can
+            # safely subscribe to both variants without making either variant
+            # impossible to match.
+            directional_identities = (
+                (("to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name"),
+                 ("moderator_user_id", "moderator_user_login", "moderator_user_name"))
+                if kind == "create" else
+                (("from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name"),)
+            )
+            for id_key, login_key, name_key in directional_identities:
                 if not _matches_twitch_identity_filter(config, event, id_key, login_key, name_key):
                     return False
-            for config_key, event_key in (
-                    ("from_broadcaster_user_name", "from_broadcaster_user_name"),
-                    ("to_broadcaster_user_name", "to_broadcaster_user_name")):
-                if config_key in config:
-                    expected_name = config[config_key]
-                    actual_name = event.data.get(event_key)
-                    if (not isinstance(expected_name, str) or not expected_name.strip()
-                            or len(expected_name) > 100
-                            or any(ord(char) < 32 or ord(char) == 127 for char in expected_name)
-                            or not isinstance(actual_name, str) or not actual_name.strip()
-                            or len(actual_name) > 100
-                            or any(ord(char) < 32 or ord(char) == 127 for char in actual_name)
-                            or expected_name.casefold() != actual_name.casefold()):
-                        return False
         if trigger.get("type") == "channel.update":
             if event.provider != "twitch" or event.event_type != "channel.update":
                 return False
