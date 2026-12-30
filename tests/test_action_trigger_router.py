@@ -5871,7 +5871,7 @@ class NativeShoutoutTriggerTests(unittest.TestCase):
             return NormalizedEvent(
                 provider="twitch", platform="twitch",
                 event_type="channel.shoutout.receive",
-                channel_id="123", account_id="123", actor_id=None,
+                channel_id="123", account_id="123", actor_id="789",
                 occurred_at="2026-12-27T00:00:00Z", delivery_id=delivery_id,
                 data={
                     "broadcaster_user_id": "123",
