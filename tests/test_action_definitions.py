@@ -1584,6 +1584,7 @@ class PermanentBanTriggerScopeTests(unittest.TestCase):
             store = ActionDefinitionStore(Path(directory) / "actions.json")
             enabled_action = sample_action()
             enabled_action["enabled"] = True
+            enabled_action["options"]["enabled"] = True
             store.save(enabled_action, 0)
             backup = store.export_backup()
             store.save(dict(sample_action(), id="later", name="Later"), 1)
