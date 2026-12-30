@@ -2820,3 +2820,11 @@
 - The end-event fixture omitted broadcaster scope, prediction ID/title, start/lock/locked/end timestamps, and complete outcome records with unique IDs, titles, colors, points and user counts. It therefore failed the strict native schema before the end/winner/threshold filters were evaluated. The neighboring winning-outcome and outcome-filter tests had the same incomplete payloads (including one-outcome fixtures that violate the provider minimum of two).
 - Extended `prediction_event()` to model begin/progress/lock/end lifecycle fields and migrated lifecycle, winning outcome, outcome threshold and malformed-filter cases to valid two-outcome payloads. Each independent route assertion now uses a unique delivery identity. Test-only commit: `3ebd57c4eafe4f533db747fad5a81782673d3004`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Prediction end fixture includes the required top_predictors collection
+
+- Localcast job `fc23ca0f49227269ea603536e59327eb` on revision `ce3d26ffb622b46d782d742e23259754fcba874b` failed after **1,377 passed, 1 failed** at `TwitchPredictionTriggerTests.test_prediction_lifecycle_and_outcome_thresholds`.
+- The lifecycle fields and outcome records were valid; tracing the end-event matcher showed it also requires the `top_predictors` collection, even when no predictor is present. The fixture helper omitted this required empty collection, so the end event was rejected before winner/threshold filters.
+- Added `top_predictors: []` to generated prediction end envelopes. Test-only commit: `ce639f3981d58d05990093bb0387596e540ec6da`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
