@@ -3034,7 +3034,7 @@ class TwitchSuspiciousUserLifecycleActionContextTests(unittest.TestCase):
         self.assertEqual(args["sharedBanChannelIds"], ["300", "400"])
         self.assertEqual(args["sharedBanChannelCount"], 2)
         self.assertTrue(args["hasSharedBanChannels"])
-        self.assertEqual(args["suspiciousUserTypes"], ["ban_evader", "manual"])
+        self.assertEqual(args["suspiciousUserTypes"], ["ban_evader", "manually_added"])
         self.assertEqual(args["suspiciousUserTypeCount"], 2)
         self.assertTrue(args["hasSuspiciousUserTypes"])
 
