@@ -3415,13 +3415,17 @@ class ConditionalActionExecutionTests(unittest.TestCase):
             },
             "children": [],
         }])
+        calls = []
+        def interrupt_resolver(*_):
+            calls.append("called")
+            raise KeyboardInterrupt()
         context = ExecutionContext(
             arguments={"provider": "twitch", "account_id": "broadcaster-1", "actor_id": "viewer-7"},
-            metadata={"_native_action_membership_group_resolver":
-                lambda *_: (_ for _ in ()).throw(KeyboardInterrupt())},
+            metadata={"_native_action_membership_group_resolver": interrupt_resolver},
         )
         with self.assertRaises(KeyboardInterrupt):
             ActionExecutionEngine(SubActionExecutorRegistry()).execute(definition, context=context)
+        self.assertEqual(calls, ["called"])
 
     def test_membership_condition_rejects_exists_operator_even_with_resolver(self):
         definition = action([{
