@@ -2127,3 +2127,11 @@
 - Changed the send lifecycle to clear the mutation guard in `finally` and only then start the next prompt poll after a successful response/cancel. Failed submissions retain the current prompt and display the API error as before.
 - Production change: `3f502d6cbdf4eca3b08c0cd3b46c25d31d94fcbb`.
 - Status: IMPLEMENTED — NOT VERIFIED. Browser-level prompt sequencing and JavaScript syntax/test execution have not been run in this environment; the available Localcast runner executes pytest only. Backend/API integration tests do not establish this frontend behavior.
+
+
+### Router regression verification checkpoint — December 30, 2026
+
+- Localcast job `9b92981f6cb2e00267f87d1149834174` tested revision `6be7ff9bb958e4826d2b3496fd9774320df98b9d` and failed fast after **1,263 passed, 1 failed**.
+- The previous generic subscription regression and the stream lifecycle / matched-trigger context tests now passed in this run. The stream lifecycle and context fixtures were brought into line with the current normalized-event contract; the ban reason-filter cases now use distinct action IDs so delivery deduplication cannot mask later filter assertions.
+- Remaining exact failure: `tests/test_action_trigger_router.py::DeliveryClaimRetentionTests::test_ban_and_unban_triggers_filter_moderation_identity_and_ban_details`, line 2872. The failing assertion is in the positive reason-filter loop. Production matching behavior has not yet been isolated for this case; no production matcher change is claimed.
+- Status: BLOCKED — WITH EVIDENCE for this router test batch. Continue by isolating the exact reason-filter variant and its route result before changing production code.
