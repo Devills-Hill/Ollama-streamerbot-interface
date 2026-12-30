@@ -8750,7 +8750,7 @@ class TwitchChatSettingsDelayFilterTests(unittest.TestCase):
     def test_non_moderator_delay_boolean_and_duration_filters_are_exact(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat_settings.update",
-            channel_id="100", account_id="100", occurred_at=None,
+            channel_id="100", account_id="100", actor_id=None, occurred_at=None,
             delivery_id="chat-delay-filter",
             data={"non_moderator_chat_delay": True,
                   "non_moderator_chat_delay_duration_seconds": 6},
