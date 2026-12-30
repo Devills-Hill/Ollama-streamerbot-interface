@@ -833,7 +833,7 @@ class ActionDefinitionTests(unittest.TestCase):
             {"unknown_filter": "x"},
         ):
             action["triggers"][0]["config"] = config
-            with self.assertRaises(ValueError):
+            with self.subTest(config=config), self.assertRaises(ValueError):
                 validate_action_definition(action)
 
     def test_chat_send_requires_bounded_message_and_supported_platform(self):
