@@ -1,3 +1,9 @@
+### P0 Goal-type filter tests use complete broadcaster-scoped normalized goal events — December 30, 2026
+
+- Full-suite run on `a625e8deff09796a477669e4336e04ff24c47603`: **1,295 passed, 1 failed**. The positive goal-type test supplied only `type/current_amount/target_amount`; the Native Action goal matcher requires broadcaster scope, goal ID, description and `started_at`, and the normalized envelope has no actor ID. The invalid-value cases also used the same incomplete payload, so they could pass for the wrong reason.
+- Updated both positive and negative filter fixtures to the complete normalized goal envelope with `broadcaster_user_id`, canonical goal fields, RFC3339 start time and `actor_id=None`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Goal completeness regression respects immutable NormalizedEvent payload snapshots — December 30, 2026
 
 - Full-suite run on `fc18181d3b508a84e99f8ecc5663ccef2b30e0f7`: **1,294 passed, 1 failed**. The missing-field test called `event.data.pop(field)`, but `NormalizedEvent.data` intentionally returns a detached JSON snapshot on every read. The test mutated a copy, leaving the canonical event unchanged; the router correctly accepted it.
