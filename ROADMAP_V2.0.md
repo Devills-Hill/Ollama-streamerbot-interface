@@ -1,3 +1,10 @@
+### P0 Journal symlink rejection preserves the unsafe-file validation contract — December 30, 2026
+
+- Full Localcast pytest on `7d5fdaa2135a5d5424b7853fd620f2703cbee0cf`: **597 passed, 1 failed**. `ActionInvocationJournalTests.test_rejects_symlink_and_permissive_existing_file` exposed that the OS-level `O_NOFOLLOW` rejection surfaced as raw `OSError(ELOOP)`, while the journal's public validation contract reports an unsafe journal as `ValueError`.
+- Updated `_read()` to translate only `errno.ELOOP` into the existing unsafe-file `ValueError`; all other I/O errors continue to propagate unchanged. Symlink following remains disabled.
+- Production commit: `97e25035819ebf5e9312c47c850fe78d6cfcc955`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Corrupt-journal evidence rejection cleanup contract aligned in regression test — December 30, 2026
 
 - Full Localcast pytest on `96da90e5a68c50563307b6e2a1b92df6fcd2a520`: **585 passed, 1 failed**. The production cleanup now removes a newly created recovery directory after a failed copy; an older close-error regression still unconditionally called `iterdir()` on that directory.
