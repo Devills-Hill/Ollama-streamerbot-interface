@@ -1,3 +1,9 @@
+### Events & reactions automatic saving — December 30, 2026
+
+- Removed the manual Save event listening & reactions button. Listen/React checkboxes, per-event cooldown changes and per-event reaction guidance now debounce and persist automatically through the existing guarded bulk-settings API.
+- Autosave waits 650 ms after the last edit, reports saving/saved/error state inline, preserves drafts on failed or conflicting writes, and queues newer edits made while a save is in flight. It keeps the existing expected-value concurrency check and exact server acknowledgement validation.
+- Status: IMPLEMENTED — NOT VERIFIED. Added UI regression coverage; CI execution and browser interaction against a deployed dashboard remain pending.
+
 ### Twitch application credential editor visibility — December 30, 2026
 
 - The application credential editor now starts hidden before authenticated status loads. After the credential-status API confirms the source, it remains hidden when a complete credential pair is supplied through the container environment (`.env`/Compose); it is revealed when credentials are absent or dashboard-managed.
