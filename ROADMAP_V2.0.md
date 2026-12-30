@@ -3255,3 +3255,11 @@
 - Root cause was production code, not the fixture: `normalize_moderator_role_notification` sets `NormalizedEvent.actor_id` to the affected `user_id`, and the trigger matcher already requires that identity match, but the action-context projection incorrectly required `event.actor_id is None`. Changed the projection to require `event.actor_id == user_id`, aligning the output boundary with the normalizer and matcher.
 - Commit: ae29848bf0683d79ad73a95dc907f685079fe149.
 - New full CI job 0276fc21e6b188a8a7a79ae632b28a0d is running against that commit. The previous action-router fixture mismatches have been corrected against normalizer contracts; verification still pending.
+
+
+### Additional EventSub-adjacent action-router validation follow-up — December 30, 2026
+
+- CI job 0276fc21e6b188a8a7a79ae632b28a0d reached 1,542 passed before failing `TwitchChatSettingsActionContextTests.test_chat_settings_rejects_mismatched_identity_and_malformed_values`. The test expected an action to fire for a chat-settings event whose payload broadcaster ID disagreed with the authoritative channel/account IDs; the router correctly rejects that cross-channel event. Updated the test to assert fail-closed behavior.
+- Completed the AutoMod decision fixture so hold events include hold-only category/level/held_at fields and decisions include only status, with the moderator and participant identities required by the production normalizer.
+- Membership context production defect fixed in commit ae29848: normalized membership events use the affected user as actor_id, so context projection now requires that exact identity instead of incorrectly requiring None.
+- Latest CI job 11c3e01c8af66a0e332e88ea6045233f queued after these changes. Full suite and EventSub/provider adapter tests remain unverified.
