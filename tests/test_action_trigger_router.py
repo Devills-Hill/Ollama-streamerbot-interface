@@ -2031,7 +2031,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 data["reward"] = override["reward"]
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-                channel_id="234567890", actor_id="234567890",
+                channel_id="123456789", account_id="123456789", actor_id="234567890",
                 occurred_at="2026-12-23T12:20:00Z", delivery_id=f"reward-bounds-{index}",
                 data=data,
             )
