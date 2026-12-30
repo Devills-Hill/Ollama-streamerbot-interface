@@ -1,3 +1,11 @@
+### P0 Native Action random-provider fatal exit containment — December 30, 2026
+
+- Full Localcast pytest on `7ee53327fa1e1894e1fa81c63afddfca2dcc06eb`: **515 passed, 1 failed**. The first failing test was `RandomGroupSelectionFailureTests.test_random_group_contains_fatal_random_source_failure`; a custom random provider raised `SystemExit`, escaping the action engine.
+- Root cause: the injectable random-source callback was guarded with `except Exception`, which does not contain process-exit exceptions derived directly from `BaseException`.
+- Updated the callback boundary to re-raise `KeyboardInterrupt` but safely convert other fatal callback exits to the generic FAILED result, without exposing provider exception details.
+- Production change: `3d41b20e83f6afdbb91cd3e3e134ab60498645f4`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast pytest rerun pending.
+
 ### P0 Native Action Random-group descendant regression uses deterministic selection — December 30, 2026
 
 - The Localcast run on `ac6466aedb11b7a7a07829be2531a5a1f30d4936` passed 512 tests before `RandomGroupSkippedHistoryTests.test_random_group_records_all_descendants_of_unselected_branch` failed because the fixture relied on `random.SystemRandom` without injecting a deterministic source. The production selector correctly chose either eligible branch; the test's expected selected branch was not guaranteed.
