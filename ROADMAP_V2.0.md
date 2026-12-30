@@ -1,3 +1,10 @@
+### P0 Channel-update router test fixtures consistently model Twitch broadcaster envelopes — December 30, 2026
+
+- Audited the channel-update router tests after the first full-suite failure. Several adjacent route-level fixtures also omitted `account_id` and/or `broadcaster_user_id`, although production routing intentionally requires the channel, account and broadcaster IDs to agree.
+- Updated the title-filter fixture and the related metadata, identity-filter and content-label fixtures to include the normalized broadcaster envelope. The deliberately missing-display-name case still omits only that display name, preserving its negative assertion.
+- Test commits: `1f3ad6575511f6d43eeb3c8d553381430d26ef2b`, `2ae8c4389dfdded9b1cd05d276a4c04af9149fed`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Channel-update title-filter regression supplies the required broadcaster envelope — December 30, 2026
 
 - Localcast full pytest on `5cdcf393355cc6cdd1f04ddc5a34bf4dbf1ce961`: **1,155 passed, 1 failed**. `NativeActionTriggerRouterTests.test_channel_update_title_match_modes` supplied a channel ID and title but omitted the broadcaster account ID and `broadcaster_user_id` envelope field.
