@@ -9371,10 +9371,8 @@ class TwitchSubscriptionIdentityAndCounterRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.subscription", "config": {}}
         event = self._event({
             "is_gift": True, "is_anonymous": True, "total": 3,
+            "user_id": None, "user_login": None, "user_name": None,
         }, event_type="channel.subscription.gift")
-        event.data.pop("user_id")
-        event.data.pop("user_login")
-        event.data.pop("user_name")
         self.assertTrue(matches_trigger(trigger, event))
 
 
