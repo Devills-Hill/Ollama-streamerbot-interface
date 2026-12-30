@@ -4,7 +4,8 @@
 - Every row retains independent **On** (listen) and **React** (AI response) checkboxes. React remains off by default and disabled until On is enabled; reaction guidance and cooldown controls remain event-specific.
 - New-install starter configuration selects all 30 supplied Twitch events for listening. The legacy shipped three-event starter selection is migrated to the 30-event inventory in the editor and marked for saving; any other explicit subscription selection is preserved. No React selections are enabled by this change.
 - Regression coverage added for the complete event inventory, independent controls, legacy-default migration and cache-busted asset.
-- Status: IMPLEMENTED — pending CI verification and live Streamer.bot subscription confirmation. Listening changes still require saving and a runtime restart, as indicated by the existing settings lifecycle.
+- Verification: Localcast CI on revision `079e7496054920e2b6a4aaadc0459d2585c4823b` ran **1,414 passed, 1 failed** before stopping at 17%. The three focused Twitch event-editor regressions passed. The run is blocked by the separate `TwitchUnbanRequestActionTriggerTests.test_unban_request_text_filters_support_all_match_modes` failure in `tests/test_action_trigger_router.py:6218`; the full suite is not green.
+- Status: IMPLEMENTED — focused regression tests passed; live Streamer.bot subscription confirmation remains outstanding. Listening changes require saving and a runtime restart, as indicated by the existing settings lifecycle.
 
 ### P0 Invalid redemption input test now asserts the event is rejected at the validation boundary — December 30, 2026
 
