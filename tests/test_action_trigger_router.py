@@ -3852,11 +3852,11 @@ class TwitchHypeTrainContributionPayloadValidationTests(unittest.TestCase):
     def test_contribution_filters_reject_malformed_event_contribution_records(self):
         router = NativeActionTriggerRouter()
         invalid_records = (
-            {"user_id": "not-numeric", "type": "bits", "total": 10},
-            {"user_id": "200", "type": [], "total": 10},
-            {"user_id": "200", "type": "bits", "total": -1},
-            {"user_id": "200", "type": "bits", "total": True},
-            {"user_id": "200", "type": "bits"},
+            {"user_id": "not-numeric", "user_login": "viewer", "user_name": "Viewer", "type": "bits", "total": 10},
+            {"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "type": [], "total": 10},
+            {"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "type": "bits", "total": -1},
+            {"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "type": "bits", "total": True},
+            {"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "type": "bits"},
         )
         for index, contribution in enumerate(invalid_records):
             event = NormalizedEvent(provider="twitch", platform="twitch",
@@ -3881,7 +3881,7 @@ class TwitchHypeTrainContributionPayloadValidationTests(unittest.TestCase):
                   "total": 100, "progress": 50, "goal": 100,
                   "started_at": "2026-12-27T12:00:00Z",
                   "top_contributions": [
-                {"user_id": "200", "type": "bits", "total": 10}]})
+                {"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "type": "bits", "total": 10}]})
         self.assertEqual(len(router.route(event, [action("match",
             "channel.hype_train", config={"contribution_user_id": "200"})])), 1)
 
@@ -3898,7 +3898,7 @@ class TwitchHypeTrainMalformedTypeSafetyTests(unittest.TestCase):
                       "total": 100, "progress": 50, "goal": 100,
                       "started_at": "2026-12-27T12:00:00Z",
                       "top_contributions": [
-                    {"user_id": "200", "type": malformed_type, "total": 10}]})
+                    {"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "type": malformed_type, "total": 10}]})
             with self.subTest(contribution_type=repr(malformed_type)):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.hype_train", config={"contribution_user_id": "200"})]), [])
@@ -5154,8 +5154,8 @@ class TwitchHypeTrainTriggerTests(unittest.TestCase):
         event = hype_train_event(
             delivery_id="hype-contribution-filters",
             data={"top_contributions": [
-                {"user_id": "1234", "type": "bits", "total": 250},
-                {"user_id": "2345", "type": "subscription", "total": 600},
+                {"user_id": "1234", "user_login": "bits_viewer", "user_name": "Bits Viewer", "type": "bits", "total": 250},
+                {"user_id": "2345", "user_login": "sub_viewer", "user_name": "Sub Viewer", "type": "subscription", "total": 600},
             ]},
         )
         matching = action("sub-contribution", "channel.hype_train", config={
@@ -5176,9 +5176,9 @@ class TwitchHypeTrainTriggerTests(unittest.TestCase):
         event = hype_train_event(
             delivery_id="hype-contribution-name",
             data={"top_contributions": [
-                {"user_id": "1234", "user_name": "Bits Viewer",
+                {"user_id": "1234", "user_login": "bits_viewer", "user_name": "Bits Viewer",
                  "type": "bits", "total": 250},
-                {"user_id": "2345", "user_name": "Sub Viewer",
+                {"user_id": "2345", "user_login": "sub_viewer", "user_name": "Sub Viewer",
                  "type": "subscription", "total": 600},
             ]},
         )
@@ -5197,7 +5197,7 @@ class TwitchHypeTrainTriggerTests(unittest.TestCase):
     def test_hype_train_contribution_filters_reject_malformed_or_missing_data(self):
         event = hype_train_event(
             delivery_id="hype-contribution-invalid",
-            data={"top_contributions": [{"user_id": "1234", "type": "bits", "total": 250}]},
+            data={"top_contributions": [{"user_id": "1234", "user_login": "bits_viewer", "user_name": "Bits Viewer", "type": "bits", "total": 250}]},
         )
         for index, config in enumerate((
             {"contribution_user_id": ""}, {"contribution_type": "gift"},
@@ -9275,7 +9275,7 @@ class TwitchHypeTrainNumericBoundsRegressionTests(unittest.TestCase):
     def test_hype_train_rejects_oversized_contribution_total(self):
         trigger = {"type": "channel.hype_train", "config": {"minimum_contribution_total": 1}}
         event = hype_train_event(delivery_id="hype-contribution-bound",
-            data={"top_contributions": [{"user_id": "123", "type": "bits",
+            data={"top_contributions": [{"user_id": "123", "user_login": "viewer", "user_name": "Viewer", "type": "bits",
                 "total": 10**15 + 1}]})
         self.assertFalse(matches_trigger(trigger, event))
 
