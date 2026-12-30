@@ -3833,8 +3833,15 @@ class TwitchSubscriptionEventTierValidationTests(unittest.TestCase):
                 self.assertTrue(NativeActionTriggerRouter._matches(
                     {"type": "channel.subscription", "enabled": True, "config": {}}, event),
                     msg=repr(data))
-                self.assertEqual(len(router.route(event, [action("match",
-                    "channel.subscription")])), 1)
+                observed = []
+                original_matcher = router._matches
+                router._matches = lambda trigger, candidate: (
+                    observed.append(candidate.data), original_matcher(trigger, candidate)
+                )[1]
+                candidate_action = action("match", "channel.subscription")
+                routed = router.route(event, [candidate_action])
+                self.assertEqual(len(routed), 1,
+                    msg=f"data={event.data!r}; observed={observed!r}; action={candidate_action!r}")
 
 
 class TwitchRewardRedemptionPayloadValidationTests(unittest.TestCase):
