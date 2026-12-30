@@ -5034,8 +5034,8 @@ class TwitchGoalTriggerTests(unittest.TestCase):
 class TwitchChannelUpdateTriggerTests(unittest.TestCase):
     def test_channel_update_metadata_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.update",
-            channel_id="123", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
-            delivery_id="channel-update", data={"category_id":"509658","category_name":"Just Chatting",
+            channel_id="123", account_id="123", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="channel-update", data={"broadcaster_user_id": "123", "category_id":"509658","category_name":"Just Chatting",
             "language":"en","title":"A new stream","content_classification_labels":["MatureGame"]})
         router = NativeActionTriggerRouter()
         trigger = action("channel-update", "channel.update", config={
@@ -5047,7 +5047,7 @@ class TwitchChannelUpdateTriggerTests(unittest.TestCase):
 
     def test_channel_update_broadcaster_identity_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.update", channel_id="123", actor_id=None,
+            event_type="channel.update", channel_id="123", account_id="123", actor_id=None,
             occurred_at="2026-12-27T00:00:00Z", delivery_id="channel-update-identity",
             data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer Display", "title": "New title"})
@@ -5065,7 +5065,7 @@ class TwitchChannelUpdateTriggerTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [action("identity-miss",
                     "channel.update", config=config)]), [])
         missing = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.update", channel_id="123", actor_id=None,
+            event_type="channel.update", channel_id="123", account_id="123", actor_id=None,
             occurred_at=event.occurred_at, delivery_id="channel-update-name-missing",
             data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer"})
         self.assertEqual(router.route(missing, [action("name-required", "channel.update",
@@ -5075,9 +5075,9 @@ class TwitchChannelUpdateTriggerTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.update",
-            channel_id="123", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+            channel_id="123", account_id="123", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
             delivery_id="channel-update-multiple-labels",
-            data={"content_classification_labels": ["MatureGame", "Violent"]},
+            data={"broadcaster_user_id": "123", "content_classification_labels": ["MatureGame", "Violent"]},
         )
         self.assertEqual(len(router.route(event, [action("both", "channel.update",
             config={"content_labels": ["MatureGame", "Violent"]})])), 1)
