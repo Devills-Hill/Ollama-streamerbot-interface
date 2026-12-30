@@ -1,3 +1,9 @@
+### P0 Recovery-audit depth regressions encode nested JSON values, not bracket text — December 30, 2026
+
+- Full-suite run on `41464828c4aa90ef9a04b7ca905bc915923b2dac`: **852 passed, 1 failed**. The deeply-nested-anchor test constructed a JSON string containing 2,000 bracket characters, not a 2,000-level JSON array; parsing therefore succeeded as designed and did not exercise the parser's recursion/depth failure handling.
+- Corrected both anchor and checkpoint-history fixtures to encode actual nested arrays (`[[...[0]...]]`). The existing bounded parser/error translation is now tested against real excessive nesting.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Queue worker journal test doubles accept the idempotency-aware record API — December 30, 2026
 
 - Full Localcast pytest on `95843e48ec3e4440aaaaa439dc618b84d98bf5c0`: **828 passed, 1 failed**. The first worker-isolation assertion correction passed; execution advanced to `QueueWorkerIsolationTests.test_base_exception_persists_failed_terminal_transition`. Its in-memory journal double implemented the old positional-only `record(job_id, action_id, queue_id, state)` signature, while the production queue now supplies the optional keyword-only `idempotency_key` during admission.
