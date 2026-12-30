@@ -3359,10 +3359,13 @@ class TwitchStreamMarkerDescriptionFilterValidationTests(unittest.TestCase):
     def test_description_filter_rejects_empty_and_oversized_values(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.stream_marker", channel_id="100",
+            event_type="channel.stream.marker.create", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="stream-marker-description-filter",
-            data={"description": "A valid marker description", "position_seconds": 30})
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer", "id": "marker-1",
+                  "description": "A valid marker description", "position_seconds": 30,
+                  "created_at": "2026-12-27T12:00:00Z"})
         for invalid in ("", "x" * 501, None, 42):
             with self.subTest(value=repr(invalid)):
                 self.assertEqual(router.route(event, [action("reject",
@@ -3371,10 +3374,13 @@ class TwitchStreamMarkerDescriptionFilterValidationTests(unittest.TestCase):
     def test_description_filter_matches_case_insensitively(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.stream_marker", channel_id="100",
+            event_type="channel.stream.marker.create", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="stream-marker-description-case",
-            data={"description": "Starting the FINAL segment", "position_seconds": 30})
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer", "id": "marker-2",
+                  "description": "Starting the FINAL segment", "position_seconds": 30,
+                  "created_at": "2026-12-27T12:00:00Z"})
         self.assertEqual(len(router.route(event, [action("match",
             "channel.stream_marker", config={"description_contains": "final SEGMENT"})])), 1)
 
