@@ -5003,7 +5003,8 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
         )
         decision = automod_event(
             event_type="automod.message.update", delivery_id="automod-update-1",
-            data={"status": "denied", "message": {"text": "blocked phrase"}},
+            data={"status": "denied", "held_at": "2026-12-27T12:00:00Z",
+                  "message": {"text": "blocked phrase"}},
         )
         hold_trigger = action("automod-hold", "twitch.automod.message.hold",
             config={"category": "SUSPICIOUS", "level": 2, "message_contains": "blocked"})
