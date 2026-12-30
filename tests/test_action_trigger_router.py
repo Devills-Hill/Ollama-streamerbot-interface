@@ -2850,7 +2850,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
                 "broadcaster_user_name": "Channel",
                 "tier": "1000", "is_anonymous": False, "total": 5,
-                "gifter_user_id": "300", "gifter_user_login": "gifter", "gifter_user_name": "Gifter"})
+                "user_id": "300", "user_login": "gifter", "user_name": "Gifter"})
         batch_trigger = action("gift-bomb", "channel.subscription", config={"minimum_gifts": 5})
         self.assertEqual([item[0] for item in router.route(gift_batch, [batch_trigger])], ["gift-bomb"])
         self.assertEqual(router.route(gift_batch, [
@@ -2864,8 +2864,8 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             account_id="100", actor_id="200", occurred_at="2026-12-23T12:33:00Z",
             delivery_id="authoritative-gift-type",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
-                  "broadcaster_user_name": "Channel", "gifter_user_id": "200",
-                  "gifter_user_login": "gifter", "gifter_user_name": "Gifter",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "gifter", "user_name": "Gifter",
                   "tier": "2000", "event_type": "channel.subscription.message",
                   "is_gift": True, "is_anonymous": False, "total": 1},
         )
@@ -2882,8 +2882,8 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             account_id="100", actor_id="200", occurred_at="2026-12-23T12:34:00Z",
             delivery_id="contradictory-gift-metadata",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
-                  "broadcaster_user_name": "Channel", "gifter_user_id": "200",
-                  "gifter_user_login": "gifter", "gifter_user_name": "Gifter",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "gifter", "user_name": "Gifter",
                   "tier": "2000", "is_gift": False},
         )
         self.assertEqual(
