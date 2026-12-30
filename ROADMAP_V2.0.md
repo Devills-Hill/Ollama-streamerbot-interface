@@ -1,8 +1,8 @@
-### P0 External archive canonical-identity fixture uses a sibling of the temporary runtime root — December 30, 2026
+### P0 External archive canonical-identity regression fixture — December 30, 2026
 
-- Full Localcast pytest on `ae6ed52091f35ed5e7d15071cf0023050480b461`: **580 passed, 1 failed**. Constructor isolation rejected the canonical-identity fixture before its malformed-record assertion ran.
-- Changed the canonical-identity fixture's archive directory to a sibling of the temporary runtime root, making the test unambiguously external to the active runtime directory. No production security behavior changed.
-- Test correction: `14edc17a68100e17bed7193cb629d176095a57dd`.
+- Full Localcast pytest on `ae6ed52091f35ed5e7d15071cf0023050480b461`: **580 passed, 1 failed**. The test initially failed constructor isolation because the archive was inside the active runtime directory. After moving it outside, the next run exposed a missing required `status` argument in the test's journal record call.
+- Corrected the archive path to a sibling of the temporary runtime root and supplied the explicit `pending` status. Production archive isolation and record validation remain unchanged.
+- Test commits: `14edc17a68100e17bed7193cb629d176095a57dd`, `af5fa0ba96aaf2ba041de41673c7058b8f5b2155`.
 - Status: IMPLEMENTED — NOT VERIFIED. Full-suite rerun pending.
 
 ### P0 Startup archive-repair fixtures begin from an already bootstrapped archive — December 30, 2026
