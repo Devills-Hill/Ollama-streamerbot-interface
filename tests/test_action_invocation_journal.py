@@ -1078,7 +1078,10 @@ class JournalEvidencePreservationTests(unittest.TestCase):
 class JournalCandidateAtomicPublicationTests(unittest.TestCase):
     def _fixture(self, root):
         source = root / "source.json"
-        source.write_bytes(b'{"schema_version":999,"revision":0,"records":[]}')
+        # Candidate publication is an atomicity test, not a malformed-schema
+        # test: use a structurally valid journal so the visible candidate can
+        # also be inspected as a valid restore source.
+        source.write_bytes(b'{"schema_version":1,"revision":0,"records":[]}')
         evidence = preserve_corrupt_journal_evidence(source)
         return evidence, root / "journal-recovery"
 
