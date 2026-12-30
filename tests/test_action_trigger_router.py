@@ -12186,7 +12186,9 @@ class TwitchShoutoutRequiredPayloadParityTests(unittest.TestCase):
 
 
 class TwitchShoutoutDisplayNameFilterTests(unittest.TestCase):
-    def make_event(self, event_type="channel.shoutout.create", delivery="shoutout-display-name"):
+    def make_event(self, event_type="channel.shoutout.create", delivery=None):
+        if delivery is None:
+            delivery = f"shoutout-display-name-{event_type.rsplit('.', 1)[-1]}"
         data={"broadcaster_user_id":"123","broadcaster_user_login":"broadcaster",
             "broadcaster_user_name":"Broadcaster","viewer_count":12,
             "started_at":"2026-12-27T00:00:00Z"}
