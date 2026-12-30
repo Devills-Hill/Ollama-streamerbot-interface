@@ -121,8 +121,10 @@ class ActionAuditPrivacyTests(unittest.TestCase):
                 webapp, "AUDIT_FILE", root / "audit.jsonl"
             ):
                 for event, metadata in records:
-                    with self.subTest(event=event):
+                    try:
                         webapp.append_audit_event(event, metadata)
+                    except Exception as exc:
+                        raise AssertionError(f"Audit metadata rejected for {event}: {exc}") from exc
             persisted = [
                 json.loads(line) for line in (root / "audit.jsonl").read_text(encoding="utf-8").splitlines()
             ]
