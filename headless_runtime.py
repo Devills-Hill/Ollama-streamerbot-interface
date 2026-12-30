@@ -563,14 +563,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         status = redemption.get("status", "")
         # EventSub redemption status is a closed provider enum. Arbitrary strings
         # must not appear as authoritative lifecycle changes in workspace diagnostics.
-        if (type(reward_id) is not str or not reward_id.isascii()
-                or not reward_id.isdigit() or len(reward_id) > 64
-                or type(redemption_id) is not str or not redemption_id
-                or len(redemption_id) > 256
-                or any(ord(char) < 32 or ord(char) == 127
-                       or 0xD800 <= ord(char) <= 0xDFFF for char in redemption_id)
+        if (type(reward_id) is not str
+                or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", reward_id, flags=re.ASCII)
+                or type(redemption_id) is not str
+                or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", redemption_id, flags=re.ASCII)
                 or type(status) is not str
-                or status not in {"unfulfilled", "fulfilled", "canceled"}):
+                or status not in {"unknown", "unfulfilled", "fulfilled", "canceled"}):
             raise ValueError("Reward redemption event identity or status is invalid.")
         occurred_at = redemption.get("redeemed_at", "")
         if (type(occurred_at) is not str or len(occurred_at) > 64
