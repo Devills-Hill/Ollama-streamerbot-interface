@@ -2430,7 +2430,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertNotIn("meta", normalized.data)
         runtime.native_action_service.shutdown()
 
-    def test_native_suspicious_user_update_remains_opaque_without_published_schema(self):
+    def test_native_suspicious_user_update_dispatches_with_moderator_as_actor(self):
         runtime = self.make_runtime()
         runtime.connected.set()
         runtime.stream_live.set()
@@ -2438,29 +2438,34 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.settings_provider = lambda: {"action_execution_enabled": True, "offline_mode": False}
         runtime.native_action_service.dispatch_event = Mock()
         generation = runtime.session_generation
-        for index, participant_fields in enumerate((
-            {"user_id": "affected-user", "moderator_user": {"userId": "moderator-1"}},
-            {"user_id": "affected-user", "requestor_user": {"userId": "moderator-2"}},
-            {"user_id": "affected-user", "requester_user": {"userId": "moderator-3"}},
-            {"user_id": "affected-user", "actor": {"userId": "moderator-4"}},
-            {"user_id": "affected-user", "moderator_user_id": "moderator-5"},
-        )):
-            runtime.native_action_service.dispatch_event.reset_mock()
-            event = {
-                "timestamp": "2026-12-27T12:15:00Z",
-                "source": "Twitch",
-                "type": "SuspiciousUserUpdate",
-                "delivery_id": f"suspicious-update-opaque-{index}",
-                "data": {
-                    "event_type": "update",
-                    **participant_fields,
-                    "meta": {"provider": "twitch", "channel_id": "channel-1",
-                             "account_id": "channel-1"},
-                },
-            }
+        event = {
+            "timestamp": "2026-12-27T12:15:00Z",
+            "source": "Twitch",
+            "type": "SuspiciousUserUpdate",
+            "delivery_id": "suspicious-update-schema",
+            "data": {
+                "event_type": "update",
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "200",
+                "user_login": "viewer", "user_name": "Viewer",
+                "moderator_user_id": "300", "moderator_user_login": "moderator",
+                "moderator_user_name": "Moderator", "low_trust_status": "restricted",
+                "meta": {"provider": "twitch", "channel_id": "100", "account_id": "100"},
+            },
+        }
+        try:
             runtime._handle_event(event, generation)
-            runtime.native_action_service.dispatch_event.assert_not_called()
-        runtime.native_action_service.shutdown()
+            runtime.native_action_service.dispatch_event.assert_called_once()
+            normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
+            self.assertEqual(normalized.event_type, "channel.suspicious_user.update")
+            self.assertEqual(normalized.actor_id, "300")
+            self.assertEqual(normalized.data["user_id"], "200")
+            self.assertEqual(normalized.data["moderator_user_id"], "300")
+            self.assertEqual(normalized.data["low_trust_status"], "restricted")
+            self.assertNotIn("types", normalized.data)
+            self.assertNotIn("shared_ban_channel_ids", normalized.data)
+        finally:
+            runtime.native_action_service.shutdown()
 
     def test_native_ad_break_action_uses_requester_as_actor(self):
         from provider_contracts import NormalizedEvent
