@@ -3029,9 +3029,7 @@ class NativeTwitchProviderAdapter:
                     and moderator_status.get("connected") is True
                     and moderator_status.get("user_id") == self.broadcaster_user_id
                     and isinstance(moderator_status.get("scopes"), list)
-                    and all(isinstance(scope, str) for scope in moderator_status["scopes"])
-                    and isinstance(moderator_status.get("missing_required_scopes", []), list)
-                    and not moderator_status.get("missing_required_scopes", [])):
+                    and all(isinstance(scope, str) for scope in moderator_status["scopes"])):
                 moderator_subscription_client = TwitchEventSubSubscriptionClient(
                     self.client_id, self._moderation_oauth
                 )
