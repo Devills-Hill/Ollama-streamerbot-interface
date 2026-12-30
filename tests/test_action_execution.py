@@ -1797,7 +1797,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         ]), context=context)
         self.assertEqual(read.status, ActionExecutionStatus.COMPLETED)
         self.assertFalse(context.lookup("last_result").value["found"])
-        self.assertEqual(context.lookup("result").value, "")
+        self.assertFalse(context.lookup("result").found)
 
         update = ActionExecutionEngine(registry).execute(action([
             step("update-unicode-index", "core.json.set-path", {
