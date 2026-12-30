@@ -6356,39 +6356,39 @@ class TwitchEventSubWebSocketClient:
         # Chat-scoped subscriptions identify the reading user in their condition.
         # They must be created with that same user's token (the bot grant), not
         # the broadcaster token used for broadcaster-owned event families.
-            self._subscribe_optional(
-                "chat_message_delete", getattr(self.subscription_client, "subscribe_chat_message_delete", None),
-                result, reconciliation_client=self.subscription_client,
-                desired_specs=[{"type": CHAT_MESSAGE_DELETE_TYPE, "version": CHAT_MESSAGE_DELETE_VERSION,
-                    "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
-                    "transport": {"method": "websocket", "session_id": session_id}}],
-                expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
-            )
-            self._subscribe_optional(
-                "chat_message_moderation", getattr(self.subscription_client, "subscribe_chat_message_moderation", None),
-                result, reconciliation_client=self.subscription_client,
-                desired_specs=[build_chat_message_moderation_subscription(event_type=kind,
-                    broadcaster_user_id=self.broadcaster_user_id, user_id=self.bot_user_id, session_id=session_id)
-                    for kind in sorted(CHAT_MESSAGE_MODERATION_EVENT_TYPES)],
-                expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
-            )
-            self._subscribe_optional(
-                "chat_clears", getattr(self.subscription_client, "subscribe_chat_clear", None),
-                result, reconciliation_client=self.subscription_client,
-                desired_specs=[{"type": kind, "version": CHAT_CLEAR_EVENT_VERSION,
-                    "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
-                    "transport": {"method": "websocket", "session_id": session_id}}
-                    for kind in sorted(CHAT_CLEAR_EVENT_TYPES)],
-                expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
-            )
-            self._subscribe_optional(
-                "chat_settings", getattr(self.subscription_client, "subscribe_chat_settings_update", None),
-                result, reconciliation_client=self.subscription_client,
-                desired_specs=[{"type": CHAT_SETTINGS_UPDATE_TYPE, "version": CHAT_SETTINGS_UPDATE_VERSION,
-                    "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
-                    "transport": {"method": "websocket", "session_id": session_id}}],
-                expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
-            )
+        self._subscribe_optional(
+            "chat_message_delete", getattr(self.subscription_client, "subscribe_chat_message_delete", None),
+            result, reconciliation_client=self.subscription_client,
+            desired_specs=[{"type": CHAT_MESSAGE_DELETE_TYPE, "version": CHAT_MESSAGE_DELETE_VERSION,
+                "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
+                "transport": {"method": "websocket", "session_id": session_id}}],
+            expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
+        )
+        self._subscribe_optional(
+            "chat_message_moderation", getattr(self.subscription_client, "subscribe_chat_message_moderation", None),
+            result, reconciliation_client=self.subscription_client,
+            desired_specs=[build_chat_message_moderation_subscription(event_type=kind,
+                broadcaster_user_id=self.broadcaster_user_id, user_id=self.bot_user_id, session_id=session_id)
+                for kind in sorted(CHAT_MESSAGE_MODERATION_EVENT_TYPES)],
+            expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
+        )
+        self._subscribe_optional(
+            "chat_clears", getattr(self.subscription_client, "subscribe_chat_clear", None),
+            result, reconciliation_client=self.subscription_client,
+            desired_specs=[{"type": kind, "version": CHAT_CLEAR_EVENT_VERSION,
+                "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
+                "transport": {"method": "websocket", "session_id": session_id}}
+                for kind in sorted(CHAT_CLEAR_EVENT_TYPES)],
+            expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
+        )
+        self._subscribe_optional(
+            "chat_settings", getattr(self.subscription_client, "subscribe_chat_settings_update", None),
+            result, reconciliation_client=self.subscription_client,
+            desired_specs=[{"type": CHAT_SETTINGS_UPDATE_TYPE, "version": CHAT_SETTINGS_UPDATE_VERSION,
+                "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
+                "transport": {"method": "websocket", "session_id": session_id}}],
+            expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
+        )
         if self.broadcaster_subscription_client is not None:
             reward_spec = {
                 "type": REWARD_REDEMPTION_TYPE, "version": "1",
