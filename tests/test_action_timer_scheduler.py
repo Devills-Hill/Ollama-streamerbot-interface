@@ -94,17 +94,20 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
                 return {"actions": [action()]}
 
         submitted = []
+        calls = {"count": 0}
         def broken_safety():
-            raise RuntimeError("safety backend unavailable")
+            calls["count"] += 1
+            if calls["count"] > 1:
+                raise RuntimeError("safety backend unavailable")
+            return True
 
         scheduler = NativeActionTimerScheduler(
             Store(), lambda *args, **kwargs: submitted.append(kwargs) or "job",
         )
-        scheduler._safety_check = lambda: True
+        scheduler._safety_check = broken_safety
         scheduler._tick()
         key = ("timer-action", "timer-trigger")
         scheduler._deadlines[key] = time.monotonic() - 1
-        scheduler._safety_check = broken_safety
         scheduler._tick()
 
         self.assertEqual(len(submitted), 1)
