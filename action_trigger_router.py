@@ -4238,8 +4238,9 @@ class NativeActionTriggerRouter:
                         and event.channel_id == broadcaster_id
                     )
                     tier = event.data.get("tier")
-                    if not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}:
-                        continue
+                    # Legacy generic subscription envelopes may omit tier.
+                    # The matcher rejects an invalid supplied tier; absence is
+                    # valid and simply leaves tier-derived action variables unset.
                     if (not broadcaster_valid or event.account_id != broadcaster_id
                             or not all(isinstance(event.data.get(key), str)
                                        and event.data[key].strip()
