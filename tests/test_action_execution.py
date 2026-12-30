@@ -183,7 +183,9 @@ class NativeActionExecutionContractTests(unittest.TestCase):
                 self.assertEqual(result.error, expected)
 
     def test_engine_rejects_unhashable_step_and_switch_branch_types(self):
-        engine = ActionExecutionEngine(SubActionExecutorRegistry())
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        engine = ActionExecutionEngine(registry)
         malformed_step = step("bad", "placeholder")
         malformed_step["type"] = ["not", "hashable"]
         result = engine.execute(action([malformed_step]))
