@@ -1798,13 +1798,16 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                              ("user_login", "viewer_login"),
                              ("user_name", "Viewer Display")):
             with self.subTest(field=field):
-                self.assertEqual(len(router.route(event, [
+                matching_event = replace(event, delivery_id=f"reward-user-match-{field}")
+                mismatch_event = replace(event, delivery_id=f"reward-user-mismatch-{field}")
+                malformed_event = replace(event, delivery_id=f"reward-user-malformed-{field}")
+                self.assertEqual(len(router.route(matching_event, [
                     action("match", "channel.reward_redemption", config={field: value})
                 ])), 1)
-                self.assertEqual(router.route(event, [
+                self.assertEqual(router.route(mismatch_event, [
                     action("mismatch", "channel.reward_redemption", config={field: "someone-else"})
                 ]), [])
-                self.assertEqual(router.route(event, [
+                self.assertEqual(router.route(malformed_event, [
                     action("malformed", "channel.reward_redemption", config={field: None})
                 ]), [])
         for config in ({"user_id": "viewer-1"}, {"user_login": "bad login"},
