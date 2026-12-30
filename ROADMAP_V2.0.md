@@ -1,3 +1,9 @@
+### P0 Unban EventSub fixture omits ban-only fields rather than sending null values — December 30, 2026
+
+- Full-suite run on `839cbcb15db4c887cec09ec461909445b2f7deb6`: **1,263 passed, 1 failed**. The failing case was the valid unban identity-filter assertion. Its fixture included `reason: null` and `is_permanent: null`; those are not unban fields, and the router correctly rejects a present `is_permanent` value unless it is a boolean.
+- Removed the ban-only fields from the unban EventSub payload. The test continues to verify matching target and moderator identity without fabricating ban metadata.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Generic subscription subtype regression supplies the required broadcaster scope — December 30, 2026
 
 - Full-suite run on `8acf6309438874d57612f4dcee66f56a4ccfc860`: **1,255 passed, 1 failed**. The generic subscription subtype test expected the legacy explicit-`is_gift` envelope to route, but its event omitted the now-required Twitch broadcaster identity fields. Both the unknown-subtype and valid legacy cases were rejected at broadcaster-scope validation, before subtype logic.
