@@ -8955,7 +8955,7 @@ class TwitchModerationCanonicalEventFilterTests(unittest.TestCase):
                 delivery_id="canonical-" + trigger_type, data=data)
             with self.subTest(trigger_type=trigger_type):
                 self.assertEqual(len(NativeActionTriggerRouter().route(
-                    event, [action("canonical", trigger_type, config=config)])), 1)
+                    event, [action("canonical", trigger_type, config=config)])), 1, event_type)
 
 
 class TwitchWarningFilterRegressionTests(unittest.TestCase):
