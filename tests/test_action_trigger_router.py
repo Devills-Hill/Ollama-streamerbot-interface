@@ -70,10 +70,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         )
 
     def event(self, *, event_type="channel.chat.message", delivery_id="delivery-1",
-              text="hello there", channel_id="100", actor_id="actor-1"):
+              text="hello there", channel_id="100", actor_id="actor-1",
+              account_id=None):
         return NormalizedEvent(
             provider="twitch", platform="twitch", event_type=event_type,
-            channel_id=channel_id, account_id=channel_id, actor_id=actor_id,
+            channel_id=channel_id, account_id=account_id, actor_id=actor_id,
             occurred_at="2026-12-23T12:00:00Z", delivery_id=delivery_id,
             data={"text": text},
         )
@@ -1596,7 +1597,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
     def test_unmatched_delivery_does_not_consume_deduplication_identity(self):
         router = NativeActionTriggerRouter()
-        event = self.event(delivery_id="retry-after-definition-change")
+        event = self.event(delivery_id="retry-after-definition-change", account_id="100")
         self.assertEqual(router.route(event, [action("disabled", "chat.message", enabled=False)]), [])
         self.assertEqual(len(router._seen), 0)
         self.assertEqual(
@@ -1606,7 +1607,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
     def test_malformed_snapshot_does_not_consume_deduplication_identity(self):
         router = NativeActionTriggerRouter()
-        event = self.event(delivery_id="retry-after-malformed-snapshot")
+        event = self.event(delivery_id="retry-after-malformed-snapshot", account_id="100")
         malformed = [{"id": "bad", "enabled": True, "options": "invalid",
                       "triggers": [{"type": "chat.message", "enabled": True, "config": {}}]}]
         self.assertEqual(router.route(event, malformed), [])
@@ -1616,7 +1617,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_provider_delivery_identity_deduplicates_but_missing_identity_does_not(self):
         router = NativeActionTriggerRouter()
         definition = [action("match", "chat.message")]
-        event = self.event()
+        event = self.event(account_id="100")
         self.assertEqual(len(router.route(event, definition)), 1)
         self.assertEqual(router.route(event, definition), [])
         no_id = self.event(delivery_id=None)
@@ -2105,7 +2106,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         import threading
         router = NativeActionTriggerRouter()
         definition = [action("match", "chat.message")]
-        event = self.event(delivery_id="concurrent-delivery")
+        event = self.event(delivery_id="concurrent-delivery", account_id="100")
         barrier = threading.Barrier(12)
 
         def route_once(_):
@@ -2119,7 +2120,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
     def test_delivery_claims_are_independent_per_action(self):
         router = NativeActionTriggerRouter()
-        event = self.event(delivery_id="per-action")
+        event = self.event(delivery_id="per-action", account_id="100")
         definitions = [action("first", "chat.message"), action("second", "chat.message")]
         self.assertEqual([item[0] for item in router.route(event, definitions)], ["first", "second"])
         self.assertEqual(router.route(event, definitions), [])
@@ -2128,7 +2129,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
     def test_duplicate_action_ids_consume_one_delivery_claim_slot(self):
         router = NativeActionTriggerRouter(max_seen_deliveries=1)
-        event = self.event(delivery_id="duplicate-action-definition")
+        event = self.event(delivery_id="duplicate-action-definition", account_id="100")
         definitions = [action("same", "chat.message"), action("same", "chat.message")]
         matches = router.route(event, definitions)
         self.assertEqual([item[0] for item in matches], ["same"])
@@ -2139,7 +2140,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter(max_seen_deliveries=2)
         definition = [action("a", "chat.message")]
         for index in range(3):
-            event = self.event(delivery_id=f"delivery-{index}")
+            event = self.event(delivery_id=f"delivery-{index}", account_id="100")
             matches = router.route(event, definition)
             self.assertEqual(len(matches), 1)
             # Queue admission succeeded: committed claims are eligible for
