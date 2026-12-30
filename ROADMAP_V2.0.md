@@ -2545,3 +2545,10 @@
 - Localcast job `0bc3acb2dc67d2c6bcfd2c678faf64b1` on revision `23d5f4c8e1ac95948cd40d8709f6fcf35d77bc40` failed after **1,343 passed, 1 failed** at `TwitchNoticeIdentityIsolationTests.test_raid_notice_exposes_raid_identity`. The test's raider ID had been corrected to a numeric Twitch user ID, but the event still omitted broadcaster login/display name; the production notice projection requires a valid broadcaster envelope before exposing raid identity.
 - Added `broadcaster_user_login="streamer"` and `broadcaster_user_name="Streamer"` to the fixture. The raider identity and assertions remain unchanged. Test-only commit: `f57bb38c54fb6296f1bcae19f66fb235c846d697`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Account-scoped follow filter tests now use valid Twitch follow payloads
+
+- Localcast job `65f132281535a913361f6611d01a296e` on revision `f57bb38c54fb6296f1bcae19f66fb235c846d697` failed after **1,345 passed, 1 failed** at `AccountScopedTriggerFilterRoutingTests.test_account_id_filter_matches_only_the_verified_event_account`.
+- Both follow events used a nonnumeric channel ID and empty data. Native follow matching correctly requires a numeric broadcaster/user ID, bounded login/display names and an RFC3339 `followed_at`. Added a shared complete follow-event fixture; the account-specific and missing-account scenarios remain unchanged. The no-fallback case now uses a valid channel ID of `100` and an `account_id` filter of `100`, ensuring a buggy channel-ID fallback would incorrectly match. Test-only commit: `59c1eea7be009be3345aade6dabdc955b7ae520b`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
