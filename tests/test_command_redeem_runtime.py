@@ -84,6 +84,26 @@ class DispatchGateTests(unittest.TestCase):
             (True, "dispatched", "recovered"),
         )
 
+    def test_permission_resolver_preserves_process_control_exceptions(self):
+        for method in ("reserve", "inspect"):
+            for control_exception in (KeyboardInterrupt, SystemExit):
+                with self.subTest(method=method, exception=control_exception.__name__):
+                    gate = DispatchGate()
+                    resolver = lambda *_args, error=control_exception: (_ for _ in ()).throw(
+                        error("authorization interrupted")
+                    )
+                    with self.assertRaises(control_exception):
+                        getattr(gate, method)(
+                            profile(permission="moderator"), {"user_id": "viewer"},
+                            permission_resolver=resolver, now=1,
+                        )
+                    # A failed reservation must not leave the profile in flight.
+                    if method == "reserve":
+                        self.assertEqual(
+                            gate.evaluate(profile(), {}, now=2),
+                            (True, "accepted"),
+                        )
+
     def test_permission_resolver_cannot_mutate_dispatch_identity_or_context(self):
         gate = DispatchGate()
         p = profile(permission="moderator", per_user_cooldown_seconds=10)
