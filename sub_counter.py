@@ -104,7 +104,10 @@ class SubCounterStore:
         finally:
             if fd >= 0:
                 os.close(fd)
-        doc = json.loads(raw.decode("utf-8"))
+        try:
+            doc = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+            raise ValueError("Sub-counter data is invalid.") from exc
         if not isinstance(doc, dict) or set(doc) != {"schema_version", "channels"} or doc["schema_version"] != SCHEMA_VERSION or not isinstance(doc["channels"], dict):
             raise ValueError("Sub-counter data is invalid.")
         if len(doc["channels"]) > 10000:
