@@ -591,7 +591,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.error, "The document root cannot be deleted.")
         self.assertEqual(context.variables.lookup("payload").value, {"keep": True})
 
-    def test_core_get_object_path_clears_destination_when_path_is_missing(self):
+    def test_core_get_object_path_preserves_destination_when_path_is_missing(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
         context = ExecutionContext(variables={"payload": {"profile": {"name": "alice"}}, "result": "stale"})
@@ -601,11 +601,11 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             }),
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
-        self.assertEqual(context.variables.lookup("result").value, "")
+        self.assertEqual(context.variables.lookup("result").value, "stale")
         self.assertEqual(context.lookup("last_result").value["found"], False)
         self.assertIsNone(context.lookup("last_result").value["value"])
 
-    def test_core_get_object_path_clears_destination_when_source_is_missing(self):
+    def test_core_get_object_path_preserves_destination_when_source_is_missing(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
         context = ExecutionContext(variables={"result": "stale"})
@@ -615,7 +615,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             }),
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
-        self.assertEqual(context.variables.lookup("result").value, "")
+        self.assertEqual(context.variables.lookup("result").value, "stale")
         self.assertEqual(context.lookup("last_result").value["found"], False)
 
     def test_core_set_argument_rejects_malformed_config_without_mutation(self):
