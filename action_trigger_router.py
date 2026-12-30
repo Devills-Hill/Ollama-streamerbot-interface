@@ -338,6 +338,24 @@ class NativeActionTriggerRouter:
         trigger_type = trigger.get("type")
         if not isinstance(trigger_type, str) or trigger_type not in accepted:
             return False
+        # Older integrations may emit the generic subscription envelope with
+        # an explicit is_gift flag instead of a normalized subtype. Preserve
+        # that compatibility only when subtype metadata is absent; if supplied,
+        # it must be one of the known normalized EventSub subtypes.
+        if event.provider == "twitch" and event.event_type == "channel.subscription":
+            subtype = event.data.get("event_type")
+            supported_subtypes = {
+                "channel.subscribe", "channel.subscription.gift",
+                "channel.subscription.message", "channel.subscription.end",
+                "channel.subscription.community_gift",
+                "channel.subscription.gift_upgrade",
+                "channel.subscription.prime_upgrade",
+            }
+            if subtype is not None and (
+                    not isinstance(subtype, str) or subtype not in supported_subtypes):
+                return False
+            if subtype is None and type(event.data.get("is_gift")) is not bool:
+                return False
         raw_config = trigger.get("config", {})
         # Validate before alias triggers copy/modify their configuration.
         # dict(None) and dict(non-mappings) otherwise escape the matcher as
@@ -842,6 +860,11 @@ class NativeActionTriggerRouter:
             return False
         if trigger.get("type") == "channel.subscription" and "is_gift" in config and (
                 not isinstance(config["is_gift"], bool)):
+            return False
+        if (trigger.get("type") == "channel.subscription"
+                and event.event_type == "channel.subscription"
+                and event.data.get("event_type") is None
+                and config.get("is_gift") is not event.data.get("is_gift")):
             return False
         if trigger.get("type") == "channel.subscription":
             for key in ("minimum_gifts", "maximum_gifts"):
