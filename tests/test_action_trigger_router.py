@@ -4394,11 +4394,11 @@ class TwitchNoticeIdentityIsolationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.notification",
-            channel_id="100", actor_id="raider-2",
+            channel_id="100", actor_id="300",
             occurred_at="2026-12-28T12:00:00Z", delivery_id="notice-raid",
             data={"broadcaster_user_id": "100", "notice_type": "raid",
                   "notice_data": {"raid": {
-                      "user_id": "raider-2", "user_login": "raider",
+                      "user_id": "300", "user_login": "raider",
                       "user_name": "Raider",
                   }}},
         )
@@ -4406,7 +4406,7 @@ class TwitchNoticeIdentityIsolationTests(unittest.TestCase):
             config={"notice_types": ["raid"]})])
         self.assertEqual(len(matches), 1)
         args = matches[0][1].arguments.snapshot()
-        self.assertEqual(args["raidUserId"], "raider-2")
+        self.assertEqual(args["raidUserId"], "300")
         self.assertEqual(args["raidUserLogin"], "raider")
         self.assertEqual(args["raidUserName"], "Raider")
 
