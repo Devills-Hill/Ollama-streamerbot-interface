@@ -849,7 +849,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         )
         matches = router.route(event, [action("safe-action", "chat.message")])
         self.assertEqual(len(matches), 1)
-        arguments = matches[0][1].arguments
+        arguments = matches[0][1].arguments.snapshot()
         payload = arguments.snapshot()["event"]
         self.assertEqual(payload["text"], "hello")
         self.assertEqual(payload["user"]["user_name"], "Viewer")
@@ -7700,7 +7700,7 @@ class TwitchSubscriptionActionVariableTests(unittest.TestCase):
         )
         matches = router.route(event, [action("subscription", "channel.subscription")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["user"], "Recipient")
         self.assertEqual(args["userName"], "recipient")
         self.assertEqual(args["userId"], "200")
@@ -7729,7 +7729,7 @@ class TwitchSubscriptionActionVariableTests(unittest.TestCase):
         )
         matches = router.route(event, [action("gift", "channel.subscription")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["user"], "Gifter")
         self.assertTrue(args["isGift"])
         self.assertEqual(args["tier"], "tier 2")
@@ -7760,7 +7760,7 @@ class TwitchCommunityGiftActionVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("community-gift", "channel.subscription")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertNotIn("user", args)
         self.assertNotIn("userName", args)
         self.assertNotIn("userId", args)
@@ -7791,7 +7791,7 @@ class TwitchCommunityGiftActionVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("community-gift", "channel.subscription")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["user"], "Gifter")
         self.assertEqual(args["userId"], "300")
         self.assertEqual(args["gifter"], "Gifter")
@@ -7814,7 +7814,7 @@ class TwitchCommunityGiftActionVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("community-gift", "channel.subscription")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertNotIn("anonymous", args)
         self.assertNotIn("totalGifts", args)
         self.assertNotIn("totalSubsGifted", args)
@@ -7845,7 +7845,7 @@ class TwitchSubscriptionUpgradeActionVariableTests(unittest.TestCase):
                 matches = NativeActionTriggerRouter().route(
                     event, [action("subscription", "channel.subscription")])
                 self.assertEqual(len(matches), 1)
-                args = matches[0][1].arguments
+                args = matches[0][1].arguments.snapshot()
                 self.assertEqual(args["subscriptionEventType"], event_type)
                 for key, value in expected.items():
                     self.assertEqual(args[key], value)
@@ -7881,7 +7881,7 @@ class TwitchSubscriptionUpgradeStateTests(unittest.TestCase):
                 matches = NativeActionTriggerRouter().route(
                     event, [action("subscription-upgrade-state", "channel.subscription")])
                 self.assertEqual(len(matches), 1)
-                args = matches[0][1].arguments
+                args = matches[0][1].arguments.snapshot()
                 self.assertTrue(args["isSubscribed"])
                 self.assertTrue(args["subscriptionUpgraded"])
                 self.assertNotIn("subscriptionEnded", args)
@@ -7902,7 +7902,7 @@ class TwitchSubscriptionUpgradeIdentityTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("subscription-upgrade-identity", "channel.subscription")])
         self.assertEqual(len(matches), 1)
-        return matches[0][1].arguments
+        return matches[0][1].arguments.snapshot()
 
     def test_upgrade_events_project_subscriber_identity(self):
         for event_type in ("channel.subscription.gift_upgrade", "channel.subscription.prime_upgrade"):
@@ -7956,7 +7956,7 @@ class TwitchSubscriptionDetailVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("resub", "channel.subscription")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["message"], "Hi Kappa!")
         self.assertEqual(args["messageEmotes"], [
             {"id": "25", "begin": 3, "end": 7, "text": "Kappa"}
@@ -7978,7 +7978,7 @@ class TwitchSubscriptionDetailVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("sub-end", "channel.subscription")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertFalse(args["isSubscribed"])
         self.assertTrue(args["subscriptionEnded"])
         self.assertNotIn("subscriptionStarted", args)
@@ -8019,7 +8019,7 @@ class TwitchChatNotificationActionVariableTests(unittest.TestCase):
                 matches = NativeActionTriggerRouter().route(
                     event, [action("pay-forward-flags", "channel.chat.notification")])
                 self.assertEqual(len(matches), 1)
-                args = matches[0][1].arguments
+                args = matches[0][1].arguments.snapshot()
                 for key, value in expected.items():
                     self.assertIs(args[key], value)
                 for key in {"isPayItForward", "isCommunityPayItForward",
@@ -8044,7 +8044,7 @@ class TwitchChatNotificationActionVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("notice-vars", "channel.chat.notification")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["broadcastUserId"], "100")
         self.assertEqual(args["userId"], "200")
         self.assertEqual(args["user"], "Viewer")
@@ -8071,7 +8071,7 @@ class TwitchChatNotificationActionVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("anonymous-notice", "channel.chat.notification")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertTrue(args["isAnonymous"])
         self.assertNotIn("userId", args)
         self.assertNotIn("user", args)
@@ -8101,7 +8101,7 @@ class TwitchChatNotificationActionVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("gift-details", "channel.chat.notification")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["subscriptionTier"], "2000")
         self.assertEqual(args["tier"], "tier 2")
         self.assertEqual(args["totalGifts"], 5)
@@ -8132,7 +8132,7 @@ class TwitchChatNotificationActionVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("invalid-gift-details", "channel.chat.notification")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         for key in ("subscriptionTier", "totalGifts", "cumulativeTotalGifts",
                     "gifterId", "gifter", "recipientId", "recipientLogin",
                     "charityAmount", "charityCurrency"):
@@ -8167,7 +8167,7 @@ class TwitchCharityNotificationActionVariableTests(unittest.TestCase):
             event, [action("charity-vars", "channel.chat.notification",
                            config={"notice_types": ["charity_donation"]})])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["charityName"], "Community Fund")
         self.assertEqual(args["charityDescription"], "Supporting local families")
         self.assertEqual(args["charityLogo"], "https://example.org/charity.png")
@@ -8201,7 +8201,7 @@ class TwitchAnnouncementNotificationActionVariableTests(unittest.TestCase):
             event, [action("announcement-vars", "channel.chat.notification",
                            config={"notice_types": ["announcement"]})])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["announcementColor"], "purple")
         self.assertEqual(args["message"], "Schedule update")
 
@@ -8225,7 +8225,7 @@ class TwitchShoutoutActionVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("shoutout-create", "channel.shoutout")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["broadcastUserId"], "100")
         self.assertEqual(args["shoutoutTargetId"], "200")
         self.assertEqual(args["shoutoutTargetLogin"], "target")
@@ -8252,7 +8252,7 @@ class TwitchShoutoutActionVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("shoutout-receive", "channel.shoutout")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["broadcastUserId"], "200")
         self.assertEqual(args["broadcastUser"], "Target")
         self.assertEqual(args["moderatorId"], "900")
@@ -8274,7 +8274,7 @@ class TwitchShoutoutActionVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("shoutout-mismatch", "channel.shoutout")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         for key in ("broadcastUserId", "shoutoutTargetId", "userId", "moderatorId"):
             self.assertNotIn(key, args)
         self.assertNotIn("viewers", args)
@@ -8296,7 +8296,7 @@ class TwitchRaidActionVariableTests(unittest.TestCase):
         )
         matches = router.route(event, [action("raid-vars", "channel.raid")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["broadcastUserId"], "200")
         self.assertEqual(args["userId"], "100")
         self.assertEqual(args["userName"], "raider")
@@ -8312,7 +8312,7 @@ class TwitchRaidActionVariableTests(unittest.TestCase):
             )
             routed = router.route(malformed, [action("raid-invalid", "channel.raid")])
             self.assertEqual(len(routed), 1)
-            self.assertNotIn("viewers", routed[0][1].arguments)
+            self.assertNotIn("viewers", routed[0][1].arguments.snapshot())
 
 
 class TwitchModerationActionVariableTests(unittest.TestCase):
@@ -8332,7 +8332,7 @@ class TwitchModerationActionVariableTests(unittest.TestCase):
         )
         matches = NativeActionTriggerRouter().route(event, [action("ban-context", "channel.ban")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["broadcastUserId"], "100")
         self.assertEqual(args["userId"], "200")
         self.assertEqual(args["userName"], "target")
@@ -8359,7 +8359,7 @@ class TwitchModerationActionVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("delete-context", "channel.chat.message_delete")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["targetUserId"], "200")
         self.assertEqual(args["user"], "Target")
         self.assertEqual(args["messageId"], "msg-1")
@@ -8380,7 +8380,7 @@ class TwitchModerationActionVariableTests(unittest.TestCase):
         )
         matches = NativeActionTriggerRouter().route(event, [action("unban-context", "channel.unban")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         for key in ("broadcastUserId", "userId", "moderatorId"):
             self.assertNotIn(key, args)
 
@@ -8440,7 +8440,7 @@ class TwitchAutoModAndTrustSafetyContextTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("automod-context", "twitch.automod.message.hold")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["broadcastUserId"], "100")
         self.assertEqual(args["userId"], "200")
         self.assertEqual(args["automodCategory"], "SUSPICIOUS")
@@ -8462,7 +8462,7 @@ class TwitchAutoModAndTrustSafetyContextTests(unittest.TestCase):
             },
         )
         args = NativeActionTriggerRouter().route(
-            suspicious, [action("suspicious-context", "channel.suspicious_user")])[0][1].arguments
+            suspicious, [action("suspicious-context", "channel.suspicious_user")])[0][1].arguments.snapshot()
         self.assertEqual(args["lowTrustStatus"], "restricted")
         self.assertTrue(args["isLowTrust"])
         self.assertTrue(args["isRestricted"])
@@ -8481,7 +8481,7 @@ class TwitchAutoModAndTrustSafetyContextTests(unittest.TestCase):
                   "status": "pending"},
         )
         args = NativeActionTriggerRouter().route(
-            request, [action("request-context", "channel.unban_request")])[0][1].arguments
+            request, [action("request-context", "channel.unban_request")])[0][1].arguments.snapshot()
         self.assertEqual(args["unbanRequestId"], "request-1")
         self.assertEqual(args["unbanRequestStatus"], "pending")
         self.assertEqual(args["rawInput"], "Please review my appeal")
@@ -8495,7 +8495,7 @@ class TwitchAutoModAndTrustSafetyContextTests(unittest.TestCase):
                   "user_login": "viewer", "status": "denied", "level": 1},
         )
         args = NativeActionTriggerRouter().route(
-            event, [action("automod-mismatch", "twitch.automod.message.update")])[0][1].arguments
+            event, [action("automod-mismatch", "twitch.automod.message.update")])[0][1].arguments.snapshot()
         for key in ("broadcastUserId", "userId", "userName"):
             self.assertNotIn(key, args)
         self.assertEqual(args["automodStatus"], "denied")
@@ -8565,7 +8565,7 @@ class TwitchModeratorVipMembershipContextTests(unittest.TestCase):
                 )
                 matches = router.route(event, [action("membership", "channel." + membership)])
                 self.assertEqual(len(matches), 1)
-                args = matches[0][1].arguments
+                args = matches[0][1].arguments.snapshot()
                 self.assertEqual(args["membershipType"], membership)
                 self.assertEqual(args["membershipAction"], event_type.rsplit(".", 1)[-1])
                 self.assertEqual(args["userId"], "200")
@@ -8584,7 +8584,7 @@ class TwitchModeratorVipMembershipContextTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("membership", "channel.moderator")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         for key in ("broadcastUserId", "userId", "user", "userName", "isModerator"):
             self.assertNotIn(key, args)
         self.assertEqual(args["membershipType"], "moderator")
@@ -8607,7 +8607,7 @@ class TwitchShieldModeLifecycleContextTests(unittest.TestCase):
                       "moderator_user_name": "Mod", "moderator_user_login": "mod",
                       "started_at": "2026-12-27T11:00:00Z"},
             )
-            args = router.route(event, [action("shield", "channel.shield_mode")])[0][1].arguments
+            args = router.route(event, [action("shield", "channel.shield_mode")])[0][1].arguments.snapshot()
             self.assertEqual(args["shieldModeActive"], active)
             self.assertEqual(args["shieldModeAction"], event_type.rsplit(".", 1)[-1])
             self.assertEqual(args["moderatorId"], "300")
@@ -8622,7 +8622,7 @@ class TwitchShieldModeLifecycleContextTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "moderator_user_id": "300"},
         )
         args = NativeActionTriggerRouter().route(
-            event, [action("shield", "channel.shield_mode")])[0][1].arguments
+            event, [action("shield", "channel.shield_mode")])[0][1].arguments.snapshot()
         self.assertNotIn("broadcastUserId", args)
         self.assertNotIn("moderatorId", args)
         self.assertTrue(args["shieldModeActive"])
@@ -8645,7 +8645,7 @@ class TwitchChatSettingsActionContextTests(unittest.TestCase):
             },
         )
         args = NativeActionTriggerRouter().route(
-            event, [action("chat-settings", "channel.chat_settings")])[0][1].arguments
+            event, [action("chat-settings", "channel.chat_settings")])[0][1].arguments.snapshot()
         self.assertTrue(args["chatSettingsUpdated"])
         self.assertTrue(args["emoteMode"])
         self.assertEqual(args["followerModeDurationMinutes"], 10)
@@ -8663,7 +8663,7 @@ class TwitchChatSettingsActionContextTests(unittest.TestCase):
                   "emote_mode": "true", "slow_mode_wait_time": -1},
         )
         args = NativeActionTriggerRouter().route(
-            event, [action("chat-settings", "channel.chat_settings")])[0][1].arguments
+            event, [action("chat-settings", "channel.chat_settings")])[0][1].arguments.snapshot()
         self.assertNotIn("broadcastUserId", args)
         self.assertNotIn("moderatorId", args)
         self.assertNotIn("emoteMode", args)
@@ -12001,7 +12001,7 @@ class TwitchRaidAndUnraidActionVariableTests(unittest.TestCase):
             event, [action("raid-notice-vars", "channel.chat.notification",
                           config={"notice_types": ["raid"]})])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertTrue(args["isRaid"])
         self.assertEqual(args["raidUserId"], "300")
         self.assertEqual(args["raidUserLogin"], "raider")
@@ -12028,7 +12028,7 @@ class TwitchRaidAndUnraidActionVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("raid-vars", "channel.raid")])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["userId"], "100")
         self.assertEqual(args["userName"], "raider")
         self.assertEqual(args["user"], "Raider Display")
@@ -12056,7 +12056,7 @@ class TwitchRaidAndUnraidActionVariableTests(unittest.TestCase):
             event, [action("unraid-vars", "channel.chat.notification",
                           config={"notice_types": ["unraid"]})])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["noticeType"], "unraid")
         self.assertTrue(args["isUnraid"])
         self.assertEqual(args["systemMessage"], "The raid has ended.")
@@ -12146,7 +12146,7 @@ class TwitchExtendedChatNoticeActionVariableTests(unittest.TestCase):
             event, [action(f"{notice_type}-vars", "channel.chat.notification",
                            config={"notice_types": [notice_type]})])
         self.assertEqual(len(matches), 1)
-        return matches[0][1].arguments
+        return matches[0][1].arguments.snapshot()
 
     def test_watch_streak_exposes_streak_and_total(self):
         args = self._route_notice("watch_streak", {"streak": 7, "total": 42})
@@ -12220,7 +12220,7 @@ class TwitchBitsBadgeTierActionVariableTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(
             event, [action("bits-tier-invalid", "channel.chat.notification")])
         self.assertEqual(len(matches), 1)
-        self.assertNotIn("bitsBadgeTier", matches[0][1].arguments)
+        self.assertNotIn("bitsBadgeTier", matches[0][1].arguments.snapshot())
 
 
 class TwitchSubscriptionLifecycleWithoutTierTests(unittest.TestCase):
@@ -12244,7 +12244,7 @@ class TwitchSubscriptionLifecycleWithoutTierTests(unittest.TestCase):
                 matches = NativeActionTriggerRouter().route(
                     event, [action("subscription-no-tier", "channel.subscription")])
                 self.assertEqual(len(matches), 1)
-                args = matches[0][1].arguments
+                args = matches[0][1].arguments.snapshot()
                 self.assertEqual(args["isSubscribed"], subscribed)
                 self.assertEqual(args.get("subscriptionEnded", False), ended)
                 self.assertEqual(args.get("subscriptionUpgraded", False), upgraded)
@@ -12305,7 +12305,7 @@ class TwitchGenericSubscriptionEnvelopeTests(unittest.TestCase):
              "duration_months": 2, "message": {"text": "hello"}},
         )
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["subscriptionEventType"], "channel.subscription.message")
         self.assertTrue(args["isSubscribed"])
         self.assertTrue(args["isResubscription"])
@@ -12320,7 +12320,7 @@ class TwitchGenericSubscriptionEnvelopeTests(unittest.TestCase):
              "tier": "1000"},
         )
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["subscriptionEventType"], "channel.subscription.community_gift")
         self.assertTrue(args["isGift"])
         self.assertTrue(args["isCommunityGift"])
@@ -12341,7 +12341,7 @@ class TwitchGenericSubscriptionEnvelopeTests(unittest.TestCase):
             with self.subTest(subtype=subtype):
                 matches = self._route(subtype, delivery_id=f"generic-lifecycle-{index}")
                 self.assertEqual(len(matches), 1)
-                args = matches[0][1].arguments
+                args = matches[0][1].arguments.snapshot()
                 self.assertEqual(args["subscriptionEventType"], subtype)
                 for key, value in expected.items():
                     self.assertEqual(args[key], value)
