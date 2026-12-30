@@ -211,14 +211,16 @@ class StartupArchiveSynchronizationRetryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             active = root / "runtime" / "active.json"
-            source = ActionInvocationJournal(active)
-            source.record("retry-archive-job", "retry-action", "default", "pending", idempotency_key="retry-key")
-            source.record("retry-archive-job", "retry-action", "default", "running")
-            exported = source.export_idempotency_archive()
             archive_path = root / "external" / "idempotency.json"
             archive_path.parent.mkdir(mode=0o700)
+            bootstrap = ActionInvocationJournal(active)
+            empty_export = bootstrap.export_idempotency_archive()
+            bootstrap.idempotency_archive_path = archive_path
+            bootstrap.bootstrap_configured_idempotency_archive(empty_export)
             journal = ActionInvocationJournal(active, idempotency_archive_path=archive_path)
-            journal.bootstrap_configured_idempotency_archive(exported)
+            journal.record("retry-archive-job", "retry-action", "default", "pending",
+                           idempotency_key="retry-key")
+            journal.record("retry-archive-job", "retry-action", "default", "running")
 
             with patch.object(
                 journal, "_write_configured_idempotency_archive",
