@@ -6492,6 +6492,30 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 self.assertFalse(client.set_redemption_recovery_progress(reward_id, progress))
         self.assertEqual(client.diagnostics()["redemption_recovery_progress"], {})
 
+    def test_recovery_progress_setter_accepts_uuid_reward_ids_and_restores_them(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        reward_id = "92af127c-7326-4483-a52b-b0da0be61c01"
+        with tempfile.TemporaryDirectory() as directory:
+            history_path = Path(directory) / "history.json"
+            client = self.make_client(history_path=history_path)
+            self.assertTrue(client.set_redemption_recovery_progress(reward_id, {
+                "cursor": "opaque-cursor", "first_seen": 100, "last_seen": 200,
+            }))
+            self.assertEqual(
+                client.diagnostics()["redemption_recovery_progress"][reward_id]["cursor"],
+                "opaque-cursor",
+            )
+            document = json.loads(history_path.read_text(encoding="utf-8"))
+            self.assertIn(reward_id, document["redemption_recovery_progress"])
+            restored = self.make_client(history_path=history_path)
+            self.assertEqual(
+                restored.diagnostics()["redemption_recovery_progress"][reward_id]["cursor"],
+                "opaque-cursor",
+            )
+
     def test_recovery_progress_setter_reports_persistence_failure(self):
         import tempfile
         from pathlib import Path
