@@ -1,8 +1,9 @@
-### P0 External archive fixtures place the journal root and archive in sibling directories — December 30, 2026
+### P0 External archive canonical-identity fixture uses a sibling of the temporary runtime root — December 30, 2026
 
-- Full Localcast pytest on `ae6ed52091f35ed5e7d15071cf0023050480b461`: **580 passed, 1 failed**. The external-archive canonical-identity test placed the active journal at the temporary root and the archive in a child directory, violating the production invariant that the external archive must be outside the active runtime data directory.
-- Moved both the canonical-identity and startup-reconciliation fixtures to `runtime/active.json`, with the archive under the sibling `external/` directory. Production path validation remains unchanged.
-- Status: IMPLEMENTED — NOT VERIFIED. Full suite and archive tests pending.
+- Full Localcast pytest on `ae6ed52091f35ed5e7d15071cf0023050480b461`: **580 passed, 1 failed**. Constructor isolation rejected the canonical-identity fixture before its malformed-record assertion ran.
+- Changed the canonical-identity fixture's archive directory to a sibling of the temporary runtime root, making the test unambiguously external to the active runtime directory. No production security behavior changed.
+- Test correction: `14edc17a68100e17bed7193cb629d176095a57dd`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full-suite rerun pending.
 
 ### P0 Startup archive-repair fixtures begin from an already bootstrapped archive — December 30, 2026
 
