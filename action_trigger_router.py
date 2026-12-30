@@ -3272,6 +3272,10 @@ class NativeActionTriggerRouter:
                     or event.account_id != broadcaster_id
                     or event.actor_id is not None):
                 return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "broadcaster_user_id", "broadcaster_user_login",
+                    "broadcaster_user_name"):
+                return False
             poll_id, poll_title = event.data.get("id"), event.data.get("title")
             if (not isinstance(poll_id, str) or not poll_id or len(poll_id) > 256
                     or any(ord(char) < 32 or ord(char) == 127 for char in poll_id)
