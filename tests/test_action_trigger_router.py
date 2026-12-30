@@ -9748,9 +9748,10 @@ class TwitchHypeTrainContributionPayloadRegressionTests(unittest.TestCase):
 
     def test_hype_train_rejects_oversized_contribution_collection(self):
         trigger = {"type": "channel.hype_train", "config": {}}
+        # Keep the synthetic envelope below the provider's raw-data size cap;
+        # the collection-length guard must reject it before item-shape validation.
         event = hype_train_event(delivery_id="hype-contribution-collection-bound",
-            data={"top_contributions": [{"type": "bits", "total": 1, "user_id": "123"}
-                for _ in range(1001)]}, channel_id="100")
+            data={"top_contributions": [{} for _ in range(1001)]}, channel_id="100")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_hype_train_accepts_twitch_anonymous_contributor_identity(self):
