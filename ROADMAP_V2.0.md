@@ -5,7 +5,7 @@
 - `AdBreakStarting` remains the real Twitch EventSub event. Native Action triggers and start-time reactions continue to run only when Twitch reports the break actually started.
 - Existing saved configurations that had `AdBreakStarting` enabled are migrated to enable the new upcoming event; an existing React opt-in is carried over to the new warning event. New installs keep React off by default.
 - Added focused runtime tests for the five-minute boundary, deduplication and independent Listen/React permissions; existing native-start Action routing regression remains.
-- Status: IMPLEMENTED — NOT VERIFIED. Full-suite run on preceding revision `a4eac8c` stopped at an unrelated existing failure: `tests/test_action_trigger_router.py::TwitchUnbanRequestActionVariableTests::test_create_and_resolution_events_expose_explicit_lifecycle_flags` (`ExecutionArgumentStack` not subscriptable), after 1,503 passed. New revision still requires fresh CI, browser UI verification, broadcaster authorization and live Twitch delivery.
+- Status: IMPLEMENTED — NOT VERIFIED. Latest full-suite run `ee6a7838c52db4b0f343e6d42ff01e3c` on revision `95ac2cd60392f325386ea5bce0a55bb29458ae88` reached 1,263 passed, then stopped at the unrelated `tests/test_action_trigger_router.py::NativeActionTriggerRouterTests::test_routed_action_context_excludes_sensitive_metadata_recursively` (`dict` has no `snapshot`). The restricted runner accepts no focused-test path, so the new runtime tests were not reached in this `-x` run. Browser UI verification, broadcaster authorization and live Twitch delivery remain pending.
 
 ### P0 Native EventSub identity and gift-batch routing hardening — December 30, 2026
 
