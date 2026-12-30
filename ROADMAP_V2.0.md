@@ -2956,3 +2956,11 @@
 - The message-filter fixture omitted the required broadcaster ID/login/display-name envelope and reused a single delivery ID/router for every predicate case. The adjacent general suspicious-user message test had the same missing broadcaster envelope and would also fail once reached.
 - Added a shared complete normalized message/update fixture with broadcaster and user identities, valid low-trust status/classification, and a fresh delivery/router for each positive, negative, malformed and update-without-message assertion. Test-only commit: `9c3cb4c374735b871a548f4b4658c3ffa9d67288`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Unban-request create/resolve fixtures now include broadcaster identity and isolated text-filter events
+
+- Localcast job `7e1b1e1a8a1c172940be12ce14a5b04f` on revision `b56614847d3a85e16e91cc598518a9a723fdd7f7` passed the suspicious-user message and classification tests, then failed after **1,410 passed, 1 failed** at `TwitchUnbanRequestActionTriggerTests.test_unban_request_filters_create_and_resolution`.
+- The first create fixture omitted required `broadcaster_user_id`, which the matcher checks alongside the channel ID before request/user/status/text filters. The adjacent create/resolve text filter tests also reused the same router and delivery ID for multiple successful routes, causing deduplication to invalidate subsequent predicate checks.
+- Added a shared complete broadcaster-scoped create/resolve fixture with user/moderator identity, request status, timestamps and the appropriate text fields. Every positive/negative filter case now has an isolated delivery/router. Test-only commit: `d3ead09b4021a173f6543743740b4fa2d9ab8642`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
