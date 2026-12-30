@@ -1,3 +1,9 @@
+### P1 Get Input executor regression asserts its structured successful result — December 30, 2026
+
+- Full Localcast pytest on `3773a15e5d0b99bb8bf401e3b63553e147c72cd2`: **562 passed, 1 failed**. `GetInputDefinitionAndServiceTests.test_service_executor_stores_response_and_success_in_execution_scope` expected a successful answer to return `None`, but the executor intentionally returns a `StepExecutionOutcome` containing the answer object (`answered`, input type and value) as well as writing the configured variables.
+- Updated the regression to assert the structured result and both execution-scope variables. Timeout/dismissal paths continue to return no result and set the success variable false.
+- Status: IMPLEMENTED — NOT VERIFIED. Full-suite verification pending.
+
 ### P1 Global-store executor regression isolates persistence from trigger queue dispatch — December 30, 2026
 
 - Full Localcast pytest on `187ed9af67e0d9c54f031c229b8982a2bb0ff49b`: **530 passed, 1 failed**. The test's stated purpose is shared global-store persistence and writing execution variables, but it also implicitly dispatched a `global.variable.changed` event into the service's live trigger router and queue. That unrelated side effect returned a failure outcome in this isolated store test.
