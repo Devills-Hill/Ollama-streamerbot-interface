@@ -2518,9 +2518,12 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         gift_event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.subscription.gift", channel_id="100",
-            actor_id="gifter-1", occurred_at="2026-12-23T12:33:00Z",
+            account_id="100", actor_id="200", occurred_at="2026-12-23T12:33:00Z",
             delivery_id="authoritative-gift-type",
-            data={"tier": "2000", "event_type": "channel.subscription.message",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "gifter", "user_name": "Gifter",
+                  "tier": "2000", "event_type": "channel.subscription.message",
                   "is_gift": True},
         )
         gift_action = action("gift-only", "channel.subscription",
@@ -2533,9 +2536,12 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         contradictory_event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.subscription.gift", channel_id="100",
-            actor_id="gifter-1", occurred_at="2026-12-23T12:34:00Z",
+            account_id="100", actor_id="200", occurred_at="2026-12-23T12:34:00Z",
             delivery_id="contradictory-gift-metadata",
-            data={"tier": "2000", "is_gift": False},
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "gifter", "user_name": "Gifter",
+                  "tier": "2000", "is_gift": False},
         )
         self.assertEqual(
             NativeActionTriggerRouter().route(contradictory_event, [gift_action]), []
