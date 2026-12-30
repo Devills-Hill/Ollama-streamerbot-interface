@@ -1,3 +1,10 @@
+### P0 EventSub reconnect adoption preserves transferred subscription health without duplicate API calls — December 30, 2026
+
+- Added a lifecycle regression that first reconciles a ready session, snapshots required/optional subscription health and retry state, then adopts Twitch's replacement session ID.
+- The test asserts the replacement session remains ready, health/retry state is preserved, required and optional WebSocket transport specs are rebound to the new session ID, and the subscription client receives no additional create/reconcile calls.
+- Test commits: `27f9ba50a5e83254011ea7a5e616867b11ededd5`, `ca8b6857842569a5a5c2a1173c4aa7203d8cc25a`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite and EventSub handoff integration pending.
+
 ### P0 Symlink journal evidence test accepts cleanup after rejected source — December 30, 2026
 
 - Full Localcast pytest on `4e8df6639a22f00dd857cafc0ee58db7752de117`: **626 passed, 1 failed**. The symlink-source regression still required a recovery directory to exist after preservation rejected the symlink; production cleanup intentionally removes a newly created empty directory on failure.
