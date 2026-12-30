@@ -1,10 +1,12 @@
 # Native Twitch integration cleanup — December 30, 2026
 
-- Removed the retired external event-provider modules and desktop compatibility entrypoint; the supported runtime is native Twitch EventSub/chat with application-owned Native Actions and Commands & Redeems.
-- Moved provider-independent prompt classifiers into `chat_prompt_profiles.py`; removed the obsolete active-viewer response parser.
-- Migrated stream-event context and its tests to the provider-neutral `NormalizedEvent` contract (`provider`, `platform`, `occurred_at`); removed legacy transport-specific fields and fallbacks.
-- Removed the obsolete external event inventory from the native Twitch editor. Existing saved event names are still normalized through a bounded legacy-alias migration, while the editor's authoritative inventory is native Twitch EventSub.
-- This is code-side cleanup, not a claim of live Twitch verification. Current-head CI is being rerun after the cleanup.
+- Removed the retired external protocol/policy modules, the old desktop compatibility entrypoint, and the obsolete command catalog, command-event adapter, command observer and subscription planner. Native Twitch chat-command and reward-redemption dispatch remain.
+- Removed the external `GetCommands` / `Command.Triggered` observer path from the runtime and deleted its provider-specific profile resolution and tests.
+- Removed external event-source policies and helpers from `headless_event_policy.py`, including remote-instance, raw-action and WebSocket-client/server event families. Native Twitch raid context now uses normalized EventSub `from_broadcaster` / `to_broadcaster` fields; obsolete provider-specific raid assumptions were removed.
+- Removed the old external WebSocket URL/password import from `migrate-desktop.sh`; updated Docker build inputs to omit retired modules and include the provider-neutral prompt classifier module.
+- Removed old dashboard route aliases and branded export identifiers. The native Events editor retains only its native Twitch inventory and bounded saved-setting alias migration.
+- Added an early regression guard that checks runtime, browser assets, deployment files, environment templates and test imports for retired integration references.
+- This is code-side cleanup, not a claim of live Twitch verification. The latest Dell1 full-suite run is still in progress; the preceding run reached 1,450 passes before an unrelated subscription-tier action-router assertion failed.
 
 ### Native Twitch EventSub inventory and per-event controls — December 30, 2026
 
