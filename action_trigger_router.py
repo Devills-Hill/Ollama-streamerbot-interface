@@ -767,7 +767,7 @@ class NativeActionTriggerRouter:
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
                     "broadcaster_user_name"):
                 return False
-            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
+            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login", "user_name"):
                 return False
             if any(key in config for key in (
                     "recipient_user_id", "recipient_user_login", "recipient_user_name")):
@@ -1669,7 +1669,7 @@ class NativeActionTriggerRouter:
                             or not _is_twitch_user_id(event.actor_id)
                             or event.actor_id != payload_actor_id):
                         return False
-                if not _matches_twitch_identity_filter(config, event, "user_id", "user_login", "user_name"):
+                if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                     return False
                 if "user_name" in config and (
                         not isinstance(config["user_name"], str) or not config["user_name"]
