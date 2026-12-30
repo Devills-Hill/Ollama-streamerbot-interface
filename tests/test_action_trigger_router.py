@@ -8125,6 +8125,50 @@ class TwitchChatNotificationActionVariableTests(unittest.TestCase):
         self.assertEqual(args["recipientName"], "Recipient")
         self.assertEqual(args["recipientLogin"], "recipient")
 
+    def test_sub_gift_uses_chatter_as_gifter_and_hides_anonymous_chatter(self):
+        def event(*, anonymous):
+            return NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.chat.notification", channel_id="100",
+                account_id="100", actor_id=None if anonymous else "200",
+                occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"sub-gift-chatter-{anonymous}",
+                data={
+                    "broadcaster_user_id": "100",
+                    "chatter_is_anonymous": anonymous,
+                    "chatter_user_id": None if anonymous else "200",
+                    "chatter_user_login": None if anonymous else "gifter",
+                    "chatter_user_name": None if anonymous else "Gift Sender",
+                    "notice_type": "sub_gift",
+                    "notice_data": {
+                        "sub_gift": {
+                            "sub_tier": "1000", "duration_months": 1,
+                            "recipient_user_id": "300",
+                            "recipient_user_login": "recipient",
+                            "recipient_user_name": "Recipient",
+                        },
+                    },
+                },
+            )
+        named = NativeActionTriggerRouter().route(
+            event(anonymous=False), [action("named-gift", "channel.chat.notification")])
+        self.assertEqual(len(named), 1)
+        named_args = named[0][1].arguments.snapshot()
+        self.assertEqual(named_args["gifterId"], "200")
+        self.assertEqual(named_args["gifter"], "Gift Sender")
+        self.assertEqual(named_args["gifterName"], "gifter")
+        self.assertEqual(named_args["recipientId"], "300")
+        anonymous = NativeActionTriggerRouter().route(
+            event(anonymous=True), [action("anonymous-gift", "channel.chat.notification")])
+        self.assertEqual(len(anonymous), 1)
+        anonymous_args = anonymous[0][1].arguments.snapshot()
+        self.assertNotIn("gifterId", anonymous_args)
+        self.assertNotIn("gifter", anonymous_args)
+        self.assertNotIn("gifterName", anonymous_args)
+        self.assertTrue(anonymous_args["gifterIsAnonymous"])
+        self.assertEqual(anonymous_args["recipientId"], "300")
+
+
     def test_notice_ignores_invalid_nested_metadata_and_anonymous_gifter(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
