@@ -2316,3 +2316,10 @@
 - The neighboring invalid-counter and malformed-outcome tests had the same incomplete-envelope flaw, allowing unrelated validation to satisfy their negative assertions. Rebuilt all three tests around a complete broadcaster-scoped progress event with two complete outcomes; invalid counter values remain the only malformed field in the counter test. The positive test now verifies zero and ordinary counters without adding thresholds. No production code changed.
 - Test-only commit: `98767610f729cb0d95dfddd243d5e60f24aea5b1`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Prediction fixture helper avoids unittest's reserved `_outcome` attribute
+
+- Localcast job `97f59d6bd20d0ed0cef46a3e57a8eb03` on revision `144adb7220fde9fc4855095e43b9c1f902aebaf5` failed after **1,310 passed, 1 failed**. Exact failure: `TwitchPredictionOptionalPayloadValidationTests.test_present_outcome_counters_are_validated_without_thresholds` raised `TypeError: '_Outcome' object is not callable` because `unittest.TestCase` already defines `_outcome` as its internal result state.
+- Renamed the fixture helper to `_prediction_outcome`; test payload/assertions unchanged. Test-only commit: `83dc2abb499f3b201a59b8c6ca83789246da7142`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
