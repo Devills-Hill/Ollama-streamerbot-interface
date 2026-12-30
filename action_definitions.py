@@ -2060,7 +2060,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             raise ValueError("Reward redemption trigger contains unsupported fields.")
         for key, maximum in (("platform", 40), ("channel_id", 256),
                              ("account_id", 256), ("actor_id", 256),
-                             ("reward_id", 256), ("redemption_id", 256),
+                             ("reward_id", 64), ("redemption_id", 64),
                              ("reward_title", 45), ("status", 16),
                              ("user_id", 32), ("user_login", 25), ("user_name", 100),
                              ("user_input_contains", 500), ("user_input_equals", 500),
