@@ -1527,7 +1527,7 @@ class JournalValidatedRestoreTests(unittest.TestCase):
             def close_then_fail(fd):
                 calls["count"] += 1
                 real_close(fd)
-                if calls["count"] == 1:
+                if calls["count"] == 2:
                     raise SystemExit("fatal backup close failure")
 
             with patch.object(journal_module.os, "close", side_effect=close_then_fail):
