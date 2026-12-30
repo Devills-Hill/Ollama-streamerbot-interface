@@ -1202,7 +1202,9 @@ class NativeActionExecutionContractTests(unittest.TestCase):
     def test_core_variable_absolute_and_negate_reject_invalid_values_without_mutation(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
-        context = ExecutionContext(variables={"enabled": True, "text": "12", "infinite": float("inf")})
+        context = ExecutionContext(variables={"enabled": True, "text": "12"})
+        # Simulate corrupted persisted state after normal scope validation.
+        context.variables._values["infinite"] = float("inf")
         for action_type, name in (
             ("core.variables.absolute", "enabled"),
             ("core.variables.negate", "text"),
