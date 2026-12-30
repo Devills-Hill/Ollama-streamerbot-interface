@@ -7655,7 +7655,7 @@ class TwitchUnbanRequestActionVariableTests(unittest.TestCase):
 
 
 class TwitchSubscriptionActionVariableTests(unittest.TestCase):
-    def test_subscribe_event_exposes_recipient_and_gifter_variables(self):
+    def test_subscribe_event_exposes_recipient_without_inventing_gifter(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscribe",
@@ -7666,7 +7666,7 @@ class TwitchSubscriptionActionVariableTests(unittest.TestCase):
                 "broadcaster_user_login": "channel", "user_id": "200",
                 "user_name": "Recipient", "user_login": "recipient",
                 "tier": "1000", "is_gift": True,
-                "is_prime": True, "is_free_trial": False,
+                "is_free_trial": False,
             },
         )
         matches = router.route(event, [action("subscription", "channel.subscription")])
@@ -7682,7 +7682,7 @@ class TwitchSubscriptionActionVariableTests(unittest.TestCase):
         self.assertEqual(args["subscriptionTier"], 1000)
         self.assertEqual(args["subscriptionEventType"], "channel.subscribe")
         self.assertTrue(args["subscriptionStarted"])
-        self.assertIs(args["isPrime"], True)
+        self.assertNotIn("isPrime", args)
         self.assertIs(args["isFreeTrial"], False)
         self.assertNotIn("isResubscription", args)
 
@@ -7708,7 +7708,9 @@ class TwitchSubscriptionActionVariableTests(unittest.TestCase):
         self.assertEqual(args["totalGifts"], 5)
         self.assertEqual(args["totalSubsGifted"], 12)
         self.assertFalse(args["anonymous"])
-        self.assertNotIn("gifter", args)
+        self.assertEqual(args["gifter"], "Gifter")
+        self.assertEqual(args["gifterName"], "gifter")
+        self.assertEqual(args["gifterId"], "300")
 
 
 class TwitchCommunityGiftActionVariableTests(unittest.TestCase):
