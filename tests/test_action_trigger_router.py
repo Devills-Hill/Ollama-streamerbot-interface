@@ -4643,11 +4643,11 @@ class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
 
 class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
     def test_subscription_trigger_can_match_only_subscription_end_events(self):
-        event = NormalizedEvent(
+        event = subscription_event(
             provider="twitch", platform="twitch", event_type="channel.subscription.end",
-            channel_id="100", account_id="100", actor_id="user-1",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-24T12:30:00Z", delivery_id="sub-end-delivery",
-            data={"user_id":"user-1","user_login":"viewer","user_name":"Viewer",
+            data={"user_id":"200","user_login":"viewer","user_name":"Viewer",
                   "tier":"1000","is_gift":False},
         )
         definition = [action("sub-end", "channel.subscription", config={
@@ -4691,11 +4691,11 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
         self.assertEqual(router.route(resub, gift_definition), [])
 
     def test_subscription_subtype_filter_excludes_other_subscription_events(self):
-        event = NormalizedEvent(
+        event = subscription_event(
             provider="twitch", platform="twitch", event_type="channel.subscribe",
-            channel_id="100", account_id="100", actor_id="user-1",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-24T12:30:00Z", delivery_id="sub-new-delivery",
-            data={"user_id":"user-1","user_login":"viewer","user_name":"Viewer",
+            data={"user_id":"200","user_login":"viewer","user_name":"Viewer",
                   "tier":"1000","is_gift":False},
         )
         definition = [action("sub-end", "channel.subscription", config={
