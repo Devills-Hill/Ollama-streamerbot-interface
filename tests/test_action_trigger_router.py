@@ -2140,7 +2140,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_cheer_trigger_matches_bit_range_and_message_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.cheer",
             channel_id="123", actor_id="456", occurred_at="2026-12-27T12:00:00Z",
-            delivery_id="cheer-delivery", data={"bits": 250, "message": "great stream"})
+            delivery_id="cheer-delivery", data={
+                "broadcaster_user_id": "123", "user_id": "456",
+                "user_login": "cheerer", "user_name": "Cheerer",
+                "is_anonymous": False, "bits": 250, "message": "great stream",
+            })
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event, [action("cheer", "channel.cheer", config={
             "minimum_bits": 100, "maximum_bits": 500, "message_contains": "GREAT"})])), 1)
@@ -2152,8 +2156,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_cheer_trigger_filters_exact_cheerer_identity(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.cheer",
             channel_id="123", actor_id="456", occurred_at="2026-12-27T12:00:00Z",
-            delivery_id="cheer-identity", data={"bits": 250, "message": "great stream",
-                "user_id": "456", "user_login": "cheerer"})
+            delivery_id="cheer-identity", data={
+                "broadcaster_user_id": "123", "bits": 250, "message": "great stream",
+                "user_id": "456", "user_login": "cheerer", "user_name": "Cheerer",
+                "is_anonymous": False,
+            })
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event, [action("identity", "channel.cheer", config={
             "user_id": "456", "user_login": "cheerer"})])), 1)
