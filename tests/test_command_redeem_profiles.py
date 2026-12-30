@@ -387,6 +387,30 @@ class CommandRedeemProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "size limit"):
                 store.snapshot()
 
+    def test_profile_store_directory_fsync_failure_reports_uncertain_durability_after_commit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profiles.json"
+            store = ProfileStore(path)
+            profile = self.profile()
+            real_fsync = __import__("os").fsync
+            calls = 0
+
+            def fail_directory_sync(fd):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise OSError("directory sync unavailable")
+                return real_fsync(fd)
+
+            with patch("command_redeem_profiles.os.fsync", side_effect=fail_directory_sync):
+                with self.assertWarnsRegex(RuntimeWarning, "durability is uncertain"):
+                    saved = store.save(profile, 0)
+
+            self.assertEqual(saved["revision"], 1)
+            persisted = ProfileStore(path).snapshot()
+            self.assertEqual(persisted["revision"], 1)
+            self.assertEqual(persisted["profiles"], [saved])
+
     def test_profile_store_saves_with_revision_and_rejects_stale_editor(self):
         from command_redeem_profiles import ProfileStore
         with tempfile.TemporaryDirectory() as directory:
