@@ -616,8 +616,8 @@ test("Shoutout preview preserves create and receive event direction", () => {
   ]) assert.ok(dashboard.includes(fragment), `Missing directional Shoutout preview: ${fragment}`);
 });
 
-test("Dedicated Twitch subscription gift triggers expose their supported configuration", async () => {
-  const source = await fs.readFile(new URL("../web/assets/js/app.js", import.meta.url), "utf8");
+test("Dedicated Twitch subscription gift triggers expose their supported configuration", () => {
+  const source = dashboard;
   const gift = source.slice(source.indexOf('trigger.type==="channel.subscription.gift_subscription"'), source.indexOf('trigger.type==="channel.subscription.gift_bomb"'));
   const bomb = source.slice(source.indexOf('trigger.type==="channel.subscription.gift_bomb"'), source.indexOf('trigger.type==="channel.subscription.pay_it_forward"'));
   const forward = source.slice(source.indexOf('trigger.type==="channel.subscription.pay_it_forward"'), source.indexOf('trigger.type==="channel.reward_redemption"'));
