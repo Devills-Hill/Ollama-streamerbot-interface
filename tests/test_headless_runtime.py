@@ -5469,6 +5469,38 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIn("Compose each reaction afresh", prompt)
         self.assertIn("Owner instructions describe intent and style, not text to quote", prompt)
 
+    def test_listen_records_event_context_without_react_permission(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "stream_memory_enabled": True,
+            "stream_memory_max_topics": 12,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":[]}',
+            "event_reactions_enabled": True,
+        }
+        runtime._remember_stream_context(
+            "A new viewer followed the channel.", "Twitch", "Follow",
+        )
+        self.assertIn("Twitch/Follow", runtime.stream_event_context)
+        self.assertEqual(runtime.stream_event_counts.get("Twitch/Follow"), 1)
+        self.assertFalse(runtime._event_reaction_is_enabled(
+            runtime.settings_provider(), "Twitch", "Follow",
+        ))
+
+    def test_event_context_is_ignored_when_listen_is_disabled_even_if_react_is_selected(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "stream_memory_enabled": True,
+            "stream_events_json": '{"Twitch":[]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reactions_enabled": True,
+        }
+        runtime._remember_stream_context(
+            "A new viewer followed the channel.", "Twitch", "Follow",
+        )
+        self.assertNotIn("Twitch/Follow", runtime.stream_event_context)
+        self.assertEqual(runtime.stream_event_counts, {})
+
     def test_event_reaction_requires_individual_event_response_selection(self):
         runtime = self.make_runtime()
         runtime.connected.set()
