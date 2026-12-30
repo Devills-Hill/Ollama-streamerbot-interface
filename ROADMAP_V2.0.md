@@ -1,3 +1,10 @@
+### P0 Native Action JSON rename regression helper returns its execution context — December 30, 2026
+
+- Full Localcast pytest on `7be0fd4b948692d1dbfa1deb2efadb2ebdc9ef40`: **520 passed, 1 failed**. `JsonObjectRenameKeyTests.test_rejects_missing_or_colliding_keys_without_overwriting_target` failed unpacking the helper result.
+- Root cause: the same test class's successful-path test already expects `(result, context)`, but `_run()` returned only the result. Updated the helper to return both values; no production behavior changed.
+- Test-only change: `e35d71f6dfd397358cfca543b69e70bd1b2f8e77`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast pytest rerun pending.
+
 ### P0 Native Action progress observer regression uses the supported injection point — December 30, 2026
 
 - Full Localcast pytest on `c42e04d67e245b135f0138653572a354b7e42e2e`: **517 passed, 1 failed**. The failing regression passed `progress_callback` as an `execute()` keyword, but the public API exposes progress observers through `ExecutionContext.metadata["_native_action_progress"]`.
