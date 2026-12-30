@@ -6971,20 +6971,28 @@ void initialiseDashboardAccess();
      "channel.moderator":[["add","Moderator added"],["remove","Moderator removed"]],
      "channel.vip":[["add","VIP added"],["remove","VIP removed"]]
     }[trigger.type];
+    let suspiciousMessageOnlyWrap=null;
     const eventWrap=make("label","Event types (optional; empty means all)");const eventSelect=make("select");eventSelect.multiple=true;eventSelect.size=2;
     options.forEach(([value,label])=>{const option=make("option",label);option.value=value;option.selected=Array.isArray(draft.event_types)&&draft.event_types.includes(value);eventSelect.append(option)});
-    eventSelect.addEventListener("change",()=>{draft.event_types=Array.from(eventSelect.selectedOptions,option=>option.value)});eventWrap.append(eventSelect);row.append(eventWrap);
-    const textField=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=typeof draft[key]==="string"?draft[key]:"";input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
+    eventSelect.addEventListener("change",()=>{draft.event_types=Array.from(eventSelect.selectedOptions,option=>option.value);if(suspiciousMessageOnlyWrap)suspiciousMessageOnlyWrap.hidden=draft.event_types.length>0&&!draft.event_types.includes("message")});eventWrap.append(eventSelect);row.append(eventWrap);
+    const textField=(label,key,max=256,parent=row)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=typeof draft[key]==="string"?draft[key]:"";input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);parent.append(wrap)};
     if(trigger.type==="channel.suspicious_user"){
      const statusWrap=make("label","Low-trust treatment status (optional)");const status=make("select");
      [["","Any status"],["active_monitoring","Active monitoring"],["restricted","Restricted"],["no_treatment","No treatment"]].forEach(([value,label])=>status.append(new Option(label,value)));
      status.value=draft.low_trust_status||"";status.addEventListener("change",()=>{draft.low_trust_status=status.value||undefined});statusWrap.append(status);row.append(statusWrap);
      textField("Suspicious user ID (optional)","user_id",32);textField("Suspicious user login (optional)","user_login",25);
-     textField("Moderator-only message contains (optional)","message_contains",500);textField("Exact classification (optional)","classification",64);
+     suspiciousMessageOnlyWrap=make("div");suspiciousMessageOnlyWrap.className="native-action-suspicious-message-filters";
+     textField("Moderator-only message contains (optional)","message_contains",500,suspiciousMessageOnlyWrap);
+     textField("Exact classification (optional)","classification",64,suspiciousMessageOnlyWrap);
      for(const [key,label] of [["classifications_any","Match any classifications (comma-separated)"],["classifications_all","Require all classifications (comma-separated)"],["classifications_none","Exclude classifications (comma-separated)"]]){
-      textField(label,key,500);
+      textField(label,key,500,suspiciousMessageOnlyWrap);
      }
-     row.append(make("p","Message and classification data are moderator-only Twitch context. Classification filters use Twitch classification tokens separated by commas."));
+     const evaluationWrap=make("label","Ban-evasion evaluation (optional)");const evaluation=make("select");
+     [["","Any evaluation"],["possible","Possible"],["likely","Likely"],["unknown","Unknown"]].forEach(([value,label])=>evaluation.append(new Option(label,value)));
+     evaluation.value=draft.ban_evasion_evaluation||"";evaluation.addEventListener("change",()=>{draft.ban_evasion_evaluation=evaluation.value||undefined});evaluationWrap.append(evaluation);suspiciousMessageOnlyWrap.append(evaluationWrap);
+     suspiciousMessageOnlyWrap.append(make("p","Message and classification fields are available only on suspicious-user message events; Twitch does not include them on treatment-update events."));
+     suspiciousMessageOnlyWrap.hidden=Array.isArray(draft.event_types)&&draft.event_types.length>0&&!draft.event_types.includes("message");
+     row.append(suspiciousMessageOnlyWrap);
     }else if(trigger.type==="channel.shield_mode"){
      textField("Moderator user ID (optional)","moderator_user_id",32);textField("Moderator login (optional)","moderator_user_login",25);textField("Moderator display name (optional)","moderator_user_name",100);
     }else{
@@ -6995,8 +7003,10 @@ void initialiseDashboardAccess();
     readConfig=()=>{
      const result={};
      if(Array.isArray(draft.event_types)&&draft.event_types.length)result.event_types=[...new Set(draft.event_types)];
-     const keys=trigger.type==="channel.suspicious_user"?["user_id","user_login","message_contains","classification","classifications_any","classifications_all","classifications_none"]:
-      trigger.type==="channel.shield_mode"?["moderator_user_id","moderator_user_login","moderator_user_name"]:["user_id","user_login","user_name"];
+     const messageFiltersEnabled=!Array.isArray(draft.event_types)||draft.event_types.length===0||draft.event_types.includes("message");
+     const keys=trigger.type==="channel.suspicious_user"
+      ?["user_id","user_login",...(messageFiltersEnabled?["message_contains","classification","classifications_any","classifications_all","classifications_none"]:[])]
+      :trigger.type==="channel.shield_mode"?["moderator_user_id","moderator_user_login","moderator_user_name"]:["user_id","user_login","user_name"];
      for(const key of keys){
       if(typeof draft[key]!=="string"||!draft[key].trim())continue;
       if(["classifications_any","classifications_all","classifications_none"].includes(key)){
@@ -7013,6 +7023,10 @@ void initialiseDashboardAccess();
      if(trigger.type==="channel.suspicious_user"&&draft.low_trust_status){
       if(!["active_monitoring","restricted","no_treatment"].includes(draft.low_trust_status))throw new Error("Choose a supported low-trust treatment status.");
       result.low_trust_status=draft.low_trust_status;
+     }
+     if(trigger.type==="channel.suspicious_user"&&messageFiltersEnabled&&draft.ban_evasion_evaluation){
+      if(!["possible","likely","unknown"].includes(draft.ban_evasion_evaluation))throw new Error("Choose a supported ban-evasion evaluation.");
+      result.ban_evasion_evaluation=draft.ban_evasion_evaluation;
      }
      return result;
     };
