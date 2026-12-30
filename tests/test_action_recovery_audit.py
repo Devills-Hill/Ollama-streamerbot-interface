@@ -307,7 +307,10 @@ class RecoveryAuditAnchorEvidenceTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
+        self.audit_path = self.root / "audit.jsonl"
         self.anchor_path = self.root / "recovery-audit-checkpoint-anchor.json"
+        self.audit_store = audit.RecoveryAuditStore(self.audit_path)
+        self.anchor = audit.RecoveryAuditAnchorStore(self.anchor_path)
 
     def tearDown(self):
         self.temp.cleanup()
