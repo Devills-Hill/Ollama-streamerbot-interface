@@ -2301,8 +2301,20 @@ class NativeActionTriggerRouter:
             for key in ("emote_mode", "follower_mode", "slow_mode", "subscriber_mode", "unique_chat_mode", "non_moderator_chat_delay"):
                 if key in event.data and type(event.data[key]) is not bool:
                     return False
-            for key in ("follower_mode_duration_minutes", "slow_mode_wait_time_seconds", "non_moderator_chat_delay_duration_seconds"):
-                if key in event.data and (type(event.data[key]) is not int or not 0 <= event.data[key] <= 86400):
+            duration_modes = {
+                "follower_mode_duration_minutes": "follower_mode",
+                "slow_mode_wait_time_seconds": "slow_mode",
+                "non_moderator_chat_delay_duration_seconds": "non_moderator_chat_delay",
+            }
+            for key, mode_key in duration_modes.items():
+                if key not in event.data:
+                    continue
+                duration = event.data[key]
+                if duration is None:
+                    # Twitch may return null for a disabled duration-based mode.
+                    if event.data.get(mode_key) is not False:
+                        return False
+                elif type(duration) is not int or not 0 <= duration <= 86400:
                     return False
             for key in ("emote_mode", "follower_mode", "slow_mode", "subscriber_mode", "unique_chat_mode", "non_moderator_chat_delay"):
                 if key in config and not isinstance(config[key], bool):
