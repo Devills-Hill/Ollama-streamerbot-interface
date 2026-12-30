@@ -414,7 +414,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "proxyAuthorization": "reply-camel-auth-secret",
                     "accessToken": "reply-camel-token", "idToken": "reply-id-token",
                 },
-                "reply_data": {"parent_message_id": "parent-1", "raw_payload": {"secret": "excluded"}},
+                "reply_data": {"parent_message_id": "parent-1", "raw_payload": {"secret": "excluded"},
+                              "rawPayload": {"secret": "camel-excluded"}, "Raw-Payload": {"secret": "hyphen-excluded"}},
                 "user": {
                     "userId": "viewer-1", "userLogin": "viewer",
                     "userName": "Viewer", "roles": ["vip", "subscriber"],
