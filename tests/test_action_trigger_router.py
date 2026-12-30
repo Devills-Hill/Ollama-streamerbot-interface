@@ -10974,8 +10974,10 @@ class TwitchLifecycleTriggerTimestampContractTests(unittest.TestCase):
                 "channel_points_voting": {"is_enabled": False, "amount_per_vote": 0},
                 "total_votes": 0,
                 "choices": [
-                    {"id": "choice-1", "title": "Yes", "votes": 0},
-                    {"id": "choice-2", "title": "No", "votes": 0},
+                    {"id": "choice-1", "title": "Yes", "votes": 0,
+                     "channel_points_votes": 0, "bits_votes": 0},
+                    {"id": "choice-2", "title": "No", "votes": 0,
+                     "channel_points_votes": 0, "bits_votes": 0},
                 ],
                 "outcomes": [
                     {"id": "outcome-1", "title": "Yes", "color": "BLUE", "channel_points": 0, "users": 0},
