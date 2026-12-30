@@ -267,15 +267,19 @@ class RecoveryAuditAnchorStoreTests(unittest.TestCase):
         target = self.root / "target"
         target.write_text("{}")
         self.anchor_path.symlink_to(target)
-        with self.assertRaises(audit.RecoveryAuditIntegrityError):
-            self.anchor.snapshot()
+        with self.anchor._lock:
+            with self.assertRaises(audit.RecoveryAuditIntegrityError):
+                self.anchor._read_locked()
+        self.assertEqual(self.anchor.snapshot()["status"], "unavailable")
         self.assertEqual(target.read_text(), "{}")
 
     def test_deeply_nested_anchor_json_is_reported_as_integrity_error(self):
         self.anchor_path.write_bytes(b'[' * 2000 + b'0' + b']' * 2000)
         self.anchor_path.chmod(0o600)
-        with self.assertRaises(audit.RecoveryAuditIntegrityError):
-            self.anchor.snapshot()
+        with self.anchor._lock:
+            with self.assertRaises(audit.RecoveryAuditIntegrityError):
+                self.anchor._read_locked()
+        self.assertEqual(self.anchor.snapshot()["status"], "unavailable")
 
     def test_anchor_json_nesting_scan_ignores_container_characters_inside_strings(self):
         payload = b'{"value":"' + b'[' * 2000 + b'"}'
