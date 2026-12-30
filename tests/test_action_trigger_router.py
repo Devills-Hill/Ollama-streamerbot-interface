@@ -4048,7 +4048,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
 
     def test_redemption_input_metadata_distinguishes_empty_and_nonempty_input(self):
         for user_input, has_input, expected_length in (
-            ("Dance please", True, 13),
+            ("Dance please", True, 12),
             ("", False, 0),
             ("   ", False, 3),
         ):
