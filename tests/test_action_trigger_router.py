@@ -12162,6 +12162,9 @@ class TwitchShoutoutRequiredPayloadParityTests(unittest.TestCase):
             "from_broadcaster_user_name": "Sender", "started_at": "2026-12-27T00:00:00Z",
         }
         self.assertTrue(matches_trigger(trigger, self._event("channel.shoutout.receive", complete)))
+        mismatched_actor = replace(
+            self._event("channel.shoutout.receive", complete), actor_id="456")
+        self.assertFalse(matches_trigger(trigger, mismatched_actor))
         for missing in ("from_broadcaster_user_login", "from_broadcaster_user_name", "started_at"):
             data = dict(complete)
             data.pop(missing)
