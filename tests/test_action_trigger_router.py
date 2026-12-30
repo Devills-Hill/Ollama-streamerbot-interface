@@ -195,7 +195,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 )
                 matches = router.route(event, [definition])
                 self.assertEqual(
-                    [match[0]["id"] for match in matches], ["subscription"],
+                    [match[0] for match in matches], ["subscription"],
                     f"normalized subscription subtype failed routing: {event_type}",
                 )
         # These names are not Twitch EventSub subscription types and are never
