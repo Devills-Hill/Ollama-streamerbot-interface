@@ -532,7 +532,7 @@ class NativeActionTriggerRouter:
                 return False
             if "user_name" in config and (
                     not isinstance(config["user_name"], str) or not config["user_name"].strip()
-                    or len(config["user_name"]) > 100
+                    or len(config["user_name"]) > 25
                     or any(ord(char) < 32 or ord(char) == 127 for char in config["user_name"])):
                 return False
             for key in ("arguments_contains", "arguments_equals",
