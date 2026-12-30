@@ -857,6 +857,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Twitch channel tags require a list of 0 to 10 values.")
             if any(not isinstance(tag,str) or not tag.strip() or len(tag.strip())>25
                    or any(ord(ch)<32 or ord(ch)==127 or 0xD800<=ord(ch)<=0xDFFF for ch in tag)
+                   or "\\" in tag
                    for tag in tags):
                 raise ValueError("Each Twitch channel tag must be 1 to 25 characters without control characters.")
             normalized=[tag.strip() for tag in tags]
