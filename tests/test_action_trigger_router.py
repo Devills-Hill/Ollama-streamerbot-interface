@@ -10260,7 +10260,7 @@ class TwitchAdBreakPayloadValidationRegressionTests(unittest.TestCase):
         if data:
             payload.update(data)
         return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10106", provider="twitch", event_type="channel.ad_break.begin",
-            channel_id=channel_id, data=payload)
+            channel_id=channel_id, account_id="100", data=payload)
 
     def test_ad_break_requires_duration(self):
         trigger = {"type": "channel.ad_break.begin", "config": {}}
