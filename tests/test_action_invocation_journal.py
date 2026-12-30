@@ -573,6 +573,7 @@ class ActionInvocationJournalTests(unittest.TestCase):
             first.record("running-1", "b", "alerts", "pending")
             first.record("running-1", "b", "alerts", "running")
             first.record("done-1", "c", "default", "pending")
+            first.record("done-1", "c", "default", "running")
             first.record("done-1", "c", "default", "completed")
             restarted = ActionInvocationJournal(path)
             snap = restarted.snapshot()
