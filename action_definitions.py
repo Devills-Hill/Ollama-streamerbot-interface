@@ -2144,8 +2144,10 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         return config
     if trigger_type == "channel.suspicious_user":
         allowed = common | {"event_types", "low_trust_status", "user_id", "user_login",
-                            "message_contains", "classification", "classifications_any",
-                            "classifications_all", "classifications_none"}
+                            "message_contains", "message_not_contains", "message_equals",
+                            "message_starts_with", "message_ends_with", "classification",
+                            "classifications_any", "classifications_all", "classifications_none",
+                            "ban_evasion_evaluation"}
         if set(config) - allowed:
             raise ValueError("Suspicious-user trigger contains unsupported fields.")
         supported = {"message", "update"}
@@ -2157,8 +2159,10 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 raise ValueError("Suspicious-user event_types must be a unique non-empty list of supported event types.")
         for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
                              ("actor_id", 256), ("user_id", 32), ("user_login", 25),
-                             ("message_contains", 500), ("classification", 64),
-                             ("low_trust_status", 32)):
+                             ("message_contains", 500), ("message_not_contains", 500),
+                             ("message_equals", 500), ("message_starts_with", 500),
+                             ("message_ends_with", 500), ("classification", 64),
+                             ("low_trust_status", 32), ("ban_evasion_evaluation", 16)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
@@ -2174,11 +2178,23 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             if key not in config:
                 continue
             values = config[key]
-            if (not isinstance(values, list) or not values or len(values) > 32
+            if (not isinstance(values, list) or not values or len(values) > len(supported_classifications)
                     or any(not isinstance(value, str) or value not in supported_classifications
                            for value in values)
                     or len(set(values)) != len(values)):
                 raise ValueError(f"Suspicious-user {key} must contain unique supported Twitch classifications.")
+        if "ban_evasion_evaluation" in config and config["ban_evasion_evaluation"] not in {
+                "possible", "likely", "unknown"}:
+            raise ValueError("Suspicious-user ban_evasion_evaluation is unsupported.")
+        message_only_filters = {
+            "message_contains", "message_not_contains", "message_equals",
+            "message_starts_with", "message_ends_with", "classification",
+            "classifications_any", "classifications_all", "classifications_none",
+            "ban_evasion_evaluation",
+        }
+        if ("event_types" in config and "message" not in config["event_types"]
+                and any(key in config for key in message_only_filters)):
+            raise ValueError("Suspicious-user message/classification filters require the message event type.")
         return config
     if trigger_type in {"channel.moderator", "channel.vip"}:
         allowed = common | {"event_types", "user_id", "user_login"}
