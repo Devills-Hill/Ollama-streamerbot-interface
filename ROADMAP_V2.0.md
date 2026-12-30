@@ -1,3 +1,10 @@
+### P0 Recovery-anchor evidence reports no-follow symlink rejection as an unsafe source — December 30, 2026
+
+- Localcast full pytest on `96b36ee18d224144c8d3af09886a3333d015f425`: **859 passed, 1 failed**. The symlink evidence test confirmed the source was not followed, but `O_NOFOLLOW` correctly raised `ELOOP` and the evidence helper categorized that as a generic preservation failure. The contract distinguishes an unsafe source from an I/O failure.
+- Updated the exception classification so `ELOOP` is reported as `source_unsafe`; no-follow behavior and source preservation are unchanged.
+- Production commit: `654b3747712ee5bb2a5ce47157ce2e393daff286`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Shutdown journal-boundary regression checks lock ownership without racing worker contention — December 30, 2026
 
 - Localcast full pytest on `0fc671b6444867587cf9049fa01b1933f82687ab`: **814 passed, 1 failed**. `ShutdownCancellationJournalBoundaryTests.test_shutdown_publishes_pending_cancellation_after_journal` used non-blocking acquisition to infer whether the shutdown thread held the scheduler condition. That assertion also failed when the independent worker briefly contended for the lock, despite `shutdown()` releasing its condition before journal I/O.
