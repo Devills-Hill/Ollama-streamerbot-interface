@@ -440,12 +440,11 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             first = config.get("first", 50)
             after = config.get("after")
             variable_name = config.get("variable_name", "twitchRedemptions")
-            if (not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
-                    or any(ord(ch) < 33 or ord(ch) > 126 for ch in reward_id)
+            if (not isinstance(reward_id, str)
+                    or not re.fullmatch(r"(?:[0-9]{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})", reward_id, flags=re.ASCII)
                     or (redemption_id is not None and (
-                        not isinstance(redemption_id, str) or not redemption_id.strip()
-                        or len(redemption_id) > 256
-                        or any(ord(ch) < 33 or ord(ch) > 126 for ch in redemption_id)))
+                        not isinstance(redemption_id, str)
+                        or not re.fullmatch(r"[!-~]{1,64}", redemption_id, flags=re.ASCII)))
                     or (status is not None and (not isinstance(status, str)
                         or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}))
                     or type(first) is not int or not 1 <= first <= 50
@@ -466,20 +465,25 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Redemption reconciliation requires reward_id, redemption_id and status.")
             for key in ("reward_id", "redemption_id"):
                 value = config.get(key)
-                if (not isinstance(value, str) or not value.strip() or len(value) > 256
-                        or any(ord(ch) < 33 or ord(ch) > 126 for ch in value)):
+                valid = (
+                    re.fullmatch(r"(?:[0-9]{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})", value, flags=re.ASCII)
+                    if key == "reward_id" else re.fullmatch(r"[!-~]{1,64}", value, flags=re.ASCII)
+                ) if isinstance(value, str) else None
+                if valid is None:
                     raise ValueError("Redemption reconciliation requires valid exact Twitch identities.")
                 config[key] = value.strip()
             if config.get("status") not in ("FULFILLED", "CANCELED"):
                 raise ValueError("Redemption reconciliation status must be FULFILLED or CANCELED.")
         if kind == "twitch.channel_points.reward.update":
-            if set(config) != {"reward_id", "updates"} or not isinstance(config.get("reward_id"), str) or not config["reward_id"].strip() or not isinstance(config.get("updates"), dict) or not config["updates"]:
+            if (set(config) != {"reward_id", "updates"}
+                    or not isinstance(config.get("reward_id"), str)
+                    or not re.fullmatch(r"(?:[0-9]{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})", config["reward_id"], flags=re.ASCII)
+                    or not isinstance(config.get("updates"), dict) or not config["updates"]):
                 raise ValueError("Reward update requires reward_id and a non-empty updates object.")
         if kind == "twitch.channel_points.reward.delete":
             reward_id = config.get("reward_id")
             if (set(config) != {"reward_id"} or not isinstance(reward_id, str)
-                    or not reward_id.strip() or len(reward_id) > 128
-                    or any(ord(ch) < 33 or ord(ch) > 126 for ch in reward_id)):
+                    or not re.fullmatch(r"(?:[0-9]{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})", reward_id, flags=re.ASCII)):
                 raise ValueError("Reward deletion requires one valid reward_id.")
             config["reward_id"] = reward_id.strip()
         if kind == "twitch.channel_points.reward.create":
@@ -513,8 +517,13 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Invalid custom reward output variable.")
             config["variable_name"] = variable_name
         if kind == "twitch.channel_points.redemption.update":
-            if set(config) != {"reward_id", "redemption_id", "status"} or any(not isinstance(config.get(key), str) or not config[key].strip() for key in ("reward_id", "redemption_id")) or config.get("status") not in ("FULFILLED", "CANCELED"):
-                raise ValueError("Redemption update requires reward_id, redemption_id and a terminal status.")
+            if (set(config) != {"reward_id", "redemption_id", "status"}
+                    or not isinstance(config.get("reward_id"), str)
+                    or not re.fullmatch(r"(?:[0-9]{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})", config["reward_id"], flags=re.ASCII)
+                    or not isinstance(config.get("redemption_id"), str)
+                    or not re.fullmatch(r"[!-~]{1,64}", config["redemption_id"], flags=re.ASCII)
+                    or config.get("status") not in ("FULFILLED", "CANCELED")):
+                raise ValueError("Redemption update requires valid reward/redemption IDs and a terminal status.")
         if kind == "twitch.user.profile":
             login = config.get("login")
             user_id = config.get("user_id")
