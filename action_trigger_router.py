@@ -1914,46 +1914,60 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.raid":
             if event.provider != "twitch" or event.event_type != "channel.raid":
                 return False
-            source_id = event.data.get("source_channel_id")
-            target_id = event.data.get("target_channel_id")
+            source_id = event.data.get("from_broadcaster_user_id", event.data.get("source_channel_id"))
+            target_id = event.data.get("to_broadcaster_user_id", event.data.get("target_channel_id"))
             if (not _is_twitch_user_id(source_id) or not _is_twitch_user_id(target_id)
                     or source_id == target_id or event.channel_id != target_id
                     or event.account_id != target_id or event.actor_id != source_id):
                 return False
-            for key in ("source_channel_name", "target_channel_name"):
-                value = event.data.get(key)
-                if value is not None and (not isinstance(value, str) or not value.strip()
-                        or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+            for native_key, legacy_key in (
+                ("from_broadcaster_user_id", "source_channel_id"),
+                ("to_broadcaster_user_id", "target_channel_id"),
+                ("from_broadcaster_user_login", "source_channel_login"),
+                ("to_broadcaster_user_login", "target_channel_login"),
+                ("from_broadcaster_user_name", "source_channel_name"),
+                ("to_broadcaster_user_name", "target_channel_name"),
+            ):
+                native_value, legacy_value = event.data.get(native_key), event.data.get(legacy_key)
+                if native_value is not None and legacy_value is not None and native_value != legacy_value:
                     return False
+            for role, native_prefix, legacy_prefix, expected_id in (
+                ("source", "from_broadcaster", "source_channel", source_id),
+                ("target", "to_broadcaster", "target_channel", target_id),
+            ):
+                login = event.data.get(f"{native_prefix}_user_login", event.data.get(f"{legacy_prefix}_login"))
+                name = event.data.get(f"{native_prefix}_user_name", event.data.get(f"{legacy_prefix}_name"))
+                for suffix, value in (("login", login), ("name", name)):
+                    if value is not None and (
+                            not isinstance(value, str) or not value.strip()
+                            or len(value) > (25 if suffix == "login" else 100)
+                            or any(ord(char) < 32 or ord(char) == 127 for char in value)
+                            or suffix == "login" and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                        return False
+                for key, actual in (
+                    (f"{role}_channel_id", expected_id),
+                    (f"{role}_channel_login", login),
+                    (f"{role}_channel_name", name),
+                ):
+                    if key not in config:
+                        continue
+                    expected = config[key]
+                    if key.endswith("_id"):
+                        if not _is_twitch_user_id(expected) or expected != actual:
+                            return False
+                    elif key.endswith("_login"):
+                        if (not isinstance(expected, str)
+                                or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", expected, flags=re.ASCII)
+                                or not isinstance(actual, str) or expected.casefold() != actual.casefold()):
+                            return False
+                    elif (not isinstance(expected, str) or not expected.strip() or len(expected) > 100
+                          or any(ord(char) < 32 or ord(char) == 127 for char in expected)
+                          or not isinstance(actual, str) or expected.casefold() != actual.casefold()):
+                        return False
             viewers = event.data.get("viewers")
             if (isinstance(viewers, bool) or not isinstance(viewers, int)
                     or not 0 <= viewers <= 10_000_000):
                 return False
-            for login_key in ("source_channel_login", "target_channel_login"):
-                if login_key in event.data and (
-                        not isinstance(event.data[login_key], str)
-                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}",
-                                            event.data[login_key], flags=re.ASCII)):
-                    return False
-            if not _matches_twitch_identity_filter(
-                    config, event, "source_channel_id", "source_channel_login"):
-                return False
-            if not _matches_twitch_identity_filter(
-                    config, event, "target_channel_id", "target_channel_login"):
-                return False
-            for config_key, event_key in (("source_channel_name", "source_channel_name"),
-                                          ("target_channel_name", "target_channel_name")):
-                if config_key in config:
-                    expected_name = config[config_key]
-                    actual_name = event.data.get(event_key)
-                    if (not isinstance(expected_name, str) or not expected_name.strip()
-                            or len(expected_name) > 100
-                            or any(ord(char) < 32 or ord(char) == 127 for char in expected_name)
-                            or not isinstance(actual_name, str) or not actual_name.strip()
-                            or len(actual_name) > 100
-                            or any(ord(char) < 32 or ord(char) == 127 for char in actual_name)
-                            or expected_name.casefold() != actual_name.casefold()):
-                        return False
             for key in ("minimum_viewers", "maximum_viewers"):
                 value = config.get(key)
                 if key in config and (
