@@ -2064,18 +2064,24 @@ class NativeActionTriggerRouter:
             if "low_trust_status" in event.data and (
                     not isinstance(event.data["low_trust_status"], str)
                     or event.data["low_trust_status"] not in {
-                        "active_monitoring", "restricted", "no_treatment"}):
+                        "active_monitoring", "restricted", "no_treatment"}
+                    or (event.event_type.endswith(".message")
+                        and event.data["low_trust_status"] == "no_treatment")):
                 return False
+            supported_types = {"manually_added", "ban_evader", "banned_in_shared_channel"}
             if "types" in event.data and (
-                    not isinstance(event.data["types"], list) or len(event.data["types"]) > 32
-                    or any(not isinstance(item, str) or not item or len(item) > 64
-                           or any(ord(char) < 32 or ord(char) == 127 for char in item)
+                    not isinstance(event.data["types"], list) or not event.data["types"]
+                    or len(event.data["types"]) > len(supported_types)
+                    or any(not isinstance(item, str) or item not in supported_types
                            for item in event.data["types"])
                     or len(set(event.data["types"])) != len(event.data["types"])):
                 return False
+            if "ban_evasion_evaluation" in event.data and event.data["ban_evasion_evaluation"] not in {
+                    "possible", "likely", "unknown"}:
+                return False
             if "shared_ban_channel_ids" in event.data and (
                     not isinstance(event.data["shared_ban_channel_ids"], list)
-                    or len(event.data["shared_ban_channel_ids"]) > 100
+                    or len(event.data["shared_ban_channel_ids"]) > 500
                     or any(not _is_twitch_user_id(item)
                            for item in event.data["shared_ban_channel_ids"])):
                 return False
@@ -2131,17 +2137,16 @@ class NativeActionTriggerRouter:
             classifications = event.data.get("types")
             if "classification" in config:
                 classification = config["classification"]
-                if (not isinstance(classification, str) or not classification
-                        or len(classification) > 64 or not isinstance(classifications, list)
+                if (not isinstance(classification, str) or classification not in supported_types
+                        or not isinstance(classifications, list)
                         or classification not in classifications):
                     return False
             for key in ("classifications_any", "classifications_all", "classifications_none"):
                 if key not in config:
                     continue
                 required = config[key]
-                if (not isinstance(required, list) or not required or len(required) > 32
-                        or any(not isinstance(item, str)
-                               or not re.fullmatch(r"[a-z_]{1,64}", item, flags=re.ASCII)
+                if (not isinstance(required, list) or not required or len(required) > len(supported_types)
+                        or any(not isinstance(item, str) or item not in supported_types
                                for item in required)
                         or len(set(required)) != len(required)
                         or not isinstance(classifications, list)):
