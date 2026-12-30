@@ -11,15 +11,16 @@ from provider_contracts import NormalizedEvent
 
 
 def event(source, event_type, data=None):
-    provider = source.casefold()
+    provider = str(source or "unknown").casefold()
     return NormalizedEvent(
         provider=provider,
         platform=provider,
         event_type=event_type,
         channel_id="channel-1",
+        account_id="channel-1",
         actor_id=None,
         occurred_at="2026-01-01T12:00:00Z",
-        delivery_id="delivery-1",
+        delivery_id="delivery-" + event_type,
         data=data or {},
     )
 
