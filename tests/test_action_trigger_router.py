@@ -3717,15 +3717,15 @@ class TwitchPredictionOptionalPayloadValidationTests(unittest.TestCase):
                 "locks_at": "2026-12-27T12:05:00Z", "outcomes": outcomes})
 
     @staticmethod
-    def _outcome(*, channel_points=10, users=1):
+    def _prediction_outcome(*, channel_points=10, users=1):
         return {"id": "outcome-1", "title": "Yes", "color": "BLUE",
                 "channel_points": channel_points, "users": users}
 
-    def test_present_outcome_counters_are_validated_without_thresholds(self):
+    def test_present_prediction_outcome_counters_are_validated_without_thresholds(self):
         router = NativeActionTriggerRouter()
         invalid_values = (-1, True, 1.5, "4", [], {})
         for index, value in enumerate(invalid_values):
-            outcomes = [self._outcome(channel_points=value),
+            outcomes = [self._prediction_outcome(channel_points=value),
                         {"id": "outcome-2", "title": "No", "color": "PINK",
                          "channel_points": 10, "users": 1}]
             event = self._event(f"prediction-invalid-counter-{index}", outcomes)
@@ -3733,7 +3733,7 @@ class TwitchPredictionOptionalPayloadValidationTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.prediction")]), [])
 
-    def test_present_outcomes_must_be_a_list_of_objects(self):
+    def test_present_prediction_outcomes_must_be_a_list_of_objects(self):
         router = NativeActionTriggerRouter()
         for index, outcomes in enumerate(({}, "invalid", [None], ["outcome"])):
             event = self._event(f"prediction-invalid-outcomes-{index}", outcomes)
@@ -3741,13 +3741,13 @@ class TwitchPredictionOptionalPayloadValidationTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.prediction")]), [])
 
-    def test_zero_outcome_counters_are_supported_without_thresholds(self):
+    def test_zero_prediction_outcome_counters_are_supported_without_thresholds(self):
         router = NativeActionTriggerRouter()
         for index, outcomes in enumerate((
-            [self._outcome(channel_points=0, users=0),
+            [self._prediction_outcome(channel_points=0, users=0),
              {"id": "outcome-2", "title": "No", "color": "PINK",
               "channel_points": 0, "users": 0}],
-            [self._outcome(),
+            [self._prediction_outcome(),
              {"id": "outcome-2", "title": "No", "color": "PINK",
               "channel_points": 10, "users": 1}],
         )):
