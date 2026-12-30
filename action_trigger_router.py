@@ -4239,6 +4239,8 @@ class NativeActionTriggerRouter:
                     # invent affiliation, subscription or moderation state.
                     broadcaster_id = event.data.get("broadcaster_user_id")
                     actor_id = event.data.get("user_id")
+                    actor_login = event.data.get("user_login")
+                    actor_name = event.data.get("user_name")
                     broadcaster_valid = (
                         _is_twitch_user_id(broadcaster_id)
                         and isinstance(event.channel_id, str)
@@ -4319,6 +4321,9 @@ class NativeActionTriggerRouter:
                         if anonymous:
                             if gifter_id is not None or event.actor_id is not None:
                                 continue
+                            actor_id = None
+                            actor_login = None
+                            actor_name = None
                         elif (
                             not _is_twitch_user_id(gifter_id)
                             or event.actor_id != gifter_id
@@ -4334,6 +4339,10 @@ class NativeActionTriggerRouter:
                             )
                         ):
                             continue
+                        else:
+                            actor_id = gifter_id
+                            actor_login = event.data.get("gifter_user_login")
+                            actor_name = event.data.get("gifter_user_name")
                         gifts = event.data.get("total")
                         if type(gifts) is not int or not 1 <= gifts <= 10_000_000:
                             continue
@@ -4385,8 +4394,8 @@ class NativeActionTriggerRouter:
                         "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
                         "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
                         "broadcastUserId": broadcaster_id if broadcaster_valid else None,
-                        "user": event.data.get("user_name") if actor_identity_valid and broadcaster_valid else None,
-                        "userName": event.data.get("user_login") if actor_identity_valid and broadcaster_valid else None,
+                        "user": actor_name if actor_identity_valid and broadcaster_valid else None,
+                        "userName": actor_login if actor_identity_valid and broadcaster_valid else None,
                         "userId": actor_id if actor_identity_valid and broadcaster_valid else None,
                         "userType": "twitch" if actor_identity_valid and broadcaster_valid else None,
                     }
