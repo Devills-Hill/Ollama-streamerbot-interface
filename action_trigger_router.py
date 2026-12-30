@@ -1240,10 +1240,6 @@ class NativeActionTriggerRouter:
             if not _matches_twitch_identity_filter(
                     config, event, "user_id", "user_login", "user_name"):
                 return False
-            if (trigger.get("type") == "twitch.automod.message.update"
-                    and (not isinstance(event.data.get("status"), str)
-                        or event.data.get("status") not in {"approved", "denied"})):
-                return False
             for key in ("category", "status"):
                 if key in config and (not isinstance(config[key], str) or not config[key] or len(config[key]) > 128):
                     return False
