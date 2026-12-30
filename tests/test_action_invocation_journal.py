@@ -274,7 +274,7 @@ class ExternalIdempotencyArchiveCanonicalIdentityTests(unittest.TestCase):
             bootstrap.idempotency_archive_path = archive_path
             bootstrap.bootstrap_configured_idempotency_archive(empty_export)
             journal = ActionInvocationJournal(active, idempotency_archive_path=archive_path)
-            journal.record("archive-job", "archive-action", "default",
+            journal.record("archive-job", "archive-action", "default", "pending",
                            idempotency_key="archive-key")
 
             archive = journal._read_configured_idempotency_archive()
