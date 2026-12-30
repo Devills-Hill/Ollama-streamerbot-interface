@@ -6647,7 +6647,7 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
     def test_subscription_tier_filter_rejects_malformed_values_without_crashing(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
-            provider="twitch", platform="twitch",
+            provider="twitch", platform="twitch", account_id="100",
             event_type="channel.subscription.gift", channel_id="100",
             actor_id="200", occurred_at="2026-12-27T08:00:00Z",
             delivery_id="subscription-tier-config", data={
@@ -6668,7 +6668,7 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
     def test_subscription_tier_filter_accepts_supported_tiers(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
-            provider="twitch", platform="twitch",
+            provider="twitch", platform="twitch", account_id="100",
             event_type="channel.subscription.gift", channel_id="100",
             actor_id="200", occurred_at="2026-12-27T08:01:00Z",
             delivery_id="subscription-tier-valid", data={
