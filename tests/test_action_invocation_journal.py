@@ -1628,10 +1628,10 @@ class JournalRestartProcessIntegrationTests(unittest.TestCase):
             class TerminalWriteFailingJournal:
                 unavailable = False
 
-                def record(self, job_id, action_id, queue_id, status):
+                def record(self, job_id, action_id, queue_id, status, **kwargs):
                     if status in {"cancelled", "completed", "failed", "timed_out", "unsupported", "not_enabled"}:
                         raise OSError("simulated terminal persistence failure")
-                    return durable.record(job_id, action_id, queue_id, status)
+                    return durable.record(job_id, action_id, queue_id, status, **kwargs)
 
             scheduler = ActionQueueScheduler(
                 default_capacity=5, default_workers=1,
