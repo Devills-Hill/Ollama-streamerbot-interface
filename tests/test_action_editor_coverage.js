@@ -682,3 +682,14 @@ test("Chat message moderation previews honor held and decision-updated EventSub 
   assert.match(preview, /trigger\.type==="channel\.chat\.message_moderation"&&Array\.isArray\(config\.event_types\)/);
   assert.match(preview, /eventType==="channel\.chat\.user_message_update"\?\{status:config\.status\|\|"approved"\}:\{\}/);
 });
+ 
+test("Chat settings preview reflects configured boolean and duration filters", () => {
+  const previewStart = dashboard.indexOf("const typeMap=", dashboard.indexOf("const preview"));
+  const previewEnd = dashboard.indexOf("if(trigger.type===\"channel.ad_break.begin\")", previewStart);
+  assert.ok(previewStart >= 0 && previewEnd > previewStart, "preview builder should be discoverable");
+  const preview = dashboard.slice(previewStart, previewEnd);
+  assert.match(preview, /emote_mode:config\.emote_mode\?\?false/);
+  assert.match(preview, /follower_mode_duration_minutes:config\.follower_mode_duration_minutes\?\?null/);
+  assert.match(preview, /slow_mode_wait_time_seconds:config\.slow_mode_wait_time_seconds\?\?null/);
+  assert.match(preview, /non_moderator_chat_delay_duration_seconds:config\.non_moderator_chat_delay_duration_seconds\?\?null/);
+});
