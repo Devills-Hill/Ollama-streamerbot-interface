@@ -1,3 +1,9 @@
+### Subscription action-router regression blocker — December 30, 2026
+
+- Fixed a production defect in `NativeActionTriggerRouter._matches`: subscription subtype classification was initialized after the first gift-event branch read it, causing `UnboundLocalError` on dedicated gift subscription matching.
+- Moved subtype resolution ahead of gift classification and removed the later duplicate initialization.
+- This was the first failure in the previous full CI run (1,226 passed before failure); a fresh full run is required to establish whether the fix clears the blocker.
+
 ### Twitch EventSub capability inventory correction — December 30, 2026
 
 - Removed the Stream Markers family from EventSub subscription attempts and health/revocation accounting. Twitch exposes stream markers through Helix marker APIs, not as a current EventSub subscription type; repeatedly attempting to subscribe it can never become available.
