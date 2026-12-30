@@ -7574,7 +7574,10 @@ class TwitchFollowLoginCaseInsensitiveTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.follow",
             channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="follow-login-case",
-            data={"user_id": "200", "user_login": "SomeFollower"},
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer", "user_id": "200",
+                  "user_login": "SomeFollower", "user_name": "Follower",
+                  "followed_at": "2026-12-27T12:00:00Z"},
         )
         trigger = action("follow-case", "channel.follow", config={
             "user_id": "200", "user_login": "somefollower"})
@@ -7585,7 +7588,10 @@ class TwitchFollowLoginCaseInsensitiveTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.follow",
             channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="follow-login-invalid",
-            data={"user_id": "200", "user_login": "follower"},
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer", "user_id": "200",
+                  "user_login": "follower", "user_name": "Follower",
+                  "followed_at": "2026-12-27T12:00:00Z"},
         )
         router = NativeActionTriggerRouter()
         for config in (
