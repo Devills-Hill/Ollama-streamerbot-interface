@@ -1,3 +1,10 @@
+### P0 Native Action Get Argument Or Empty reports its destination and fallback state — December 30, 2026
+
+- Full pytest execution reached `NativeActionExecutionContractTests.test_core_argument_get_or_empty_preserves_present_values` after 231 passing tests. The executor correctly wrote the argument (or empty-string fallback) to the configured variable, but its `last_result` omitted the destination variable name and whether the fallback was used, so downstream actions could not reliably inspect the operation.
+- Added `variable_name` and `used_default` to the execution result while retaining the existing source name and found state. The configured variable continues to receive the actual value, including present null.
+- Backend commit: `d86c27906eb39eb32c7009568e8b45de099f3821`.
+- Status: IMPLEMENTED — NOT VERIFIED. The exposing full run failed on pre-fix revision `9d3df779c20ea204eb19c1549521f8f70d84c42f` after 231 passed. Post-fix focused and full pytest verification is pending.
+
 ### P0 Native Action Copy Argument Or Default now matches the dashboard contract — December 30, 2026
 
 - Full pytest execution reached `NativeActionExecutionContractTests.test_core_argument_copy_or_default_preserves_present_and_json_defaults` after 226 passing tests. The dashboard serialized `name` and `variable_name` and wrote the result into execution variables, but the executor expected `source_name` and `target_name` and wrote into invocation arguments. The real UI configuration therefore failed execution.
