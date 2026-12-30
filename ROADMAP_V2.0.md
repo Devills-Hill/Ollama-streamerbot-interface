@@ -1,3 +1,10 @@
+### P0 Native Twitch subscription trigger catalogue exposes only real normalized EventSub variants — December 30, 2026
+
+- Re-audited the actual `develop` branch after the prior editor correction. The Actions editor listed the four native normalized subscription variants, but the machine-readable trigger catalogue still advertised three synthetic variants (`community_gift`, `gift_upgrade`, `prime_upgrade`) that the native EventSub adapter never emits. This made the catalogue disagree with the actual provider contract and could mislead API consumers or catalogue-driven clients.
+- Updated the catalogue's `channel.subscription.event_types` choices to the four native normalized EventSub event types: `channel.subscribe`, `channel.subscription.gift`, `channel.subscription.message`, and `channel.subscription.end`.
+- Added a regression asserting the exact published choices and rejecting the stale synthetic names.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `python -m unittest tests.test_trigger_catalogue.NativeSubscriptionCatalogueEventTypeTests` and `python -m unittest tests.test_trigger_catalogue`. Tests were not executed in this session.
+
 ### P0 Addressed Twitch chat replies now backpressure on a full inference queue — December 30, 2026
 
 - Traced the final chat-ingress path through `HeadlessChatbotRuntime._handle_event()` to `_queue_reply()`. The runtime previously returned `False` and discarded an addressed message as soon as the bounded reply queue reached the configured `max_pending_replies` limit. EventSub had already received a successful callback result because the message was admitted to the earlier runtime event queue.
