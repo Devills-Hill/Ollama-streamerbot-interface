@@ -7411,19 +7411,20 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
 
     def test_unban_request_identity_filters_use_twitch_login_rules(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.unban_request.create", channel_id="100",
-            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            event_type="channel.unban_request.create", channel_id="123456789",
+            account_id="123456789", actor_id="234567890", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="unban-request-identity",
-            data={"user_id": "200", "user_login": "SomeViewer",
+            data={"broadcaster_user_id": "123456789",
+                  "user_id": "234567890", "user_login": "SomeViewer",
                   "text": "please unban me"})
-        router = NativeActionTriggerRouter()
-        self.assertEqual(len(router.route(event, [action("match", "channel.unban_request",
-            config={"user_id": "200", "user_login": "someviewer"})])), 1)
-        for config in ({"user_id": "２00"}, {"user_id": "200x"},
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match", "channel.unban_request",
+            config={"user_id": "234567890", "user_login": "someviewer"})])), 1)
+        for index, config in enumerate(({"user_id": "２00"}, {"user_id": "200x"},
                        {"user_login": "invalid login"}, {"user_login": "x" * 26},
-                       {"user_login": "another"}):
+                       {"user_login": "another"})):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("reject",
+                fresh_event = replace(event, delivery_id=f"unban-request-identity-invalid-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(fresh_event, [action("reject",
                     "channel.unban_request", config=config)]), [])
 
     def test_suspicious_user_identity_filters_use_twitch_login_rules(self):
