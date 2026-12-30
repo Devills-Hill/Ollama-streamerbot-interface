@@ -3703,7 +3703,7 @@ class TwitchPredictionTopPredictorIdentityValidationTests(unittest.TestCase):
                 "winning_outcome_id": "yes", "top_predictors": [
                     {"user_id": "200", "user_login": "bad login", "user_name": "Bad Login",
                      "channel_points_used": 5, "channel_points_won": 10}]})
-        self.assertFalse(matches_trigger(trigger, event))
+        self.assertFalse(NativeActionTriggerRouter()._matches(trigger, event))
 
 class TwitchPredictionOptionalPayloadValidationTests(unittest.TestCase):
     def test_present_outcome_counters_are_validated_without_thresholds(self):
