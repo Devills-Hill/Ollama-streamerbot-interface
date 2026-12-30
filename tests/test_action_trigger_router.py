@@ -2783,8 +2783,8 @@ class MatchedTriggerContextTests(unittest.TestCase):
     def test_context_carries_only_the_trigger_types_that_matched(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.chat.message", actor_id="actor-1", delivery_id="delivery",
-            data={"text": "!ban"})
+            event_type="channel.chat.message", channel_id=None, actor_id="actor-1",
+            occurred_at=None, delivery_id="delivery", data={"text": "!ban"})
         matches = router.route(event, [action("ban", "chat.command", config={"command": "!ban"})])
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0][1].lookup("matched_trigger_types").value, ["chat.command"])
