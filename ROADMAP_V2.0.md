@@ -1,3 +1,8 @@
+### Prediction winner regression fixture correction — December 30, 2026
+
+- Full suite reached 1,659 passed before a prediction-winner positive test failed because it replaced the helper's two valid outcomes with a one-outcome list. Corrected both the positive winner-match and negative missing-winner fixtures to retain two valid outcomes, ensuring each test exercises the winner invariant rather than the independent outcome-count guard.
+- New full-suite run `1a9786ae43780541384401edb99f5af6` is queued on `develop`. No production validation has been relaxed.
+
 ### Prediction outcome count fixture correction — December 30, 2026
 
 - After the poll fixture was repaired, the full suite reached 1,632 passed and found the analogous prediction positive fixture contained only one outcome. Twitch predictions require at least two outcomes; corrected the test to use two valid outcome records and retain all documented fields.
