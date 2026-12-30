@@ -1,3 +1,9 @@
+### P1 Commands & Redeems permission resolver nested-context isolation — December 30, 2026
+
+- Traced `DispatchGate.reserve()` and `DispatchGate.inspect()` authorization callbacks. Both passed `dict(context)`, which only copied the top-level mapping. A permission resolver could mutate nested role lists or user/source metadata in the original event context after authorization, changing the data subsequently passed to the dispatch handler. The existing top-level-only regression did not expose this aliasing.
+- Both authorization paths now pass `copy.deepcopy(context)` to the resolver. Deep-copy failures remain fail-closed through the existing ordinary-exception handling, while process-control exceptions continue to propagate. Expanded the existing regression to mutate nested dictionaries and lists and assert the caller's context and handler input remain unchanged for dispatch, and that inspect does not mutate its input.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_command_redeem_runtime.DispatchGateTests.test_permission_resolver_cannot_mutate_dispatch_identity_or_context`, followed by `python -m unittest tests.test_command_redeem_runtime` and the queue/service integration suites.
+
 ### P1 Commands & Redeems authorization preserves process-control exceptions — December 30, 2026
 
 - Traced both `DispatchGate.reserve()` and `DispatchGate.inspect()` through the permission-resolver boundary. Both caught `BaseException`, converting `KeyboardInterrupt` and `SystemExit` into ordinary `permission_unverified` denials. This hid operator/process shutdown signals during authorization for subscriber, VIP, moderator, and broadcaster-gated commands/redeems.
