@@ -231,10 +231,11 @@ class TwitchChatSender:
                             # before persistence: a failed write would make
                             # later dashboard reads ignore newer sibling data.
                             self._persist_delivery_metrics(result.status)
-                    except BaseException:
+                    except Exception:
                         # The provider result is authoritative. A metrics
-                        # adapter replaced in tests/hosts must not turn a
-                        # confirmed public send into an apparent failure.
+                        # adapter failure must not turn a confirmed public
+                        # send into an apparent failure. Process-control
+                        # exceptions still propagate to the caller.
                         pass
             return result
 
