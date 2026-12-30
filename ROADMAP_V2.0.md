@@ -1,3 +1,9 @@
+### P0 Revision-exhaustion recovery test asserts constructor fail-closed behavior — December 30, 2026
+
+- Full-suite run on `b1789d5b6e34e49074a8920b2b7e95c959245010`: **720 passed, 1 failed**. The revision-exhaustion fixture set a retained record to pending with the maximum revision, then constructed `ActionInvocationJournal` outside its `assertRaises`. Construction itself performs startup recovery and correctly failed closed before the test reached its explicit second recovery call.
+- Moved construction inside the expected-error assertion and retained the byte-equivalent journal check to prove no write occurred.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Opaque invocation review acknowledgement fixtures use IDs present in their journal — December 30, 2026
 
 - Full Localcast pytest on `49d5dcc913c25c2c087ba0a4d995011e4fdd37a8`: **716 passed, 1 failed**. The timestamp-order acknowledgement regression passed a hard-coded `interrupted-1` ID, but its shared fixture retains `private-job-123` and `private-job-456`. The journal correctly refused to acknowledge a non-existent ID.
