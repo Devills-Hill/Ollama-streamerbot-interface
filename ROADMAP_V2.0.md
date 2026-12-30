@@ -1,3 +1,10 @@
+### P0 Symlink journal evidence test accepts cleanup after rejected source — December 30, 2026
+
+- Full Localcast pytest on `4e8df6639a22f00dd857cafc0ee58db7752de117`: **626 passed, 1 failed**. The symlink-source regression still required a recovery directory to exist after preservation rejected the symlink; production cleanup intentionally removes a newly created empty directory on failure.
+- Updated the assertion to accept an absent directory or an existing empty directory, while retaining checks that the symlink target is unchanged and no evidence copy is made.
+- Test commit: `3185db428773b7cb7c1c78f592204c2a2fdd0b47`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Oversized corrupt-journal evidence test accepts safe directory cleanup — December 30, 2026
 
 - Full Localcast pytest on `e1698a091a5fcdce5c0b2ddccc0d8ce961aaf200`: **625 passed, 1 failed**. The oversized-source test still required an empty recovery directory even though the production cleanup contract removes a directory created by a rejected preservation attempt.
