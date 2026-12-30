@@ -2082,7 +2082,7 @@ class NativeActionTriggerRouter:
                         if key not in config:
                             continue
                         needle = config[key].casefold()
-                        if key.endswith("_contains") and needle not in normalized_value:
+                        if key.endswith("_contains") and not key.endswith("_not_contains") and needle not in normalized_value:
                             return False
                         if key.endswith("_not_contains") and needle in normalized_value:
                             return False
