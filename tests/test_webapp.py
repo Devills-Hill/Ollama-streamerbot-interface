@@ -921,6 +921,56 @@ class NativeActionInputPromptHTTPIntegrationTests(unittest.TestCase):
         self.assertFalse(worker.is_alive(), "action worker did not receive dashboard response")
         self.assertEqual(outcome, {"status": "answered", "value": "Late Night Build"})
 
+    def test_dashboard_cancel_releases_waiting_action_through_http(self):
+        import time
+        from types import SimpleNamespace
+        from action_input_prompts import InputPromptBroker
+
+        broker = InputPromptBroker()
+        runtime = SimpleNamespace(
+            native_action_service=SimpleNamespace(input_prompt_broker=broker)
+        )
+        outcome = {}
+        cancellation = threading.Event()
+
+        def request_input():
+            outcome.update(broker.request(
+                prompt="Confirm the next action",
+                input_type="boolean",
+                required=True,
+                timeout_seconds=6,
+                cancellation=cancellation,
+                execution_deadline=time.monotonic() + 6,
+            ))
+
+        worker = threading.Thread(target=request_input, daemon=True)
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "RUNTIME", runtime):
+            worker.start()
+            pending = None
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                captured, body = WaitressWSGIAdapterTests._request("/api/v1/actions/prompts")
+                self.assertTrue(captured["status"].startswith("200 "), body.decode())
+                prompts = json.loads(body)["prompts"]
+                if prompts:
+                    pending = prompts[0]
+                    break
+                time.sleep(0.01)
+
+            self.assertIsNotNone(pending, "waiting action prompt was not exposed to dashboard")
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/prompts/cancel",
+                method="POST",
+                headers={"Content-Type": "application/json"},
+                body=json.dumps({"prompt_id": pending["prompt_id"]}).encode(),
+            )
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            self.assertEqual(json.loads(body), {"cancelled": True})
+            worker.join(timeout=2)
+
+        self.assertFalse(worker.is_alive(), "action worker did not receive dashboard cancellation")
+        self.assertEqual(outcome, {"status": "dismissed", "value": None})
+
     def test_prompt_response_rejects_stale_prompt_with_conflict(self):
         from types import SimpleNamespace
         from action_input_prompts import InputPromptBroker
