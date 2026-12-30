@@ -1636,7 +1636,8 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             }),
         ]), context=ExecutionContext(variables={"items": [[1]]}))
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
-        self.assertIn("depth", result.error)
+        self.assertEqual(result.error, "Sub-action execution failed.")
+        self.assertFalse(ExecutionContext().lookup("flat").found)
     def test_core_json_array_slice_copies_end_exclusive_range(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
