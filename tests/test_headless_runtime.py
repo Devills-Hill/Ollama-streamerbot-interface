@@ -4904,6 +4904,33 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(sum(results), 1)
         self.assertEqual(runtime.reply_queue.qsize(), 1)
 
+    def test_reply_queue_freezes_nested_settings_at_admission(self):
+        runtime = self.make_runtime()
+        settings = {
+            "max_pending_replies": 5,
+            "chat_output_enabled": True,
+            "personality": {"system_prompt": "Original prompt", "traits": ["calm"]},
+        }
+        runtime.settings_provider = lambda: settings
+
+        self.assertTrue(runtime._queue_reply(
+            "Viewer", "hello", {}, runtime.session_generation, "viewer-1",
+        ))
+        settings["personality"]["system_prompt"] = "Changed after admission"
+        settings["personality"]["traits"].append("rewritten")
+        settings["chat_output_enabled"] = False
+
+        queued = runtime.reply_queue.get_nowait()
+        try:
+            queued_settings = queued[2]
+            self.assertEqual(queued_settings["personality"], {
+                "system_prompt": "Original prompt", "traits": ["calm"],
+            })
+            self.assertTrue(queued_settings["chat_output_enabled"])
+        finally:
+            runtime.reply_queue.task_done()
+            runtime.native_action_service.shutdown()
+
     def test_reply_queue_settings_refresh_failure_is_diagnosed_and_rejected(self):
         providers = (
             lambda: (_ for _ in ()).throw(RuntimeError("private settings detail")),
