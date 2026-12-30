@@ -1,3 +1,9 @@
+### P0 Invalid redemption input test now asserts the event is rejected at the validation boundary — December 30, 2026
+
+- Full-suite run on `a777f5b8ea2924053950322ba241dc0da590c2e8`: **1,328 passed, 1 failed**. The invalid-input test expected an action execution and then inspected the absence of three optional metadata aliases. However, the production redemption validator correctly rejects a non-string `user_input` before action routing, so indexing the empty route result raised `IndexError`.
+- Updated the regression to assert that the malformed redemption event produces no routed action. The existing valid-input cases continue to verify that the metadata aliases are populated for valid string input.
+- Status: IMPLEMENTED — NOT VERIFIED. The next full run is against the updated assertion.
+
 ### P0 Restore the shared Native Action trigger matcher test helper — December 30, 2026
 
 - Full-suite run on `1074bdb5384ac3cae581b242851b2f6028d6f94a`: **1,309 passed, 1 failed**. The first failure was a `NameError` in the malformed prediction top-predictor regression: the test module contained many calls to `matches_trigger(trigger, event)` but no helper definition. This was a test harness defect, not a production prediction-routing failure.
