@@ -9844,8 +9844,12 @@ class TwitchPredictionOutcomeTextRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.prediction", "config": {}}
         event = prediction_event(delivery_id="prediction-outcome-valid",
             event_type="channel.prediction.progress", channel_id="100",
-            data={"outcomes": [{"id": "outcome-1", "title": "Yes",
-                "color": "BLUE", "channel_points": 1, "users": 1}]})
+            data={"outcomes": [
+                {"id": "outcome-1", "title": "Yes",
+                 "color": "BLUE", "channel_points": 1, "users": 1},
+                {"id": "outcome-2", "title": "No",
+                 "color": "PINK", "channel_points": 0, "users": 0},
+            ]})
         self.assertTrue(matches_trigger(trigger, event))
 
 
