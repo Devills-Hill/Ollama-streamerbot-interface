@@ -2212,7 +2212,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
             if type(value) is not str or not re.fullmatch(r"[a-z0-9_]{1,64}", value, flags=re.ASCII):
                 raise ValueError("Audit reason metadata is invalid.")
         elif key == "backend_mode":
-            if type(value) is not str or not re.fullmatch(r"[a-z0-9_-]{1,32}", value, flags=re.ASCII):
+            if type(value) is not str or not re.fullmatch(r"[a-z0-9_.-]{1,32}", value, flags=re.ASCII):
                 raise ValueError("Audit backend metadata is invalid.")
         elif key == "kind":
             if type(value) is not str or value not in {"command", "redeem"}:
@@ -2287,12 +2287,16 @@ def _sanitize_audit_metadata(metadata: Any) -> Any:
         if key not in safe:
             continue
         value = safe.pop(key)
-        if type(value) is not str or not value or len(value) > 2048:
+        if (type(value) is not str or not value or len(value) > 2048
+                or any(ord(char) < 32 or ord(char) == 127 for char in value)):
             raise ValueError("Audit identity value is invalid.")
         try:
-            digest = hashlib.sha256(value.encode("utf-8", errors="strict")).hexdigest()[:16]
+            encoded = value.encode("utf-8", errors="strict")
         except UnicodeEncodeError:
             raise ValueError("Audit identity value is invalid.") from None
+        if not 1 <= len(encoded) <= 4096:
+            raise ValueError("Audit identity value is invalid.")
+        digest = hashlib.sha256(encoded).hexdigest()[:16]
         hash_key = f"{key}_hash"
         if hash_key in safe:
             raise ValueError("Audit metadata contains both raw and hashed identity.")
