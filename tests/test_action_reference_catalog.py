@@ -23,6 +23,20 @@ class CoreSubactionReferenceCatalogTests(unittest.TestCase):
         self.assertTrue(result)
         self.assertTrue(all(item["category"] == "globals" for item in result))
 
+    def test_accepts_documented_core_keys_with_one_or_three_path_segments(self):
+        document = {"schemaVersion": 1, "kind": "documentation-reference-index",
+                    "sourcePageCount": 2, "records": [
+                        {"key": "core/delay", "title": "Delay", "category": "delay"},
+                        {"key": "core/points/admin/get-points-definition",
+                         "title": "Get Points Definition", "category": "points"}]}
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "index.json"
+            path.write_text(json.dumps(document), encoding="utf-8")
+            records = load_core_subaction_reference_catalog(path)
+        self.assertEqual([item["key"] for item in records],
+                         ["core/delay", "core/points/admin/get-points-definition"])
+        self.assertTrue(all(item["execution_status"] == "reference_only" for item in records))
+
     def test_rejects_duplicate_documentation_keys(self):
         document = {"schemaVersion": 1, "kind": "documentation-reference-index",
                     "sourcePageCount": 2, "records": [
