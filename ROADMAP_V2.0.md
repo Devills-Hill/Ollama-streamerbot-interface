@@ -1,3 +1,10 @@
+### P0 Native Twitch chat message moderation preview distinguishes hold from decision update — December 30, 2026
+
+- Traced the Actions editor's two supported variants against `normalize_chat_message_moderation_notification()`. The editor exposed both `channel.chat.user_message_hold` and `channel.chat.user_message_update`, but preview generation always emitted the hold event. The update normalizer requires a valid decision status, which the hold fixture did not contain.
+- Preview now honors the configured normalized event type. Decision-update fixtures include the configured moderation status (or a valid approved default); both variants use configured message text and retain the bot identity and message fragments required by the normalizer.
+- Added a source-contract regression for event selection and update-only status.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js` and `node --check web/assets/js/app.js`; integration command: `python -m unittest tests.test_twitch_eventsub.TwitchChatMessageModerationNormalizationTests tests.test_action_trigger_router`. Tests were not executed in this session; browser preview and real EventSub delivery remain outstanding.
+
 ### P0 Native Twitch unban, warning and chat-clear preview variants — December 30, 2026
 
 - Traced the three existing editor workflows against the native EventSub normalizers and trigger router. Each editor exposed both lifecycle variants, but preview generation always used the default event. This meant selecting appeal resolution, warning acknowledgement, or clearing one user's messages still previewed appeal creation, warning send, or whole-chat clear.
