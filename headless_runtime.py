@@ -5238,7 +5238,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                     redemption.get("status").casefold()
                                     if isinstance(redemption.get("status"), str) else "unfulfilled"
                                 ),
-                                "reward": reward,
+                                "reward": {
+                                "id": reward.get("id"), "title": reward.get("title"),
+                                "prompt": reward.get("prompt", ""), "cost": reward.get("cost"),
+                            },
                             },
                         )
                     accepted, reason = self._submit_native_dispatch_with_backpressure(
