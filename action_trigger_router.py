@@ -527,6 +527,17 @@ class NativeActionTriggerRouter:
                     not isinstance(config[key], str) or not config[key] or len(config[key]) > 256
                     or any(ord(char) < 32 or ord(char) == 127 for char in config[key])):
                 return False
+        # Common scope keys are real filters, not merely validated UI values.
+        # In particular, account_id must compare against the event's explicit
+        # account identity and must never fall back to channel_id.
+        for key, actual in (
+            ("platform", event.platform),
+            ("channel_id", event.channel_id),
+            ("account_id", event.account_id),
+            ("actor_id", event.actor_id),
+        ):
+            if key in config and actual != config[key]:
+                return False
         for key in ("message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains"):
             if key in config and (
                     not isinstance(config[key], str) or not config[key] or len(config[key]) > 500):
