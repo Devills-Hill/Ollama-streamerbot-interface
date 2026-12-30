@@ -125,6 +125,59 @@ def hype_train_event(*, delivery_id, event_type="channel.hype_train.progress",
 
 
 
+def poll_event(*, delivery_id, data=None, channel_id="123"):
+    """Build a complete broadcaster-scoped Twitch poll event."""
+    payload = {
+        "broadcaster_user_id": channel_id,
+        "broadcaster_user_login": "streamer",
+        "broadcaster_user_name": "Streamer",
+        "id": "poll-1", "title": "Choose a game", "status": "ACTIVE",
+        "started_at": "2026-12-27T00:00:00Z",
+        "ends_at": "2026-12-27T00:10:00Z", "total_votes": 0,
+        "bits_voting": {"is_enabled": False, "amount_per_vote": 0},
+        "channel_points_voting": {"is_enabled": False, "amount_per_vote": 0},
+        "choices": [
+            {"id": "choice-1", "title": "Game A", "votes": 0,
+             "channel_points_votes": 0, "bits_votes": 0},
+            {"id": "choice-2", "title": "Game B", "votes": 0,
+             "channel_points_votes": 0, "bits_votes": 0},
+        ],
+    }
+    payload.update(dict(data or {}))
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type="channel.poll.begin",
+        channel_id=channel_id, account_id=channel_id, actor_id=None,
+        occurred_at="2026-12-27T00:00:00Z", delivery_id=delivery_id,
+        data=payload,
+    )
+
+
+def prediction_event(*, delivery_id, data=None, channel_id="123"):
+    """Build a complete broadcaster-scoped Twitch prediction begin event."""
+    payload = {
+        "broadcaster_user_id": channel_id,
+        "broadcaster_user_login": "streamer",
+        "broadcaster_user_name": "Streamer",
+        "id": "prediction-1", "title": "Who wins?",
+        "started_at": "2026-12-27T00:00:00Z",
+        "locks_at": "2026-12-27T00:10:00Z",
+        "outcomes": [
+            {"id": "outcome-1", "title": "Option A", "color": "BLUE",
+             "channel_points": 0, "users": 0},
+            {"id": "outcome-2", "title": "Option B", "color": "PINK",
+             "channel_points": 0, "users": 0},
+        ],
+    }
+    payload.update(dict(data or {}))
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type="channel.prediction.begin",
+        channel_id=channel_id, account_id=channel_id, actor_id=None,
+        occurred_at="2026-12-27T00:00:00Z", delivery_id=delivery_id,
+        data=payload,
+    )
+
+
+
 
 class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_every_native_eventsub_type_has_a_native_action_trigger_route(self):
@@ -5083,52 +5136,66 @@ class TwitchHypeTrainTriggerTests(unittest.TestCase):
 
 class TwitchPollPredictionBroadcasterIdentityTests(unittest.TestCase):
     def test_poll_broadcaster_identity_filters(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.poll.begin", channel_id="123", account_id="123", actor_id=None,
-            occurred_at="2026-12-27T00:00:00Z", delivery_id="poll-broadcaster",
-            data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer Display", "total_votes": 0})
-        router = NativeActionTriggerRouter()
-        self.assertFalse(router._matches({"type": "channel.poll", "config": {}},
+        event = poll_event(delivery_id="poll-broadcaster", channel_id="123",
+            data={"broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display"})
+        self.assertFalse(NativeActionTriggerRouter()._matches(
+            {"type": "channel.poll", "config": {}},
             replace(event, account_id="999")))
-        self.assertFalse(router._matches({"type": "channel.poll", "config": {}},
+        self.assertFalse(NativeActionTriggerRouter()._matches(
+            {"type": "channel.poll", "config": {}},
             replace(event, actor_id="456")))
-        for config in ({"broadcaster_user_id": "123"},
-                       {"broadcaster_user_login": "STREAMER"},
-                       {"broadcaster_user_name": "streamer display"}):
+        for index, config in enumerate((
+            {"broadcaster_user_id": "123"},
+            {"broadcaster_user_login": "STREAMER"},
+            {"broadcaster_user_name": "streamer display"},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("poll-match",
-                    "channel.poll", config=config)])), 1)
-        for config in ({"broadcaster_user_id": "124"},
-                       {"broadcaster_user_login": "other"},
-                       {"broadcaster_user_name": "Other"}):
+                case_event = replace(event, delivery_id=f"poll-broadcaster-match-{index}")
+                self.assertEqual(len(NativeActionTriggerRouter().route(case_event, [
+                    action("poll-match", "channel.poll", config=config)
+                ])), 1)
+        for index, config in enumerate((
+            {"broadcaster_user_id": "124"},
+            {"broadcaster_user_login": "other"},
+            {"broadcaster_user_name": "Other"},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("poll-miss",
-                    "channel.poll", config=config)]), [])
+                case_event = replace(event, delivery_id=f"poll-broadcaster-miss-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(case_event, [
+                    action("poll-miss", "channel.poll", config=config)
+                ]), [])
 
     def test_prediction_broadcaster_identity_filters(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.prediction.begin", channel_id="123", account_id="123", actor_id=None,
-            occurred_at="2026-12-27T00:00:00Z", delivery_id="prediction-broadcaster",
-            data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer Display", "outcomes": []})
-        router = NativeActionTriggerRouter()
-        self.assertFalse(router._matches({"type": "channel.prediction", "config": {}},
+        event = prediction_event(delivery_id="prediction-broadcaster", channel_id="123",
+            data={"broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display"})
+        self.assertFalse(NativeActionTriggerRouter()._matches(
+            {"type": "channel.prediction", "config": {}},
             replace(event, account_id="999")))
-        self.assertFalse(router._matches({"type": "channel.prediction", "config": {}},
+        self.assertFalse(NativeActionTriggerRouter()._matches(
+            {"type": "channel.prediction", "config": {}},
             replace(event, actor_id="456")))
-        for config in ({"broadcaster_user_id": "123"},
-                       {"broadcaster_user_login": "STREAMER"},
-                       {"broadcaster_user_name": "streamer display"}):
+        for index, config in enumerate((
+            {"broadcaster_user_id": "123"},
+            {"broadcaster_user_login": "STREAMER"},
+            {"broadcaster_user_name": "streamer display"},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("prediction-match",
-                    "channel.prediction", config=config)])), 1)
-        for config in ({"broadcaster_user_id": "124"},
-                       {"broadcaster_user_login": "other"},
-                       {"broadcaster_user_name": "Other"}):
+                case_event = replace(event, delivery_id=f"prediction-broadcaster-match-{index}")
+                self.assertEqual(len(NativeActionTriggerRouter().route(case_event, [
+                    action("prediction-match", "channel.prediction", config=config)
+                ])), 1)
+        for index, config in enumerate((
+            {"broadcaster_user_id": "124"},
+            {"broadcaster_user_login": "other"},
+            {"broadcaster_user_name": "Other"},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("prediction-miss",
-                    "channel.prediction", config=config)]), [])
+                case_event = replace(event, delivery_id=f"prediction-broadcaster-miss-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(case_event, [
+                    action("prediction-miss", "channel.prediction", config=config)
+                ]), [])
 
 
 class TwitchPollTriggerTests(unittest.TestCase):
