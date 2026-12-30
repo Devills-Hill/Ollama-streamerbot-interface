@@ -3535,7 +3535,7 @@ class ActionExecutionEngine:
                                         raise TypeError("Case-insensitive Contains requires text values.")
                                     if not expected:
                                         raise ValueError("Case-insensitive Contains requires a non-empty search value.")
-                                    matched = casefold_text_match(actual, expected, "contains")
+                                    matched = _casefold_text_match(actual, expected, "contains")
                                 else:
                                     matched = ((isinstance(actual, str) and isinstance(expected, str)
                                                 and expected in actual)
@@ -3547,7 +3547,7 @@ class ActionExecutionEngine:
                                     if not expected:
                                         raise ValueError("Case-insensitive string conditions require a non-empty search value.")
                                     mode = "starts" if operator.startswith("starts") else "ends"
-                                    matched = casefold_text_match(actual, expected, mode)
+                                    matched = _casefold_text_match(actual, expected, mode)
                                 else:
                                     matched = actual.startswith(expected) if operator == "starts_with" else actual.endswith(expected)
                             elif operator in {"greater_than", "greater_or_equal", "less_than", "less_or_equal"}:
