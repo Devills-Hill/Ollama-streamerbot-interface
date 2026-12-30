@@ -3784,7 +3784,7 @@ class TwitchHypeTrainContributionValidationTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "id": "train-1", "level": 2,
                   "total": 100, "progress": 50, "goal": 100,
                   "started_at": "2026-12-27T12:00:00Z",
-                  "top_contributions": [{"user_id": "200", "type": "bits", "total": 10}]})
+                  "top_contributions": [{"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "type": "bits", "total": 10}]})
         for invalid in ([], {}, None, 42, ""):
             with self.subTest(contribution_type=repr(invalid)):
                 self.assertEqual(router.route(event, [action("reject",
@@ -3799,7 +3799,7 @@ class TwitchHypeTrainContributionValidationTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "id": "train-1", "level": 2,
                   "total": 100, "progress": 50, "goal": 100,
                   "started_at": "2026-12-27T12:00:00Z",
-                  "top_contributions": [{"user_id": "200", "type": "bits", "total": -1}]})
+                  "top_contributions": [{"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "type": "bits", "total": -1}]})
         self.assertEqual(router.route(event, [action("reject",
             "channel.hype_train", config={"minimum_contribution_total": 0})]), [])
 
@@ -3812,7 +3812,7 @@ class TwitchHypeTrainContributionValidationTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "id": "train-1", "level": 2,
                   "total": 100, "progress": 50, "goal": 100,
                   "started_at": "2026-12-27T12:00:00Z",
-                  "top_contributions": [{"user_id": "200", "type": "bits", "total": 10}]})
+                  "top_contributions": [{"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "type": "bits", "total": 10}]})
         self.assertEqual(len(router.route(event, [action("match",
             "channel.hype_train", config={"contribution_type": "bits",
                 "minimum_contribution_total": 10})])), 1)
@@ -10720,7 +10720,7 @@ class TwitchHypeTrainPayloadScopeRegressionTests(unittest.TestCase):
         payload = {"broadcaster_user_id": "100", "level": 2, "total": 1500,
             "started_at": "2026-12-27T12:00:00Z", "expires_at": "2026-12-27T12:05:00Z",
             "cooldown_end_time": "2026-12-27T12:10:00Z",
-            "top_contributions": [{"user_id": "200", "type": "bits", "total": 500}]}
+            "top_contributions": [{"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "type": "bits", "total": 500}]}
         if data:
             payload.update(data)
         return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10586", provider="twitch", event_type="channel.hype_train.progress",
