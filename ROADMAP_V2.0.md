@@ -2623,3 +2623,10 @@
 - Localcast job `aa608742cb48a0e0df7360440d62d5e1` on revision `91dba18eec9a6cbf55eaf4b5933eb43910446422` failed after **1,347 passed, 1 failed** at `AdBreakTriggerRoutingTests.test_ad_break_trigger_does_not_match_other_channels_or_event_families` because its `NormalizedEvent` constructor omitted required `actor_id`.
 - Added `actor_id="requester-2"` to the negative other-channel envelope. This restores the normalized event shape while keeping the channel mismatch under test. Test-only commit: `b91f0506c9f99c49d112edd203805eef6ce209fd`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Ad-break routing tests construct complete Twitch envelopes
+
+- Localcast job `aa608742cb48a0e0df7360440d62d5e1` on revision `91dba18eec9a6cbf55eaf4b5933eb43910446422` failed after **1,347 passed, 1 failed**. Exact failure: `AdBreakTriggerRoutingTests.test_ad_break_trigger_does_not_match_other_channels_or_event_families` omitted required `actor_id` from its `NormalizedEvent` constructor. The positive ad-break fixture also used nonnumeric broadcaster/requester IDs, contrary to the production Twitch identity contract.
+- Both ad-break fixtures now use numeric broadcaster/requester IDs, matching channel/account scope, valid broadcaster/requester login/display names, timestamps and duration. The positive filter values and negative other-channel scenario remain intact. Test-only commit: `f4960ad847b34b564f913e3336cfc99ea22927a8`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
