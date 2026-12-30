@@ -1,3 +1,11 @@
+### Twitch goal threshold fixture completeness — December 30, 2026
+
+- Full Localcast CI job `8b42eed5dfc1ed524b598ca74350b77d` on revision `56aa783c3459f1823470fb7d9b754ca4d31d3535` reached **1,824 passed, 1 failed** at `TwitchGoalMaximumThresholdTests.test_amount_range_is_inclusive_and_rejects_outside`.
+- The synthetic `channel.goal.progress` event included broadcaster and amount fields but omitted required Twitch goal lifecycle fields `id`, `description`, and `started_at`. The production matcher correctly rejected the incomplete envelope before amount thresholds.
+- Completed the test event with those required fields. Threshold values and assertions remain unchanged; production validation was not relaxed.
+- Test fixture commit: `2a8f43d6202492cfdcc5eb1cfe2ce26573e650b3`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
 ### Poll choice vote-range test envelope — December 30, 2026
 
 - Full-suite job `dac212232514320c943f39a4521ecdfe` on revision `252260e003c2c1d7bce2677b1df920e72710ccaa` reached **1,820 passed, 1 failed** at `TwitchPollMaximumVoteFilterTests.test_choice_vote_range_and_invalid_configuration`.
