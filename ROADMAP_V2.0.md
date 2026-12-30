@@ -1,3 +1,10 @@
+### P0 Native Twitch dedicated subscription gift trigger configuration — December 30, 2026
+
+- Traced the three dedicated catalogue trigger types through the catalogue, native router aliases and dashboard editor. The router already supports individual gift recipients (`channel.subscribe` with `is_gift=true`), gift-batch events (`channel.subscription.gift`) and Pay It Forward notice variants. The catalogue exposed all three, but the Actions editor had no dedicated branches; new definitions therefore had no usable controls for recipient/gifter identity, tier or batch-size constraints.
+- Added recipient identity and tier configuration for Gift Subscription; gifter identity, tier and validated inclusive minimum/maximum batch counts for Gift Bomb; and clear event semantics for Pay It Forward. Existing configuration is read back into each editor and serialized using the router's supported keys.
+- Added a source-contract regression for all three editor branches.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js` and `node --check web/assets/js/app.js`; integration command: `python -m unittest tests.test_action_trigger_router`. Browser save/reload and real EventSub matching remain outstanding. Tests were not executed in this session.
+
 ### P0 Stop request now fences event admission and every final output boundary — December 30, 2026
 
 - Found a lifecycle race in which `stop()` waited to acquire the event-execution lock before publishing `stop_event`. An event consumer blocked on reply/action/command queue capacity could therefore prevent Stop from publishing cancellation, while background reply or Twitch mutation workers could still pass final checks during the wait.
