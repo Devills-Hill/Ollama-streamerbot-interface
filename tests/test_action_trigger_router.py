@@ -8510,6 +8510,8 @@ class TwitchAutoModAndTrustSafetyContextTests(unittest.TestCase):
                 "broadcaster_user_id": "100", "broadcaster_user_name": "Channel",
                 "broadcaster_user_login": "channel", "user_id": "200",
                 "user_name": "Viewer", "user_login": "viewer",
+                "moderator_user_id": "300", "moderator_user_name": "Moderator",
+                "moderator_user_login": "mod", "held_at": "2026-12-27T11:59:00Z",
                 "message_id": "held-1", "category": "SUSPICIOUS",
                 "level": 2, "message": {"text": "potentially unsafe text"},
             },
