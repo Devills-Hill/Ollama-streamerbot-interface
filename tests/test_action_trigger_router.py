@@ -8915,8 +8915,12 @@ class TwitchSuspiciousUserMessageCompatibilityTests(unittest.TestCase):
             event_type="channel.suspicious_user.message", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="suspicious-message-legacy",
-            data={"user_id": "200", "user_login": "viewer",
-                  "low_trust_status": "active_monitoring", "text": "Suspicious text"})
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer",
+                  "low_trust_status": "active_monitoring", "types": ["manually_added"],
+                  "shared_ban_channel_ids": None, "ban_evasion_evaluation": "unknown",
+                  "text": "Suspicious text"})
         self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match",
             "channel.suspicious_user", config={"message_contains": "suspicious text"})])), 1)
 
@@ -8932,11 +8936,10 @@ class TwitchUnbanRequestModeratorDisplayNameFilterTests(unittest.TestCase):
                   "moderator_user_login": "moderator",
                   "moderator_user_name": "Moderator Display", "status": "approved",
                   "resolution_text": "Approved"})
-        router = NativeActionTriggerRouter()
-        self.assertEqual(len(router.route(event, [action("match",
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match",
             "channel.unban_request",
             config={"moderator_user_name": "moderator display"})])), 1)
-        self.assertEqual(router.route(event, [action("miss",
+        self.assertEqual(NativeActionTriggerRouter().route(event, [action("miss",
             "channel.unban_request",
             config={"moderator_user_name": "Other Moderator"})]), [])
 
