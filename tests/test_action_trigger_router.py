@@ -1444,7 +1444,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 action("invalid", "chat.message", config={"first_message": invalid}),
             ]), [])
 
-    def test_twitch_identity_projection_rejects_non_ascii_decimal_ids(self):
+    def test_twitch_follow_rejects_non_ascii_decimal_identity_ids(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
             channel_id="１２３４５", actor_id="６７８９",
@@ -1458,14 +1458,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 "user_login": "viewer",
             },
         )
-        matches = NativeActionTriggerRouter().route(event, [
+        # Twitch user IDs are ASCII decimal identifiers. Invalid provider
+        # identity makes the follow event ineligible for native action routing.
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
             action("follow", "channel.follow"),
-        ])
-        self.assertEqual(len(matches), 1)
-        arguments = matches[0][1].arguments.snapshot()
-        for key in ("broadcastUserId", "broadcastUser", "broadcastUserName",
-                    "userId", "user", "userName", "userType"):
-            self.assertNotIn(key, arguments)
+        ]), [])
 
     def test_obs_event_property_filters_preserve_json_scalar_types(self):
         router = NativeActionTriggerRouter()
