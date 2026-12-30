@@ -8020,6 +8020,8 @@ class NativeRewardRedemptionReconciliationTests(unittest.TestCase):
             self.assertEqual(normalized.data["status"], "fulfilled")
             self.assertEqual(normalized.data["reward"]["id"],
                              "92af127c-7326-4483-a52b-b0da0be61c01")
+            self.assertEqual(normalized.data["reward"]["prompt"], "")
+            self.assertEqual(normalized.data["reward"]["prompt"], "")
         finally:
             runtime.native_action_service.shutdown()
             runtime.command_redeem_dispatch.stop_workers(timeout=0)
