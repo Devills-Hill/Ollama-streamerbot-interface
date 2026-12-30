@@ -1,3 +1,9 @@
+### Twitch EventSub capability inventory correction — December 30, 2026
+
+- Removed the Stream Markers family from EventSub subscription attempts and health/revocation accounting. Twitch exposes stream markers through Helix marker APIs, not as a current EventSub subscription type; repeatedly attempting to subscribe it can never become available.
+- Retained marker data normalization helpers for compatibility with any already-normalized internal events, but no longer ask Twitch EventSub to create an unsupported subscription.
+- Verification: current-head CI run `f2f9092078404bfadd1d30e334cd2d25` on `f93fdb759dc4cac7fcd7118b769cc2378e89306e` failed at `tests/test_action_trigger_router.py::NativeActionTriggerRouterTests::test_dedicated_gift_subscription_and_gift_bomb_route_distinct_events` after 1,226 passed. Failure is an unrelated `UnboundLocalError` (`subscription_event_type` referenced before assignment). This change still requires a fresh run; live Twitch verification remains pending.
+
 ### Events & reactions automatic saving — December 30, 2026
 
 - Removed the manual Save event listening & reactions button. Listen/React checkboxes, per-event cooldown changes and per-event reaction guidance now debounce and persist automatically through the existing guarded bulk-settings API.
