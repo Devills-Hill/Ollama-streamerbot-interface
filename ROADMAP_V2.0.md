@@ -2766,3 +2766,11 @@
 - Localcast job `127f2e6bd79524e792075b3a360cd969` on revision `de3eb9d3f447b90f22ac21bf2cabc4f3fc84a6c7` failed after **1,362 passed, 1 failed** at `TwitchAutoModLevelParityRegressionTests.test_hold_level_accepts_eventsub_upper_bound`. The earlier direct matcher diagnostic now confirms the identity-filter hold fixture is valid; the next level-parity fixture still omitted moderator identity, message ID, and held timestamp, so it was rejected before the configured level boundary was reached.
 - Introduced a schema-aware `automod_event()` fixture helper for hold versus decision events and migrated the AutoMod identity, level, decision, text-filter, malformed-filter, channel-mismatch, and actor-mismatch cases. The helper supplies all required broadcaster/moderator/user identity, message ID and message content; hold events add category/level/held_at, while decision events add status and omit hold-only fields. Each independent route assertion now uses a fresh delivery identity/router so the delivery deduplicator cannot mask filter behavior. Test-only commit: `0f1de2e388de33596c1db7eb5cc9620d7b7e2291`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Hype Train broadcaster identity test uses a complete progress event and distinct delivery identities
+
+- Localcast job `e8a5f14a8b8549a1304fb8229af4410d` on revision `7c85a48da9efa784f32e06e1754cc41d300bbce1` failed after **1,367 passed, 1 failed** at `TwitchHypeTrainTriggerTests.test_hype_train_broadcaster_identity_filters`.
+- The test reused one router/event delivery ID for three independent positive identity-filter assertions. Once the first matching route claimed the delivery, later valid filter cases were suppressed by the intended deduplicator. The progress envelope also lacked `progress`, `goal`, and `started_at`, so it did not model the full normalized event used by adjacent Hype Train routing tests.
+- Added the missing progress fields and gave each positive/negative route assertion its own delivery ID and router. Direct account/actor mismatch checks remain direct matcher assertions. Test-only commit: `d2eb39eb94fe8e925cfb65e9f580bc92c018c0eb`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
