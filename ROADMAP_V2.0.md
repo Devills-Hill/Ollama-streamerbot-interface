@@ -3520,3 +3520,11 @@
 - Production matcher requires a Twitch channel-update envelope to have `channel_id` and `account_id` both equal to the payload `broadcaster_user_id`, with no actor. The fixture had the correct broadcaster/channel ID but omitted `account_id`, so the positive assertion never reached the title filter. Added the explicit normalized account identity to the fixture; production matching and assertions were not weakened.
 - Test-only commit: `7adf0676bed4d0fbf55947f206812555307e19c2`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Reward-redemption update fixture binds the full broadcaster and redeemer envelope — December 30, 2026
+
+- Localcast job `39050a78c16fdd5cabdb2dcd661917dc` on revision `e5c2ec1b4d125d1de61685586e6eed54422b7157` failed after **1,784 passed, 1 failed** at `TwitchRewardRedemptionPayloadValidationRegressionTests.test_redemption_accepts_valid_update`.
+- The shared fixture omitted the normalized broadcaster `account_id`, redeemer `actor_id`, and required `redeemed_at` timestamp; the payload also lacked the canonical broadcaster login/display name. The production validator requires all these fields before testing the update status. Completed the shared fixture with canonical broadcaster/redeemer identities, account binding and RFC3339 redemption timestamp. Production matcher and assertions are unchanged.
+- Test-only commit: `3128df3e11e3c02d96c67f938a8f6f622bffb0c9`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
