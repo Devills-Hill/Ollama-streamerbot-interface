@@ -6422,6 +6422,7 @@ class TwitchChatTargetDisplayNameFilterTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "target_user_id": "200",
                   "target_user_login": "viewer", "target_user_name": "Viewer Display"})
         router = NativeActionTriggerRouter()
+        self.assertFalse(router._matches({"type": "channel.chat.clear", "config": {"target_user_name": "Other"}}, event))
         self.assertEqual(len(router.route(event, [action("match", "channel.chat.clear",
             config={"target_user_name": "VIEWER DISPLAY"})])), 1)
         self.assertEqual(router.route(event, [action("miss", "channel.chat.clear",
