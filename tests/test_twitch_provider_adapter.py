@@ -1373,16 +1373,22 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertFalse(adapter._redemption_status_store.has_delivery("eventsub-status-retry"))
             self.assertNotIn("eventsub-status-retry", adapter._pending_redemption_deliveries)
 
-    def test_false_runtime_admission_rejects_non_redemption_event(self):
+    def test_false_runtime_admission_propagates_chat_rejection_for_retry(self):
         with tempfile.TemporaryDirectory() as root:
-            adapter = self.make_adapter(root, callback=lambda event: False, broadcaster_user_id="123")
+            attempts = []
+            def reject_once(event):
+                attempts.append(event)
+                return len(attempts) > 1
+            adapter = self.make_adapter(root, callback=reject_once, broadcaster_user_id="123")
             event = NormalizedEvent(
-                provider="twitch", platform="twitch", event_type="channel.follow",
+                provider="twitch", platform="twitch", event_type="channel.chat.message",
                 channel_id="123", account_id="123", actor_id="456",
-                occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-follow-retry",
-                data={"broadcaster_user_id": "123", "user_id": "456"},
+                occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-chat-retry",
+                data={"broadcaster_user_id": "123", "message": "hello", "user_id": "456"},
             )
             self.assertIs(adapter._receive_normalized_event(event), False)
+            self.assertIsNone(adapter._receive_normalized_event(event))
+            self.assertEqual(len(attempts), 2)
 
     def test_runtime_health_exposes_sanitized_optional_worker_failures(self):
         with tempfile.TemporaryDirectory() as root:
