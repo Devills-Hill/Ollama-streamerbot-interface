@@ -3085,3 +3085,11 @@
 - The new native Twitch regression supplied the documented `raider` object, but `event_reaction_guidance()` fell through to the older direction resolver that only understands legacy `fromBroadcaster`/`toBroadcaster` aliases. It returned direction-unknown instead of the native EventSub raider contract. The separate payload guidance already described the raider-only schema, but reaction guidance had not been migrated.
 - Added a Twitch `Raid`-specific branch that explicitly treats `data.raider` as the sending channel/user, keeps receiver identity unknown, and prohibits inferring raid direction/receiver from channel context. Existing legacy direction resolution remains for other event names. Production commit: `7913e9a42baa65491b02e42f9c7573b7518399cc`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Docker build inputs track the retired command/redeem module removals
+
+- Current-head Localcast job `d14398b50545d81d646a6fe3729083fa` on revision `b659a78011abef5b8129b359a265a0c006db11d7` stopped at the Docker COPY-source regression guard: `tests/test_00_no_external_streamerbot_runtime.py::NoExternalStreamerbotRuntimeTests::test_dockerfile_copy_sources_exist`.
+- The Dockerfile still listed four removed modules (`command_redeem_catalog.py`, `command_redeem_dispatch.py`, `command_redeem_observer.py`, `command_redeem_subscriptions.py`). The current tree retains the active command/redeem service, runtime, queue, history, dedupe, migration and profile modules; the missing paths are not present in the repository tree.
+- Removed only those four stale COPY sources; retained the existing runtime module list. Production/deployment correction commit: `f30ee6e9d588a9b3644511b2dda5b6946559f8e1`.
+- Status: IMPLEMENTED — NOT VERIFIED pending focused deployment guard and current-head full pytest run.
