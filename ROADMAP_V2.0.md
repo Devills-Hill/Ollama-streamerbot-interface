@@ -2884,3 +2884,11 @@
 - The create fixture used a nonnumeric moderator ID (`moderator-1`) and omitted required broadcaster identity, target display name, moderator display name, and `started_at`. Twitch identity validation correctly rejected the malformed envelope before checking the configured moderator filter.
 - Replaced it with a complete broadcaster-scoped create event, canonical numeric moderator/target IDs, required login/display-name fields and timestamp. Positive and negative cases now use distinct delivery identities and routers. Test-only commit: `673c7fcdfa1f8326639df57823b9e1490d477fa9`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Shoutout create/receive lifecycle tests now use complete broadcaster and directional identities
+
+- Localcast job `731370902338b31ea0366c672d888238` on revision `335f38d23ffaf069c0906e63b2f7ccdc9ce9bd4c` passed the stream lifecycle tests and shoutout moderator identity test, then failed after **1,399 passed, 1 failed** at `NativeShoutoutTriggerTests.test_shoutout_lifecycle_viewer_and_target_filters`.
+- The older create lifecycle fixture omitted broadcaster ID/login/display name, moderator identity, target display name, and start timestamp. The adjacent receive fixture omitted broadcaster identity, source display name and start timestamp. Both therefore failed strict Twitch EventSub validation before the targeted viewer/target/login filters.
+- Rebuilt both create and receive fixtures with complete directional EventSub identity envelopes, numeric Twitch IDs and unique delivery IDs/router instances for positive and negative checks. Test-only commit: `c21a196fcc7b15452db8d206ae6f923ed4b0cdf9`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
