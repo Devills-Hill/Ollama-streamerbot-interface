@@ -1,3 +1,9 @@
+### P0 Native Action Switch skipped-branch budget regression measures partial iterator traversal — December 30, 2026
+
+- The fail-fast suite reached `SwitchSkippedBranchBudgetTests.test_unselected_switch_branches_share_one_traversal_budget` after 509 passing tests. The production interpreter performs the expected bounded second traversal, but the test's `CountingBranches.__iter__` appended its count only after exhausting the entire 5,001-branch iterator. The production budget deliberately stops after the bounded visit count, so the second iterator never reached the fixture's append statement and the test falsely reported only one traversal.
+- Updated the test iterator to record its partial count in `finally` when the bounded traversal closes. This preserves the regression's purpose: verify one full validation pass and one second traversal that stops at the shared execution/record budget without consuming the remaining thousands of branches.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused Switch skipped-branch budget and full-suite tests are pending.
+
 ### P0 Native Action While authorization regression accounts for both execution fences — December 30, 2026
 
 - The fail-fast suite reached `NativeActionFlowControlTests.test_while_rechecks_runtime_authorization_each_iteration` after 501 passing tests. The test revoked authorization on check three, but the interpreter correctly checks at the outer While step, at each loop iteration, and again at each child-step boundary. Revoking on check three therefore prevented the first child from running, contrary to the test's intended one-iteration-then-revoke scenario.
