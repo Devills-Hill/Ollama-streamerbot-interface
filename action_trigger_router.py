@@ -1051,10 +1051,14 @@ class NativeActionTriggerRouter:
             if event.provider != "twitch":
                 return False
             broadcaster_id = event.data.get("broadcaster_user_id")
+            redemption_user_id = event.data.get("user_id")
             if (not _is_twitch_user_id(broadcaster_id)
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id
-                    or not _is_twitch_user_id(event.data.get("user_id"))):
+                    or not isinstance(event.account_id, str)
+                    or event.account_id != broadcaster_id
+                    or not _is_twitch_user_id(redemption_user_id)
+                    or event.actor_id != redemption_user_id):
                 return False
             for key in ("broadcaster_user_login", "user_login"):
                 value = event.data.get(key)
