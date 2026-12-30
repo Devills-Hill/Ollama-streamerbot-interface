@@ -384,7 +384,7 @@ class NativeActionTriggerRouter:
                 "arguments_contains", "arguments_equals", "arguments_starts_with", "arguments_ends_with",
                 "minimum_arguments", "maximum_arguments", "argument_index", "argument_equals",
                 "named_argument_equals", "named_argument_exists", "named_argument_defaults",
-                "positional_argument_defaults",
+                "positional_argument_defaults", "user_id", "user_login", "user_name",
             }
         elif trigger.get("type") == "custom.event":
             allowed = {"event_name"}
@@ -524,6 +524,17 @@ class NativeActionTriggerRouter:
                         or config["quote_contains"].casefold() not in quote_text.casefold()):
                     return False
         if trigger.get("type") == "chat.command":
+            if "user_id" in config and not _is_twitch_user_id(config["user_id"]):
+                return False
+            if "user_login" in config and (
+                    not isinstance(config["user_login"], str)
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII)):
+                return False
+            if "user_name" in config and (
+                    not isinstance(config["user_name"], str) or not config["user_name"].strip()
+                    or len(config["user_name"]) > 100
+                    or any(ord(char) < 32 or ord(char) == 127 for char in config["user_name"])):
+                return False
             for key in ("arguments_contains", "arguments_equals",
                         "arguments_starts_with", "arguments_ends_with"):
                 if key in config and (
@@ -1696,6 +1707,11 @@ class NativeActionTriggerRouter:
                 if "maximum_bits" in config and bits > config["maximum_bits"]:
                     return False
         if trigger.get("type") == "chat.command":
+            if (any(key in config for key in ("user_id", "user_login", "user_name"))
+                    and not _matches_twitch_identity_filter(
+                        config, event, "user_id", "user_login", "user_name",
+                    )):
+                return False
             # Native Twitch EventSub stores the normalized chat body in message.
             # Keep text as a compatibility fallback for older provider fixtures.
             text = event.data.get("message")
