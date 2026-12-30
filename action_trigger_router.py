@@ -4029,7 +4029,6 @@ class NativeActionTriggerRouter:
             matched_trigger_types = sorted({
                 trigger.get("type") for trigger in matched_trigger_definitions
             })
-            if event.event_type == "channel.subscription.gift":
             if matched_trigger_types:
                 action_arguments = {**arguments, "matched_trigger_types": matched_trigger_types}
                 if event.event_type == "global.variable.changed":
