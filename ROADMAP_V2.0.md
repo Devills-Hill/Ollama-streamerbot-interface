@@ -2451,3 +2451,10 @@
 - Localcast job `3d3ab63cd438f24c256876bf5e2d4cef` on revision `575167516cefcf01b02cd1c9477ab984b06e7e67` stopped during collection with `IndentationError` at `tests/test_action_trigger_router.py:4049`. The trigger-type adjustment had over-indented the event construction under its `subTest` block.
 - Corrected indentation only; no test behavior changed. Test-only commit: `b7db5754293ca5c904ed28acaa0ce3201df7193c`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Redemption status alias test indentation repaired
+
+- Localcast job `3d3ab63cd438f24c256876bf5e2d4cef` on revision `575167516cefcf01b02cd1c9477ab984b06e7e67` stopped during collection: `IndentationError` in `tests/test_action_trigger_router.py` line 4049. The diagnostic subTest wrapper had introduced inconsistent indentation; no tests executed in that run.
+- Replaced the complete status-alias test method with consistently indented code, retained a subTest per status and added an explicit route-count assertion with payload context. Test-only commit: `a6a030cc69abcea43c12f47e94976514b75dcaa7`.
+- Status: IMPLEMENTED — NOT VERIFIED; focused/full suite rerun pending.
