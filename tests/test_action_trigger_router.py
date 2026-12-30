@@ -7947,7 +7947,9 @@ class TwitchSubscriptionDetailVariableTests(unittest.TestCase):
             account_id="100", actor_id="200",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="resub-emotes-1",
             data={
-                "broadcaster_user_id": "100", "user_id": "200",
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "200",
+                "user_login": "subscriber", "user_name": "Subscriber",
                 "tier": "1000", "cumulative_months": 6, "streak_months": 3,
                 "duration_months": 1,
                 "message": {"text": "Hi Kappa!", "emotes": [
@@ -7977,7 +7979,9 @@ class TwitchSubscriptionDetailVariableTests(unittest.TestCase):
             event_type="channel.subscription.end", channel_id="100",
             account_id="100", actor_id="200",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="sub-end-vars-1",
-            data={"broadcaster_user_id": "100", "user_id": "200",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "subscriber", "user_name": "Subscriber",
                   "tier": "3000", "is_gift": False},
         )
         matches = NativeActionTriggerRouter().route(
