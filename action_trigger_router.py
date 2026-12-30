@@ -744,6 +744,100 @@ class NativeActionTriggerRouter:
             if ("is_automatic" in config
                     and event.data.get("is_automatic") is not config["is_automatic"]):
                 return False
+        if trigger.get("type") == "channel.shoutout":
+            # EventSub shoutout create/receive envelopes have different identity
+            # directions. Validate the complete provider contract before filters
+            # so malformed timestamps or mixed-direction payloads cannot fire.
+            if event.provider != "twitch" or event.event_type not in {
+                    "channel.shoutout.create", "channel.shoutout.receive"}:
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or event.channel_id != broadcaster_id
+                    or event.account_id != broadcaster_id):
+                return False
+            for key in ("broadcaster_user_login",):
+                if (not isinstance(event.data.get(key), str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data[key], flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name",):
+                value = event.data.get(key)
+                if (not isinstance(value, str) or not value.strip() or len(value) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
+            viewers = event.data.get("viewer_count")
+            if isinstance(viewers, bool) or not isinstance(viewers, int) or not 0 <= viewers <= 2_147_483_647:
+                return False
+            started_at = event.data.get("started_at")
+            if not _is_rfc3339_timestamp(started_at):
+                return False
+            started_at_dt = _parse_rfc3339_timestamp(started_at)
+            for key in ("cooldown_ends_at", "target_cooldown_ends_at"):
+                if key in event.data and event.data[key] is not None:
+                    cooldown = event.data[key]
+                    if not _is_rfc3339_timestamp(cooldown):
+                        return False
+                    if _parse_rfc3339_timestamp(cooldown) < started_at_dt:
+                        return False
+            if event.event_type == "channel.shoutout.create":
+                if any(key in event.data for key in (
+                        "from_broadcaster_user_id", "from_broadcaster_user_login",
+                        "from_broadcaster_user_name")):
+                    return False
+                moderator_id = event.data.get("moderator_user_id")
+                if (not _is_twitch_user_id(moderator_id)
+                        or event.actor_id != moderator_id):
+                    return False
+                for key in ("moderator_user_login", "to_broadcaster_user_login"):
+                    value = event.data.get(key)
+                    if (not isinstance(value, str)
+                            or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                        return False
+                for key in ("moderator_user_name", "to_broadcaster_user_name"):
+                    value = event.data.get(key)
+                    if (not isinstance(value, str) or not value.strip() or len(value) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                        return False
+                if not _is_twitch_user_id(event.data.get("to_broadcaster_user_id")):
+                    return False
+            else:
+                if any(key in event.data for key in (
+                        "moderator_user_id", "moderator_user_login", "moderator_user_name",
+                        "to_broadcaster_user_id", "to_broadcaster_user_login",
+                        "to_broadcaster_user_name")) or event.actor_id is not None:
+                    return False
+                if not _is_twitch_user_id(event.data.get("from_broadcaster_user_id")):
+                    return False
+                for key in ("from_broadcaster_user_login",):
+                    value = event.data.get(key)
+                    if (not isinstance(value, str)
+                            or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                        return False
+                value = event.data.get("from_broadcaster_user_name")
+                if (not isinstance(value, str) or not value.strip() or len(value) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "broadcaster_user_id", "broadcaster_user_login",
+                    "broadcaster_user_name"):
+                return False
+            for id_key, login_key, name_key in (
+                    ("to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name"),
+                    ("from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name"),
+                    ("moderator_user_id", "moderator_user_login", "moderator_user_name")):
+                if not _matches_twitch_identity_filter(config, event, id_key, login_key, name_key):
+                    return False
+            for key in ("minimum_viewers", "maximum_viewers"):
+                value = config.get(key)
+                if key in config and (isinstance(value, bool) or not isinstance(value, int)
+                        or not 0 <= value <= 2_147_483_647):
+                    return False
+            if ("minimum_viewers" in config and "maximum_viewers" in config
+                    and config["minimum_viewers"] > config["maximum_viewers"]):
+                return False
+            if ("minimum_viewers" in config and viewers < config["minimum_viewers"]
+                    or "maximum_viewers" in config and viewers > config["maximum_viewers"]):
+                return False
         if trigger.get("type") == "channel.cheer":
             if event.provider != "twitch" or event.event_type != "channel.cheer":
                 return False
