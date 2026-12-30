@@ -630,7 +630,7 @@ test("Dedicated Twitch subscription gift triggers expose their supported configu
 
 test("Native moderation role and suspicious-user triggers expose router-supported filters", () => {
   for (const [type, keys] of [
-    ["channel.suspicious_user", ["event_types", "low_trust_status", "user_id", "user_login", "message_contains", "classification", "classifications_any", "classifications_all", "classifications_none"]],
+    ["channel.suspicious_user", ["event_types", "low_trust_status", "user_id", "user_login", "message_contains", "classification", "classifications_any", "classifications_all", "classifications_none", "ban_evasion_evaluation"]],
     ["channel.shield_mode", ["event_types", "moderator_user_id", "moderator_user_login", "moderator_user_name"]],
     ["channel.moderator", ["event_types", "user_id", "user_login", "user_name"]],
     ["channel.vip", ["event_types", "user_id", "user_login", "user_name"]],
@@ -646,6 +646,11 @@ test("Native moderation role and suspicious-user triggers expose router-supporte
   assert.match(dashboard, /manually_added.*ban_evader.*banned_in_shared_channel/);
   assert.match(dashboard, /new Set\(values\)\.size!==values\.length/);
   assert.match(dashboard, /ban_evader/);
+  assert.match(dashboard, /suspiciousMessageOnlyWrap\.hidden=/);
+  assert.match(dashboard, /messageFiltersEnabled/);
+  assert.match(dashboard, /ban_evasion_evaluation/);
+  assert.match(dashboard, /moderator_user_id:moderatorId/);
+  assert.match(dashboard, /eventType==="channel\.suspicious_user\.update"/);
   assert.match(dashboard, /Shield Mode activated/);
   assert.match(dashboard, /Moderator added/);
   assert.match(dashboard, /VIP removed/);
