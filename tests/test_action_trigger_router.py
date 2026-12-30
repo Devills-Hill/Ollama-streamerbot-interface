@@ -1745,7 +1745,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         definition = [action("match", "chat.message")]
         event = self.event(account_id="100")
         self.assertEqual(len(router.route(event, definition)), 1)
-        self.assertEqual(router.route(event, definition), [])
+        self.assertEqual(router.route(scoped_event, definition), [])
         no_id = self.event(delivery_id=None)
         self.assertEqual(len(router.route(no_id, definition)), 1)
         self.assertEqual(len(router.route(no_id, definition)), 1)
@@ -4454,10 +4454,11 @@ class AccountScopedTriggerFilterRoutingTests(unittest.TestCase):
         for key, value in (("platform", "internal"), ("channel_id", "channel-1"),
                            ("actor_id", "actor-1")):
             with self.subTest(key=key):
+                scoped_event = replace(event, delivery_id=f"common-scope-{key}")
                 definition = [action("scoped", "custom.event",
                     config={"event_name": "scope.event", key: value})]
-                self.assertTrue(router._matches(definition[0]["triggers"][0], event),
-                                msg=f"scope key={key}, event={event!r}")
+                self.assertTrue(router._matches(definition[0]["triggers"][0], scoped_event),
+                                msg=f"scope key={key}, event={scoped_event!r}")
                 self.assertEqual([item[0] for item in NativeActionTriggerRouter().route(event, definition)], ["scoped"])
                 definition = [action("scoped", "custom.event",
                     config={"event_name": "scope.event", key: "mismatch"})]
