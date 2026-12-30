@@ -2567,3 +2567,10 @@
 - Localcast job `43c14fae4b7de75874113c7ce606b9d7` on revision `141a80700d00905b1f1392261fc015d85faf7d87` failed after **1,346 passed, 1 failed** in the new platform/channel/actor scope test. The fixture used a Twitch `channel.follow` event with arbitrary nonnumeric channel/account IDs and an empty payload, so the existing Twitch EventSub schema correctly rejected it before common-scope filtering.
 - Reworked the account/platform/channel/actor scope tests to use a valid generic `custom.event` envelope with a declared event name. This keeps the test focused on the common filters without weakening native Twitch event validation. Test-only commit: `c2ded5247da4733510ca3257e509c369fdbe0ca1`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Custom-event trigger event_name filter is accepted by saved-trigger validation
+
+- Localcast job `aab30d605b7e5a4364e518fd3a614d24` on revision `8ca34eecc5805be3df00200e2a48a86dc061066d` failed after **1,345 passed, 1 failed** at the account-scope test after switching it to a generic `custom.event` envelope.
+- Root cause found while tracing the route: `_matches()` had a `custom.event` event-name predicate, but its allowed-config-key table fell through to `common_keys` and rejected `event_name` before that predicate could run. Added `event_name` to the allowed keys for `custom.event`. Production commit: `2980d85c2e96d5f30ff9618d4574e15634ce67c4`.
+- The generic scope test now exercises an actual custom event with a matching event-name filter and verifies common filters. Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
