@@ -1,3 +1,9 @@
+### P0 Legacy pre-restore backup inventory fixture uses private evidence permissions — December 30, 2026
+
+- Full-suite run on `e726a10f465e802c6c806a671a524187be401cec`: **667 passed, 1 failed**. The legacy checksum-inventory fixture wrote a file with the platform default mode (typically 0644), while the production evidence inventory intentionally refuses to checksum files with group/world permissions.
+- Set the fixture's evidence file to mode 0600. The inventory still reports the legacy unanchored checksum category and verifies the file's metadata/content remain unchanged.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Restart integration test observes the constructor's single startup reconciliation — December 30, 2026
 
 - Full Localcast pytest on `44cdc5d4730a341c507f5f428d80bd62d4558b01`: **653 passed, 1 failed**. The batch-shutdown regression instantiated `ActionInvocationJournal`, whose constructor correctly performs startup reconciliation, then called `reconcile_startup()` a second time and incorrectly expected the first-pass result. The second pass correctly returned `clear`.
