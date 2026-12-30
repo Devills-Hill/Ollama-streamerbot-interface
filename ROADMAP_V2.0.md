@@ -1,3 +1,9 @@
+### P0 Subscription event-type filter tests use complete subtype-specific EventSub envelopes — December 30, 2026
+
+- Full-suite run on `50692433af7722fa2d8bd0c231810926281894eb`: **1,240 passed, 1 failed**. The subscription event-type filter test reused the generic chat fixture, which omitted broadcaster/account identity, canonical user identity, tier, and subtype-specific fields. The matcher correctly rejected the invalid synthetic subscription before evaluating its event-type filter.
+- Replaced the generic fixture with a valid broadcaster-scoped envelope for each tested subtype: subscribe/end gift classification, gift/community-gift anonymity and count, and resubscription message months/text. Upgrade variants retain canonical actor and broadcaster identity.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Native Action trigger event-context regression asserts canonical metadata rather than a pre-enrichment payload — December 30, 2026
 
 - Localcast full pytest on `0aac42f03f5d9023293ec4020e7b883bff318366`: **1,238 passed, 1 failed**. The failing legacy assertion compared the routed `event` object to only the original two input fields. The router intentionally enriches that object with canonical actor, broadcaster, and `meta` fields before it enters the execution context; the assertion therefore rejected the current context contract.
