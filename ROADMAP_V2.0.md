@@ -3177,3 +3177,10 @@
 - Added a focused regression asserting the current subscription version. Not yet executed; live Twitch acceptance is also pending.
 - Other reported 400/403 families remain under audit. A 403 must be tied to the exact authorizing token and required scope; it is not treated as fixed by this change.
 - Status: IMPLEMENTED — NOT VERIFIED.
+
+
+### Moderator EventSub authorization identity alignment — December 30, 2026
+
+- Audited moderator-scoped EventSub contracts. The broadcaster OAuth client was issuing contracts with `moderator_user_id` set to the bot ID for shield mode, AutoMod, warnings, unban requests and suspicious-user events. Twitch requires the moderator ID in these contracts to be the user represented by the authorizing user token.
+- Aligned those contracts to the broadcaster ID, matching the broadcaster account used by this subscription client. This avoids submitting a broadcaster-authorized request that claims a different moderator identity.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires focused tests and a live Twitch subscription attempt to confirm the affected families are accepted.
