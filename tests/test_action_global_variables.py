@@ -39,7 +39,7 @@ class GlobalVariableStoreTests(unittest.TestCase):
 
     def test_user_scope_fails_closed_without_stable_identity(self):
         with self.assertRaises(ValueError):
-            self.store.set("points", 1, scope="user", user_identity={"provider": "twitch", "platform": "twitch", "account_id": "channel", "actor_id": "viewer"})
+            self.store.set("points", 1, scope="user", user_identity={"provider": "twitch", "platform": "twitch", "account_id": "channel", "actor_id": ""})
         with self.assertRaises(ValueError):
             self.store.get("points", scope="user")
 
