@@ -2062,6 +2062,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
         context = ExecutionContext(variables={"payload": {"\ud800": 1}, "objectKeys": ["keep"]})
+        self.assertEqual(ord(next(iter(context.variables.lookup("payload").value))), 0xD800)
         result = ActionExecutionEngine(registry).execute(action([
             step("keys", "core.json.object-keys", {
                 "source_name": "payload", "target_name": "objectKeys",
