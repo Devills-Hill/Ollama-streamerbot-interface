@@ -1,3 +1,9 @@
+### P0 Malformed journal stream-close regression uses private journal permissions — December 30, 2026
+
+- Full-suite run on `19d58eef658de9492ecada8572ae5fdffcdcaf78`: **699 passed, 1 failed**. The JSON parse/stream-close precedence test wrote its malformed journal with the default 0644 mode, so the hardened reader correctly rejected permissions before reaching JSON parsing and descriptor-close precedence.
+- Set the malformed fixture to 0600 after writing it. This preserves the intended test of JSON parse error precedence when stream close raises a process-level exception.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Malformed journal stream-close regression respects private-file read policy — December 30, 2026
 
 - Full Localcast pytest on `19d58eef658de9492ecada8572ae5fdffcdcaf78`: **699 passed, 1 failed**. The pre-restore backup inventory test that previously reported `changed_or_unreadable` now passes. The next failure was `JournalReadStreamClosePrecedenceTests.test_json_parse_error_is_not_masked_by_fatal_stream_close`: the fixture created its malformed journal with default umask permissions, while production correctly rejects group/world-readable journal files before parsing.
