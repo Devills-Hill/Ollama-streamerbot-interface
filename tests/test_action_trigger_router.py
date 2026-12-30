@@ -1785,7 +1785,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-            channel_id="100", account_id="100", actor_id="viewer-1",
+            channel_id="100", account_id="100", actor_id="123456789",
             occurred_at="2026-12-23T12:20:00Z", delivery_id="reward-user-filter",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
                   "broadcaster_user_name": "Broadcaster", "user_id": "123456789",
