@@ -1,3 +1,11 @@
+### Twitch event subscriptions have a built-in per-event visual inventory — December 30, 2026
+
+- Added the 30 supplied Streamer.bot Twitch event names to the Events & reactions editor as individual rows, even before a live capability catalogue has been refreshed. Discovered Streamer.bot events are merged into the built-in inventory rather than hiding known events.
+- Every row retains independent **On** (listen) and **React** (AI response) checkboxes. React remains off by default and disabled until On is enabled; reaction guidance and cooldown controls remain event-specific.
+- New-install starter configuration selects all 30 supplied Twitch events for listening. The legacy shipped three-event starter selection is migrated to the 30-event inventory in the editor and marked for saving; any other explicit subscription selection is preserved. No React selections are enabled by this change.
+- Regression coverage added for the complete event inventory, independent controls, legacy-default migration and cache-busted asset.
+- Status: IMPLEMENTED — pending CI verification and live Streamer.bot subscription confirmation. Listening changes still require saving and a runtime restart, as indicated by the existing settings lifecycle.
+
 ### P0 Invalid redemption input test now asserts the event is rejected at the validation boundary — December 30, 2026
 
 - Full-suite run on `a777f5b8ea2924053950322ba241dc0da590c2e8`: **1,328 passed, 1 failed**. The invalid-input test expected an action execution and then inspected the absence of three optional metadata aliases. However, the production redemption validator correctly rejects a non-string `user_input` before action routing, so indexing the empty route result raised `IndexError`.
