@@ -1,3 +1,9 @@
+### P1 Commands & Redeems authorization preserves process-control exceptions — December 30, 2026
+
+- Traced both `DispatchGate.reserve()` and `DispatchGate.inspect()` through the permission-resolver boundary. Both caught `BaseException`, converting `KeyboardInterrupt` and `SystemExit` into ordinary `permission_unverified` denials. This hid operator/process shutdown signals during authorization for subscriber, VIP, moderator, and broadcaster-gated commands/redeems.
+- Narrowed both catches to `Exception`: normal resolver failures remain fail-closed, but process-control exceptions now propagate. Added coverage for both exception types through both reserve and inspect; the reserve case also verifies no in-flight reservation is stranded.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_command_redeem_runtime.DispatchGateTests.test_permission_resolver_preserves_process_control_exceptions`, followed by `python -m unittest tests.test_command_redeem_runtime`.
+
 ### P1 Commands & Redeems invalid scheduler identity concurrency — December 30, 2026
 
 - Traced bounded dispatch worker claiming in `BoundedDispatchQueue.process_one_available()`. When a `profile_key` callback failed, every affected envelope received the same `("invalid-profile-key",)` claim. This contradicted the documented per-envelope fallback and serialized otherwise unrelated malformed-identity deliveries behind one worker, reducing pool throughput during identity resolver failures.
