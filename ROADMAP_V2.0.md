@@ -1,3 +1,10 @@
+### Hype Train contributor identity schema follow-up — December 30, 2026
+
+- Expanded the Twitch EventSub contract check to every native Hype Train test fixture. `top_contributions` entries require the documented Twitch surrogate/user account ID, login, display name, valid contribution type, and nonnegative bounded total. Corrected old regression fixtures that omitted login/display-name fields; these were not valid Twitch EventSub payloads.
+- The prior full-suite run reached 1,329 passed before exposing an old valid-contribution fixture that omitted the required Twitch login/display name. That fixture and related malformed-record fixtures have now been corrected; the next full run is `e617b2315a2fa919c1ac51b1b6af6aac` against `develop`.
+- Twitch reference: https://dev.twitch.tv/docs/eventsub/reference/hype-train. Anonymous Hype Train contributions are represented by Twitch-owned surrogate accounts, not null contributor identity.
+- The Hype Train identity validator change and associated regression tests are committed to `develop`; overall V2.0 remains IMPLEMENTED — NOT VERIFIED pending a clean suite and live workflow verification.
+
 ### Hype Train EventSub payload validation — December 30, 2026
 
 - Checked the Hype Train EventSub reference against the native router. Twitch's documented anonymous-contributor representation is a Twitch surrogate account with a real `user_id`, `user_login`, and `user_name`; the payload does not represent anonymous contributions with null identity fields. The validator now requires all three identity fields and validates their formats. Added positive coverage for a surrogate anonymous account and negative coverage for null identity. Reference: https://dev.twitch.tv/docs/eventsub/reference/hype-train.
