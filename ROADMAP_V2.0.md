@@ -1,3 +1,10 @@
+### P0 Reward-redemption identity filter remains failing after fixture actor alignment — December 30, 2026
+
+- Localcast full pytest on `e7e5eca85b762dfc09ca5f41635127b9a37ed627`: **1,231 passed, 1 failed**. Exact failure: `tests/test_action_trigger_router.py::NativeActionTriggerRouterTests::test_reward_redemption_filters_match_exact_redeemer_identity`, assertion at line 1801: expected one route, received zero.
+- The previous diagnosis (fixture actor ID mismatch) was insufficient: aligning `actor_id` to the normalized redeemer `user_id` did not clear the failure. Do not make further fixture-only changes. Trace the full matcher execution with a field-by-field diagnostic and verify the actual Twitch EventSub adapter projection before deciding whether production validation or the fixture is wrong.
+- Run revision: `e7e5eca85b762dfc09ca5f41635127b9a37ed627`; Localcast job `c9cd5beb8793c158a86e9e2fd237524b`.
+- Status: BLOCKED — WITH EVIDENCE. One unresolved full-suite failure; no production fix claimed.
+
 ### P0 Subscription route regression asserts routed action identifiers, not action objects — December 30, 2026
 
 - Full-suite run on `674082444489a5e50569df12c8184462d9dbb2e5`: **1,224 passed, 1 failed**. The subscription test correctly produced one routed match, but its final assertion compared the returned action dictionary itself with the string ID `"subscription"`. This was a test assertion-shape defect, not a routing failure.
