@@ -1,3 +1,9 @@
+### P0 Router actor-identity context regression checks canonical identity and null preservation separately — December 30, 2026
+
+- Full-suite run on `180ff05a2ed52097bab79ba5e5cf93894ed5e822`: **1,205 passed, 1 failed**. The actor-context test expected `actor_identity` to be null for both a present canonical actor and a missing actor. The provider-neutral contract correctly derives a `ViewerIdentity` when both account and actor IDs exist; only the missing-actor case should remain null.
+- Updated the regression to assert canonical actor/account identity in the present case, ensure payload spoofing does not replace it, and retain null checks across arguments/event/event metadata when actor ID is absent.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Delivery-retention regression commits successful queue-admission claims before eviction — December 30, 2026
 
 - Localcast full pytest on `5dc900d09904f1639499f74b73769654f4b78c8a`: **1,202 passed, 1 failed**. The bounded-retention test routed three deliveries but never committed any claims. The router intentionally protects in-flight claims from eviction until the queue-admission boundary calls `commit_claim()`; exhausting capacity with only in-flight claims therefore correctly raises a temporary capacity error.
