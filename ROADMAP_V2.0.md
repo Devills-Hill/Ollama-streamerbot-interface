@@ -3590,3 +3590,11 @@
 - Corrected the regression input to a Python newline escape (`"bad\\nname"` in source), so the runtime value contains the actual newline the test intends to reject. No production validation or assertions were weakened.
 - Fixture correction commit: `0dd126f6ea32de02fe2bd8eae5efc6c3828f5e63`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### User-global variable identity regression now contains an actual newline — December 30, 2026
+
+- Continued source-level audit of the global-variable malformed-metadata regressions after the prior full-suite failure. The invalid `user_identity.platform` case used source text `"twitch\\\\n"`, which evaluates to a literal backslash and `n` rather than a control character. That does not exercise the production control-character rejection boundary.
+- Corrected the case to `"twitch\\n"` in Python source, producing an actual newline at runtime. The production identifier validator remains unchanged.
+- Test-only commit: `f3475acf9031459ab3c8d5352bc84e79d268e524`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run against this revision.
