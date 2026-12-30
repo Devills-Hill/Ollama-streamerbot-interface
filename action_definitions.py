@@ -1495,7 +1495,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                             "minimum_arguments", "maximum_arguments", "argument_index",
                             "argument_equals", "named_argument_equals",
                             "named_argument_exists", "named_argument_defaults",
-                            "positional_argument_defaults"}
+                            "positional_argument_defaults", "user_id", "user_login", "user_name"}
         if set(config) - allowed:
             raise ValueError("Chat command trigger contains unsupported fields.")
         if ("command" in config) == ("commands" in config):
@@ -1589,9 +1589,17 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                     raise ValueError("Chat command named_argument_defaults keys must be unique ignoring case.")
                 validated_defaults[folded_key] = value
             config["named_argument_defaults"] = validated_defaults
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
+        for key, maximum in (
+                ("platform", 40), ("channel_id", 256), ("account_id", 256),
+                ("actor_id", 256), ("user_id", 32), ("user_login", 25), ("user_name", 25)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Chat command user_id must be a numeric Twitch identity.")
+        if "user_login" in config:
+            config["user_login"] = config["user_login"].casefold()
+            if not re.fullmatch(r"[a-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+                raise ValueError("Chat command user_login is invalid.")
         return config
     if trigger_type in {"stream.online", "stream.offline"}:
         allowed = common | {"stream_id", "stream_type"}
