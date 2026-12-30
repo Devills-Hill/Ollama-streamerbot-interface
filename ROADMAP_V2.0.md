@@ -1,3 +1,10 @@
+### P0 Charity donation currency filter fixtures use the normalized Twitch donation envelope — December 30, 2026
+
+- Full-suite run on `49f7fc56ae7445fe44b5b4488e2a89a19a89f8d1`: **1,292 passed, 1 failed**. The valid-currency test's direct `NormalizedEvent` omitted required normalized donation fields: donation `id`, `created_at`, and `amount.decimal_places`. The Twitch adapter requires and emits all three; the incomplete fixture did not represent a deliverable EventSub notification.
+- Added those fields to both positive and malformed-currency cases, retaining the real campaign ID, donor identity, broadcaster scope, and amount currency.
+- Reference: Twitch Channel Charity EventSub schema. citeturn428783search0
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### Charity donation router fixture correction — December 30, 2026
 
 - Full Localcast run `0004f5dd16a2eabe908154f347e328a1` on runner revision `49f7fc56ae7445fe44b5b4488e2a89a19a89f8d1` reached **1,292 passed, 1 failed**. Failure: `TwitchCharityCurrencyFilterValidationTests.test_valid_currency_filter_matches_donation`.
