@@ -4724,7 +4724,7 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
             legacy, [action("legacy", "channel.follow")]
         )[0][1]
         self.assertIsNone(legacy_context.lookup("actor_identity").value)
-        self.assertIsNone(legacy_context.lookup("account_id").value)
+        self.assertEqual(legacy_context.lookup("account_id").value, "100")
 
     def test_non_twitch_channel_scope_is_not_inferred_as_account_identity(self):
         event = NormalizedEvent(
