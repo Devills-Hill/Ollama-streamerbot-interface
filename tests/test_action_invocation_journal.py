@@ -266,7 +266,7 @@ class ExternalIdempotencyArchiveCanonicalIdentityTests(unittest.TestCase):
     def test_archive_sync_rejects_noncanonical_record_identifiers(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            active = root / "active.json"
+            active = root / "runtime" / "active.json"
             archive_path = root / "external" / "idempotency.json"
             archive_path.parent.mkdir(mode=0o700)
             bootstrap = ActionInvocationJournal(active)
@@ -297,7 +297,7 @@ class StartupReconciliationArchiveSynchronizationTests(unittest.TestCase):
     def test_reconcile_startup_updates_configured_idempotency_archive(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            active = root / "active.json"
+            active = root / "runtime" / "active.json"
             archive_path = root / "external" / "idempotency.json"
             archive_path.parent.mkdir(mode=0o700)
             bootstrap = ActionInvocationJournal(active)
