@@ -84,6 +84,17 @@ GUEST_STAR_EVENT_VERSION = "beta"
 
 SHOUTOUT_EVENT_TYPES = {"channel.shoutout.create", "channel.shoutout.receive"}
 SHOUTOUT_EVENT_VERSION = "1"
+
+_TWITCH_REWARD_ID_PATTERN = re.compile(
+    r"(?:[0-9]{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-"
+    r"[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})",
+    flags=re.ASCII,
+)
+
+
+def _valid_twitch_reward_id(value: Any) -> bool:
+    return type(value) is str and _TWITCH_REWARD_ID_PATTERN.fullmatch(value) is not None
+
 SHARED_CHAT_EVENT_TYPES = {"channel.shared_chat.begin", "channel.shared_chat.update", "channel.shared_chat.end"}
 SHARED_CHAT_EVENT_VERSION = "1"
 
@@ -3819,7 +3830,7 @@ class TwitchEventSubWebSocketClient:
                 raise ValueError("invalid_document")
             validated_recovery_progress = {}
             for reward_id, progress in recovery_progress.items():
-                if (type(reward_id) is not str or not re.fullmatch(r"[0-9]{1,64}", reward_id)
+                if (not _valid_twitch_reward_id(reward_id)
                         or type(progress) is not dict):
                     raise ValueError("invalid_document")
                 cursor, window_start, window_end = (
@@ -4464,7 +4475,7 @@ class TwitchEventSubWebSocketClient:
 
     def set_redemption_recovery_progress(self, reward_id: str, progress: dict | None):
         """Persist a bounded Helix cursor for resumable reward-history recovery."""
-        if type(reward_id) is not str or not re.fullmatch(r"[0-9]{1,64}", reward_id):
+        if not _valid_twitch_reward_id(reward_id):
             return False
         validated = None
         if progress is not None:
