@@ -7416,7 +7416,7 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
                   "moderator_user_login": "moderator",
                   "moderator_user_name": "Moderator"})
         self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match", "channel.warning",
-            config={"user_id": "200", "user_login": "someuser"})])), 1)
+            config={"user_id": "234567890", "user_login": "someuser"})])), 1)
         invalid_event = replace(event, delivery_id="warning-identity-invalid")
         self.assertEqual(NativeActionTriggerRouter().route(invalid_event, [action("invalid", "channel.warning",
             config={"user_login": "invalid login"})]), [])
