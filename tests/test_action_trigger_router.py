@@ -7619,14 +7619,25 @@ class TwitchUnbanRequestActionVariableTests(unittest.TestCase):
         )
         for index, (event_type, expected) in enumerate(cases):
             with self.subTest(event_type=event_type, expected=expected):
-                data = {"broadcaster_user_id": "100", "user_id": "200",
-                        "id": f"request-{index}", "text": "Please unban me"}
+                data = {
+                    "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                    "broadcaster_user_name": "Channel", "user_id": "200",
+                    "user_login": "viewer", "user_name": "Viewer",
+                    "request_id": f"request-{index}",
+                }
+                actor_id = "200"
                 if "resolve" in event_type:
-                    data.update({"status": "approved" if expected.get(
-                        "unbanRequestApproved") else "denied", "moderator_id": "300"})
+                    data.update({
+                        "status": "approved" if expected.get("unbanRequestApproved") else "denied",
+                        "moderator_user_id": "300", "moderator_user_login": "moderator",
+                        "moderator_user_name": "Moderator", "resolution_text": "Reviewed",
+                    })
+                    actor_id = "300"
+                else:
+                    data.update({"text": "Please unban me", "status": "pending"})
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type=event_type,
-                    channel_id="100", account_id="100", actor_id="200",
+                    channel_id="100", account_id="100", actor_id=actor_id,
                     occurred_at="2026-12-28T12:00:00Z",
                     delivery_id=f"unban-request-vars-{index}", data=data,
                 )
