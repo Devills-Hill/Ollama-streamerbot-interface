@@ -2974,6 +2974,48 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_event_dispatch_passes_one_bounded_queue_wait_budget_to_scheduler(self):
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            action = definition()
+            action["triggers"] = [{
+                "id": "offline", "type": "stream.offline",
+                "enabled": True, "config": {},
+            }]
+            action["options"]["offline_safe"] = True
+            action["subactions"] = [{
+                "id": "log", "type": "log.write", "enabled": True,
+                "name": "Log", "config": {"message": "offline", "level": "info"},
+            }]
+            store.save(action, 0)
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            original_submit = service.scheduler.submit
+            captured = []
+            def capture_submit(action_id, runner, **kwargs):
+                captured.append(dict(kwargs))
+                return original_submit(action_id, runner, **kwargs)
+            service.scheduler.submit = capture_submit
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="stream.offline",
+                channel_id="1001", account_id="1001", actor_id=None,
+                occurred_at="2026-12-29T12:00:00Z", delivery_id="offline-blocking-admission",
+                data={"broadcaster_user_id": "1001"},
+            )
+            try:
+                jobs = service.dispatch_event(
+                    event, safety_check=lambda: True, queue_wait_timeout=1.5,
+                )
+                self.assertEqual(len(jobs), 1)
+                self.assertEqual(len(captured), 1)
+                self.assertIs(captured[0]["block"], True)
+                self.assertGreater(captured[0]["timeout"], 0)
+                self.assertLessEqual(captured[0]["timeout"], 1.5)
+            finally:
+                service.shutdown()
+
     def test_offline_safe_rejects_nested_action_run_and_unknown_steps(self):
         action = definition()
         action["options"]["offline_safe"] = True
