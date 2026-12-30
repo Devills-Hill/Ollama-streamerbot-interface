@@ -7090,16 +7090,15 @@ class TwitchRaidTargetBroadcasterFilterTests(unittest.TestCase):
                   "to_broadcaster_user_id": "123456789",
                   "to_broadcaster_user_login": "destination", "viewers": 25},
         )
-        router = NativeActionTriggerRouter()
         matching = action("target-match", "channel.raid", config={
             "target_channel_id": "123456789", "target_channel_login": "destination"})
-        self.assertEqual(len(router.route(event, [matching])), 1)
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [matching])), 1)
         for config in ({"target_channel_id": "wrong"},
                        {"target_channel_login": "wrong"},
                        {"target_channel_login": ""},
                        {"target_channel_id": ["target-1"]}):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("target-mismatch",
+                self.assertEqual(NativeActionTriggerRouter().route(event, [action("target-mismatch",
                     "channel.raid", config=config)]), [])
 
 
@@ -7112,11 +7111,10 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "duration_seconds": 90,
                   "is_automatic": True},
         )
-        router = NativeActionTriggerRouter()
         matching = action("ad-break-match", "channel.ad_break.begin", config={
             "minimum_duration_seconds": 60, "maximum_duration_seconds": 120,
             "is_automatic": True})
-        self.assertEqual(len(router.route(event, [matching])), 1)
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [matching])), 1)
         for config in (
             {"minimum_duration_seconds": 91},
             {"maximum_duration_seconds": 89},
@@ -7125,7 +7123,7 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
             {"minimum_duration_seconds": 120, "maximum_duration_seconds": 60},
         ):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("ad-break-reject",
+                self.assertEqual(NativeActionTriggerRouter().route(event, [action("ad-break-reject",
                     "channel.ad_break.begin", config=config)]), [])
 
     def test_ad_break_broadcaster_and_requester_identity_filters(self):
@@ -7149,7 +7147,7 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
             {"requester_user_name": "moderator display"},
         ):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("identity-match",
+                self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("identity-match",
                     "channel.ad_break.begin", config=config)])), 1)
         for config in (
             {"broadcaster_user_name": "Other"},
@@ -7158,7 +7156,7 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
             {"requester_user_name": "Other Moderator"},
         ):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("identity-miss",
+                self.assertEqual(NativeActionTriggerRouter().route(event, [action("identity-miss",
                     "channel.ad_break.begin", config=config)]), [])
         automatic = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
@@ -7166,7 +7164,7 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
             occurred_at=event.occurred_at, delivery_id="ad-break-auto-no-requester",
             data={"broadcaster_user_id": "100", "duration_seconds": 90,
                   "is_automatic": True})
-        self.assertEqual(router.route(automatic, [action("requester-required",
+        self.assertEqual(NativeActionTriggerRouter().route(automatic, [action("requester-required",
             "channel.ad_break.begin", config={"requester_user_name": "Moderator Display"})]), [])
 
     def test_ad_break_duration_filter_fails_closed_when_duration_missing(self):
@@ -7193,7 +7191,6 @@ class TwitchStreamMarkerIdentityFilterTests(unittest.TestCase):
                   "user_name": "Moderator Display", "id": "marker-identity",
                   "created_at": "2026-12-27T00:00:00Z", "description": "Highlight",
                   "position_seconds": 300})
-        router = NativeActionTriggerRouter()
         for config in (
             {"broadcaster_user_id": "100"},
             {"broadcaster_user_login": "STREAMER"},
@@ -7203,7 +7200,7 @@ class TwitchStreamMarkerIdentityFilterTests(unittest.TestCase):
             {"user_name": "moderator display"},
         ):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("identity-match",
+                self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("identity-match",
                     "channel.stream_marker", config=config)])), 1)
         for config in (
             {"broadcaster_user_name": "Other"},
@@ -7212,7 +7209,7 @@ class TwitchStreamMarkerIdentityFilterTests(unittest.TestCase):
             {"user_name": "Other Moderator"},
         ):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("identity-miss",
+                self.assertEqual(NativeActionTriggerRouter().route(event, [action("identity-miss",
                     "channel.stream_marker", config=config)]), [])
         missing_creator = NormalizedEvent(
             provider="twitch", platform="twitch", event_type=event.event_type,
@@ -7220,7 +7217,7 @@ class TwitchStreamMarkerIdentityFilterTests(unittest.TestCase):
             occurred_at=event.occurred_at, delivery_id="marker-no-creator",
             data={"broadcaster_user_id": "100", "description": "Highlight",
                   "position_seconds": 300})
-        self.assertEqual(router.route(missing_creator, [action("creator-required",
+        self.assertEqual(NativeActionTriggerRouter().route(missing_creator, [action("creator-required",
             "channel.stream_marker", config={"user_name": "Moderator Display"})]), [])
 
 
@@ -7232,10 +7229,9 @@ class TwitchStreamMarkerPositionRangeTests(unittest.TestCase):
             occurred_at="2026-12-27T00:00:00Z", delivery_id="marker-range",
             data={"description": "Highlight", "position_seconds": 300},
         )
-        router = NativeActionTriggerRouter()
         match = action("marker-range", "channel.stream_marker", config={
             "minimum_position_seconds": 240, "maximum_position_seconds": 360})
-        self.assertEqual(len(router.route(event, [match])), 1)
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [match])), 1)
         for config in (
             {"minimum_position_seconds": 301},
             {"maximum_position_seconds": 299},
@@ -7243,7 +7239,7 @@ class TwitchStreamMarkerPositionRangeTests(unittest.TestCase):
             {"maximum_position_seconds": True},
         ):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("marker-reject",
+                self.assertEqual(NativeActionTriggerRouter().route(event, [action("marker-reject",
                     "channel.stream_marker", config=config)]), [])
 
 
