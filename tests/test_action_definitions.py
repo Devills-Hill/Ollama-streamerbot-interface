@@ -1582,7 +1582,9 @@ class PermanentBanTriggerScopeTests(unittest.TestCase):
     def test_backup_restore_preview_verifies_checksum_and_does_not_mutate_store(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
-            store.save(sample_action(), 0)
+            enabled_action = sample_action()
+            enabled_action["enabled"] = True
+            store.save(enabled_action, 0)
             backup = store.export_backup()
             store.save(dict(sample_action(), id="later", name="Later"), 1)
             before = store.snapshot()
