@@ -1659,7 +1659,7 @@ class NativeActionTriggerRouter:
                         return False
         if trigger.get("type") == "chat.message":
             if event.provider == "twitch":
-                if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
+                if not _matches_twitch_identity_filter(config, event, "user_id", "user_login", "user_name"):
                     return False
                 if "user_name" in config and (
                         not isinstance(config["user_name"], str) or not config["user_name"]
