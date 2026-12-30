@@ -1,3 +1,10 @@
+### P0 Native Twitch Cheer trigger is configurable in the Actions dashboard — December 30, 2026
+
+- Audited the normalized Twitch trigger catalogue against the Actions trigger editor. The router already matched `channel.cheer` and supported broadcaster/cheerer identity, message substring and inclusive minimum/maximum bit filters, but the dashboard had no Cheer-specific configuration branch. Operators could add a Cheer trigger but could not configure the filters the backend supports.
+- Added a dedicated Cheer editor with broadcaster and cheerer identity fields, message matching, and bounded whole-number bit thresholds. Anonymous cheers are explicitly accounted for: identity filters remain optional because anonymous deliveries have no user identity. Serialization uses only keys accepted by `NativeActionTriggerRouter`, and rejects invalid ranges before save.
+- Added a source-contract regression for the editor fields, supported keys and bit-range validation.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js`, `python -m unittest tests.test_action_trigger_router`, then `node --check web/assets/js/app.js`. Browser verification must create a Cheer trigger, save/reload its filters, and preview both anonymous and identified cheer events. None of these checks were executed in this session.
+
 ### P0 Native Twitch redemption operations preserve confirmed outcomes when local audit storage fails — December 30, 2026
 
 - Traced redemption status changes, status recovery checks and pending-delivery recovery retries from the Commands & Redeems dashboard through the authenticated API to the native Twitch adapter.
