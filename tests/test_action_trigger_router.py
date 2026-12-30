@@ -4769,7 +4769,6 @@ class TwitchAutoModIdentityFilterTests(unittest.TestCase):
                   "message_id": "00000000-0000-4000-8000-000000000001",
                   "held_at": "2026-12-27T12:00:00Z",
                   "category": "SUGGESTIVE", "level": 2, "message": {"text": "hello"}})
-        router = NativeActionTriggerRouter()
         for config in (
             {"broadcaster_user_id": "100"},
             {"broadcaster_user_login": "STREAMER"},
@@ -4779,7 +4778,7 @@ class TwitchAutoModIdentityFilterTests(unittest.TestCase):
             {"user_name": "viewer display"},
         ):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("identity-match",
+                self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("identity-match",
                     "twitch.automod.message.hold", config=config)])), 1)
         for config in (
             {"broadcaster_user_id": "101"},
@@ -4790,7 +4789,7 @@ class TwitchAutoModIdentityFilterTests(unittest.TestCase):
             {"user_name": "Other Viewer"},
         ):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("identity-miss",
+                self.assertEqual(NativeActionTriggerRouter().route(event, [action("identity-miss",
                     "twitch.automod.message.hold", config=config)]), [])
 
 
