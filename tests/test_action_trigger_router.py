@@ -9,8 +9,10 @@ import twitch_eventsub
 from provider_contracts import NormalizedEvent
 
 
-def matches_trigger(trigger, event):
+def matches_trigger(trigger, event, *, channel_id=None):
     """Compatibility helper for focused trigger-matcher contract tests."""
+    if channel_id is not None:
+        event = replace(event, channel_id=channel_id)
     return NativeActionTriggerRouter()._matches(trigger, event)
 
 
@@ -10157,8 +10159,13 @@ class TwitchWarningPayloadValidationRegressionTests(unittest.TestCase):
             "sent_at": "2026-12-27T12:00:00Z"}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type=event_type,
-            channel_id=channel_id, data=payload)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id=channel_id, account_id="100",
+            actor_id=payload.get("user_id"),
+            occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="warning-payload-validation", data=payload,
+        )
 
     def test_warning_rejects_broadcaster_channel_mismatch(self):
         trigger = {"type": "channel.warning", "config": {}}
