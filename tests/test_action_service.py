@@ -955,7 +955,7 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
-    def test_subscription_lifecycle_replay_is_deduplicated_across_event_type_aliases(self):
+    def test_subscription_message_delivery_replay_is_deduplicated(self):
         from provider_contracts import NormalizedEvent
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
@@ -970,7 +970,7 @@ class NativeActionServiceTests(unittest.TestCase):
             store.save(item, 0)
             first = NormalizedEvent(
                 provider="twitch", platform="twitch",
-                event_type="channel.subscription",
+                event_type="channel.subscription.message",
                 account_id="52669597", channel_id="52669597",
                 actor_id="1171297606", occurred_at="2026-12-28T12:00:00Z",
                 delivery_id="subscription-delivery-shared", data={
@@ -981,31 +981,32 @@ class NativeActionServiceTests(unittest.TestCase):
                     "gifter_user_login": "saint_prototype_nr5",
                     "gifter_user_name": "Saint_Prototype_NR5",
                     "subscriptionEventType": "channel.subscription.gift",
-                    "total": 1,
-                    "cumulative_total": 1,
                     "tier": "1000",
                     "is_anonymous": False,
-                    "is_gift": True,
+                    "cumulative_months": 2,
+                    "streak_months": 2,
+                    "duration_months": 2,
+                    "message": {"text": "Thanks for the support!", "emotes": []},
                 },
             )
             replay_alias = NormalizedEvent(
                 provider="twitch", platform="twitch",
-                event_type="channel.subscription.gift",
+                event_type="channel.subscription.message",
                 account_id="52669597", channel_id="52669597",
                 actor_id="1171297606", occurred_at="2026-12-28T12:00:01Z",
                 delivery_id="subscription-delivery-shared", data={
                     "broadcaster_user_id": "52669597",
                     "broadcaster_user_login": "devills_hill",
                     "broadcaster_user_name": "Devills_Hill",
-                    "event_type": "channel.subscription.gift",
                     "gifter_user_id": "1171297606",
                     "gifter_user_login": "saint_prototype_nr5",
                     "gifter_user_name": "Saint_Prototype_NR5",
                     "tier": "1000",
                     "is_anonymous": False,
-                    "total": 1,
-                    "cumulative_total": 1,
-                    "is_gift": True,
+                    "cumulative_months": 2,
+                    "streak_months": 2,
+                    "duration_months": 2,
+                    "message": {"text": "Thanks for the support!", "emotes": []},
                 },
             )
             try:
