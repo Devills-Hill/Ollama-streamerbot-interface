@@ -2708,3 +2708,10 @@
 - Localcast job `66f223fe3765b1cb97fcf3cc7a91d513` on revision `7810d1f52326e81ec87c7a160aece1a7f8ae5f9a` failed after **1,359 passed, 1 failed** at the gift positive route assertion. The shared `subscription_event()` fixture supplied `is_gift=False` by default for all subtype events. That legacy flag is valid for generic `channel.subscribe` envelopes, but Twitch's `channel.subscription.gift` batch event has an authoritative gift subtype and does not carry this boolean; the matcher correctly rejects contradictory `is_gift=False` metadata.
 - Extended the fixture helper with an explicit `omit_fields` option and removed `is_gift` only from the canonical gift event. The resubscription message retains its required `is_gift=False` field and complete message/counter envelope. Test-only commit: `7fe83020cdc56f6f554751f32cfa69facd986ba4`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Subscription gift matcher diagnostic isolates the rejection boundary
+
+- Localcast job `66f223fe3765b1cb97fcf3cc7a91d513` on revision `7810d1f52326e81ec87c7a160aece1a7f8ae5f9a` failed after **1,359 passed, 1 failed** at the positive gift-subscription route assertion, despite the fixture now carrying the full broadcaster/gifter identity, anonymity flag and gift count.
+- Added a direct `NativeActionTriggerRouter._matches()` assertion with the complete payload in its failure message before `route()`, to determine whether rejection is in trigger validation or the subsequent action-context projection. Diagnostic-only commit: `6095da68e8de55829efcdbc1886776c6187390db`.
+- Status: IMPLEMENTED — NOT VERIFIED pending diagnostic rerun.
