@@ -2177,8 +2177,10 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_channel_update_title_match_modes(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.update",
-            channel_id="123", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
-            delivery_id="channel-title-modes", data={"title": "The Great Stream Tonight"})
+            channel_id="123", account_id="123", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="channel-title-modes",
+            data={"broadcaster_user_id": "123", "title": "The Great Stream Tonight"})
         configs = (
             {"title_contains": "GREAT STREAM"},
             {"title_equals": "the great stream tonight"},
