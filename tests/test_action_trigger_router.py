@@ -4038,20 +4038,22 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
             with self.subTest(status=status):
                 event = redemption_event(
                     provider="twitch", platform="twitch",
-                    event_type=("channel.reward_redemption" if status == "unfulfilled" else "channel.reward_redemption_update"), channel_id="100",
-                    account_id="100", actor_id="200", occurred_at=None,
-                    delivery_id=f"redemption-status-alias-{status}",
+                    event_type=("channel.reward_redemption" if status == "unfulfilled"
+                                else "channel.reward_redemption_update"),
+                    channel_id="100", account_id="100", actor_id="200",
+                    occurred_at=None, delivery_id=f"redemption-status-alias-{status}",
                     data={"broadcaster_user_id": "100", "user_id": "200",
                           "redemption_id": "redemption-1", "status": status,
                           "reward": {"id": "12345", "title": "Reward",
                                      "prompt": "", "cost": 250}},
                 )
-                trigger_type = ("channel.reward_redemption"
-                                if status == "unfulfilled"
+                trigger_type = ("channel.reward_redemption" if status == "unfulfilled"
                                 else "channel.reward_redemption_update")
-                args = NativeActionTriggerRouter().route(
+                routed = NativeActionTriggerRouter().route(
                     event, [action("redemption-status", trigger_type)]
-                )[0][1].arguments.snapshot()
+                )
+                self.assertEqual(len(routed), 1, msg=f"status={status!r}, event={event.data!r}")
+                args = routed[0][1].arguments.snapshot()
                 self.assertEqual(args["redemptionStatusNormalized"], status)
                 self.assertEqual(args["redemptionStatusIsTerminal"], terminal)
                 self.assertEqual(args["redemptionIsUnfulfilled"], status == "unfulfilled")
