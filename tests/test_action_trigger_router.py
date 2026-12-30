@@ -11579,21 +11579,21 @@ class TwitchHypeTrainMaximumThresholdTests(unittest.TestCase):
             "minimum_level": 3, "maximum_level": 3,
             "minimum_total": 150, "maximum_total": 150,
         }}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-11582", provider="twitch", event_type="channel.hype_train.progress",
-            data={"level": 3, "total": 150})
+        event = hype_train_event(delivery_id="hype-train-threshold-boundary",
+            data={"level": 3, "total": 150}, channel_id="100")
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_hype_train_rejects_values_above_maximum_thresholds(self):
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-11587", provider="twitch", event_type="channel.hype_train.progress",
-            data={"level": 4, "total": 151})
+        event = hype_train_event(delivery_id="hype-train-threshold-over",
+            data={"level": 4, "total": 151}, channel_id="100")
         for config in ({"maximum_level": 3}, {"maximum_total": 150}):
             with self.subTest(config=config):
                 self.assertFalse(matches_trigger({"type": "channel.hype_train",
                     "config": config}, event))
 
     def test_hype_train_rejects_invalid_or_reversed_ranges(self):
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-11595", provider="twitch", event_type="channel.hype_train.progress",
-            data={"level": 3, "total": 150})
+        event = hype_train_event(delivery_id="hype-train-invalid-threshold",
+            data={"level": 3, "total": 150}, channel_id="100")
         for config in (
             {"maximum_level": True}, {"maximum_total": -1},
             {"minimum_level": 4, "maximum_level": 2},
