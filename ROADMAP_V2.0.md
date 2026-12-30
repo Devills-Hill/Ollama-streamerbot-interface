@@ -3615,3 +3615,12 @@
 - Added the two documented boolean settings and valid `group_layout="tiled"` to the fixture. Production validation is unchanged.
 - Fixture commit: `a4cac9b3d6b99d7422d659c284c7f39fb0da42f6`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a current-head full-suite run.
+
+
+### Guest Star settings-update triggers admitted by canonical event type — December 30, 2026
+
+- Full-suite job `0625a3c131df38a74879dc49718a6fd3` on revision `6cc88414b7c79f9efde07e39c89d02c36eb278b0` failed at `NativeActionTriggerRouterTests.test_every_twitch_native_trigger_rejects_foreign_provider_events` (1,236 passed, 1 failed).
+- Traced the `StopIteration` to an actual missing reverse-admission mapping: `channel.guest_star_settings.update` was in the native Twitch trigger type set and had a matcher branch, but absent from `EVENT_TRIGGER_TYPES`. Consequently valid settings updates were rejected before the matcher could run.
+- Added the canonical event-type mapping to `channel.guest_star`. This is a production routing fix, not a fixture change.
+- Commit: `8d435af469fd0fed094e709cb4efe436200b6e14`.
+- Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite verification.
