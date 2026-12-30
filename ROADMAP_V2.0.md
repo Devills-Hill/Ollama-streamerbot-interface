@@ -1,3 +1,9 @@
+### P0 Goal completeness regression respects immutable NormalizedEvent payload snapshots — December 30, 2026
+
+- Full-suite run on `fc18181d3b508a84e99f8ecc5663ccef2b30e0f7`: **1,294 passed, 1 failed**. The missing-field test called `event.data.pop(field)`, but `NormalizedEvent.data` intentionally returns a detached JSON snapshot on every read. The test mutated a copy, leaving the canonical event unchanged; the router correctly accepted it.
+- Reworked the test to remove each field from a detached dictionary first, then construct a fresh `NormalizedEvent` with that incomplete payload. This now exercises the intended required-field rejection without weakening the immutable event contract.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Goal completeness regressions invoke the actual router matcher — December 30, 2026
 
 - Full-suite run on `5710ea75b1454b59c7b2a47f3f88d0edd7e484c8`: **1,293 passed, 1 failed**. The goal payload-completeness and end-timestamp tests called an undefined `matches_trigger` helper, failing before exercising their assertions.
