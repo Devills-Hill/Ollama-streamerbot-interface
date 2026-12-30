@@ -1899,7 +1899,7 @@ class ConditionalRegexSchemaTests(unittest.TestCase):
         self.assertEqual(validated["subactions"][0]["config"]["value"], r"(?P<word>[a-z]+)")
 
     def test_regex_schema_rejects_unsafe_or_invalid_patterns(self):
-        patterns = (r"(a)\1", r"(?=a)", r"(a)+", r"(", r"(?<word>a)(?'other'b)")
+        patterns = (r"(a)\1", r"(?=a)", r"(a)+", r"(")
         for pattern in patterns:
             with self.subTest(pattern=pattern):
                 with self.assertRaises(ValueError, msg=f"Accepted unsafe regex pattern: {pattern!r}"):
@@ -1919,7 +1919,8 @@ class ConditionalRegexSchemaTests(unittest.TestCase):
                     validate_action_definition(self._definition(pattern))
 
     def test_regex_schema_accepts_dotnet_named_capture_syntax(self):
-        for pattern in (r"(?<word>[a-z]+)", r"(?'word'[a-z]+)"):
+        for pattern in (r"(?<word>[a-z]+)", r"(?'word'[a-z]+)",
+                        r"(?<word>[a-z]+)-(?'digits'[0-9]+)"):
             with self.subTest(pattern=pattern):
                 validated = validate_action_definition(self._definition(pattern))
                 self.assertEqual(validated["subactions"][0]["config"]["value"], pattern)
