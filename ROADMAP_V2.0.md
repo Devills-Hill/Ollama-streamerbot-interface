@@ -1,3 +1,9 @@
+### P0 Dedicated gift trigger fixtures use canonical Twitch participant IDs — December 30, 2026
+
+- Full-suite run on `7942d3d34610d84847643e5eb4d3bee5d025d64d`: **1,198 passed, 1 failed**. The dedicated gift subscription fixture used labels such as `recipient-1` and `gifter-7` as Twitch user IDs. The runtime correctly validates EventSub user IDs as decimal strings, so these synthetic labels were rejected.
+- Updated the positive recipient/gifter cases to canonical numeric IDs and retained a distinct numeric mismatch for the negative recipient-filter assertion.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Dedicated gift-subscription tests use valid Twitch recipient and gifter IDs — December 30, 2026
 
 - Localcast full pytest on `7942d3d34610d84847643e5eb4d3bee5d025d64d`: **1,198 passed, 1 failed**. The dedicated gift-subscription test used descriptive recipient/gifter strings in platform user-ID fields, which the production Twitch identity validators correctly reject.
