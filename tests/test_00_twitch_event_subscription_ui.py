@@ -29,6 +29,8 @@ class NativeTwitchEventSubscriptionUITests(unittest.TestCase):
         self.assertIn("react.disabled=!listen.checked", self.editor)
         self.assertNotIn("REQUIRED_TWITCH_EVENTS", self.editor)
         self.assertIn("listen.checked=listening.has(name)", self.editor)
+        self.assertIn("own(next,key,names)", self.editor)
+        self.assertNotIn("if(names.length)own(next,key,names)", self.editor)
         self.assertIn('id="native-twitch-event-subscriptions-heading"', self.index)
         self.assertIn("Native Twitch event handling", self.index)
         self.assertIn('"Twitch":' + json.dumps(EVENTS, separators=(",", ":")), self.index)
