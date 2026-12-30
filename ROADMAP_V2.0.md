@@ -2644,3 +2644,10 @@
 - Localcast job `08d1c720b070445c8078e713e67b2845` on revision `e772cab9a825494cd2bdb96785d3da9b64f3c46b` failed after **1,347 passed, 1 failed** because the negative ad-break test called `self.event()`, a helper belonging to another test class. The next revision used `replace(event, event_type="channel.follow")`, but the other-channel event still used nonnumeric Twitch IDs and omitted requester/broadcaster identity, making that negative assertion pass for unrelated validation failures.
 - Replaced both negative fixtures with complete valid Twitch events: another broadcaster/requester pair with numeric IDs and full identity, plus a valid follow event for the cross-family case. The configured channel mismatch is now the sole reason the ad-break negative event is rejected. Test-only commit: `fda9f7f3286c8a576fcd2ac6d5fcb53a36f8c09b`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Viewer identity tests align with provider-neutral and explicit-account contracts
+
+- Localcast job `6e248b702297588a4104fcd9aa41029c` on revision `a9dce4a91d2cfb987674d5f8036e92e65b6071f7` failed after **1,357 passed, 1 failed** at `SubscriptionEventTypeFilterRoutingTests.test_non_twitch_channel_scope_is_not_inferred_as_account_identity`.
+- The test used `channel.follow` for a YouTube event even though follow is Twitch-native and correctly rejects non-Twitch providers. The adjacent explicit/legacy Twitch identity tests also had incomplete follow envelopes and asserted the old, incorrect channel-ID fallback for missing account IDs. Rebuilt explicit and legacy cases with valid Twitch follow payloads and numeric identities; legacy now correctly expects `account_id=None`. Changed the non-Twitch case to a provider-neutral chat-message event, preserving the assertion that channel scope is not an account identity. Test-only commit: `5ac17392df18b075037d1147b1969ddfbace0136`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
