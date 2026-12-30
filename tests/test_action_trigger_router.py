@@ -158,8 +158,11 @@ def poll_event(*, delivery_id, data=None, channel_id="123",
     )
 
 
-def prediction_event(*, delivery_id, data=None, channel_id="123"):
-    """Build a complete broadcaster-scoped Twitch prediction begin event."""
+def prediction_event(*, delivery_id, data=None, channel_id="123",
+                      event_type="channel.prediction.begin"):
+    """Build a complete broadcaster-scoped Twitch prediction lifecycle event."""
+    is_locked = event_type in {"channel.prediction.lock", "channel.prediction.end"}
+    is_end = event_type == "channel.prediction.end"
     payload = {
         "broadcaster_user_id": channel_id,
         "broadcaster_user_login": "streamer",
@@ -174,9 +177,14 @@ def prediction_event(*, delivery_id, data=None, channel_id="123"):
              "channel_points": 0, "users": 0},
         ],
     }
+    if is_locked:
+        payload["locked_at"] = "2026-12-27T00:11:00Z"
+    if is_end:
+        payload.update({"ended_at": "2026-12-27T00:12:00Z",
+                        "winning_outcome_id": "outcome-2"})
     payload.update(dict(data or {}))
     return NormalizedEvent(
-        provider="twitch", platform="twitch", event_type="channel.prediction.begin",
+        provider="twitch", platform="twitch", event_type=event_type,
         channel_id=channel_id, account_id=channel_id, actor_id=None,
         occurred_at="2026-12-27T00:00:00Z", delivery_id=delivery_id,
         data=payload,
@@ -5271,57 +5279,76 @@ class TwitchPollTriggerTests(unittest.TestCase):
 
 class TwitchPredictionTriggerTests(unittest.TestCase):
     def test_prediction_lifecycle_and_outcome_thresholds(self):
-        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.prediction.end",
-            channel_id="123",actor_id=None,occurred_at="2026-12-27T00:06:00Z",
-            delivery_id="prediction-route",data={"winning_outcome_id":"blue",
-            "outcomes":[{"users":5,"channel_points":120}]})
-        router=NativeActionTriggerRouter()
-        self.assertEqual(len(router.route(event,[action("prediction","channel.prediction",config={
-            "event_types":["end"],"winning_outcome_id":"blue","minimum_points":100})])),1)
-        self.assertEqual(router.route(event, [action("null-types", "channel.prediction", config={"event_types": None})]), [])
-        self.assertEqual(router.route(event,[action("prediction-low","channel.prediction",config={"minimum_users":6})]),[])
-
-
+        event = prediction_event(
+            delivery_id="prediction-route", event_type="channel.prediction.end",
+            data={
+                "winning_outcome_id": "blue",
+                "outcomes": [
+                    {"id": "red", "title": "Red Team", "color": "BLUE",
+                     "users": 2, "channel_points": 40},
+                    {"id": "blue", "title": "Blue Team", "color": "PINK",
+                     "users": 5, "channel_points": 120},
+                ],
+            },
+        )
+        matching = action("prediction", "channel.prediction", config={
+            "event_types": ["end"], "winning_outcome_id": "blue", "minimum_points": 100,
+        })
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [matching])), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="prediction-null-types"),
+            [action("null-types", "channel.prediction", config={"event_types": None})]), [])
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="prediction-low-users"),
+            [action("prediction-low", "channel.prediction", config={"minimum_users": 6})]), [])
 
     def test_prediction_winning_outcome_filter_rejects_malformed_values(self):
-        router = NativeActionTriggerRouter()
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.prediction.end", channel_id="123", actor_id=None,
-            occurred_at="2026-12-27T00:06:00Z", delivery_id="prediction-winning-id",
-            data={"winning_outcome_id": "blue"})
-        for malformed in (None, "", 42, [], "x" * 257, "bad\\nvalue"):
+        event = prediction_event(
+            delivery_id="prediction-winning-id", event_type="channel.prediction.end",
+            data={
+                "winning_outcome_id": "blue",
+                "outcomes": [
+                    {"id": "red", "title": "Red", "color": "BLUE",
+                     "users": 0, "channel_points": 0},
+                    {"id": "blue", "title": "Blue", "color": "PINK",
+                     "users": 0, "channel_points": 0},
+                ],
+            },
+        )
+        for index, malformed in enumerate((None, "", 42, [], "x" * 257, "bad\\nvalue")):
             with self.subTest(winning_outcome_id=malformed):
+                case_event = replace(event, delivery_id=f"prediction-winning-invalid-{index}")
                 trigger = action("bad-winning-id", "channel.prediction",
                     config={"winning_outcome_id": malformed})
-                self.assertEqual(router.route(event, [trigger]), [])
+                self.assertEqual(NativeActionTriggerRouter().route(case_event, [trigger]), [])
         matching = action("matching-winning-id", "channel.prediction",
             config={"winning_outcome_id": "blue"})
-        self.assertEqual(len(router.route(event, [matching])), 1)
+        self.assertEqual(len(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="prediction-winning-match"), [matching])), 1)
 
     def test_prediction_winning_outcome_filter_only_matches_end(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.prediction.progress", channel_id="123", actor_id=None,
-            occurred_at="2026-12-27T00:06:00Z", delivery_id="prediction-not-end",
-            data={"winning_outcome_id": "blue"})
+        event = prediction_event(
+            delivery_id="prediction-not-end", event_type="channel.prediction.progress",
+        )
         trigger = action("winning-on-progress", "channel.prediction",
             config={"winning_outcome_id": "blue"})
         self.assertEqual(NativeActionTriggerRouter().route(event, [trigger]), [])
 
-
-
     def test_prediction_outcome_filters_match_same_outcome(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.prediction.progress", channel_id="123", actor_id=None,
-            occurred_at="2026-12-27T00:06:00Z", delivery_id="prediction-outcome-filters",
+        event = prediction_event(
+            delivery_id="prediction-outcome-filters",
             data={"outcomes": [
-                {"id": "red", "title": "Red Team", "users": 3, "channel_points": 40},
-                {"id": "blue", "title": "Blue Team", "users": 8, "channel_points": 160},
-            ]})
-        router = NativeActionTriggerRouter()
+                {"id": "red", "title": "Red Team", "color": "BLUE",
+                 "users": 3, "channel_points": 40},
+                {"id": "blue", "title": "Blue Team", "color": "PINK",
+                 "users": 8, "channel_points": 160},
+            ]},
+        )
         matching = action("blue-outcome", "channel.prediction", config={
             "outcome_id": "blue", "outcome_title_contains": "BLUE",
-            "minimum_outcome_points": 150, "minimum_outcome_users": 7})
-        self.assertEqual(len(router.route(event, [matching])), 1)
+            "minimum_outcome_points": 150, "minimum_outcome_users": 7,
+        })
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [matching])), 1)
         mismatched = [
             action("split-outcome", "channel.prediction", config={
                 "outcome_id": "red", "outcome_title_contains": "Blue"}),
@@ -5330,19 +5357,29 @@ class TwitchPredictionTriggerTests(unittest.TestCase):
             action("low-users", "channel.prediction", config={
                 "outcome_id": "blue", "minimum_outcome_users": 9}),
         ]
-        self.assertEqual(router.route(event, mismatched), [])
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="prediction-outcome-mismatch"), mismatched), [])
 
     def test_prediction_outcome_filters_reject_malformed_values(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.prediction.progress", channel_id="123", actor_id=None,
-            occurred_at="2026-12-27T00:06:00Z", delivery_id="prediction-outcome-invalid",
-            data={"outcomes": [{"id": "blue", "title": "Blue", "users": 8, "channel_points": 160}]})
-        router = NativeActionTriggerRouter()
-        for config in ({"outcome_id": None}, {"outcome_title_contains": ""},
-                       {"outcome_title_contains": "bad\\ntext"},
-                       {"minimum_outcome_points": True}, {"minimum_outcome_users": -1}):
+        event = prediction_event(
+            delivery_id="prediction-outcome-invalid",
+            data={"outcomes": [
+                {"id": "red", "title": "Red", "color": "BLUE",
+                 "users": 0, "channel_points": 0},
+                {"id": "blue", "title": "Blue", "color": "PINK",
+                 "users": 8, "channel_points": 160},
+            ]},
+        )
+        for index, config in enumerate((
+            {"outcome_id": None}, {"outcome_title_contains": ""},
+            {"outcome_title_contains": "bad\\ntext"},
+            {"minimum_outcome_points": True}, {"minimum_outcome_users": -1},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("invalid-outcome", "channel.prediction", config=config)]), [])
+                case_event = replace(event, delivery_id=f"prediction-outcome-invalid-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(
+                    case_event, [action("invalid-outcome", "channel.prediction", config=config)]
+                ), [])
 
 
 class TwitchGoalBroadcasterIdentityFilterTests(unittest.TestCase):
