@@ -521,3 +521,23 @@ test("native Twitch Cheer trigger editor exposes identity, message and inclusive
   }
 });
 
+test("chat notification trigger preview reflects selected notice and participant filters", () => {
+  const start = dashboard.indexOf('"channel.chat.notification":{broadcaster_user_id:identity.broadcaster_user_id');
+  const end = dashboard.indexOf('\n', start);
+  const fixture = start >= 0 ? dashboard.slice(start, end) : "";
+  assert.notEqual(fixture, "", "chat notification preview fixture must exist");
+  for (const fragment of [
+    'config.notice_types[0]',
+    'config.anonymous===true',
+    'config.tier||"1000"',
+    'config.is_gift===true',
+    'config.is_upgrade===true',
+    'config.upgrade_type||undefined',
+    'config.subscriber_user_id',
+    'config.subscriber_user_login',
+    'config.gifter_user_id',
+    'config.gifter_user_login',
+  ]) {
+    assert.ok(fixture.includes(fragment), `Preview must honor configured filter: ${fragment}`);
+  }
+});
