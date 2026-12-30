@@ -3161,7 +3161,7 @@ $("viewer-delete").onclick=async()=>{
 const streamEventSettingIds=["stream-events-json","event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"];
 let savedStreamEventSettings=null,savedStreamEventExpectedValues=null;
 let savedStreamBehaviourSettings=null,savedStreamBehaviourExpectedValues=null;
-let streamEventSaveBusy=false,streamEventSaveError="";
+let streamEventSaveBusy=false,streamEventSaveError="",streamEventAutoSaveTimer=null;
 let streamBehaviourSaveBusy=false,streamBehaviourSaveError="";
 function currentStreamEventSettings(){
  const snapshot={};
@@ -3183,7 +3183,7 @@ function acceptStreamBehaviourSettings(snapshot=currentStreamBehaviourSettings()
 function updateStreamEventSaveState(message){
  const dirty=savedStreamEventSettings!==null&&currentStreamEventSettings()!==savedStreamEventSettings;
  const button=$("save-native-twitch-event-settings"),status=$("event-settings-save-status");
- button.disabled=!dirty||streamEventSaveBusy;
+ if(button)button.disabled=!dirty||streamEventSaveBusy;
  if(status)status.textContent=message||streamEventSaveError||(dirty?"Unsaved event subscription or reaction changes.":savedStreamEventSettings===null?"Event settings have not loaded yet.":"Event subscriptions and reactions saved.");
 }
 function updateStreamBehaviourSaveState(message){
@@ -3192,12 +3192,24 @@ function updateStreamBehaviourSaveState(message){
  button.disabled=!dirty||streamBehaviourSaveBusy;
  if(status)status.textContent=message||streamBehaviourSaveError||(dirty?"Unsaved stream safeguard or proactive behaviour changes.":savedStreamBehaviourSettings===null?"Stream behaviour settings have not loaded yet.":"Stream safeguards and proactive limits saved.");
 }
-document.addEventListener("localcast-event-settings-changed",()=>{streamEventSaveError="";updateStreamEventSaveState()});
+function scheduleStreamEventAutoSave(){
+ if(streamEventAutoSaveTimer!==null)clearTimeout(streamEventAutoSaveTimer);
+ streamEventAutoSaveTimer=setTimeout(()=>{
+  streamEventAutoSaveTimer=null;
+  if(streamEventSaveBusy){scheduleStreamEventAutoSave();return}
+  if(savedStreamEventSettings!==null&&currentStreamEventSettings()!==savedStreamEventSettings)void saveStreamEventSettings();
+ },650);
+}
+document.addEventListener("localcast-event-settings-changed",()=>{
+ streamEventSaveError="";
+ updateStreamEventSaveState("Change detected. Saving automatically…");
+ if(savedStreamEventSettings!==null)scheduleStreamEventAutoSave();
+});
 for(const id of ["deduplicate-events","event-dedup-window","stream-memory-max-topics","proactive-quiet","proactive-cooldown","proactive-hourly-cap"]){
  $(id).addEventListener("input",()=>{streamBehaviourSaveError="";updateStreamBehaviourSaveState()});
  $(id).addEventListener("change",()=>{streamBehaviourSaveError="";updateStreamBehaviourSaveState()});
 }
-$("save-native-twitch-event-settings").onclick=async()=>{
+async function saveStreamEventSettings(){
  if(streamEventSaveBusy)return;
  const button=$("save-native-twitch-event-settings");
  if(savedStreamEventSettings===null||currentStreamEventSettings()===savedStreamEventSettings)return;
@@ -3242,8 +3254,8 @@ $("save-native-twitch-event-settings").onclick=async()=>{
    }catch(readError){savedStreamEventSettings=null;streamEventSaveError="Event-settings save outcome is unknown: "+error.message+" Settings read-back failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
   }else streamEventSaveError="Event settings were not submitted: "+error.message+" The previous saved baseline and editor draft were retained.";
  }
- finally{streamEventSaveBusy=false;updateStreamEventSaveState()}
-};
+ finally{streamEventSaveBusy=false;updateStreamEventSaveState();if(savedStreamEventSettings!==null&&currentStreamEventSettings()!==savedStreamEventSettings&&!streamEventSaveError)scheduleStreamEventAutoSave()}
+}
 $("save-stream-behaviour").onclick=async()=>{
  if(streamBehaviourSaveBusy)return;
  if(savedStreamBehaviourSettings===null||currentStreamBehaviourSettings()===savedStreamBehaviourSettings)return;
