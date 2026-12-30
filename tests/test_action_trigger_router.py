@@ -11918,8 +11918,9 @@ class TwitchGoalMaximumThresholdTests(unittest.TestCase):
             event_type="channel.goal.progress", channel_id="100",
             account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id=delivery,
-            data={"broadcaster_user_id":"100","type":"follower",
-                  "current_amount":current,"target_amount":target})
+            data={"broadcaster_user_id":"100","id":"goal-1","type":"follower",
+                  "description":"Follower goal","current_amount":current,"target_amount":target,
+                  "started_at":"2026-12-27T11:00:00Z"})
 
     def test_amount_range_is_inclusive_and_rejects_outside(self):
         router=NativeActionTriggerRouter()
