@@ -173,11 +173,22 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         )
         for index, event_type in enumerate(variants):
             with self.subTest(event_type=event_type):
-                event = self.event(event_type=event_type, delivery_id=f"sub-{index}")
+                is_gift = event_type == "channel.subscription.gift"
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100", actor_id="200",
+                    occurred_at="2026-12-27T12:00:00Z",
+                    delivery_id=f"sub-{index}",
+                    data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                          "broadcaster_user_name": "Channel", "user_id": "200",
+                          "user_login": "viewer", "user_name": "Viewer",
+                          "tier": "1000", "is_gift": is_gift,
+                          **({"is_anonymous": False, "total": 1} if is_gift else {})},
+                )
                 matches = router.route(event, [
                     action("subscription", "channel.subscription"),
                 ])
-                self.assertEqual([match[0]["id"] for match in matches], ["subscription"])
+                self.assertEqual([match[0] for match in matches], ["subscription"])
         # These names are not Twitch EventSub subscription types and are never
         # emitted by the native adapter. They must not be advertised as valid
         # normalized events or match compatibility notification triggers.
