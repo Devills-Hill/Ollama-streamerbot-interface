@@ -11946,12 +11946,14 @@ class TwitchUnbanRequestEventSubTests(unittest.TestCase):
         result = normalize_unban_request_notification(self._frame("create", created), broadcaster_user_id="100")
         self.assertEqual(result.data["status"], "pending")
         self.assertEqual(result.data["text"], "Please unban me")
+        self.assertEqual(result.actor_id, "300")
         resolved = {**self._common(), "moderator_user_id": "200",
             "moderator_user_login": "mod", "moderator_user_name": "Moderator",
             "status": "denied", "resolution_text": "No"}
         result = normalize_unban_request_notification(self._frame("resolve", resolved), broadcaster_user_id="100")
         self.assertEqual(result.data["status"], "denied")
         self.assertEqual(result.data["resolution_text"], "No")
+        self.assertEqual(result.actor_id, "200")
 
     def test_rejects_bad_status_and_cross_channel(self):
         from twitch_eventsub import normalize_unban_request_notification, TwitchEventSubError
