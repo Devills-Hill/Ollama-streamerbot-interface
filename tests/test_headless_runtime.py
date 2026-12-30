@@ -8002,7 +8002,18 @@ class NativeRewardRedemptionReconciliationTests(unittest.TestCase):
             self.assertEqual(updated["revision"], 2)
             self.assertEqual(updated["last_event"]["event_type"], "channel.reward_redemption_update")
             self.assertEqual(updated["last_event"]["status"], "FULFILLED")
-            self.assertNotIn("user_name", updated["last_event"])
+            unknown = runtime.record_twitch_reward_redemption_event(
+                "channel.reward_redemption_update",
+                {"id": "redemption-1", "status": "unknown",
+                 "redeemed_at": "2026-12-24T10:00:00Z",
+                 "reward": {"id": "92af127c-7326-4483-a52b-b0da0be61c01"},
+                 "user_name": "not-retained"},
+            )
+            self.assertEqual(unknown["revision"], 3)
+            self.assertEqual(unknown["last_event"]["status"], "UNKNOWN")
+            self.assertEqual(unknown["last_event"]["reward_id"],
+                             "92af127c-7326-4483-a52b-b0da0be61c01")
+            self.assertNotIn("user_name", unknown["last_event"])
         finally:
             runtime.native_action_service.shutdown()
             runtime.command_redeem_dispatch.stop_workers(timeout=0)
