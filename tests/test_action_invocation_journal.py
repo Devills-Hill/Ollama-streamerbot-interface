@@ -267,14 +267,14 @@ class ExternalIdempotencyArchiveCanonicalIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             active = root / "runtime" / "active.json"
-            archive_path = root / "external" / "idempotency.json"
+            archive_path = root.parent / f"{root.name}-external" / "idempotency.json"
             archive_path.parent.mkdir(mode=0o700)
             bootstrap = ActionInvocationJournal(active)
             empty_export = bootstrap.export_idempotency_archive()
             bootstrap.idempotency_archive_path = archive_path
             bootstrap.bootstrap_configured_idempotency_archive(empty_export)
             journal = ActionInvocationJournal(active, idempotency_archive_path=archive_path)
-            journal.record("archive-job", "archive-action", "default", "pending",
+            journal.record("archive-job", "archive-action", "default",
                            idempotency_key="archive-key")
 
             archive = journal._read_configured_idempotency_archive()
