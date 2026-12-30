@@ -5,6 +5,19 @@ import unittest
 
 
 class WebUIContractTests(unittest.TestCase):
+    def test_twitch_event_catalog_has_individual_listen_and_react_controls(self):
+        source = self.event_subscriptions_js
+        index = (Path(__file__).resolve().parents[1] / "web/index.html").read_text(encoding="utf-8")
+        events = ["ChatMessage","Cheer","CoinCheer","Follow","GiftBomb","GiftPaidUpgrade","GiftSub","GoalEnd","HypeChat","HypeChatLevel","HypeTrainEnd","HypeTrainLevelUp","HypeTrainStart","HypeTrainUpdate","ModeratorAdded","ModeratorRemoved","Modiversary","Raid","RaidStart","ReSub","StreamOffline","StreamOnline","Sub","UpcomingAd","UserBanned","UserTimedOut","UserUnbanned","UserUntimedOut","VipAdded","WatchStreak"]
+        for event in events:
+            self.assertIn('"' + event + '"', source)
+        self.assertIn("const BUILTIN_TWITCH_EVENTS", source)
+        self.assertIn('data-control="subscription"', source)
+        self.assertIn('data-control="response"', source)
+        self.assertIn("const legacySaved=", source)
+        self.assertIn('event-subscriptions.js?v=20261230-twitch-event-inventory-1', index)
+        self.assertIn('"Twitch":' + "[\"ChatMessage\",\"Cheer\",\"CoinCheer\",\"Follow\",\"GiftBomb\",\"GiftPaidUpgrade\",\"GiftSub\",\"GoalEnd\",\"HypeChat\",\"HypeChatLevel\",\"HypeTrainEnd\",\"HypeTrainLevelUp\",\"HypeTrainStart\",\"HypeTrainUpdate\",\"ModeratorAdded\",\"ModeratorRemoved\",\"Modiversary\",\"Raid\",\"RaidStart\",\"ReSub\",\"StreamOffline\",\"StreamOnline\",\"Sub\",\"UpcomingAd\",\"UserBanned\",\"UserTimedOut\",\"UserUnbanned\",\"UserUntimedOut\",\"VipAdded\",\"WatchStreak\"]", index)
+
     def test_native_action_editor_uses_complete_executable_capability_inventory(self):
         self.assertIn("nativeActionCapabilitiesUnavailable", self.app_js)
         self.assertIn("result.runtime_available!==true", self.app_js)
