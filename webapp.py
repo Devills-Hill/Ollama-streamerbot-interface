@@ -2646,6 +2646,15 @@ def llama_check() -> dict:
             "connected": False, "reachable": False, "state": "checking",
             "models": [], "detail": "The llama.cpp health check timed out; startup may still be in progress.",
         }
+    except RecursionError:
+        # A deeply nested or otherwise pathological JSON inventory can exceed
+        # Python's decoder recursion limit even when the response is small.
+        # The health endpoint already succeeded, so preserve reachability while
+        # reporting that model readiness could not be established.
+        return {
+            "connected": False, "reachable": True, "state": "degraded",
+            "models": [], "detail": "llama.cpp returned a model inventory too deeply nested to inspect safely.",
+        }
     except (requests.RequestException, ValueError, TypeError) as exc:
         return {
             "connected": False, "reachable": False, "state": "unavailable",
