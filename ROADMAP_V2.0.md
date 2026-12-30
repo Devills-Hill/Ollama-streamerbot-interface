@@ -2389,3 +2389,11 @@
 - Production matching correctly requires the complete normalized redemption contract: redemption UUID/token, broadcaster and redeemer identity, user input, RFC3339 redeemed timestamp, lifecycle status, and reward `id/title/prompt/cost`. The tests supplied only `reward` and `status`, and the positive case used cost 0 although the contract requires at least 1. Rebuilt invalid and positive cases with a valid complete envelope; each negative case now varies only its intended reward field, and positive decimal/UUID reward IDs use cost 100. Production code unchanged.
 - Test-only commit: `0082ec0a1e1cf0e31d9d74d585a7f3d7fe0b3f4d`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Redemption update/status/lifecycle tests share the complete Twitch event envelope
+
+- Localcast job `d75eaef3e9887927d8a6980ac39b59ef` on revision `15a761b3e8380e5636e4f748cdd9f4f3c5c7522c` failed after **1,320 passed, 1 failed** at `TwitchRewardRedemptionUpdateIdentityTests.test_status_update_requires_a_valid_redemption_id`. As with the preceding reward test, the fixtures omitted required broadcaster/redeemer names, user input, redeemed timestamp, and reward prompt; the reward cost/ID were also not consistently valid.
+- Added a shared `redemption_event` fixture builder for update identity, status/input validation and lifecycle-variable tests. It supplies the complete normalized envelope and merges intentional invalid values into otherwise valid fields. The missing-status test explicitly omits status; invalid input/cost cases now assert strict event rejection rather than expecting partial action contexts. Status lifecycle cases use add/update event types consistent with allowed states.
+- Test-only commits: `737be149712e9a3bd8ff9bd053888e052baf5a73`, `5665ebe4893e4d463a5ad3f8dd874ab0a8fab174`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
