@@ -4814,12 +4814,17 @@ class RandomGroupSkippedHistoryTests(unittest.TestCase):
                  "operator": "exists"}, children=[step("deep-step", "test", {"value": "must-not-run"})],
                  ),
         ])
+        class FirstChoice:
+            def choices(self, population, *, weights, k):
+                return [population[0]]
+
+        context = ExecutionContext(metadata={"_native_action_random": FirstChoice()})
         result = ActionExecutionEngine(registry).execute(action([
             step("random-group", "group", {"random": True}, children=[
                 step("only-selected", "test", {"value": "selected"}),
                 skipped_group,
             ])
-        ]))
+        ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(calls, ["selected"])
         statuses = {record.step_id: record.status for record in result.steps}
