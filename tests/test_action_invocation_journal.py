@@ -210,7 +210,7 @@ class StartupArchiveSynchronizationRetryTests(unittest.TestCase):
     def test_next_startup_repairs_archive_after_first_sync_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            active = root / "active.json"
+            active = root / "runtime" / "active.json"
             source = ActionInvocationJournal(active)
             source.record("retry-archive-job", "retry-action", "default", "pending", idempotency_key="retry-key")
             source.record("retry-archive-job", "retry-action", "default", "running")
