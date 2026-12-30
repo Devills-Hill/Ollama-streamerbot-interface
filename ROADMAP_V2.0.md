@@ -2517,3 +2517,10 @@
 - Localcast job `b40a8a034529f10e3149a0a54dc82a0c` on revision `a0ebe99962b70c44c16739091df66acacb5d10d9` failed after **1,340 passed, 1 failed** at `TwitchSubscriptionOptionalCounterPayloadValidationTests.test_zero_and_omitted_subscription_counters_remain_valid`. The route matcher accepted zero cumulative/duration/streak counters, but the later action-context projection correctly rejected a subscription message with those values. Thus `_matches()` and `route()` disagreed about the same event.
 - Production fix: for `channel.subscription.message`, matcher now requires cumulative and duration months in `1..10,000,000`, and an optional streak in `1..cumulative_months`, matching the projection's existing contract. Updated tests to verify zero values remain accepted only for optional legacy `total`/`cumulative_total`, omitted streak is valid, and zero required/present streak counters are rejected. Commits: production `34fc3021b1c7e1f9cb1468f15e54001e645f9e6c`; tests `8ae70562a2019f15d7210d961d01d816730439b3`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite and EventSub-to-action integration rerun.
+
+
+### Native subscription projection now accepts zero streak-month counts
+
+- Localcast job `702069a230c13fa89e7f20b2e11b7e50` on revision `61eed6b3a28dc8bdb9a4d857174437bf290506e4` failed after **1,340 passed, 1 failed**. The added direct `_matches` assertion passed, proving the counter payload satisfied trigger matching; `route()` then discarded it during subscription-message context projection.
+- Root cause: matcher validates present subscription counters as nonnegative integers (zero allowed), but the projection branch required `streak_months >= 1`. Changed projection validation to allow `0 <= streak_months <= cumulative_months`, aligning the action-routing stage with the matcher and optional counter contract. Production commit: `9d44cbeba0d8a4a2e38e8888893060f63479e895`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
