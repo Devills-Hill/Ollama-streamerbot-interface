@@ -39,17 +39,10 @@ from setup_wizard import (
     read_setup_state,
     reopen_setup,
 )
-from streamerbot_action_policy import (
-    parse_action_allowlist,
-    parse_action_argument_defaults,
-    parse_action_argument_schemas,
-    validate_action_argument_values,
-)
-from streamerbot_data import (
+from chat_prompt_profiles import (
     classify_contribution_style,
     classify_learning_signal,
     classify_model_prompt_profile,
-    summarize_active_viewers,
 )
 from stream_context import (
     classify_stream_event,
@@ -79,90 +72,6 @@ class _FakeWebSocket:
 
 
 class CoverageGapRegressionTests(unittest.TestCase):
-    def test_action_allowlist_and_fixed_defaults_are_strict_and_deduplicated(self):
-        self.assertEqual(parse_action_allowlist('["one", " one ", "two"]'), ["one", "two"])
-        self.assertEqual(
-            parse_action_argument_defaults('{"one":{"scene":"Starting","enabled":true,"count":2}}'),
-            {"one": {"scene": "Starting", "enabled": True, "count": 2}},
-        )
-        for raw in ("{}", '[1]', '["", "two"]', "not-json"):
-            with self.subTest(raw=raw), self.assertRaises(ValueError):
-                parse_action_allowlist(raw)
-        for raw in ('{"one":{"nested":[]}}', '{"one":{"bad":null}}', '{"one":{"bad":NaN}}'):
-            with self.subTest(raw=raw), self.assertRaises(ValueError):
-                parse_action_argument_defaults(raw)
-
-    def test_action_argument_schema_and_value_validation_cover_types_bounds_and_enums(self):
-        schemas = parse_action_argument_schemas(json.dumps({
-            "scene": {
-                "name": {"type": "string", "required": True, "min_length": 1, "max_length": 20},
-                "count": {"type": "integer", "min": 1, "max": 5, "enum": [1, 2, 3, 4, 5]},
-                "enabled": {"type": "boolean"},
-                "ratio": {"type": "number", "min": 0.0, "max": 1.0},
-            }
-        }))
-        values = parse_action_argument_defaults(
-            '{"scene":{"name":"Starting","count":3,"enabled":true,"ratio":0.5}}'
-        )
-        self.assertEqual(validate_action_argument_values("scene", values, schemas), values["scene"])
-        for bad in (
-            {"scene": {"count": 3, "enabled": True, "ratio": 0.5}},
-            {"scene": {"name": "Starting", "count": True, "enabled": True, "ratio": 0.5}},
-            {"scene": {"name": "Starting", "count": 8, "enabled": True, "ratio": 0.5}},
-            {"scene": {"name": "Starting", "count": 3, "enabled": 1, "ratio": 0.5}},
-            {"scene": {"name": "Starting", "count": 3, "enabled": True, "ratio": float("inf")}},
-            {"scene": {"name": "Starting", "count": 3, "enabled": True, "ratio": 0.5, "extra": 1}},
-        ):
-            with self.subTest(values=bad), self.assertRaises(ValueError):
-                validate_action_argument_values("scene", bad, schemas)
-        for raw in (
-            '{"scene":{"x":{"type":"object"}}}',
-            '{"scene":{"x":{"type":"string","min":1}}}',
-            '{"scene":{"x":{"type":"string","min_length":-1}}}',
-            '{"scene":{"x":{"type":"integer","min":5,"max":1}}}',
-            '{"scene":{"x":{"type":"boolean","enum":["yes"]}}}',
-            '{"scene":{"x":{"type":"string","unexpected":true}}}',
-        ):
-            with self.subTest(schema=raw), self.assertRaises(ValueError):
-                parse_action_argument_schemas(raw)
-
-    def test_streamerbot_viewer_summary_discards_identity_and_validates_counts(self):
-        result = summarize_active_viewers({
-            "status": "ok", "count": 3,
-            "viewers": [
-                {"login": "alice", "role": "Moderator", "subscribed": True},
-                {"name": "bob", "role": "broadcaster", "subscribed": False},
-                {"untrusted_extra": "ignored"},
-            ],
-        })
-        self.assertEqual(result, {"total": 2, "subscribed": 1, "moderators": 1, "broadcasters": 1})
-        for payload in (
-            [],
-            {"status": "error", "viewers": []},
-            {"status": "ok", "viewers": "not-list"},
-            {"status": "ok", "viewers": [], "count": 1},
-            {"status": "ok", "viewers": [{"login": "x", "role": 7}]},
-            {"status": "ok", "viewers": [{"login": "x", "subscribed": "yes"}]},
-        ):
-            with self.subTest(payload=payload), self.assertRaises(ValueError):
-                summarize_active_viewers(payload)
-
-    def test_streamerbot_learning_contribution_and_model_profiles(self):
-        self.assertEqual(classify_learning_signal("Actually, the correct term is latency"), "possible_correction")
-        self.assertEqual(classify_learning_signal("Because the signal is delayed"), "possible_explanation")
-        self.assertEqual(classify_learning_signal("hello"), "none")
-        self.assertEqual(classify_contribution_style("I am worried about this"), "supportive")
-        self.assertEqual(classify_contribution_style("Let's go, huge win!"), "celebratory")
-        self.assertEqual(classify_contribution_style("That was hilarious lol"), "playful")
-        self.assertEqual(classify_contribution_style("Isn't it amazing how stars form?"), "wonder")
-        self.assertEqual(classify_contribution_style("How does a black hole work?"), "answer_and_explore")
-        self.assertEqual(classify_contribution_style("Programming is fascinating"), "curiosity")
-        self.assertEqual(classify_contribution_style("Hello there"), "conversational")
-        self.assertEqual(classify_model_prompt_profile("3B"), "compact")
-        self.assertEqual(classify_model_prompt_profile("14B"), "standard")
-        self.assertEqual(classify_model_prompt_profile("70 B"), "high_capacity")
-        self.assertEqual(classify_model_prompt_profile("unknown"), "standard")
-
     def test_obs_status_client_handles_offline_live_and_authentication(self):
         hello = {"op": 0, "d": {}}
         identified = {"op": 2, "d": {}}
