@@ -1,3 +1,9 @@
+### P0 Chat notification action-variable test uses the argument-stack snapshot API — December 30, 2026
+
+- Full-suite run on `75fa17e01204f874f8af2d9933ca4a9c6e93333d`: **1,191 passed, 1 failed**. The notice-variable projection test indexed `ExecutionArgumentStack` directly even though the runtime contract exposes values through `.snapshot()`. The router returned the expected action context; the assertion failed at the test-double/API boundary.
+- Updated the test to read the immutable argument snapshot before asserting projected subscription and gift fields.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Chat command role-filter fixture binds the broadcaster account identity — December 30, 2026
 
 - Full-suite run on `bc77ca735171fd93533c815b946f612fa3d4ccac`: **1,178 passed, 1 failed**. The role-filter regression included a matching channel ID and broadcaster ID in the payload, but omitted the normalized event's account identity. The newer routing contract preserves account attribution separately from the legacy channel fallback, and role-filter fixtures should carry the authoritative broadcaster account binding.
