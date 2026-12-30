@@ -1,3 +1,9 @@
+### Ad-break broadcaster account fixture correction — December 30, 2026
+
+- Full-suite CI at `b79a8f7f2a6dbdd2825efda89da72dcbfef573c6` reached 1,681 passed before the positive ad-break payload test failed. The native handler correctly requires the event's authenticated `account_id` to match `broadcaster_user_id`; the test fixture omitted that account binding. Added `account_id="100"` to the ad-break fixture.
+- New full-suite run `cd72d2c475fa7e779327d5d3784cd6cc` has been queued against `develop`. The prior run also verified the reward prompt fixture correction (1,677 tests passed before reaching the next defect).
+- All these changes are confined to `develop`; no changes to `main`. V2.0 is not marked verified until the full suite and live native workflows pass.
+
 ### Reward redemption payload fixture correction — December 30, 2026
 
 - Full-suite CI at `144b7325aef144a09a3418fdef1fd9d016452d12` reached 1,677 passed before a positive Twitch reward-redemption fixture failed. The production validator correctly requires the nested reward's documented `prompt` field; the shared test fixture had omitted it. Added the prompt to all four shared reward fixtures without relaxing validation.
