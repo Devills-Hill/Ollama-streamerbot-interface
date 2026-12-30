@@ -1,3 +1,9 @@
+### P1 Persistent global-write regression supplies the runtime safety grant — December 30, 2026
+
+- Full Localcast pytest on `15849f0c0615219fd1f0aa209f320ca7ef996212`: **530 passed, 1 failed**. `GlobalVariableStoreTests.test_action_service_executors_share_store_and_write_execution_variables` constructed a persisted `global.set` executor context without the runtime safety callback. The executor correctly failed closed because persistent writes require an explicit current runtime safety grant.
+- Updated the isolated executor test to provide an affirmative safety callback, preserving the intended test of shared global-store behavior without weakening the production interlock.
+- Status: IMPLEMENTED — NOT VERIFIED. Full-suite verification pending.
+
 ### P1 Native Action file-tail admission fences the opened path against mutable definition changes — December 30, 2026
 
 - Full Localcast pytest on `a36bf7e38a290e8aab4a1b01c1ec769e7b33a8de`: **527 passed, 1 failed**. `NativeActionFileTailSchedulerTests.test_path_edit_during_safety_check_fences_old_file_event` showed that a safety callback could mutate the shared definition snapshot's path after the scheduler opened the original file. The later check reread the mutated path from that same mutable object, incorrectly validating a stale file event against the replacement path.
