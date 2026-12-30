@@ -3835,9 +3835,16 @@ class TwitchSubscriptionEventTierValidationTests(unittest.TestCase):
                     msg=repr(data))
                 observed = []
                 original_matcher = router._matches
-                router._matches = lambda trigger, candidate: (
-                    observed.append(candidate.data), original_matcher(trigger, candidate)
-                )[1]
+                def traced_matcher(trigger, candidate):
+                    matched = original_matcher(trigger, candidate)
+                    observed.append({
+                        "data": candidate.data, "provider": candidate.provider,
+                        "event_type": candidate.event_type, "channel_id": candidate.channel_id,
+                        "account_id": candidate.account_id, "actor_id": candidate.actor_id,
+                        "trigger": dict(trigger), "matched": matched,
+                    })
+                    return matched
+                router._matches = traced_matcher
                 candidate_action = action("match", "channel.subscription")
                 routed = router.route(event, [candidate_action])
                 self.assertEqual(len(routed), 1,
