@@ -11128,8 +11128,8 @@ class TwitchStreamMarkerAdBreakScopeRegressionTests(unittest.TestCase):
             "started_at": "2026-12-27T12:00:00Z"}
         if data:
             payload.update(data)
-        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10929", provider="twitch", event_type="channel.ad_break.begin",
-            channel_id=channel_id, data=payload)
+        return NormalizedEvent(platform="twitch", actor_id=payload.get("requester_user_id"), occurred_at=None, delivery_id="test-event-10929", provider="twitch", event_type="channel.ad_break.begin",
+            channel_id=channel_id, account_id=channel_id, data=payload)
 
     def test_ad_break_requires_broadcaster_channel_identity(self):
         trigger = {"type": "channel.ad_break.begin", "config": {}}
