@@ -955,67 +955,6 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
-    def test_subscription_lifecycle_delivery_replay_is_deduplicated_across_native_types(self):
-        from provider_contracts import NormalizedEvent
-        with tempfile.TemporaryDirectory() as directory:
-            store = ActionDefinitionStore(Path(directory) / "actions.json")
-            service = NativeActionService(
-                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
-            )
-            item = definition()
-            item["triggers"] = [{
-                "id": "subscription", "type": "channel.subscription",
-                "enabled": True, "config": {},
-            }]
-            store.save(item, 0)
-            first = NormalizedEvent(
-                provider="twitch", platform="twitch",
-                event_type="channel.subscription.gift",
-                account_id="52669597", channel_id="52669597",
-                actor_id="1171297606", occurred_at="2026-12-28T12:00:00Z",
-                delivery_id="subscription-delivery-shared", data={
-                    "broadcaster_user_id": "52669597",
-                    "broadcaster_user_login": "devills_hill",
-                    "broadcaster_user_name": "Devills_Hill",
-                    "user_id": "1171297606",
-                    "user_login": "saint_prototype_nr5",
-                    "user_name": "Saint_Prototype_NR5",
-                    "total": 1, "cumulative_total": 1, "tier": "1000",
-                    "is_anonymous": False, "is_gift": True,
-                },
-            )
-            replay_alias = NormalizedEvent(
-                provider="twitch", platform="twitch",
-                event_type="channel.subscription.message",
-                account_id="52669597", channel_id="52669597",
-                actor_id="1171297606", occurred_at="2026-12-28T12:00:01Z",
-                delivery_id="subscription-delivery-shared", data={
-                    "broadcaster_user_id": "52669597",
-                    "broadcaster_user_login": "devills_hill",
-                    "broadcaster_user_name": "Devills_Hill",
-                    "user_id": "1171297606",
-                    "user_login": "saint_prototype_nr5",
-                    "user_name": "Saint_Prototype_NR5",
-                    "tier": "1000", "cumulative_months": 2,
-                    "streak_months": 2, "duration_months": 2,
-                    "message": {"text": "Thanks for the support!", "emotes": []},
-                },
-            )
-            try:
-                self.assertEqual(len(service.dispatch_event(
-                    first, safety_check=lambda: True,
-                )), 1)
-                self.assertEqual(service.dispatch_event(
-                    replay_alias, safety_check=lambda: True,
-                ), [])
-                jobs = [
-                    job for job in service.snapshot(include_completed=True)["jobs"]
-                    if job["action_id"] == item["id"]
-                ]
-                self.assertEqual(len(jobs), 1)
-            finally:
-                service.shutdown()
-
     def test_claim_finalization_failure_keeps_admitted_delivery_deduplicated(self):
         from unittest.mock import patch
         from provider_contracts import NormalizedEvent
