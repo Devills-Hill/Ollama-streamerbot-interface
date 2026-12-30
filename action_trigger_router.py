@@ -53,6 +53,8 @@ EVENT_TRIGGER_TYPES = {
     "channel.chat.notification": {"channel.chat.notification", "channel.subscription.pay_it_forward"},
     "channel.chat.user_message_hold": {"channel.chat.message_moderation"},
     "channel.chat.user_message_update": {"channel.chat.message_moderation"},
+    "automod.message.hold": {"twitch.automod.message.hold"},
+    "automod.message.update": {"twitch.automod.message.update"},
     "channel.cheer": {"channel.cheer"},
     "channel.hype_train.begin": {"channel.hype_train"},
     "channel.hype_train.progress": {"channel.hype_train"},
