@@ -1161,3 +1161,10 @@
 - The headless regression suite was treating synthetic `moderator_user`, `requestor_user`, `requester_user`, `actor` and flat moderator-ID fields as a documented actor contract for `Twitch.SuspiciousUserUpdate`. The current official Streamer.bot WebSocket event page explicitly has no payload schema; the existing event policy correctly says the payload must remain opaque and non-reactive.
 - Removed this event from native action-trigger normalization so guessed identities and fields cannot trigger user-configured actions. Replaced the synthetic actor-mapping assertions with a regression covering all those plausible shapes and asserting no native action dispatch. This is a fail-closed protocol correction, not an actor-priority workaround.
 - Status: IMPLEMENTED — AWAITING HOST TEST. No live event behavior is claimed.
+
+
+### Native Actions loop-control dispatch follow-up
+- Localcast full pytest on `505ebf97930c0a9d760571c78f4cf48aaf1474e5`: **442 passed, 1 failed**. The membership resolver interrupt regression now passes; the remaining failure is `LoopFrameMetadataValidationTests.test_loop_control_rejects_malformed_frame_entry_without_crashing`, which expected `FAILED` but received `UNSUPPORTED`.
+- Root cause: `logic.loop-break` and `logic.loop-continue` were validated in the built-in control-flow branch, but only `logic.switch` was routed through the common result-recording/dispatch-termination path. Malformed loop-control steps therefore fell through to the generic executor registry.
+- Updated the built-in dispatch guard to include both loop-control step types. Production change: `14a22c0f811a45b71d6d4076ca73024b6e1adb40`.
+- Status: IMPLEMENTED — NOT VERIFIED. Post-fix Localcast run pending; no claim of green suite or complete Native Actions integration.
