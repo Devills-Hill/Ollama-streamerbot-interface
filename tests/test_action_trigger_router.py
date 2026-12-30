@@ -6294,7 +6294,7 @@ class TwitchWarningIdentityFilterParityTests(unittest.TestCase):
             return NormalizedEvent(
                 provider="twitch", platform="twitch",
                 event_type="channel.warning.acknowledge", channel_id="123456789",
-                account_id="123456789", actor_id="345678901",
+                account_id="123456789", actor_id="234567890",
                 occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery_id,
                 data={
                     "broadcaster_user_id": "123456789",
@@ -6331,6 +6331,15 @@ class TwitchWarningIdentityFilterParityTests(unittest.TestCase):
                 self.assertEqual(NativeActionTriggerRouter().route(
                     event_for(f"warning-identity-miss-{index}"), [action(
                         "miss", "channel.warning", config=config)]), [])
+        mismatched_actor = replace(event_for("warning-actor-mismatch"), actor_id="345678901",
+            delivery_id="warning-actor-mismatch")
+        self.assertEqual(NativeActionTriggerRouter().route(mismatched_actor, [
+            action("bad-actor", "channel.warning")
+        ]), [])
+        mismatched_account = replace(event_for("warning-account-mismatch"), account_id="456789012")
+        self.assertEqual(NativeActionTriggerRouter().route(mismatched_account, [
+            action("bad-account", "channel.warning")
+        ]), [])
         send_event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.warning.send", channel_id="123456789", account_id="123456789",
