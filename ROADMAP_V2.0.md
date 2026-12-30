@@ -1,3 +1,9 @@
+### P0 Native Twitch chat action-context opaque raw payload alias exclusion — December 30, 2026
+
+- Traced provider chat reply context projection into `NormalizedEvent.data`. The projection removed only the exact key `raw_payload` from `reply_data`, while the same provider field under camelCase (`rawPayload`) or hyphenated (`Raw-Payload`) spelling would be copied into Native Actions context. Those values can contain opaque transport payloads that the action contract intentionally excludes.
+- The projection now normalizes key spelling before comparing the compact `rawpayload` name. Extended the existing integration regression with camelCase and hyphenated raw-payload aliases; its existing exact output assertion verifies none are forwarded.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_headless_runtime.HeadlessRuntimeTests.test_native_chat_action_event_preserves_reply_badges_and_roles`, followed by `python -m unittest tests.test_headless_runtime`. No live Twitch delivery is claimed.
+
 ### P0 Native Twitch chat action-context camelCase token redaction — December 30, 2026
 
 - Traced provider chat payload handling through `_strip_sensitive_provider_fields()` before data is exposed to Native Actions. The redactor normalized camelCase keys and compared their compact form, but its sensitive-name set omitted the compact forms `accesstoken` and `idtoken`. Consequently `accessToken` and `idToken` values survived sanitization in reply metadata, user context, and message fragments even though their snake_case equivalents were removed.
