@@ -872,6 +872,71 @@ class NativeActionTriggerRouter:
                         or any(ord(char) < 32 or ord(char) == 127 for char in actual_name)
                         or expected_name.casefold() != actual_name.casefold()):
                     return False
+        if trigger.get("type") == "channel.subscription":
+            if event.provider != "twitch" or event.event_type not in {
+                "channel.subscribe", "channel.subscription.gift",
+                "channel.subscription.message", "channel.subscription.end",
+                "channel.subscription.community_gift",
+                "channel.subscription.gift_upgrade",
+                "channel.subscription.prime_upgrade",
+            }:
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            for key in ("broadcaster_user_login",):
+                value = event.data.get(key)
+                if value is not None and (
+                        not isinstance(value, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                    return False
+            broadcaster_name = event.data.get("broadcaster_user_name")
+            if broadcaster_name is not None and (
+                    not isinstance(broadcaster_name, str) or not broadcaster_name.strip()
+                    or len(broadcaster_name) > 100
+                    or any(ord(char) < 32 or ord(char) == 127 for char in broadcaster_name)):
+                return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "broadcaster_user_id", "broadcaster_user_login",
+                    "broadcaster_user_name"):
+                return False
+
+            # Gift batches identify the gifter using Twitch's dedicated
+            # gifter_* fields. Other subscription lifecycle events identify
+            # the subscriber in user_* fields. Never infer identity from the
+            # actor envelope when the payload omits it.
+            identity_prefix = "gifter" if event.event_type in {
+                "channel.subscription.gift", "channel.subscription.community_gift",
+            } else "user"
+            identity_keys = (
+                ("gifter_user_id", "gifter_user_login", "gifter_user_name")
+                if identity_prefix == "gifter"
+                else ("user_id", "user_login", "user_name")
+            )
+            identity_config = ("user_id", "user_login", "user_name")
+            if any(key in config for key in identity_config):
+                if not _matches_twitch_identity_filter(
+                        config, event, *identity_keys):
+                    return False
+            elif any(event.data.get(key) is not None for key in identity_keys):
+                identity_id = event.data.get(identity_keys[0])
+                if identity_id is not None and (
+                        not _is_twitch_user_id(identity_id)
+                        or event.actor_id != identity_id):
+                    return False
+            for key in identity_keys[1:]:
+                value = event.data.get(key)
+                if value is not None and key.endswith("_login") and (
+                        not isinstance(value, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                    return False
+                if value is not None and key.endswith("_name") and (
+                        not isinstance(value, str) or not value.strip() or len(value) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
+
         if trigger.get("type") == "channel.subscription.pay_it_forward":
             notice_type = event.data.get("notice_type")
             if (event.provider != "twitch" or event.event_type != "channel.chat.notification"
