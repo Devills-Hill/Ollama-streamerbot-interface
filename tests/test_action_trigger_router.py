@@ -6942,9 +6942,12 @@ class TwitchRaidSourceLoginFilterTests(unittest.TestCase):
         self.router = NativeActionTriggerRouter()
         self.event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.raid",
-            channel_id="destination", account_id="destination", actor_id="source",
+            channel_id="123456789", account_id="123456789", actor_id="234567890",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="raid-source-login",
-            data={"from_broadcaster_user_id": "source", "from_broadcaster_user_login": "raider", "viewers": 25},
+            data={"source_channel_id": "234567890", "source_channel_login": "raider",
+                  "source_channel_name": "Raider", "target_channel_id": "123456789",
+                  "target_channel_login": "broadcaster", "target_channel_name": "Broadcaster",
+                  "viewers": 25},
         )
 
     def test_raid_source_login_filter_matches_exact_source(self):
@@ -6955,9 +6958,11 @@ class TwitchRaidSourceLoginFilterTests(unittest.TestCase):
     def test_raid_source_login_filter_rejects_mismatch_and_missing_identity(self):
         missing = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.raid",
-            channel_id="destination", account_id="destination", actor_id="source",
+            channel_id="123456789", account_id="123456789", actor_id="234567890",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="raid-no-login",
-            data={"from_broadcaster_user_id": "source", "viewers": 25},
+            data={"source_channel_id": "234567890", "source_channel_name": "Raider",
+                  "target_channel_id": "123456789", "target_channel_login": "broadcaster",
+                  "target_channel_name": "Broadcaster", "viewers": 25},
         )
         for event, config in ((self.event, {"source_channel_login": "other"}), (missing, {"source_channel_login": "raider"})):
             with self.subTest(config=config, delivery=event.delivery_id):
