@@ -9736,13 +9736,13 @@ class TwitchHypeTrainContributionPayloadRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.hype_train", "config": {}}
         event = hype_train_event(delivery_id="hype-contribution-oversized",
             data={"top_contributions": [{"type": "bits", "total": 10_000_000_001,
-                "user_id": "123"}]}, channel_id="100")
+                "user_id": "123", "user_login": "viewer", "user_name": "Viewer"}]}, channel_id="100")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_hype_train_rejects_unknown_contribution_type_without_filter(self):
         trigger = {"type": "channel.hype_train", "config": {}}
         event = hype_train_event(delivery_id="hype-contribution-unknown-type",
-            data={"top_contributions": [{"type": "mystery", "total": 10, "user_id": "123"}]},
+            data={"top_contributions": [{"type": "mystery", "total": 10, "user_id": "123", "user_login": "viewer", "user_name": "Viewer"}]},
             channel_id="100")
         self.assertFalse(matches_trigger(trigger, event))
 
