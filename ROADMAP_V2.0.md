@@ -1,4 +1,13 @@
 
+### Shoutout moderator display-name fixture identity — December 30, 2026
+
+- Full-suite job `f36c2bfb71bf7be7691a94bf5f34267e` on revision `dbbb8969869603b9c97a4b918f96163978ca67b5` stopped after **1,831 passed, 1 failed** at `TwitchModeratorDisplayNameParityTests.test_shoutout_can_filter_moderator_display_name`.
+- Root cause: the create-event test fixture set normalized `actor_id` to the moderator ID. Shoutout create is broadcaster-scoped and its normalized actor must be null; the moderator identity is carried separately in the EventSub payload. The production matcher correctly rejected the inconsistent envelope.
+- Corrected only the fixture to use `actor_id=None`; moderator ID/login/display-name remain in the payload and the case-insensitive moderator-name filter remains under test.
+- Test commit: `e1f103192fd698d05df37e42247ea45d51bfe7ba`.
+- Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite execution.
+
+
 ### Shoutout create actor identity fixture — December 30, 2026
 
 - Dell1 full-suite run `f36c2bfb71bf7be7691a94bf5f34267e` on revision `dbbb8969869603b9c97a4b918f96163978ca67b5` reached **1,831 passed, 1 failed** at `TwitchModeratorDisplayNameParityTests.test_shoutout_can_filter_moderator_display_name`.
