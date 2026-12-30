@@ -2686,3 +2686,10 @@
 - Localcast job `8b66d5b54f0e67b8e292a01817197256` on revision `f8bd16c6330f62bdeaaf5cbd8eab98e20a02210d` failed after **1,206 passed, 1 failed** at `NativeActionTriggerRouterTests.test_eventsub_routes_are_twitch_native_except_shared_chat_triggers`. The contract audit found `channel.follow` was missing from `TWITCH_NATIVE_TRIGGER_TYPES`, despite being a Twitch EventSub event and having Twitch-specific payload validation in `_matches`.
 - Restored `channel.follow` to the native trigger set so the shared early provider guard applies consistently. Production commit: `b9e61614d6def59cbc73195a05ad0a16c2ef0b57`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Subscription subtype gift/resub routing fixtures carry complete Twitch EventSub payloads
+
+- Localcast job `a1c49de6430292aeafb66c81312cdeb4` on revision `1889eff8ffe5572e135ea059ec90758bef16de49` failed after **1,359 passed, 1 failed** at `SubscriptionEventTypeFilterRoutingTests.test_subscription_subtype_filter_supports_gift_and_resub_message`.
+- Both fixtures omitted required broadcaster identity; the gift event additionally omitted `is_anonymous`, positive `total`, and valid numeric gifter ID; the resub message omitted valid subscriber identity, positive cumulative/duration months, and message object. Rebuilt both with the shared `subscription_event` envelope builder and valid Twitch fields. Test-only commit: `f4a458269fa8886a1bc22ba2f3174a882a68f325`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
