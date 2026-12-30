@@ -162,15 +162,12 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 self.assertFalse(router._matches({"type": "chat.message",
                     "enabled": True, "config": config}, event))
 
-    def test_subscription_gift_and_upgrade_variants_match_subscription_trigger(self):
+    def test_only_provider_normalized_subscription_events_match_subscription_triggers(self):
         router = NativeActionTriggerRouter()
         variants = (
             "channel.subscribe",
             "channel.subscription.message",
             "channel.subscription.gift",
-            "channel.subscription.community_gift",
-            "channel.subscription.gift_upgrade",
-            "channel.subscription.prime_upgrade",
             "channel.subscription.end",
         )
         for index, event_type in enumerate(variants):
@@ -178,17 +175,22 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 event = self.event(event_type=event_type, delivery_id=f"sub-{index}")
                 matches = router.route(event, [
                     action("subscription", "channel.subscription"),
-                    action("notification-compat", "channel.chat.notification"),
                 ])
-                expected = ["subscription"]
-                if event_type in {
-                    "channel.subscription.gift",
-                    "channel.subscription.community_gift",
-                    "channel.subscription.gift_upgrade",
-                    "channel.subscription.prime_upgrade",
-                }:
-                    expected.append("notification-compat")
-                self.assertEqual([match[0]["id"] for match in matches], expected)
+                self.assertEqual([match[0]["id"] for match in matches], ["subscription"])
+        # These names are not Twitch EventSub subscription types and are never
+        # emitted by the native adapter. They must not be advertised as valid
+        # normalized events or match compatibility notification triggers.
+        for event_type in (
+            "channel.subscription.community_gift",
+            "channel.subscription.gift_upgrade",
+            "channel.subscription.prime_upgrade",
+        ):
+            with self.subTest(unsupported_event_type=event_type):
+                event = self.event(event_type=event_type, delivery_id=f"unsupported-{event_type}")
+                self.assertEqual(router.route(event, [
+                    action("subscription", "channel.subscription"),
+                    action("notification-compat", "channel.chat.notification"),
+                ]), [])
 
     def test_resubscription_month_filters_require_and_match_message_counters(self):
         router = NativeActionTriggerRouter()
