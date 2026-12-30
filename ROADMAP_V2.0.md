@@ -1217,3 +1217,11 @@
 - Extracted the matcher as a module-level helper, retained the registry-local wrapper for existing text actions, and routed condition operators through the shared helper. Existing Unicode expansion-boundary behavior is preserved.
 - Production change: `81ec4811f0611dd74c8e760d097ae8d0e91cd250`.
 - Status: IMPLEMENTED — NOT VERIFIED. Focused conditional-string tests and full-suite rerun pending.
+
+
+### Native Actions While authorization cadence
+- Localcast full pytest on `1db1ab9857b720afda68866f56d9820246713354`: **501 passed, 1 failed**. `NativeActionFlowControlTests.test_while_rechecks_runtime_authorization_each_iteration` showed that no loop-body step ran before authorization was revoked.
+- Root cause: authorization was checked at the While step boundary, again inside the iteration, and then again at the first child step boundary. This double-counted the first iteration and caused valid work to be cancelled before its first body action.
+- Removed the redundant While-internal check. The interpreter still checks authorization at every step boundary, including the first body step on each iteration; the next iteration is therefore stopped before further work after revocation.
+- Production change: `5e48ee2fc44717307a7f8ac45eaed7870b906e7b`.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused While authorization tests and full-suite rerun pending.
