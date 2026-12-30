@@ -3416,7 +3416,7 @@ class ConditionalActionExecutionTests(unittest.TestCase):
             "children": [],
         }])
         context = ExecutionContext(
-            arguments={"actor_id": "viewer-7"},
+            arguments={"provider": "twitch", "account_id": "broadcaster-1", "actor_id": "viewer-7"},
             metadata={"_native_action_membership_group_resolver":
                 lambda *_: (_ for _ in ()).throw(KeyboardInterrupt())},
         )
