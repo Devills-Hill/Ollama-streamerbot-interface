@@ -1638,6 +1638,22 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             "user_input_starts_with": "HELLO", "user_input_ends_with": "WORLD",
         })]
         self.assertEqual([item[0] for item in router.route(event, definition)], ["match"])
+        fulfilled_event = replace(event, data={**event.data, "status": "fulfilled"})
+        fulfilled_definition = [action("fulfilled", "channel.reward_redemption", config={
+            "status": "fulfilled",
+        })]
+        self.assertEqual(
+            [item[0] for item in router.route(fulfilled_event, fulfilled_definition)],
+            ["fulfilled"],
+        )
+        for status in ("canceled", "unknown"):
+            non_new_redemption = replace(event, data={**event.data, "status": status})
+            self.assertEqual(
+                router.route(non_new_redemption, [
+                    action("non-new", "channel.reward_redemption"),
+                ]),
+                [],
+            )
         for config in (
             {"reward_id": "other"},
             {"redemption_id": "another-redemption"},
