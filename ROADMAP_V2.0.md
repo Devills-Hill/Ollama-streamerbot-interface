@@ -1,3 +1,10 @@
+### P0 Queue worker fatal-runner regression matches the established sanitized error contract — December 30, 2026
+
+- Full Localcast pytest on `d74a890f755069bd315ac7dd809533c4468eda27`: **827 passed, 1 failed**. `QueueWorkerIsolationTests.test_base_exception_from_runner_does_not_kill_worker_or_strand_jobs` expected `Action execution failed.`, while the queue worker correctly publishes the established generic sanitized message `Action execution did not complete successfully.`. Existing queue regression coverage asserts the latter exact contract.
+- Updated the isolated worker test to assert the established public error string. Production worker behavior is unchanged; fatal runner exceptions remain contained and do not terminate the worker.
+- Test commit: `5264ed157c296ccaa9c02da04f8005fe530c3f2f`.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused worker-isolation tests and full suite pending.
+
 ### P0 Revision-exhaustion recovery test asserts constructor fail-closed behavior — December 30, 2026
 
 - Full-suite run on `b1789d5b6e34e49074a8920b2b7e95c959245010`: **720 passed, 1 failed**. The revision-exhaustion fixture set a retained record to pending with the maximum revision, then constructed `ActionInvocationJournal` outside its `assertRaises`. Construction itself performs startup recovery and correctly failed closed before the test reached its explicit second recovery call.
