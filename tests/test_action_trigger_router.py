@@ -11394,6 +11394,38 @@ class NativeTwitchChatCommandPayloadTests(unittest.TestCase):
         self.assertEqual(arguments["arguments"], "play Daft Punk")
         self.assertEqual(arguments["argumentCount"], 2)
 
+    def test_command_trigger_matches_twitch_viewer_identity_filters(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.message", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="native-command-identity-filter",
+            data={"message": "!song play", "user_id": "200",
+                  "user_login": "Viewer_One", "user_name": "Viewer One"},
+        )
+        router = NativeActionTriggerRouter()
+        for config in (
+            {"command": "!song", "user_id": "200"},
+            {"command": "!song", "user_login": "viewer_one"},
+            {"command": "!song", "user_name": "viewer one"},
+            {"command": "!song", "user_id": "200", "user_login": "VIEWER_ONE",
+             "user_name": "VIEWER ONE"},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(len(router.route(event, [
+                    action("identity-match", "chat.command", config=config),
+                ])), 1)
+        for config in (
+            {"command": "!song", "user_id": "201"},
+            {"command": "!song", "user_login": "someone_else"},
+            {"command": "!song", "user_name": "Someone Else"},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [
+                    action("identity-miss", "chat.command", config=config),
+                ]), [])
+
     def test_legacy_text_field_remains_supported(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
