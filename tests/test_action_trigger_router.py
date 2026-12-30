@@ -9,6 +9,11 @@ import twitch_eventsub
 from provider_contracts import NormalizedEvent
 
 
+def matches_trigger(trigger, event):
+    """Compatibility helper for focused trigger-matcher contract tests."""
+    return NativeActionTriggerRouter()._matches(trigger, event)
+
+
 def action(action_id, trigger_type, *, enabled=True, config=None, trigger_enabled=True):
     return {
         "id": action_id, "enabled": enabled,
