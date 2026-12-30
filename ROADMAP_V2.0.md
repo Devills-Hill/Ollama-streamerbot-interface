@@ -2381,3 +2381,11 @@
 - Diagnostic Localcast job `6b8c6661a67c3e5c7e89c1c9c53f7713` on revision `fe222e8190b4050ce8f3beb363f7e2c0f5f4a10f` showed the matcher rejects the generic `channel.subscription` envelope when subtype metadata is absent, even with `is_gift=False`. That generic shape is not the intended legacy tier-omission case; the compatibility contract carries the concrete subtype in `data.event_type`.
 - Changed the final positive case to a legacy generic envelope with `event_type="channel.subscription.message"` and no `tier`, preserving the complete message payload. This specifically exercises the route projection defect fixed in `77d4c014` without asserting unsupported generic subtype semantics. Test-only commit: `6cd0ef92713ae4fb624b5b3d9948829fb5694a86`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Reward-redemption payload tests now include the full required Twitch envelope
+
+- Localcast job `a342994e78a0173f9a917bad9438d32a` on revision `332e317317936eef83fe02335acc4daa1a01b577` failed after **1,319 passed, 1 failed** at `TwitchRewardRedemptionPayloadValidationTests.test_valid_reward_payload_matches_without_cost_threshold`.
+- Production matching correctly requires the complete normalized redemption contract: redemption UUID/token, broadcaster and redeemer identity, user input, RFC3339 redeemed timestamp, lifecycle status, and reward `id/title/prompt/cost`. The tests supplied only `reward` and `status`, and the positive case used cost 0 although the contract requires at least 1. Rebuilt invalid and positive cases with a valid complete envelope; each negative case now varies only its intended reward field, and positive decimal/UUID reward IDs use cost 100. Production code unchanged.
+- Test-only commit: `0082ec0a1e1cf0e31d9d74d585a7f3d7fe0b3f4d`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
