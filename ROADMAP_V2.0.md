@@ -3663,3 +3663,11 @@
 - Root cause: `event_meta.actor_identity` was omitted when no authoritative actor identity existed, while the established action-context contract and regression test require an explicit null. The top-level and event payload already preserve null. Restored the same explicit-null behavior in event metadata; no untrusted actor data is copied from payload fields.
 - Production commit: `8ff093c455595d8a0411baa00dcbf256e4242f92`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### EventSub metadata projection: distinguish absent broadcaster names from untrusted supplied names — December 30, 2026
+
+- Full Localcast job `a7754eacb7a12519412b463720725d9d` on revision `1a7515c5e581e5ab5e51d91a8b3d31373ee25e15` stopped at **1,812 passed, 1 failed** in `CanonicalEventMetadataContextTests.test_native_twitch_trigger_context_exposes_canonical_metadata`.
+- Full-path inspection found two distinct contract cases: (1) canonical `actor_identity` is always present in event metadata, explicitly null when unavailable; (2) broadcaster login/name keys are projected only when the provider supplied those fields, with explicit null retained if a supplied identity fails broadcaster/channel scope validation. Previously the projector incorrectly added null login/name keys merely because `broadcaster_user_id` was present.
+- Corrected the production projector and aligned the Guest Star metadata fixture with the explicit-null actor identity contract. Production commit: `39fc8ff861a664b2b19bc1a70287b94bc5470d4e`; test commit: `263a431c5d6ffc7b6cd9ac724ab0cea2f4c5a99b`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
