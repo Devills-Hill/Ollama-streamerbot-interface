@@ -9642,27 +9642,27 @@ class TwitchSubscriptionIdentityAndCounterRegressionTests(unittest.TestCase):
 class TwitchChannelUpdatePayloadBoundsRegressionTests(unittest.TestCase):
     def test_channel_update_rejects_oversized_title_without_filter(self):
         trigger = {"type": "channel.update", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9572", provider="twitch", event_type="channel.update",
-            data={"title": "x" * 141})
+        event = channel_update_event(delivery_id="channel-title-bound",
+            data={"title": "x" * 141}, channel_id="100")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_channel_update_rejects_malformed_category_id(self):
         trigger = {"type": "channel.update", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9578", provider="twitch", event_type="channel.update",
-            data={"category_id": "not-numeric"})
+        event = channel_update_event(delivery_id="channel-category-id-bound",
+            data={"category_id": "not-numeric"}, channel_id="100")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_channel_update_rejects_duplicate_content_labels(self):
         trigger = {"type": "channel.update", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9584", provider="twitch", event_type="channel.update",
-            data={"content_classification_labels": ["Gambling", "Gambling"]})
+        event = channel_update_event(delivery_id="channel-content-labels-bound",
+            data={"content_classification_labels": ["Gambling", "Gambling"]}, channel_id="100")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_channel_update_accepts_valid_unfiltered_metadata(self):
         trigger = {"type": "channel.update", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9590", provider="twitch", event_type="channel.update",
+        event = channel_update_event(delivery_id="channel-update-valid",
             data={"title": "A stream", "category_id": "123", "category_name": "Games",
-                "language": "en", "content_classification_labels": ["Gambling"]})
+                "language": "en", "content_classification_labels": ["Gambling"]}, channel_id="100")
         self.assertTrue(matches_trigger(trigger, event))
 
 
