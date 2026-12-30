@@ -66,6 +66,24 @@ class ActionAuditPrivacyTests(unittest.TestCase):
         self.assertNotIn(character_id, encoded)
         self.assertNotIn(character_name, encoded)
 
+    def test_twitch_redemption_audit_normalizes_status_and_hashes_reward_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(webapp, "DATA_DIR", root), patch.object(
+                webapp, "AUDIT_FILE", root / "audit.jsonl"
+            ):
+                webapp.append_audit_event(
+                    "twitch_reward_redemption_status_updated",
+                    {"status": "unfulfilled", "reward_id": "private-reward-id"},
+                )
+            record = json.loads((root / "audit.jsonl").read_text(encoding="utf-8").strip())
+        self.assertEqual(record["metadata"]["status"], "UNFULFILLED")
+        self.assertNotIn("reward_id", record["metadata"])
+        self.assertEqual(
+            record["metadata"]["reward_id_hash"],
+            hashlib.sha256(b"private-reward-id").hexdigest()[:16],
+        )
+
     def test_audit_rejects_unregistered_event_and_unbounded_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
