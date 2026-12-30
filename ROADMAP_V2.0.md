@@ -3139,3 +3139,11 @@
 
 
 - Follow-up verification: focused regression now covers all four managed keys and the CSS hidden-attribute override. This fix is IMPLEMENTED — NOT VERIFIED until the focused CI batch and browser deployment check pass.
+
+
+### Retired the redundant Event categories page — December 30, 2026
+
+- Removed the Stream → Event categories navigation entry and its placeholder system panel. The page contained no category controls or discovery behavior; it only repeated that native Twitch events are configured in Events & reactions.
+- Removed the unused category-visibility renderer and its app wrapper from the browser runtime. The native Twitch event inventory, Listen/React controls, per-event guidance/cooldowns and persisted settings are unchanged.
+- Added a focused UI regression proving the redundant panel and renderer are absent while the canonical Events & reactions editor remains present.
+- Status: IMPLEMENTED — NOT VERIFIED pending focused test execution and dashboard browser verification.
