@@ -541,3 +541,29 @@ test("chat notification trigger preview reflects selected notice and participant
     assert.ok(fixture.includes(fragment), `Preview must honor configured filter: ${fragment}`);
   }
 });
+
+test("Native Guest Star trigger editor exposes router-supported lifecycle and settings filters", () => {
+  const start = dashboard.indexOf('}else if(trigger.type==="channel.guest_star"){');
+  const end = dashboard.indexOf('}else if(trigger.type==="custom.event"){', start);
+  const branch = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(branch, "", "Guest Star trigger editor branch must exist");
+  for (const fragment of [
+    '"begin"', '"end"', '"guest.update"', '"settings.update"',
+    '"session_id"', '"guest_user_id"', '"guest_user_name"', '"state"', '"slot_id"',
+    '"group_layout"', '"slot_count"', '"is_moderator_send_live_enabled"',
+    '"is_browser_source_audio_enabled"', "Number.isSafeInteger(draft.slot_count)",
+  ]) assert.ok(branch.includes(fragment), `Missing Guest Star editor contract: ${fragment}`);
+});
+
+test("Guest Star trigger preview builds provider-shaped lifecycle, guest and settings events", () => {
+  for (const fragment of [
+    '"channel.guest_star":"channel.guest_star_session.begin"',
+    'selected==="guest.update"?"channel.guest_star_guest.update"',
+    'selected==="settings.update"',
+    'if(trigger.type==="channel.guest_star")',
+    'guest_user_id:config.guest_user_id||"sample-guest"',
+    'group_layout:config.group_layout||"tiled"',
+    'started_at:"2026-12-30T12:00:00Z"',
+    'ended_at:"2026-12-30T13:00:00Z"',
+  ]) assert.ok(dashboard.includes(fragment), `Missing Guest Star preview contract: ${fragment}`);
+});
