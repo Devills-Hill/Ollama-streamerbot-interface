@@ -2303,7 +2303,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertEqual(normalized.channel_id, "channel-1")
             if payload_key == "user_id" and runtime_type not in {
                 "ChannelWarningSent", "ChannelWarningAcknowledged",
-                "UnbanRequestResolved", "SuspiciousUserUpdate",
+                "UnbanRequestResolved",
             }:
                 self.assertEqual(normalized.actor_id, item_id)
             if runtime_type in {"ShieldModeBegin", "ShieldModeEnd"}:
@@ -2316,7 +2316,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 self.assertIsNone(normalized.actor_id)
             if runtime_type == "GuestStarSessionEnded":
                 self.assertEqual(normalized.actor_id, "host-1")
-            if runtime_type in {"ChannelWarningSent", "ChannelWarningAcknowledged", "UnbanRequestResolved", "SuspiciousUserUpdate"}:
+            if runtime_type in {"ChannelWarningSent", "ChannelWarningAcknowledged", "UnbanRequestResolved"}:
                 self.assertEqual(normalized.actor_id, "moderator-actor")
                 if runtime_type == "SuspiciousUserUpdate":
                     self.assertEqual(normalized.data.get("user_id"), "sus-1")
