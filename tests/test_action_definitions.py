@@ -3231,7 +3231,9 @@ class NativeActionSwitchSchemaValidationTests(unittest.TestCase):
         item = sample_action()
         item["subactions"] = [{
             "id": "switch", "type": "logic.switch", "enabled": True,
-            "config": {"source": source, "name": "flag"}, "children": [],
+            "config": {"source": source, "name": "flag"},
+            "children": [{"id": "default", "type": "logic.default", "enabled": True,
+                          "config": {}, "children": []}],
         }]
         return validate_action_definition(item)
 
