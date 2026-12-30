@@ -1,3 +1,9 @@
+### P0 External archive fixtures place the journal root and archive in sibling directories — December 30, 2026
+
+- Full Localcast pytest on `ae6ed52091f35ed5e7d15071cf0023050480b461`: **580 passed, 1 failed**. The external-archive canonical-identity test placed the active journal at the temporary root and the archive in a child directory, violating the production invariant that the external archive must be outside the active runtime data directory.
+- Moved both the canonical-identity and startup-reconciliation fixtures to `runtime/active.json`, with the archive under the sibling `external/` directory. Production path validation remains unchanged.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite and archive tests pending.
+
 ### P0 Startup archive-repair fixtures begin from an already bootstrapped archive — December 30, 2026
 
 - Full Localcast pytest on `5b58ce849034b4ecb924a81d453a91dd0d53a23a`: **578 passed, 1 failed**. The startup-repair regression created keyed pending/running records before installing the external archive. On the next configured startup, the journal correctly refused to silently create a missing archive.
