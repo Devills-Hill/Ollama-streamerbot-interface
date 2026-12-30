@@ -596,7 +596,7 @@ SETTING_BOUNDS = {
     "trait_eccentricity": (0, 100), "humour_level": (0, 100),
 }
 
-SETTING_RESTART_KEYS = {"model", "stream_events_json", "twitch_broadcaster_user_id"}
+SETTING_RESTART_KEYS = {"model", "twitch_broadcaster_user_id"}
 
 _SETTING_NEXT_INFERENCE = {
     "inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "consent_prompts_enabled",
@@ -606,7 +606,7 @@ _SETTING_NEXT_INFERENCE = {
     "response_length", "humour_level",
 }
 _SETTING_NEXT_EVENT = {
-    "twitch_command_prefix", "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json",
+    "twitch_command_prefix", "stream_events_json", "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json",
     "native_twitch_viewer_lookup_enabled",
     "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds",
     "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics",
@@ -648,10 +648,10 @@ def setting_apply_info(key: str) -> dict:
         return {"mode": "next_event", "description": "Takes effect when the next matching Twitch event or queue operation is processed."}
     if key == "native_twitch_viewer_lookup_enabled":
         return {"mode": "next_viewer_lookup", "description": "Native Twitch Helix is the sole viewer identity source and is used for the next Twitch viewer lookup."}
-    if key in {"twitch_broadcaster_user_id", "stream_events_json"}:
+    if key == "twitch_broadcaster_user_id":
         return {
             "mode": "runtime_restart",
-            "description": "Restart the native Twitch chatbot runtime to apply broadcaster identity or event subscription changes.",
+            "description": "Restart the native Twitch chatbot runtime to apply the broadcaster identity change.",
         }
     if key == "model":
         return {
@@ -1075,7 +1075,7 @@ def _build_configuration_overview() -> dict:
             runtime_snapshot = {}
     runtime_running = runtime_snapshot.get("running") is True
     runtime_start_settings = runtime_snapshot.get("runtime_start_settings")
-    runtime_restart_keys = ("twitch_broadcaster_user_id", "stream_events_json")
+    runtime_restart_keys = ("twitch_broadcaster_user_id",)
     runtime_start_settings_available = (
         isinstance(runtime_start_settings, dict)
         and all(
