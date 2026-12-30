@@ -10199,8 +10199,14 @@ class TwitchAutoModSuspiciousUserPayloadValidationRegressionTests(unittest.TestC
             "held_at": "2026-12-27T12:00:00Z", "status": "approved"}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.chat.user_message_update",
-            channel_id=channel_id, data=payload)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.user_message_update",
+            channel_id=channel_id, account_id="100",
+            actor_id=payload.get("user_id"),
+            occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="automod-payload-validation", data=payload,
+        )
 
     def test_automod_rejects_broadcaster_channel_mismatch(self):
         trigger = {"type": "channel.chat.message_moderation", "config": {}}
@@ -10226,8 +10232,14 @@ class TwitchAutoModSuspiciousUserPayloadValidationRegressionTests(unittest.TestC
             "shared_ban_channel_ids": ["300"], "message": {"text": "suspicious text"}}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.suspicious_user.message",
-            channel_id=channel_id, data=payload)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.suspicious_user.message",
+            channel_id=channel_id, account_id="100",
+            actor_id=payload.get("user_id"),
+            occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="suspicious-payload-validation", data=payload,
+        )
 
     def test_suspicious_user_rejects_broadcaster_channel_mismatch(self):
         trigger = {"type": "channel.suspicious_user", "config": {}}
