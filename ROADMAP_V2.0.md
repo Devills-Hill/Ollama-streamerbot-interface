@@ -1,3 +1,10 @@
+### P0 Chat-role exclusion regression binds actor ID to the authoritative Twitch chatter — December 30, 2026
+
+- Localcast full pytest on `1c79352eef75bd6d954febb4f13547c0a9eea491`: **1,194 passed, 1 failed**. The chat-role exclusion fixture supplied `event.actor_id="viewer-1"` while its normalized Twitch payload identified `user_id="200"`. Role filters intentionally require the event actor ID to match the platform user ID, so the router correctly rejected the event.
+- Bound the fixture actor and account to the Twitch broadcaster/chatter envelope (`actor_id="200"`, `account_id="100"`). The missing-identity negative case remains unchanged.
+- Test commit: `8e3d4c99c57b881a8183f1d65353b5614d91dbdb`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Structured subscription-notice filters use valid platform identities — December 30, 2026
 
 - Audited the adjacent structured notice-filter regression after the chat-notification participant test exposed malformed platform IDs. The structured notice fixture also used descriptive strings as Twitch user IDs while asserting subscriber/gifter ID matching.
