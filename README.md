@@ -196,7 +196,7 @@ Do not remove or rename these volumes manually. A future storage migration must 
 5. Review **Stream → Events & reactions** and enable only the EventSub subscriptions and response behaviours you intend to use.
 6. Review chat-output permissions, Native Actions permissions and Offline Test Mode before enabling live behaviour.
 
-The application connects directly to Twitch. There is no Streamer.bot WebSocket, external command client, or external action executor in the V2.0 runtime. For Docker deployments, Twitch API access must be allowed from the backend container's network. Keep OAuth credentials private and use the dashboard's connection health and EventSub diagnostics when troubleshooting authorization or subscription state.
+The application connects directly to Twitch. The V2.0 runtime has no third-party WebSocket bridge, external command client, or external action executor. For Docker deployments, Twitch API access must be allowed from the backend container's network. Keep OAuth credentials private and use the dashboard's connection health and EventSub diagnostics when troubleshooting authorization or subscription state.
 
 ## Character and chat behaviour
 
