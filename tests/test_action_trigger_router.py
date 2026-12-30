@@ -1069,7 +1069,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="100", actor_id="viewer-1",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-role-exclusion-1",
             data={"text": "!hello", "roles": ["subscriber"], "user_id": "200", "broadcaster_user_id": "100"},
         )
