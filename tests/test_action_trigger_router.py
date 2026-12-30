@@ -215,6 +215,26 @@ def goal_event(*, delivery_id, data=None, channel_id="123",
 
 
 
+def channel_update_event(*, delivery_id, data=None, channel_id="123"):
+    """Build a complete broadcaster-scoped Twitch channel update event."""
+    payload = {
+        "broadcaster_user_id": channel_id,
+        "broadcaster_user_login": "streamer",
+        "broadcaster_user_name": "Streamer",
+        "category_id": "509658", "category_name": "Just Chatting",
+        "language": "en", "title": "A new stream",
+        "content_classification_labels": [],
+    }
+    payload.update(dict(data or {}))
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type="channel.update",
+        channel_id=channel_id, account_id=channel_id, actor_id=None,
+        occurred_at="2026-12-27T00:00:00Z", delivery_id=delivery_id,
+        data=payload,
+    )
+
+
+
 
 class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_every_native_eventsub_type_has_a_native_action_trigger_route(self):
@@ -5453,73 +5473,89 @@ class TwitchGoalTriggerTests(unittest.TestCase):
 
 class TwitchChannelUpdateTriggerTests(unittest.TestCase):
     def test_channel_update_metadata_filters(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.update",
-            channel_id="123", account_id="123", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
-            delivery_id="channel-update", data={"broadcaster_user_id": "123", "category_id":"509658","category_name":"Just Chatting",
-            "language":"en","title":"A new stream","content_classification_labels":["MatureGame"]})
-        router = NativeActionTriggerRouter()
+        event = channel_update_event(
+            delivery_id="channel-update",
+            data={"category_id": "509658", "category_name": "Just Chatting",
+                  "language": "en", "title": "A new stream",
+                  "content_classification_labels": ["MatureGame"]},
+        )
         trigger = action("channel-update", "channel.update", config={
-            "category_id":"509658", "language":"en", "title_contains":"NEW",
-            "content_label":"MatureGame"})
-        self.assertEqual(len(router.route(event, [trigger])), 1)
-        self.assertEqual(router.route(event, [action("wrong-category","channel.update",
-            config={"category_id":"123"})]), [])
+            "category_id": "509658", "language": "en", "title_contains": "NEW",
+            "content_label": "MatureGame",
+        })
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [trigger])), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="channel-update-wrong-category"),
+            [action("wrong-category", "channel.update", config={"category_id": "123"})]), [])
 
     def test_channel_update_broadcaster_identity_filters(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.update", channel_id="123", account_id="123", actor_id=None,
-            occurred_at="2026-12-27T00:00:00Z", delivery_id="channel-update-identity",
-            data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer Display", "title": "New title"})
-        router = NativeActionTriggerRouter()
-        for config in ({"broadcaster_user_id": "123"},
-                       {"broadcaster_user_login": "STREAMER"},
-                       {"broadcaster_user_name": "streamer display"}):
+        event = channel_update_event(
+            delivery_id="channel-update-identity",
+            data={"broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display"},
+        )
+        for index, config in enumerate((
+            {"broadcaster_user_id": "123"},
+            {"broadcaster_user_login": "STREAMER"},
+            {"broadcaster_user_name": "streamer display"},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("identity-match",
-                    "channel.update", config=config)])), 1)
-        for config in ({"broadcaster_user_id": "124"},
-                       {"broadcaster_user_login": "other"},
-                       {"broadcaster_user_name": "Other Display"}):
+                case_event = replace(event, delivery_id=f"channel-update-identity-match-{index}")
+                self.assertEqual(len(NativeActionTriggerRouter().route(case_event, [
+                    action("identity-match", "channel.update", config=config)
+                ])), 1)
+        for index, config in enumerate((
+            {"broadcaster_user_id": "124"},
+            {"broadcaster_user_login": "other"},
+            {"broadcaster_user_name": "Other Display"},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("identity-miss",
-                    "channel.update", config=config)]), [])
-        missing = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.update", channel_id="123", account_id="123", actor_id=None,
-            occurred_at=event.occurred_at, delivery_id="channel-update-name-missing",
-            data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer"})
-        self.assertEqual(router.route(missing, [action("name-required", "channel.update",
-            config={"broadcaster_user_name": "Streamer Display"})]), [])
+                case_event = replace(event, delivery_id=f"channel-update-identity-miss-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(case_event, [
+                    action("identity-miss", "channel.update", config=config)
+                ]), [])
+        missing = channel_update_event(
+            delivery_id="channel-update-name-missing",
+            data={"broadcaster_user_name": None},
+        )
+        self.assertEqual(NativeActionTriggerRouter().route(missing, [
+            action("name-required", "channel.update",
+                   config={"broadcaster_user_name": "Streamer Display"})
+        ]), [])
 
     def test_content_labels_requires_every_selected_label(self):
-        router = NativeActionTriggerRouter()
-        event = NormalizedEvent(
-            provider="twitch", platform="twitch", event_type="channel.update",
-            channel_id="123", account_id="123", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+        event = channel_update_event(
             delivery_id="channel-update-multiple-labels",
-            data={"broadcaster_user_id": "123", "content_classification_labels": ["MatureGame", "Violent"]},
+            data={"content_classification_labels": ["MatureGame", "Violent"]},
         )
-        self.assertEqual(len(router.route(event, [action("both", "channel.update",
-            config={"content_labels": ["MatureGame", "Violent"]})])), 1)
-        self.assertEqual(router.route(event, [action("missing", "channel.update",
-            config={"content_labels": ["MatureGame", "Drugs"]})]), [])
-        for malformed in ([], ["MatureGame", "MatureGame"], [" "], [None], "MatureGame"):
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [
+            action("both", "channel.update",
+                   config={"content_labels": ["MatureGame", "Violent"]})
+        ])), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="channel-update-label-missing"),
+            [action("missing", "channel.update",
+                    config={"content_labels": ["MatureGame", "Drugs"]})]), [])
+        for index, malformed in enumerate(([], ["MatureGame", "MatureGame"],
+                                             [" "], [None], "MatureGame")):
             with self.subTest(required=malformed):
-                self.assertEqual(router.route(event, [action("invalid", "channel.update",
-                    config={"content_labels": malformed})]), [])
+                case_event = replace(event, delivery_id=f"channel-update-label-invalid-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(case_event, [
+                    action("invalid", "channel.update", config={"content_labels": malformed})
+                ]), [])
 
     def test_content_label_filter_fails_closed_for_malformed_event_labels(self):
-        router = NativeActionTriggerRouter()
-        trigger = action("content-label", "channel.update", config={"content_label": "MatureGame"})
-        for malformed in (None, "MatureGame", 42, {"MatureGame": True}, [None], [["MatureGame"]]):
+        trigger = action("content-label", "channel.update",
+                         config={"content_label": "MatureGame"})
+        malformed_values = (None, "MatureGame", 42, {"MatureGame": True},
+                            [None], [["MatureGame"]])
+        for index, malformed in enumerate(malformed_values):
             with self.subTest(labels=malformed):
-                event = NormalizedEvent(
-                    provider="twitch", platform="twitch", event_type="channel.update",
-                    channel_id="123", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
-                    delivery_id=f"bad-labels-{type(malformed).__name__}",
+                event = channel_update_event(
+                    delivery_id=f"bad-labels-{index}",
                     data={"content_classification_labels": malformed},
                 )
-                self.assertEqual(router.route(event, [trigger]), [])
+                self.assertEqual(NativeActionTriggerRouter().route(event, [trigger]), [])
 
 
 class TwitchCharityBroadcasterIdentityFilterTests(unittest.TestCase):
