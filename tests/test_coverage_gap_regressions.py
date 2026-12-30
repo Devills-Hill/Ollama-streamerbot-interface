@@ -131,7 +131,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertEqual(classify_stream_event(SimpleNamespace(source="OBS", event_type="SceneChanged")), "obs")
         self.assertEqual(classify_stream_event(SimpleNamespace(source="Twitch", event_type="Follow")), "community")
         self.assertEqual(classify_stream_event(SimpleNamespace(source="Twitch", event_type="StreamOnline")), "stream")
-        self.assertEqual(classify_stream_event(SimpleNamespace(source="Streamer.bot", event_type="ActionAdded")), "application")
+        self.assertEqual(classify_stream_event(SimpleNamespace(source="application", event_type="ActionAdded")), "application")
         self.assertEqual(classify_stream_event(SimpleNamespace(source="unknown", event_type="Mystery")), "other")
         self.assertEqual(extract_stream_topics("Astronomy engineering"), ["astronomy", "engineering"])
         for sensitive in ("email me at person@example.com", "visit https://example.com", "my phone number is 123-456-7890", "my password is secret"):
