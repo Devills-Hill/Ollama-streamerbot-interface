@@ -2774,3 +2774,11 @@
 - The test reused one router/event delivery ID for three independent positive identity-filter assertions. Once the first matching route claimed the delivery, later valid filter cases were suppressed by the intended deduplicator. The progress envelope also lacked `progress`, `goal`, and `started_at`, so it did not model the full normalized event used by adjacent Hype Train routing tests.
 - Added the missing progress fields and gave each positive/negative route assertion its own delivery ID and router. Direct account/actor mismatch checks remain direct matcher assertions. Test-only commit: `d2eb39eb94fe8e925cfb65e9f580bc92c018c0eb`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Hype Train contribution identity/display-name tests use complete envelopes and numeric Twitch identities
+
+- Localcast job `d4923e30d8aaac58740168a0e82c9846` on revision `bbad103e751ffb993b1ffe7d87063943d7af5b5b` failed after **1,368 passed, 1 failed** at `TwitchHypeTrainTriggerTests.test_hype_train_contribution_display_name_filter`.
+- The contribution display-name fixture had no broadcaster scope, train counters/progress/goal/start time, and used nonnumeric IDs such as `viewer-a`/`viewer-b`. The router correctly rejected the event before reaching the configured contribution display-name predicate. The adjacent contribution matcher and malformed-data tests had the same incomplete-envelope/identity problems and reused delivery identities for multiple route assertions.
+- Added `hype_train_event()` to produce complete broadcaster-scoped progress/end events, migrated all Hype Train trigger/contribution tests to numeric Twitch contributor IDs, and gave each independent route assertion a unique delivery identity. Invalid filter cases now use otherwise valid contributions, while the missing-contribution case retains a complete end-event envelope. Test-only commit: `a10f77593e700069dedbe4a97e2e6673cbad1d77`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
