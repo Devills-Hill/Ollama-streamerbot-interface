@@ -325,7 +325,7 @@ function initNativeRewardEditor(){
    await load(true);
    if(!editorIsCurrent())return;
    rewardDraftDirty=false;
-   state.textContent=(action==="create"?"Created ":"Updated ")+reward.title+" ("+reward.id+").";
+   state.textContent=(action==="create"?"Created ":"Updated ")+reward.title+" ("+reward.id+")."+(result.audit_recorded===false?" Twitch confirmed the change, but the local audit log could not be recorded.":"");
    setFields(reward,true);
   }catch(error){
    if(editorIsCurrent()){
@@ -363,12 +363,12 @@ function initNativeRewardEditor(){
   busy=true;remove.disabled=true;state.textContent="Waiting for Twitch deletion confirmation…";
   const editorIsCurrent=()=>editorToken===rewardEditorToken&&broadcasterId===nativeBroadcasterId&&nativeRewardId===rewardId;
   try{
-   await api("/api/v1/commands-redeems/rewards",{method:"POST",body:JSON.stringify({action:"delete",reward_id:rewardId})});
+   const result=await api("/api/v1/commands-redeems/rewards",{method:"POST",body:JSON.stringify({action:"delete",reward_id:rewardId})});
    if(!editorIsCurrent())return;
    await load(true);
    if(editorIsCurrent()){
     rewardDraftDirty=false;nativeRewardId="";
-    setFields(null,true);state.textContent="Deleted Twitch reward "+rewardTitle+".";
+    setFields(null,true);state.textContent="Deleted Twitch reward "+rewardTitle+"."+(result.audit_recorded===false?" Twitch confirmed deletion, but the local audit log could not be recorded.":"");
    }
   }catch(error){
    if(editorIsCurrent()){
