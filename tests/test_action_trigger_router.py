@@ -1212,7 +1212,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                     action("malformed-badges", "chat.message"),
                 ])
                 self.assertEqual(len(matches), 1)
-                self.assertIsNone(matches[0][1].arguments.snapshot()["role"])
+                self.assertNotIn("role", matches[0][1].arguments.snapshot())
 
     def test_role_filter_rejects_malformed_or_oversized_badge_lists(self):
         router = NativeActionTriggerRouter()
