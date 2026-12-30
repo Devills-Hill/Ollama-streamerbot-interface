@@ -1,3 +1,11 @@
+### Shoutout viewer-range actor identity fixture — December 30, 2026
+
+- Full-suite job `6e3aa51d6259f9ab13bc0ee8e4097636` on revision `6570822140df0f72bb23f61a11af218b7647c0bc` reached **1,815 passed, 1 failed** at `NativeShoutoutViewerRangeTests.test_shoutout_viewer_range_includes_boundaries_and_rejects_outside`.
+- The shoutout payload contained the required broadcaster, moderator and target fields, but its normalized `event.actor_id` was `123` while `moderator_user_id` was `789`. The production matcher correctly requires the normalized actor to match the moderator identity.
+- Aligned both positive/negative viewer-range test events to `actor_id="789"`. Production identity validation and range logic are unchanged.
+- Test commit: `6bb7d2b59f0fc569e03f52ecc806a6b89925ecf7`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
 
 ### Shoutout create regression fixture completeness — December 30, 2026
 
