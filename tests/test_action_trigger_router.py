@@ -3964,7 +3964,8 @@ class TwitchRewardRedemptionStatusAndInputValidationTests(unittest.TestCase):
             event_type="channel.reward_redemption", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="reward-missing-status",
-            data={"reward": {"id": "12345", "title": "Reward", "cost": 1}})
+            data={"reward": {"id": "12345", "title": "Reward", "prompt": "", "cost": 1}},
+            omit_fields=("status",))
         self.assertEqual(router.route(missing, [action("reject",
             "channel.reward_redemption")]), [])
 
@@ -4002,9 +4003,9 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
             ("Canceled", "redemptionCanceled"),
         )):
             with self.subTest(status=status):
-                event = NormalizedEvent(
+                event = redemption_event(
                     provider="twitch", platform="twitch",
-                    event_type="channel.reward_redemption", channel_id="100",
+                    event_type=("channel.reward_redemption_update" if status == "canceled" else "channel.reward_redemption"), channel_id="100",
                     account_id="100", actor_id="200", occurred_at=None,
                     delivery_id=f"reward-status-flags-{index}",
                     data={"broadcaster_user_id": "100", "user_id": "200",
@@ -4017,15 +4018,18 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                 for key in ("redemptionUnfulfilled", "redemptionFulfilled",
                             "redemptionCanceled"):
                     self.assertEqual(args[key], key == expected)
-                self.assertNotIn("redemptionStatusUpdated", args)
+                if status == "canceled":
+                    self.assertTrue(args["redemptionStatusUpdated"])
+                else:
+                    self.assertNotIn("redemptionStatusUpdated", args)
 
     def test_redemption_status_exposes_boolean_and_terminal_aliases(self):
         for status, terminal in (
             ("unfulfilled", False), ("fulfilled", True), ("canceled", True),
         ):
-            event = NormalizedEvent(
+            event = redemption_event(
                 provider="twitch", platform="twitch",
-                event_type="channel.reward_redemption_update", channel_id="100",
+                event_type=("channel.reward_redemption" if status == "unfulfilled" else "channel.reward_redemption_update"), channel_id="100",
                 account_id="100", actor_id="200", occurred_at=None,
                 delivery_id=f"redemption-status-alias-{status}",
                 data={"broadcaster_user_id": "100", "user_id": "200",
@@ -4048,7 +4052,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
             ("", False, 0),
             ("   ", False, 3),
         ):
-            event = NormalizedEvent(
+            event = redemption_event(
                 provider="twitch", platform="twitch",
                 event_type="channel.reward_redemption", channel_id="100",
                 account_id="100", actor_id="200", occurred_at=None,
@@ -4067,7 +4071,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
             self.assertEqual(args["redemptionUserInputLength"], expected_length)
 
     def test_redemption_input_metadata_omitted_for_invalid_input_type(self):
-        event = NormalizedEvent(
+        event = redemption_event(
             provider="twitch", platform="twitch",
             event_type="channel.reward_redemption", channel_id="100",
             account_id="100", actor_id="200", occurred_at=None,
@@ -4086,7 +4090,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
         self.assertNotIn("redemptionUserInputLength", args)
 
     def test_redemption_cost_is_exposed_through_all_compatibility_aliases(self):
-        event = NormalizedEvent(
+        event = redemption_event(
             provider="twitch", platform="twitch",
             event_type="channel.reward_redemption", channel_id="100",
             account_id="100", actor_id="200", occurred_at=None,
@@ -4105,7 +4109,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
 
     def test_redemption_cost_aliases_reject_boolean_and_out_of_range_values(self):
         for invalid_cost in (True, -1, 2_147_483_648, "250"):
-            event = NormalizedEvent(
+            event = redemption_event(
                 provider="twitch", platform="twitch",
                 event_type="channel.reward_redemption", channel_id="100",
                 account_id="100", actor_id="200", occurred_at=None,
@@ -4115,17 +4119,12 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                       "reward": {"id": "12345", "title": "Reward",
                                  "prompt": "Choose", "cost": invalid_cost}},
             )
-            args = NativeActionTriggerRouter().route(
+            self.assertEqual(NativeActionTriggerRouter().route(
                 event, [action("reward-cost-invalid", "channel.reward_redemption")]
-            )[0][1].arguments.snapshot()
-            self.assertNotIn("rewardCost", args)
-            self.assertNotIn("reward_cost", args)
-            self.assertNotIn("redemptionCost", args)
-            self.assertNotIn("redemption_cost", args)
-            self.assertNotIn("twitchRedemptionCost", args)
+            ), [])
 
     def test_redemption_add_exposes_explicit_event_type_and_timestamp(self):
-        event = NormalizedEvent(
+        event = redemption_event(
             provider="twitch", platform="twitch",
             event_type="channel.reward_redemption", channel_id="100",
             account_id="100", actor_id="200", occurred_at=None,
@@ -4148,7 +4147,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
         self.assertNotIn("redemptionStatusUpdated", args)
 
     def test_redemption_update_exposes_event_type_and_timestamp(self):
-        event = NormalizedEvent(
+        event = redemption_event(
             provider="twitch", platform="twitch",
             event_type="channel.reward_redemption_update", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-28T12:05:00Z",
@@ -4170,7 +4169,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
         self.assertEqual(args["status_updated_at"], "2026-12-28T12:05:00Z")
 
     def test_redemption_update_marks_status_lifecycle(self):
-        event = NormalizedEvent(
+        event = redemption_event(
             provider="twitch", platform="twitch",
             event_type="channel.reward_redemption_update", channel_id="100",
             account_id="100", actor_id="200", occurred_at=None,
