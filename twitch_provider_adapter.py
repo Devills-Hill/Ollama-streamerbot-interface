@@ -2932,6 +2932,7 @@ class NativeTwitchProviderAdapter:
         for websocket in (self._websocket, self._broadcaster_websocket):
             if websocket is None:
                 continue
+            worker_pending = 0
             retry = getattr(websocket, "retry_pending_notification_admissions", None)
             if not callable(retry):
                 reasons.append("recovery_unavailable")
@@ -2957,12 +2958,13 @@ class NativeTwitchProviderAdapter:
                     reasons.append("invalid_recovery_result")
                     break
                 total_retried += current_retried
-                total_pending = min(1_000_000, total_pending + current_pending)
+                worker_pending = current_pending
                 reasons.append(current_reason)
                 if current_pending == 0:
                     break
                 if current_reason not in {"batch_limit", "pending"} or current_retried == 0:
                     break
+            total_pending = min(1_000_000, total_pending + worker_pending)
         reason = "drained" if total_pending == 0 and total_retried else (
             reasons[0] if reasons else "session_not_active"
         )
