@@ -3053,3 +3053,11 @@
 - Root cause was a production omission in `channel.chat.clear`: the matcher validated the target display name's shape and the trigger config allowlist admitted `target_user_name`, but the final `_matches_twitch_identity_filter` call passed only target ID and login. A mismatching configured display name was therefore silently ignored and the action routed.
 - Added `target_user_name` to the identity matcher call, aligning chat-clear with the already-supported chat-message-delete target identity filter. Production commit: `f8635f7b8f227e02aba007c41f34c1bdfb24f353`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Twitch chat message-delete fixture now includes broadcaster scope
+
+- Localcast job `119dbcf7a89c6cc3beb4f5526cd01a7d` on revision `4705550313a15179f554294d2ec33b926502888c` passed **1,424 tests** before failing at `TwitchChatMessageDeleteActionTriggerTests.test_matches_deleted_message_filters`.
+- The synthetic delete event included target ID/login and message ID but omitted `broadcaster_user_id`, which the production matcher requires to equal channel scope before target identity and message ID filters can run.
+- Added canonical broadcaster ID/login/display name and target display name to the fixture. Test-only commit: `e14f57e8f32c969b87eaa3967ff7306960c8c046`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
