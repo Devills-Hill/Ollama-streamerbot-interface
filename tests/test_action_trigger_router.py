@@ -9307,20 +9307,20 @@ class TwitchPollNumericBoundsRegressionTests(unittest.TestCase):
 class TwitchPredictionBoundsRegressionTests(unittest.TestCase):
     def test_prediction_rejects_oversized_outcome_counter(self):
         trigger = {"type": "channel.prediction", "config": {"minimum_points": 1}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9310", provider="twitch", event_type="channel.prediction.progress",
             data={"outcomes": [{"id": "a", "channel_points": 10_000_000_001, "users": 1}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_prediction_rejects_oversized_configured_outcome_threshold(self):
         trigger = {"type": "channel.prediction",
             "config": {"minimum_outcome_users": 10_000_000_001}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9317", provider="twitch", event_type="channel.prediction.progress",
             data={"outcomes": [{"id": "a", "channel_points": 1, "users": 1}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_prediction_rejects_oversized_outcome_collection(self):
         trigger = {"type": "channel.prediction", "config": {"minimum_points": 0}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9323", provider="twitch", event_type="channel.prediction.progress",
             data={"outcomes": [{"id": str(n), "channel_points": 0, "users": 0}
                 for n in range(101)]})
         self.assertFalse(matches_trigger(trigger, event))
@@ -9329,14 +9329,14 @@ class TwitchPredictionBoundsRegressionTests(unittest.TestCase):
 class TwitchGoalAmountBoundsRegressionTests(unittest.TestCase):
     def test_goal_rejects_oversized_current_amount(self):
         trigger = {"type": "channel.goal", "config": {"minimum_amount": 1}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.goal.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9332", provider="twitch", event_type="channel.goal.progress",
             data={"current_amount": 10_000_000_001})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_goal_rejects_oversized_target_amount(self):
         trigger = {"type": "channel.goal",
             "config": {"minimum_progress_percent": 1}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.goal.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9339", provider="twitch", event_type="channel.goal.progress",
             data={"current_amount": 1, "target_amount": 10_000_000_001})
         self.assertFalse(matches_trigger(trigger, event))
 
@@ -9344,32 +9344,32 @@ class TwitchGoalAmountBoundsRegressionTests(unittest.TestCase):
 class TwitchCharityPayloadBoundsRegressionTests(unittest.TestCase):
     def test_charity_accepts_eventsub_maximum_amount_without_filter(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9347", provider="twitch", event_type="channel.charity.donate",
             data={"amount": {"value": 10**15, "decimal_places": 4, "currency": "USD"}})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_charity_rejects_amount_above_eventsub_maximum(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9353", provider="twitch", event_type="channel.charity.donate",
             data={"amount": {"value": 10**15 + 1, "currency": "USD"}})
         self.assertFalse(matches_trigger(trigger, event))
 
 
     def test_charity_rejects_oversized_amount_without_amount_filter(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9360", provider="twitch", event_type="channel.charity.donate",
             data={"amount": {"value": 10**15 + 1, "currency": "USD"}})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_charity_rejects_malformed_currency_without_currency_filter(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9366", provider="twitch", event_type="channel.charity.donate",
             data={"amount": {"value": 10, "currency": "usd"}})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_charity_accepts_valid_amount_without_amount_filter(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9372", provider="twitch", event_type="channel.charity.donate",
             data={"amount": {"value": 10, "currency": "USD"}})
         self.assertTrue(matches_trigger(trigger, event))
 
@@ -9377,19 +9377,19 @@ class TwitchCharityPayloadBoundsRegressionTests(unittest.TestCase):
 class TwitchSharedChatPayloadLimitRegressionTests(unittest.TestCase):
     def test_shared_chat_rejects_empty_participant_list(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9380", provider="twitch", event_type="channel.shared_chat.update",
             data={"participants": []})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_shared_chat_accepts_eventsub_maximum_of_100_participants(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9386", provider="twitch", event_type="channel.shared_chat.update",
             data={"participants": [{} for _ in range(100)]})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_shared_chat_rejects_more_than_eventsub_maximum(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9392", provider="twitch", event_type="channel.shared_chat.update",
             data={"participants": [{} for _ in range(101)]})
         self.assertFalse(matches_trigger(trigger, event))
 
@@ -9397,19 +9397,19 @@ class TwitchSharedChatPayloadLimitRegressionTests(unittest.TestCase):
 class TwitchStreamMarkerPayloadBoundsRegressionTests(unittest.TestCase):
     def test_stream_marker_rejects_oversized_description_without_filter(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9400", provider="twitch", event_type="channel.stream_marker",
             data={"description": "x" * 501, "position_seconds": 10})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_invalid_position_without_filter(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9406", provider="twitch", event_type="channel.stream_marker",
             data={"position_seconds": 86401})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_accepts_valid_unfiltered_payload(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9412", provider="twitch", event_type="channel.stream_marker",
             data={"description": "Chapter", "position_seconds": 86400})
         self.assertTrue(matches_trigger(trigger, event))
 
@@ -9417,19 +9417,19 @@ class TwitchStreamMarkerPayloadBoundsRegressionTests(unittest.TestCase):
 class TwitchCheerPayloadBoundsRegressionTests(unittest.TestCase):
     def test_cheer_rejects_oversized_bits_without_threshold_filter(self):
         trigger = {"type": "channel.cheer", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.cheer",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9420", provider="twitch", event_type="channel.cheer",
             data={"bits": 10_000_001, "message": "cheer"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_cheer_rejects_oversized_message_without_text_filter(self):
         trigger = {"type": "channel.cheer", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.cheer",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9426", provider="twitch", event_type="channel.cheer",
             data={"bits": 10, "message": "x" * 5001})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_cheer_accepts_valid_unfiltered_payload(self):
         trigger = {"type": "channel.cheer", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.cheer",
+        event = NormalizedEvent(platform="twitch", occurred_at=None, delivery_id="test-event-9432", provider="twitch", event_type="channel.cheer",
             channel_id="100", account_id="100", actor_id="200",
             data={"broadcaster_user_id": "100",
                 "broadcaster_user_login": "broadcaster",
@@ -9442,19 +9442,19 @@ class TwitchCheerPayloadBoundsRegressionTests(unittest.TestCase):
 class TwitchAdBreakPayloadBoundsRegressionTests(unittest.TestCase):
     def test_ad_break_rejects_invalid_duration_without_filter(self):
         trigger = {"type": "channel.ad_break.begin", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.ad_break.begin",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9445", provider="twitch", event_type="channel.ad_break.begin",
             data={"duration_seconds": 86401, "is_automatic": False})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_ad_break_rejects_non_boolean_automatic_flag_without_filter(self):
         trigger = {"type": "channel.ad_break.begin", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.ad_break.begin",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9451", provider="twitch", event_type="channel.ad_break.begin",
             data={"duration_seconds": 30, "is_automatic": 1})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_ad_break_accepts_valid_unfiltered_payload(self):
         trigger = {"type": "channel.ad_break.begin", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.ad_break.begin",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9457", provider="twitch", event_type="channel.ad_break.begin",
             data={"duration_seconds": 30, "is_automatic": True})
         self.assertTrue(matches_trigger(trigger, event))
 
@@ -9462,14 +9462,14 @@ class TwitchAdBreakPayloadBoundsRegressionTests(unittest.TestCase):
 class TwitchRewardRedemptionCostBoundsRegressionTests(unittest.TestCase):
     def test_redemption_rejects_oversized_reward_cost(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9465", provider="twitch", event_type="channel.reward_redemption",
             data={"reward": {"id": "reward", "title": "Reward", "cost": 10_000_001},
                 "status": "unfulfilled"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_redemption_rejects_oversized_configured_cost(self):
         trigger = {"type": "channel.reward_redemption", "config": {"minimum_cost": 10_000_001}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9472", provider="twitch", event_type="channel.reward_redemption",
             data={"reward": {"id": "reward", "title": "Reward", "cost": 10},
                 "status": "unfulfilled"})
         self.assertFalse(matches_trigger(trigger, event))
@@ -9478,7 +9478,7 @@ class TwitchRewardRedemptionCostBoundsRegressionTests(unittest.TestCase):
 class TwitchRewardRedemptionCostRegressionTests(unittest.TestCase):
     def test_redemption_rejects_oversized_cost_without_cost_filter(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9481", provider="twitch", event_type="channel.reward_redemption",
             data={"reward": {"id": "r1", "title": "Reward", "cost": 10_000_001},
                 "status": "unfulfilled"})
         self.assertFalse(matches_trigger(trigger, event))
@@ -9486,14 +9486,14 @@ class TwitchRewardRedemptionCostRegressionTests(unittest.TestCase):
     def test_redemption_rejects_oversized_configured_cost_threshold(self):
         trigger = {"type": "channel.reward_redemption",
             "config": {"minimum_cost": 10_000_001}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9489", provider="twitch", event_type="channel.reward_redemption",
             data={"reward": {"id": "r1", "title": "Reward", "cost": 10},
                 "status": "unfulfilled"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_redemption_accepts_cost_at_upper_bound(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9496", provider="twitch", event_type="channel.reward_redemption",
             data={"reward": {"id": "r1", "title": "Reward", "cost": 10_000_000},
                 "status": "unfulfilled"})
         self.assertTrue(matches_trigger(trigger, event))
@@ -9506,7 +9506,7 @@ class TwitchFollowIdentityPayloadRegressionTests(unittest.TestCase):
             "user_login": "follower", "user_name": "Follower"}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.follow",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9509", provider="twitch", event_type="channel.follow",
             channel_id=channel_id, data=payload)
 
     def test_follow_rejects_missing_broadcaster_identity(self):
@@ -9540,7 +9540,7 @@ class TwitchSubscriptionIdentityAndCounterRegressionTests(unittest.TestCase):
         }
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type=event_type,
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9543", provider="twitch", event_type=event_type,
             channel_id=channel_id, data=payload)
 
     def test_subscription_rejects_broadcaster_channel_mismatch(self):
@@ -9569,25 +9569,25 @@ class TwitchSubscriptionIdentityAndCounterRegressionTests(unittest.TestCase):
 class TwitchChannelUpdatePayloadBoundsRegressionTests(unittest.TestCase):
     def test_channel_update_rejects_oversized_title_without_filter(self):
         trigger = {"type": "channel.update", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.update",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9572", provider="twitch", event_type="channel.update",
             data={"title": "x" * 141})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_channel_update_rejects_malformed_category_id(self):
         trigger = {"type": "channel.update", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.update",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9578", provider="twitch", event_type="channel.update",
             data={"category_id": "not-numeric"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_channel_update_rejects_duplicate_content_labels(self):
         trigger = {"type": "channel.update", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.update",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9584", provider="twitch", event_type="channel.update",
             data={"content_classification_labels": ["Gambling", "Gambling"]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_channel_update_accepts_valid_unfiltered_metadata(self):
         trigger = {"type": "channel.update", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.update",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9590", provider="twitch", event_type="channel.update",
             data={"title": "A stream", "category_id": "123", "category_name": "Games",
                 "language": "en", "content_classification_labels": ["Gambling"]})
         self.assertTrue(matches_trigger(trigger, event))
@@ -9596,52 +9596,52 @@ class TwitchChannelUpdatePayloadBoundsRegressionTests(unittest.TestCase):
 class TwitchStreamLifecyclePayloadRegressionTests(unittest.TestCase):
     def test_stream_online_rejects_malformed_stream_id_without_filter(self):
         trigger = {"type": "stream.online", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="stream.online",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9599", provider="twitch", event_type="stream.online",
             channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "bad id", "stream_type": "live"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_online_rejects_unknown_stream_type_without_filter(self):
         trigger = {"type": "stream.online", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="stream.online",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9605", provider="twitch", event_type="stream.online",
             channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123", "stream_type": "unknown"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_offline_accepts_eventsub_stream_id(self):
         trigger = {"type": "stream.offline", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="stream.offline",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9611", provider="twitch", event_type="stream.offline",
             channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123"})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_stream_offline_rejects_online_only_fields(self):
         trigger = {"type": "stream.offline", "config": {}}
         for field, value in (("stream_type", "live"), ("started_at", "2026-12-27T12:00:00Z")):
-            event = NormalizedEvent(provider="twitch", event_type="stream.offline",
+            event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9618", provider="twitch", event_type="stream.offline",
                 channel_id="100", data={"broadcaster_user_id": "100", field: value})
             self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_online_accepts_valid_payload(self):
         trigger = {"type": "stream.online", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="stream.online",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9624", provider="twitch", event_type="stream.online",
             channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123", "stream_type": "live",
                 "started_at": "2026-12-27T12:00:00Z"})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_stream_online_rejects_broadcaster_channel_mismatch(self):
         trigger = {"type": "stream.online", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="stream.online",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9631", provider="twitch", event_type="stream.online",
             channel_id="999", data={"broadcaster_user_id": "100", "stream_id": "abc123",
                 "stream_type": "live"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_trigger_rejects_opposite_lifecycle_event(self):
         trigger = {"type": "stream.offline", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="stream.online",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9638", provider="twitch", event_type="stream.online",
             channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123",
                 "stream_type": "live"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_lifecycle_rejects_mismatched_account_identity(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
+        event = NormalizedEvent(occurred_at=None, delivery_id="test-event-9644", provider="twitch", platform="twitch",
             event_type="stream.online", channel_id="100", account_id="999",
             actor_id=None, data={"broadcaster_user_id": "100", "stream_id": "stream-1",
                 "stream_type": "live", "started_at": "2026-12-27T12:00:00Z"})
@@ -9650,7 +9650,7 @@ class TwitchStreamLifecyclePayloadRegressionTests(unittest.TestCase):
         ]), [])
 
     def test_stream_lifecycle_rejects_actor_identity(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
+        event = NormalizedEvent(occurred_at=None, delivery_id="test-event-9653", provider="twitch", platform="twitch",
             event_type="stream.offline", channel_id="100", account_id="100",
             actor_id="200", data={"broadcaster_user_id": "100", "stream_id": "stream-1"})
         self.assertEqual(NativeActionTriggerRouter().route(event, [
@@ -9661,27 +9661,27 @@ class TwitchStreamLifecyclePayloadRegressionTests(unittest.TestCase):
 class TwitchHypeTrainContributionPayloadRegressionTests(unittest.TestCase):
     def test_hype_train_rejects_oversized_contribution_total_without_filter(self):
         trigger = {"type": "channel.hype_train", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9664", provider="twitch", event_type="channel.hype_train.progress",
             data={"top_contributions": [{"type": "bits", "total": 10_000_000_001,
                 "user_id": "123"}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_hype_train_rejects_unknown_contribution_type_without_filter(self):
         trigger = {"type": "channel.hype_train", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9671", provider="twitch", event_type="channel.hype_train.progress",
             data={"top_contributions": [{"type": "mystery", "total": 10, "user_id": "123"}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_hype_train_rejects_oversized_contribution_collection(self):
         trigger = {"type": "channel.hype_train", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9677", provider="twitch", event_type="channel.hype_train.progress",
             data={"top_contributions": [{"type": "bits", "total": 1, "user_id": "123"}
                 for _ in range(1001)]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_hype_train_accepts_valid_anonymous_contribution(self):
         trigger = {"type": "channel.hype_train", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9684", provider="twitch", event_type="channel.hype_train.progress",
             data={"top_contributions": [{"type": "bits", "total": 10, "user_id": None}]})
         self.assertTrue(matches_trigger(trigger, event))
 
@@ -9689,19 +9689,19 @@ class TwitchHypeTrainContributionPayloadRegressionTests(unittest.TestCase):
 class TwitchPollChoicePayloadRegressionTests(unittest.TestCase):
     def test_poll_rejects_oversized_choice_title_without_filter(self):
         trigger = {"type": "channel.poll", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9692", provider="twitch", event_type="channel.poll.progress",
             data={"choices": [{"id": "choice-1", "title": "x" * 101, "votes": 1}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_poll_rejects_control_character_in_choice_id(self):
         trigger = {"type": "channel.poll", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9698", provider="twitch", event_type="channel.poll.progress",
             data={"choices": [{"id": "bad\nid", "title": "Choice", "votes": 1}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_poll_accepts_valid_unfiltered_choice(self):
         trigger = {"type": "channel.poll", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9704", provider="twitch", event_type="channel.poll.progress",
             data={"choices": [{"id": "choice-1", "title": "Choice", "votes": 1}]})
         self.assertTrue(matches_trigger(trigger, event))
 
@@ -9709,19 +9709,19 @@ class TwitchPollChoicePayloadRegressionTests(unittest.TestCase):
 class TwitchGoalPayloadRegressionTests(unittest.TestCase):
     def test_goal_rejects_oversized_current_amount_without_filter(self):
         trigger = {"type": "channel.goal", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.goal.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9712", provider="twitch", event_type="channel.goal.progress",
             data={"current_amount": 10_000_000_001, "target_amount": 100})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_goal_rejects_zero_target_amount(self):
         trigger = {"type": "channel.goal", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.goal.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9718", provider="twitch", event_type="channel.goal.progress",
             data={"current_amount": 10, "target_amount": 0})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_goal_accepts_valid_unfiltered_amounts(self):
         trigger = {"type": "channel.goal", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.goal.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9724", provider="twitch", event_type="channel.goal.progress",
             data={"current_amount": 10, "target_amount": 100})
         self.assertTrue(matches_trigger(trigger, event))
 
@@ -9729,21 +9729,21 @@ class TwitchGoalPayloadRegressionTests(unittest.TestCase):
 class TwitchPredictionOutcomeTextRegressionTests(unittest.TestCase):
     def test_prediction_rejects_oversized_outcome_title(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9732", provider="twitch", event_type="channel.prediction.progress",
             data={"outcomes": [{"id": "outcome-1", "title": "x" * 101,
                 "channel_points": 1, "users": 1}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_prediction_rejects_control_character_in_outcome_id(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9739", provider="twitch", event_type="channel.prediction.progress",
             data={"outcomes": [{"id": "bad\nid", "title": "Yes",
                 "channel_points": 1, "users": 1}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_prediction_accepts_valid_unfiltered_outcome(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9746", provider="twitch", event_type="channel.prediction.progress",
             data={"outcomes": [{"id": "outcome-1", "title": "Yes",
                 "channel_points": 1, "users": 1}]})
         self.assertTrue(matches_trigger(trigger, event))
@@ -9752,26 +9752,26 @@ class TwitchPredictionOutcomeTextRegressionTests(unittest.TestCase):
 class TwitchCharityAmountPayloadRegressionTests(unittest.TestCase):
     def test_charity_donation_requires_valid_amount(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9755", provider="twitch", event_type="channel.charity.donate",
             data={"user_id": "123"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_charity_rejects_malformed_currency_without_filter(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9761", provider="twitch", event_type="channel.charity.donate",
             data={"amount": {"value": 10, "currency": "usd"}})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_charity_rejects_oversized_target_amount(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.charity.start",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9767", provider="twitch", event_type="channel.charity.start",
             data={"current_amount": {"value": 10, "currency": "USD"},
                 "target_amount": {"value": 10**15 + 1, "currency": "USD"}})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_charity_accepts_valid_donation_amount(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9774", provider="twitch", event_type="channel.charity.donate",
             data={"amount": {"value": 100, "currency": "USD"}})
         self.assertTrue(matches_trigger(trigger, event))
 
@@ -9779,25 +9779,25 @@ class TwitchCharityAmountPayloadRegressionTests(unittest.TestCase):
 class TwitchRaidPayloadValidationRegressionTests(unittest.TestCase):
     def test_raid_rejects_missing_viewer_count_without_filter(self):
         trigger = {"type": "channel.raid", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.raid",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9782", provider="twitch", event_type="channel.raid",
             data={"source_channel_id": "source-1", "target_channel_id": "target-1"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_raid_rejects_boolean_viewer_count_without_filter(self):
         trigger = {"type": "channel.raid", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.raid",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9788", provider="twitch", event_type="channel.raid",
             data={"viewers": True})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_raid_rejects_malformed_source_login(self):
         trigger = {"type": "channel.raid", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.raid",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9794", provider="twitch", event_type="channel.raid",
             data={"viewers": 5, "source_channel_login": "invalid login"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_raid_accepts_valid_unfiltered_payload(self):
         trigger = {"type": "channel.raid", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.raid",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9800", provider="twitch", event_type="channel.raid",
             data={"viewers": 5, "source_channel_login": "source",
                 "target_channel_login": "target"})
         self.assertTrue(matches_trigger(trigger, event))
@@ -9806,25 +9806,25 @@ class TwitchRaidPayloadValidationRegressionTests(unittest.TestCase):
 class TwitchSharedChatIdentityPayloadRegressionTests(unittest.TestCase):
     def test_shared_chat_rejects_malformed_participant_login(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9809", provider="twitch", event_type="channel.shared_chat.update",
             data={"participants": [{"broadcaster_user_login": "bad login"}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_shared_chat_rejects_malformed_participant_id(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9815", provider="twitch", event_type="channel.shared_chat.update",
             data={"participants": [{"broadcaster_user_id": "not numeric"}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_shared_chat_rejects_invalid_host_login(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9821", provider="twitch", event_type="channel.shared_chat.update",
             data={"host_broadcaster_user_login": "bad login", "participants": []})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_shared_chat_accepts_legacy_empty_participant_objects(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9827", provider="twitch", event_type="channel.shared_chat.update",
             data={"participants": [{}, {}]})
         self.assertTrue(matches_trigger(trigger, event))
 
@@ -9839,7 +9839,7 @@ class TwitchShoutoutPayloadValidationRegressionTests(unittest.TestCase):
             "to_broadcaster_user_name": "Target"}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.shoutout.create",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9842", provider="twitch", event_type="channel.shoutout.create",
             channel_id=channel_id, data=payload)
 
     def test_shoutout_rejects_missing_viewer_count_without_filter(self):
@@ -9875,7 +9875,7 @@ class TwitchCheerIdentityPayloadRegressionTests(unittest.TestCase):
             "is_anonymous": False}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.cheer",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9878", provider="twitch", event_type="channel.cheer",
             channel_id=channel_id, data=payload)
 
     def test_cheer_rejects_broadcaster_channel_mismatch(self):
@@ -9900,13 +9900,13 @@ class TwitchCheerIdentityPayloadRegressionTests(unittest.TestCase):
 class TwitchPollPredictionConsistencyRegressionTests(unittest.TestCase):
     def test_poll_rejects_unknown_status_without_filter(self):
         trigger = {"type": "channel.poll", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9903", provider="twitch", event_type="channel.poll.progress",
             data={"status": "UNKNOWN"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_poll_rejects_total_votes_inconsistent_with_choices(self):
         trigger = {"type": "channel.poll", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9909", provider="twitch", event_type="channel.poll.progress",
             data={"total_votes": 5, "choices": [
                 {"id": "a", "title": "A", "votes": 2},
                 {"id": "b", "title": "B", "votes": 2}]})
@@ -9914,7 +9914,7 @@ class TwitchPollPredictionConsistencyRegressionTests(unittest.TestCase):
 
     def test_poll_accepts_consistent_vote_totals(self):
         trigger = {"type": "channel.poll", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9917", provider="twitch", event_type="channel.poll.progress",
             data={"total_votes": 5, "choices": [
                 {"id": "a", "title": "A", "votes": 2},
                 {"id": "b", "title": "B", "votes": 3}]})
@@ -9922,20 +9922,20 @@ class TwitchPollPredictionConsistencyRegressionTests(unittest.TestCase):
 
     def test_prediction_rejects_winner_missing_from_outcomes(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.end",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9925", provider="twitch", event_type="channel.prediction.end",
             data={"winning_outcome_id": "missing", "outcomes": [
                 {"id": "yes", "title": "Yes", "channel_points": 2, "users": 1}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_prediction_rejects_winner_id_on_non_end_event(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9932", provider="twitch", event_type="channel.prediction.progress",
             data={"winning_outcome_id": "yes"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_prediction_accepts_winner_matching_outcome(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.end",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9938", provider="twitch", event_type="channel.prediction.end",
             data={"winning_outcome_id": "yes", "outcomes": [
                 {"id": "yes", "title": "Yes", "channel_points": 2, "users": 1}]})
         self.assertTrue(matches_trigger(trigger, event))
@@ -9944,25 +9944,25 @@ class TwitchPollPredictionConsistencyRegressionTests(unittest.TestCase):
 class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
     def test_stream_marker_rejects_malformed_marker_id(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9947", provider="twitch", event_type="channel.stream_marker",
             data={"id": "bad\nid", "position_seconds": 10})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_malformed_user_id(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9953", provider="twitch", event_type="channel.stream_marker",
             data={"user_id": "not numeric", "position_seconds": 10})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_invalid_timestamp(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9959", provider="twitch", event_type="channel.stream_marker",
             data={"created_at": "yesterday", "position_seconds": 10})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_accepts_valid_optional_identity(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9965", provider="twitch", event_type="channel.stream_marker",
             data={"id": "marker-1", "created_at": "2026-12-27T12:00:00Z",
                 "user_id": "123", "user_login": "streamer", "user_name": "Streamer",
                 "position_seconds": 10, "description": "Moment"})
@@ -9970,33 +9970,33 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
 
     def test_stream_marker_accepts_eventsub_maximum_position(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9973", provider="twitch", event_type="channel.stream_marker",
             data={"position_seconds": 2**31 - 1})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_position_above_eventsub_maximum(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9979", provider="twitch", event_type="channel.stream_marker",
             data={"position_seconds": 2**31})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_description_above_eventsub_limit(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9985", provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data={"broadcaster_user_id": "123",
                 "description": "x" * 141, "position_seconds": 1})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_control_character_in_description(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9992", provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data={"broadcaster_user_id": "123",
                 "description": "moment\nmarker", "position_seconds": 1})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_accepts_valid_https_url(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9999", provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data={"broadcaster_user_id": "123",
                 "id": "marker-1", "description": "Moment",
                 "created_at": "2026-12-27T12:00:00Z", "position_seconds": 1,
@@ -10013,7 +10013,7 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
             "https://example.com:invalid/marker",
         ):
             with self.subTest(url=url):
-                event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+                event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10016", provider="twitch", event_type="channel.stream.marker.create",
                     channel_id="123", data={"broadcaster_user_id": "123",
                         "id": "marker-1", "description": "Moment",
                         "created_at": "2026-12-27T12:00:00Z",
@@ -10023,7 +10023,7 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
     def test_stream_marker_filter_accepts_eventsub_maximum_position(self):
         trigger = {"type": "channel.stream_marker",
             "config": {"maximum_position_seconds": 2**31 - 1}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10026", provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data={"broadcaster_user_id": "123",
                 "id": "marker-1", "description": "Moment",
                 "created_at": "2026-12-27T12:00:00Z",
@@ -10033,7 +10033,7 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
     def test_stream_marker_filter_rejects_above_eventsub_maximum(self):
         trigger = {"type": "channel.stream_marker",
             "config": {"minimum_position_seconds": 2**31}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10036", provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data={"broadcaster_user_id": "123",
                 "id": "marker-1", "description": "Moment",
                 "created_at": "2026-12-27T12:00:00Z",
@@ -10042,7 +10042,7 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
 
     def test_stream_marker_accepts_rfc3339_timezone_offset(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-10045", provider="twitch", event_type="channel.stream_marker",
             data={"id": "marker-1", "created_at": "2026-12-27T13:00:00+01:00",
                 "position_seconds": 10})
         self.assertTrue(matches_trigger(trigger, event))
@@ -10051,7 +10051,7 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
 class TwitchFollowRewardIdentityPayloadRegressionTests(unittest.TestCase):
     def test_follow_rejects_malformed_followed_at(self):
         trigger = {"type": "channel.follow", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.follow",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10054", provider="twitch", event_type="channel.follow",
             channel_id="100", data={"broadcaster_user_id": "100",
                 "user_id": "200", "broadcaster_user_login": "streamer",
                 "user_login": "follower", "broadcaster_user_name": "Streamer",
@@ -10060,7 +10060,7 @@ class TwitchFollowRewardIdentityPayloadRegressionTests(unittest.TestCase):
 
     def test_follow_accepts_valid_followed_at(self):
         trigger = {"type": "channel.follow", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.follow",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10063", provider="twitch", event_type="channel.follow",
             channel_id="100", data={"broadcaster_user_id": "100",
                 "user_id": "200", "broadcaster_user_login": "streamer",
                 "user_login": "follower", "broadcaster_user_name": "Streamer",
@@ -10076,7 +10076,7 @@ class TwitchFollowRewardIdentityPayloadRegressionTests(unittest.TestCase):
                 "title": "Reward", "cost": 100}}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10079", provider="twitch", event_type="channel.reward_redemption",
             channel_id=channel_id, data=payload)
 
     def test_redemption_rejects_broadcaster_channel_mismatch(self):
@@ -10103,7 +10103,7 @@ class TwitchAdBreakPayloadValidationRegressionTests(unittest.TestCase):
             "broadcaster_user_name": "Streamer", "started_at": "2026-12-27T12:00:00Z"}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.ad_break.begin",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10106", provider="twitch", event_type="channel.ad_break.begin",
             channel_id=channel_id, data=payload)
 
     def test_ad_break_requires_duration(self):
@@ -10137,7 +10137,7 @@ class TwitchBanUnbanPayloadValidationRegressionTests(unittest.TestCase):
             "banned_at": "2026-12-27T12:00:00Z", "ends_at": None}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type=event_type,
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10140", provider="twitch", event_type=event_type,
             channel_id=channel_id, data=payload)
 
     def test_ban_rejects_broadcaster_channel_mismatch(self):
@@ -10170,33 +10170,33 @@ class TwitchBanUnbanPayloadValidationRegressionTests(unittest.TestCase):
 class TwitchChatDeleteClearPayloadValidationRegressionTests(unittest.TestCase):
     def test_message_delete_rejects_broadcaster_channel_mismatch(self):
         trigger = {"type": "channel.chat.message_delete", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.chat.message_delete",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10173", provider="twitch", event_type="channel.chat.message_delete",
             channel_id="999", data={"broadcaster_user_id": "100", "target_user_id": "200",
                 "message_id": "msg-1"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_message_delete_requires_message_id(self):
         trigger = {"type": "channel.chat.message_delete", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.chat.message_delete",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10180", provider="twitch", event_type="channel.chat.message_delete",
             channel_id="100", data={"broadcaster_user_id": "100", "target_user_id": "200"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_message_delete_rejects_invalid_target_id(self):
         trigger = {"type": "channel.chat.message_delete", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.chat.message_delete",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10186", provider="twitch", event_type="channel.chat.message_delete",
             channel_id="100", data={"broadcaster_user_id": "100", "target_user_id": "bad",
                 "message_id": "msg-1"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_chat_clear_requires_target_for_user_clear(self):
         trigger = {"type": "channel.chat.clear", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.chat.clear_user_messages",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10193", provider="twitch", event_type="channel.chat.clear_user_messages",
             channel_id="100", data={"broadcaster_user_id": "100"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_chat_clear_accepts_channel_clear_without_target(self):
         trigger = {"type": "channel.chat.clear", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.chat.clear",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10199", provider="twitch", event_type="channel.chat.clear",
             channel_id="100", data={"broadcaster_user_id": "100"})
         self.assertTrue(matches_trigger(trigger, event))
 
@@ -10461,7 +10461,7 @@ class TwitchChatSettingsPayloadValidationRegressionTests(unittest.TestCase):
             "non_moderator_chat_delay": False, "non_moderator_chat_delay_duration_seconds": 0}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.chat_settings.update",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10464", provider="twitch", event_type="channel.chat_settings.update",
             channel_id=channel_id, data=payload)
 
     def test_chat_settings_rejects_broadcaster_channel_mismatch(self):
@@ -10497,7 +10497,7 @@ class TwitchSharedChatPayloadScopeRegressionTests(unittest.TestCase):
             "started_at": "2026-12-27T12:00:00Z"}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.shared_chat.begin",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10500", provider="twitch", event_type="channel.shared_chat.begin",
             channel_id=channel_id, data=payload)
 
     def test_shared_chat_rejects_broadcaster_channel_mismatch(self):
@@ -10528,7 +10528,7 @@ class TwitchShoutoutCharityPayloadScopeRegressionTests(unittest.TestCase):
             "viewer_count": 50, "started_at": "2026-12-27T12:00:00Z"}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type=f"channel.shoutout.{kind}",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10531", provider="twitch", event_type=f"channel.shoutout.{kind}",
             channel_id=channel_id, data=payload)
 
     def test_shoutout_create_requires_target(self):
@@ -10554,7 +10554,7 @@ class TwitchShoutoutCharityPayloadScopeRegressionTests(unittest.TestCase):
             "target_amount": {"value": 5000, "currency": "USD"}}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type=f"channel.charity_campaign.{kind}",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10557", provider="twitch", event_type=f"channel.charity_campaign.{kind}",
             channel_id=channel_id, data=payload)
 
     def test_charity_rejects_broadcaster_channel_mismatch(self):
@@ -10583,7 +10583,7 @@ class TwitchHypeTrainPayloadScopeRegressionTests(unittest.TestCase):
             "top_contributions": [{"user_id": "200", "type": "bits", "total": 500}]}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10586", provider="twitch", event_type="channel.hype_train.progress",
             channel_id=channel_id, data=payload)
 
     def test_hype_train_rejects_broadcaster_channel_mismatch(self):
@@ -10846,7 +10846,7 @@ class TwitchPollPredictionGoalPayloadScopeRegressionTests(unittest.TestCase):
             payload.update({"id": "goal-1", "type": "follower", "description": "Followers", "current_amount": 10, "target_amount": 100, "started_at": "2026-12-27T12:00:00Z"})
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type=f"{trigger_type}.{suffix}",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10849", provider="twitch", event_type=f"{trigger_type}.{suffix}",
             channel_id=channel_id, data=payload)
 
     def test_poll_rejects_broadcaster_channel_mismatch(self):
@@ -10901,7 +10901,7 @@ class TwitchStreamMarkerAdBreakScopeRegressionTests(unittest.TestCase):
             "description": "Interesting moment", "position_seconds": 120}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10904", provider="twitch", event_type="channel.stream.marker.create",
             channel_id=channel_id, data=payload)
 
     def test_stream_marker_rejects_broadcaster_channel_mismatch(self):
@@ -10926,7 +10926,7 @@ class TwitchStreamMarkerAdBreakScopeRegressionTests(unittest.TestCase):
             "started_at": "2026-12-27T12:00:00Z"}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.ad_break.begin",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10929", provider="twitch", event_type="channel.ad_break.begin",
             channel_id=channel_id, data=payload)
 
     def test_ad_break_requires_broadcaster_channel_identity(self):
@@ -10954,7 +10954,7 @@ class TwitchCheerRaidPayloadRegressionTests(unittest.TestCase):
             "message": "Cheer message", "is_anonymous": False}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.cheer",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10957", provider="twitch", event_type="channel.cheer",
             channel_id=channel_id, data=payload)
 
     def test_cheer_rejects_wrong_event_name(self):
@@ -10978,7 +10978,7 @@ class TwitchCheerRaidPayloadRegressionTests(unittest.TestCase):
             "target_channel_login": "target", "target_channel_name": "Target", "viewers": 50}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.raid",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10981", provider="twitch", event_type="channel.raid",
             channel_id=channel_id, data=payload)
 
     def test_raid_requires_distinct_source_and_target_ids(self):
@@ -11003,7 +11003,7 @@ class TwitchChannelUpdateScopeRegressionTests(unittest.TestCase):
             "content_classification_labels": []}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.update",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-11006", provider="twitch", event_type="channel.update",
             channel_id=channel_id, data=payload)
 
     def test_channel_update_rejects_broadcaster_channel_mismatch(self):
@@ -11033,7 +11033,7 @@ class TwitchRewardRedemptionPayloadValidationRegressionTests(unittest.TestCase):
             "reward": {"id": "12345", "title": "VIP", "cost": 1000, "prompt": "Say hello"}}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type=trigger_type,
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-11036", provider="twitch", event_type=trigger_type,
             channel_id=channel_id, data=payload)
 
     def test_redemption_requires_matching_broadcaster_channel(self):
@@ -11073,7 +11073,7 @@ class TwitchSubscriptionLifecyclePayloadValidationTests(unittest.TestCase):
             "streak_months": 2, "duration_months": 1, "message": {"text": "Thanks"}}
         if data:
             payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type=event_type,
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-11076", provider="twitch", event_type=event_type,
             channel_id=channel_id, data=payload)
 
     def test_subscription_rejects_unknown_event(self):
@@ -11279,7 +11279,7 @@ class NativeGuestStarTriggerDispatchContractTests(unittest.TestCase):
 
     def test_unsupported_guest_star_session_update_is_not_routable(self):
         router = NativeActionTriggerRouter()
-        event = NormalizedEvent(
+        event = NormalizedEvent(actor_id=None, 
             provider="twitch", platform="twitch",
             event_type="channel.guest_star_session.update",
             channel_id="100", account_id="100",
@@ -11579,12 +11579,12 @@ class TwitchHypeTrainMaximumThresholdTests(unittest.TestCase):
             "minimum_level": 3, "maximum_level": 3,
             "minimum_total": 150, "maximum_total": 150,
         }}
-        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-11582", provider="twitch", event_type="channel.hype_train.progress",
             data={"level": 3, "total": 150})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_hype_train_rejects_values_above_maximum_thresholds(self):
-        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-11587", provider="twitch", event_type="channel.hype_train.progress",
             data={"level": 4, "total": 151})
         for config in ({"maximum_level": 3}, {"maximum_total": 150}):
             with self.subTest(config=config):
@@ -11592,7 +11592,7 @@ class TwitchHypeTrainMaximumThresholdTests(unittest.TestCase):
                     "config": config}, event))
 
     def test_hype_train_rejects_invalid_or_reversed_ranges(self):
-        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-11595", provider="twitch", event_type="channel.hype_train.progress",
             data={"level": 3, "total": 150})
         for config in (
             {"maximum_level": True}, {"maximum_total": -1},
@@ -12062,7 +12062,7 @@ class TwitchCharityAmountPrecisionRuntimeTests(unittest.TestCase):
 class TwitchCharityCampaignIdentityRouterTests(unittest.TestCase):
     def test_campaign_id_filter_matches_only_selected_campaign(self):
         router = NativeActionTriggerRouter()
-        event = NormalizedEvent(provider="twitch", platform="twitch",
+        event = NormalizedEvent(actor_id=None, provider="twitch", platform="twitch",
             event_type="channel.charity_campaign.progress", channel_id="100",
             account_id="100", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="charity-campaign-filter", data={
@@ -12080,7 +12080,7 @@ class TwitchCharityCampaignIdentityRouterTests(unittest.TestCase):
 class TwitchCharityEventIdentityConsistencyTests(unittest.TestCase):
     def test_campaign_id_aliases_must_agree_when_both_are_present(self):
         router = NativeActionTriggerRouter()
-        event = NormalizedEvent(provider="twitch", platform="twitch",
+        event = NormalizedEvent(actor_id=None, provider="twitch", platform="twitch",
             event_type="channel.charity_campaign.progress", channel_id="100",
             account_id="100", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="charity-id-alias-mismatch", data={
@@ -12103,7 +12103,7 @@ class TwitchCharityEventIdentityConsistencyTests(unittest.TestCase):
 class TwitchCharityCampaignStartAmountTests(unittest.TestCase):
     def test_campaign_start_uses_target_amount_for_amount_filters(self):
         router = NativeActionTriggerRouter()
-        event = NormalizedEvent(provider="twitch", platform="twitch",
+        event = NormalizedEvent(actor_id=None, provider="twitch", platform="twitch",
             event_type="channel.charity_campaign.start", channel_id="100",
             account_id="100", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="charity-start-target-amount", data={
@@ -12189,7 +12189,7 @@ class TwitchPayItForwardNotificationTests(unittest.TestCase):
     def test_dedicated_pay_it_forward_trigger_matches_native_notice_types(self):
         router = NativeActionTriggerRouter()
         for index, notice_type in enumerate(("community_pay_it_forward", "shared_chat_pay_it_forward")):
-            event = NormalizedEvent(provider="twitch", platform="twitch",
+            event = NormalizedEvent(actor_id=None, provider="twitch", platform="twitch",
                 event_type="channel.chat.notification", channel_id="100",
                 account_id="100", occurred_at="2026-12-28T14:00:00Z",
                 delivery_id=f"pay-it-forward-{index}",
@@ -12203,7 +12203,7 @@ class TwitchPayItForwardNotificationTests(unittest.TestCase):
 
     def test_subscription_notice_does_not_match_pay_it_forward_trigger(self):
         router = NativeActionTriggerRouter()
-        event = NormalizedEvent(provider="twitch", platform="twitch",
+        event = NormalizedEvent(actor_id=None, provider="twitch", platform="twitch",
             event_type="channel.chat.notification", channel_id="100",
             account_id="100", occurred_at="2026-12-28T14:00:00Z",
             delivery_id="not-pay-it-forward", data={"notice_type": "sub"})
@@ -12445,7 +12445,7 @@ class TwitchBitsBadgeTierActionVariableTests(unittest.TestCase):
         self.assertEqual(matches[0][1].arguments.lookup("bitsBadgeTier").value, 10000)
 
     def test_invalid_bits_badge_tier_is_omitted(self):
-        event = NormalizedEvent(
+        event = NormalizedEvent(actor_id=None, 
             provider="twitch", platform="twitch",
             event_type="channel.chat.notification", channel_id="100",
             account_id="100", occurred_at="2026-12-28T15:40:00Z",
@@ -13138,7 +13138,7 @@ class TwitchModeratorVipEnvelopeIdentityTests(unittest.TestCase):
 class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
     def test_automod_hold_accepts_timezone_offset(self):
         trigger = {"type": "channel.chat.user_message_hold", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.chat.user_message_hold",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-13141", provider="twitch", event_type="channel.chat.user_message_hold",
             channel_id="123", data={"held_at": "2026-12-27T13:00:00+01:00",
                 "broadcaster_user_id": "123", "user_id": "456", "user_login": "viewer",
                 "user_name": "Viewer", "message_id": "message-1", "message": {"text": "hello"},
@@ -13147,7 +13147,7 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
 
     def test_shoutout_accepts_timezone_offset(self):
         trigger = {"type": "channel.shoutout.create", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.shoutout.create",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-13150", provider="twitch", event_type="channel.shoutout.create",
             channel_id="123", data={"started_at": "2026-12-27T13:00:00+01:00",
                 "broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
                 "broadcaster_user_name": "Streamer", "viewer_count": 1,
@@ -13158,7 +13158,7 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
 
     def test_reward_redemption_accepts_timezone_offset(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-13161", provider="twitch", event_type="channel.reward_redemption",
             channel_id="123", data={"redeemed_at": "2026-12-27T13:00:00+01:00",
                 "broadcaster_user_id": "123", "reward": {"id": "12345",
                     "title": "Reward", "cost": 100}, "status": "unfulfilled"})
@@ -13169,20 +13169,20 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
 class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
     def test_automod_hold_accepts_timezone_offset(self):
         trigger = {"type": "channel.chat.user_message_hold", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.chat.user_message_hold",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-13172", provider="twitch", event_type="channel.chat.user_message_hold",
             data={"held_at": "2026-12-27T13:00:00+01:00"})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_shoutout_accepts_timezone_offset(self):
         trigger = {"type": "channel.shoutout.create", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.shoutout.create",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-13178", provider="twitch", event_type="channel.shoutout.create",
             data={"started_at": "2026-12-27T13:00:00+01:00", "viewer_count": 1,
                 "moderator_user_id": "123", "to_broadcaster_user_id": "456"})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_reward_redemption_accepts_timezone_offset(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-13185", provider="twitch", event_type="channel.reward_redemption",
             data={"redeemed_at": "2026-12-27T13:00:00+01:00",
                 "reward": {"id": "12345", "cost": 100}})
         self.assertTrue(matches_trigger(trigger, event))
@@ -13202,7 +13202,7 @@ class TwitchStreamMarkerRequiredPayloadRegressionTests(unittest.TestCase):
             with self.subTest(missing=missing):
                 data = {"broadcaster_user_id": "123", **required}
                 data.pop(missing)
-                event = NormalizedEvent(provider="twitch",
+                event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-13205", provider="twitch",
                     event_type="channel.stream.marker.create", channel_id="123", data=data)
                 self.assertFalse(matches_trigger(trigger, event))
 
@@ -13213,7 +13213,7 @@ class TwitchStreamMarkerUnicodeParityRegressionTests(unittest.TestCase):
             "description": "Moment", "created_at": "2026-12-27T12:00:00Z",
             "position_seconds": 1}
         payload.update(data)
-        return NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-13216", provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data=payload)
 
     def test_stream_marker_description_matches_eventsub_control_policy(self):
@@ -13248,7 +13248,7 @@ class TwitchEventSubRfc3339CaseParityRegressionTests(unittest.TestCase):
 
     def test_stream_marker_accepts_lowercase_rfc3339_t_and_z(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-13251", provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data={"broadcaster_user_id": "123",
                 "id": "marker-1", "description": "Moment",
                 "created_at": "2026-12-27t13:00:00z", "position_seconds": 10})
@@ -13256,7 +13256,7 @@ class TwitchEventSubRfc3339CaseParityRegressionTests(unittest.TestCase):
 
     def test_stream_marker_accepts_lowercase_rfc3339_t_with_offset(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-13259", provider="twitch", event_type="channel.stream.marker.create",
             channel_id="123", data={"broadcaster_user_id": "123",
                 "id": "marker-1", "description": "Moment",
                 "created_at": "2026-12-27t13:00:00+01:00", "position_seconds": 10})
@@ -13264,7 +13264,7 @@ class TwitchEventSubRfc3339CaseParityRegressionTests(unittest.TestCase):
 
 class TwitchRewardRedemptionStatusFilterCaseTests(unittest.TestCase):
     def _event(self, status):
-        return NormalizedEvent(
+        return NormalizedEvent(delivery_id="test-event-13267", 
             provider="twitch", platform="twitch",
             event_type="channel.reward_redemption_update", channel_id="100",
             account_id="100", actor_id="123456789",
