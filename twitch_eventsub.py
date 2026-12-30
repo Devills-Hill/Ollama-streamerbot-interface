@@ -1482,8 +1482,9 @@ def normalize_unban_request_notification(frame: dict[str, Any], *, broadcaster_u
             data[key] = event[key]
         data.update({"moderator_user_id": event["moderator_user_id"], "status": status, "resolution_text": resolution_text})
         occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "unban-request resolution")
+    actor_id = event["moderator_user_id"] if event_type.endswith(".update") else event["user_id"]
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
-        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=event["user_id"],
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=actor_id,
         occurred_at=occurred_at, delivery_id=delivery_id, data=data)
 
 
