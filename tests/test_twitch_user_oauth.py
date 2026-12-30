@@ -1499,6 +1499,9 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             "moderator:read:chat_messages", "moderator:manage:announcements", "moderator:manage:chat_settings",
             "moderator:manage:shield_mode", "moderator:manage:blocked_terms",
             "moderator:manage:automod_settings", "moderator:manage:automod",
+            "moderator:read:automod_settings", "moderator:read:shoutouts",
+            "moderator:read:shield_mode", "moderator:read:suspicious_users",
+            "moderator:read:unban_requests", "moderator:read:warnings",
         }))
 
 
@@ -1522,6 +1525,9 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             "moderator:manage:announcements", "moderator:manage:chat_settings",
             "moderator:manage:shield_mode", "moderator:manage:blocked_terms",
             "moderator:manage:automod_settings", "moderator:manage:automod",
+            "moderator:read:automod_settings", "moderator:read:shoutouts",
+            "moderator:read:shield_mode", "moderator:read:suspicious_users",
+            "moderator:read:unban_requests", "moderator:read:warnings",
             "user:manage:chat_color",
         }.issubset(REQUESTED_MODERATOR_SCOPES))
         self.assertTrue(REQUESTED_BROADCASTER_SCOPES.isdisjoint(REQUESTED_MODERATOR_SCOPES))
