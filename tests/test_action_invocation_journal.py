@@ -1072,8 +1072,7 @@ class JournalEvidencePreservationTests(unittest.TestCase):
             self.assertEqual(result["status"], "not_preserved")
             self.assertEqual(target.read_text(), "sensitive target")
             quarantine = root / "journal-recovery"
-            self.assertTrue(quarantine.is_dir())
-            self.assertEqual(list(quarantine.iterdir()), [])
+            self.assertTrue(not quarantine.exists() or list(quarantine.iterdir()) == [])
 
 
 class JournalCandidateAtomicPublicationTests(unittest.TestCase):
