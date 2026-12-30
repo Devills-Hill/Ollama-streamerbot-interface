@@ -1,6 +1,7 @@
 """Privacy regression tests for the current web application audit log."""
 
 import json
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -43,6 +44,27 @@ class ActionAuditPrivacyTests(unittest.TestCase):
             record = json.loads((root / "audit.jsonl").read_text(encoding="utf-8").strip())
         self.assertEqual(record["event"], "native_action_definition_saved")
         self.assertEqual(record["metadata"], {"action_id_hash": "b" * 16})
+
+    def test_audit_hashes_raw_identifiers_before_persistence(self):
+        character_id = "private-character-id"
+        character_name = "Private Character Name"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(webapp, "DATA_DIR", root), patch.object(
+                webapp, "AUDIT_FILE", root / "audit.jsonl"
+            ):
+                webapp.append_audit_event(
+                    "character_loaded",
+                    {"character_id": character_id, "name": character_name},
+                )
+            record = json.loads((root / "audit.jsonl").read_text(encoding="utf-8").strip())
+        self.assertEqual(record["metadata"], {
+            "character_id_hash": hashlib.sha256(character_id.encode()).hexdigest()[:16],
+            "name_hash": hashlib.sha256(character_name.encode()).hexdigest()[:16],
+        })
+        encoded = json.dumps(record)
+        self.assertNotIn(character_id, encoded)
+        self.assertNotIn(character_name, encoded)
 
     def test_audit_rejects_unregistered_event_and_unbounded_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
