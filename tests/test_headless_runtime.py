@@ -5014,6 +5014,15 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertFalse(runtime._native_action_final_safety_allows(lambda: True))
             self.assertFalse(runtime._native_command_output_safety_check(7))
             self.assertFalse(runtime._runtime_chat_final_interlocks_allow("twitch"))
+            adapter = object()
+            runtime.native_twitch_adapter = adapter
+            with self.assertRaises(PermissionError):
+                runtime._assert_native_twitch_mutation_session(adapter, "chat clearing")
+            with self.assertRaises(RuntimeError) as raised:
+                runtime._assert_native_twitch_mutation_session(
+                    adapter, "chat clearing", after_request=True,
+                )
+            self.assertTrue(getattr(raised.exception, "outcome_unknown", False))
         finally:
             runtime._stop_requested.clear()
             runtime.native_action_service.shutdown()
