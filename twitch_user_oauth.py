@@ -60,6 +60,7 @@ REQUESTED_MODERATOR_SCOPES = frozenset({
     "moderator:read:suspicious_users",
     "moderator:read:unban_requests",
     "moderator:read:warnings",
+    "moderation:read",
 }) | OPTIONAL_MODERATOR_SCOPES
 _TIMEOUT = (5, 15)
 _MAX_TOKEN_BYTES = 32 * 1024
