@@ -1,3 +1,10 @@
+### P0 Recovery audit stores enforce an explicit JSON nesting bound — December 30, 2026
+
+- Localcast full pytest on `3497811309ac2514fe38e11514bd62a6d7944a95`: **852 passed, 1 failed**. `RecoveryAuditAnchorStoreTests.test_deeply_nested_anchor_json_is_reported_as_integrity_error` showed that the standard JSON decoder accepted a deeply nested 2,000-container document on this runtime; relying on `RecursionError` alone did not enforce the intended defensive limit.
+- Added a bounded, string/escape-aware structural scan that rejects JSON container nesting beyond 64 levels before decoding. Applied it to active checkpoint anchors and each checkpoint-history record. Existing schema, size, ownership and integrity checks remain in place.
+- Production commit: `ae34c44d35a5030d8699e1d50457354fd097396e`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Recovery-audit depth regressions encode nested JSON values, not bracket text — December 30, 2026
 
 - Full-suite run on `41464828c4aa90ef9a04b7ca905bc915923b2dac`: **852 passed, 1 failed**. The deeply-nested-anchor test constructed a JSON string containing 2,000 bracket characters, not a 2,000-level JSON array; parsing therefore succeeded as designed and did not exercise the parser's recursion/depth failure handling.
