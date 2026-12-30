@@ -16,8 +16,6 @@ from datetime import datetime
 from typing import Any, Callable
 
 from command_redeem_profiles import EventRollStore, validate_profile
-from command_redeem_catalog import resolve_discovered_command_profile
-from command_redeem_dispatch import build_command_context
 from command_redeem_queue import BoundedDispatchQueue, DispatchEnvelope
 from command_redeem_runtime import DispatchGate
 from command_redeem_history import CommandRedeemHistoryStore
@@ -774,32 +772,6 @@ class NativeDispatchService:
                     # deliberately allowed to propagate after admission.
                     self._history_error = True
         return accepted, reason
-
-    def submit_command_event(self, provider_delivery_id: str, raw_event: Any,
-                            command_catalog: Any, profiles: Any) -> tuple[bool, str]:
-        """Resolve a validated command event and enqueue its native profile.
-
-        The delivery identity must come from the provider transport. The
-        Streamer.bot command resource ID is deliberately not substituted for
-        a delivery ID; callers without a documented delivery identity fail
-        closed rather than inventing deduplication semantics.
-        """
-        if not _valid_delivery_identity(provider_delivery_id):
-            return False, "delivery_identity_missing"
-        if type(profiles) is not list or len(profiles) > MAX_COMMAND_REDEEM_PROFILES:
-            return False, "invalid_profiles"
-        try:
-            profile = resolve_discovered_command_profile(
-                raw_event, command_catalog, profiles
-            )
-            if profile is None:
-                return False, "unmatched_or_ambiguous"
-            context = build_command_context(raw_event)
-            context["provider_delivery_id"] = provider_delivery_id.strip()
-            context["profile_id"] = profile.get("id", "")
-        except (TypeError, ValueError):
-            return False, "malformed_event_or_catalog"
-        return self.submit(provider_delivery_id.strip(), profile, context)
 
     def submit_normalized_twitch_event(self, event: Any, profiles: Any, *,
                                         status_store: Any = None,
