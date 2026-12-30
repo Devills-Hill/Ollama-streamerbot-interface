@@ -1,4 +1,4 @@
-"""Unit tests for privacy-safe Streamer.bot event awareness and reaction configuration."""
+"""Unit tests for privacy-safe provider event awareness and reaction configuration."""
 
 import unittest
 from datetime import datetime, timezone
@@ -7,17 +7,20 @@ from chat_routing import is_eligible_chat_message, reply_target_login
 from event_policy import increment_event_type_count, parse_event_reaction_categories
 from headless_event_policy import event_reaction_guidance
 from stream_context import classify_stream_event, event_context_summary
-from streamerbot_protocol import NormalizedEvent
+from provider_contracts import NormalizedEvent
 
 
 def event(source, event_type, data=None):
+    provider = source.casefold()
     return NormalizedEvent(
-        timestamp="2026-01-01T12:00:00Z",
-        parsed_timestamp=datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc),
-        source=source,
+        provider=provider,
+        platform=provider,
         event_type=event_type,
+        channel_id="channel-1",
+        actor_id=None,
+        occurred_at="2026-01-01T12:00:00Z",
+        delivery_id="delivery-1",
         data=data or {},
-        raw={"private": "must not appear"},
     )
 
 
