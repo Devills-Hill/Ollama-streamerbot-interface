@@ -566,9 +566,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if type(status) is str:
             status = status.upper()
         if (type(reward_id) is not str
-                or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", reward_id, flags=re.ASCII)
+                or not re.fullmatch(r"(?:[0-9]{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})", reward_id, flags=re.ASCII)
                 or type(redemption_id) is not str
-                or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", redemption_id, flags=re.ASCII)
+                or not re.fullmatch(r"[!-~]{1,64}", redemption_id, flags=re.ASCII)
                 or type(status) is not str
                 or status not in {"UNKNOWN", "UNFULFILLED", "FULFILLED", "CANCELED"}):
             raise ValueError("Reward redemption event identity or status is invalid.")
