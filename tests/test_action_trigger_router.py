@@ -3083,8 +3083,9 @@ class TwitchChatModerationTargetIdentityTests(unittest.TestCase):
             event_type="channel.chat.message_delete", channel_id="100",
             account_id="100", actor_id="300", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="chat-message-delete-target",
-            data={"target_user_id": "200", "target_user_login": "TargetViewer",
-                  "message_id": "message-1"})
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "target_user_id": "200",
+                  "target_user_login": "TargetViewer", "message_id": "message-1"})
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event, [action("match",
             "channel.chat.message_delete", config={"target_user_id": "200",
