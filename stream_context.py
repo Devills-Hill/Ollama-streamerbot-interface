@@ -59,7 +59,7 @@ def classify_stream_event(normalized: NormalizedEvent) -> str:
     )
     if any(token in event_name for token in application_events):
         return "application"
-    if source in {"streamerbot", "application"} and any(
+    if source == "application" and any(
         token in event_name for token in ("started", "stopped", "updated", "added", "deleted")
     ):
         return "application"
@@ -68,7 +68,7 @@ def classify_stream_event(normalized: NormalizedEvent) -> str:
 
 def event_context_summary(normalized: NormalizedEvent) -> str:
     """Summarize event metadata and numeric allowlisted fields; exclude free text and identities."""
-    source = normalized.source or "Streamer.bot"
+    source = normalized.provider.title() if normalized.provider else "Unknown provider"
     event_type = normalized.event_type or "Event"
     if "chatmessage" in event_type.casefold():
         return ""
@@ -88,8 +88,16 @@ def event_context_summary(normalized: NormalizedEvent) -> str:
         if len(details) >= 4:
             break
     detail_text = ("; metrics " + ", ".join(details)) if details else ""
-    stamp = normalized.parsed_timestamp
-    when = stamp.isoformat(timespec="seconds") if stamp else "timestamp unavailable"
+    stamp = normalized.occurred_at
+    if isinstance(stamp, str):
+        try:
+            from datetime import datetime
+            parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            when = parsed.isoformat(timespec="seconds")
+        except (ValueError, TypeError):
+            when = "timestamp unavailable"
+    else:
+        when = "timestamp unavailable"
     return f"[{category}] {when} — {source}/{event_type}{detail_text}"
 
 
