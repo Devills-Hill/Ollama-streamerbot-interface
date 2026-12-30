@@ -11843,6 +11843,7 @@ class TwitchSuspiciousUserEventSubTests(unittest.TestCase):
             "low_trust_status": "no_treatment"}
         result = normalize_suspicious_user_notification(self._frame("update", update), broadcaster_user_id="100")
         self.assertEqual(result.data["low_trust_status"], "no_treatment")
+        self.assertEqual(result.actor_id, "200")
 
     def test_rejects_cross_channel_and_invalid_message(self):
         from twitch_eventsub import normalize_suspicious_user_notification, TwitchEventSubError
