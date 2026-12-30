@@ -191,7 +191,7 @@ class LlamaRuntimeTests(unittest.TestCase):
 
     @patch("llama_runtime.requests.post")
     def test_completion_rejects_invalid_timeouts_before_network_request(self, post):
-        for timeout in (True, False, 0, -1, 601, float("nan"), float("inf"), "5", None):
+        for timeout in (True, False, 0, -1, 601, 10 ** 10000, float("nan"), float("inf"), "5", None):
             with self.subTest(timeout=timeout), self.assertRaisesRegex(ValueError, "timeout"):
                 llama_chat_completion(
                     "http://127.0.0.1:8081/v1", "nr5-model",
