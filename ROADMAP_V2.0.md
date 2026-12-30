@@ -1,4 +1,13 @@
 
+### Shoutout cooldown timestamp validation — December 30, 2026
+
+- Dell1 full-suite run `6f572be1d82ce31550f2d01eff0e4d6d` on revision `27da39d933305624f6930dba1b72a7d80b906338` reached **1,835 passed, 1 failed** at `TwitchShoutoutTimestampParityTests.test_requires_start_timestamp_and_validates_cooldown_chronology`.
+- Root cause: `channel.shoutout.create` matching validated `started_at` but accepted malformed or chronologically earlier `cooldown_ends_at` / `target_cooldown_ends_at` values. Added RFC3339 validation and ordering checks for both optional cooldown timestamps (null remains accepted); expanded independent-delivery regression cases for both fields.
+- Twitch EventSub's official Channel reference defines these cooldown timestamps for Shoutout Create: https://dev.twitch.tv/docs/eventsub/reference/channel.
+- Production commit: `c6c63f6e5864d393660db9384dae3ef6fac2bc55`; regression commit: `c0c676785038482f93d9f12880accdaba7aff0cd`.
+- Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite execution.
+
+
 ### Follow timestamp parity test isolation — December 30, 2026
 
 - Dell1 full-suite run `0e41fde848788a44d5aa8022b53bc3e9` at revision `2e958295f9e76436b808dfd4f06861ab847540ed` reached **1,832 passed, 1 failed** at `TwitchFollowTimestampParityTests.test_accepts_rfc3339_offset_and_utc_follow_timestamps`.
