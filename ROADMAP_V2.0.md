@@ -1,3 +1,9 @@
+### P0 Core sub-action reference catalogue accepts documented key path depths — December 30, 2026
+
+- Full-suite run on `c86356e73c24338f9bb1b406cd49ec94df25c7ae`: **873 passed, 1 failed**. The loader's key regex required exactly two path components after `core/`, but the actual 82-entry documentation index contains both the top-level `core/delay` key and deeper `core/points/admin/...` keys.
+- Expanded validation to accept one through three non-empty lowercase/hyphen path components, retaining strict syntax, duplicate detection, and the reference-only execution status. Added a focused regression covering both shallow and deep documented keys.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Recovery-anchor restore regressions initialize their audit fixtures — December 30, 2026
 
 - Localcast full pytest on `61dd71f264d137161ef132917557fe53bc5afabe`: **860 passed, 1 failed**. The symlink category regression passed. The next recovery-anchor restore test failed before exercising production behavior because it had been placed in `RecoveryAuditAnchorEvidenceTests` without initializing the `audit_store` and `anchor` fixtures that its body uses.
