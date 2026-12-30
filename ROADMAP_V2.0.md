@@ -2723,3 +2723,10 @@
 - The end-event fixture omitted the required broadcaster ID/login/display name and used nonnumeric `user-1` for the Twitch viewer/actor. The adjacent negative `channel.subscribe` fixture had the same malformed identity contract, so its rejection could occur before the configured event-type filter.
 - Rebuilt both with the shared canonical subscription-envelope helper, matching broadcaster/account scope, numeric user/actor ID, login/display name, tier and `is_gift` metadata. The end test remains the positive case and the new-subscription test remains the cross-event negative. Test-only commit: `4fc8bb16485ac342136ad37f9d926310d7131b42`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Subscription-end routing test uses complete normalized EventSub envelope
+
+- Localcast job `ea63ec22e6dcdc895d11ddbb8abe2f04` on revision `094a09b28f45e02e9889d22583080abe22caac26` failed after **1,360 passed, 1 failed** at `SubscriptionEventTypeFilterRoutingTests.test_subscription_trigger_can_match_only_subscription_end_events`.
+- The legacy fixture omitted broadcaster ID/login/name and used a nonnumeric actor ID; route projection requires the full broadcaster scope and valid subscriber identity. Rebuilt it with `subscription_event`, numeric actor `200`, matching broadcaster scope, and the complete end-event payload. Test-only commit: `907987fd544d81f592319b2d73955bc457b826e8`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
