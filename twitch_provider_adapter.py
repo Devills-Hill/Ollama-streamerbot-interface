@@ -4204,9 +4204,7 @@ class NativeTwitchProviderAdapter:
     def _mutate_custom_reward(self, method: str, fields: dict, reward_id: str | None = None) -> dict:
         if method not in {"POST", "PATCH"}:
             raise ValueError("Unsupported reward operation.")
-        if method == "PATCH" and (
-            not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
-        ):
+        if method == "PATCH" and not _valid_twitch_reward_id(reward_id):
             raise ValueError("A valid reward ID is required.")
         body = self._validate_custom_reward_fields(fields, creating=method == "POST")
         token = self._broadcaster_access_token(
@@ -4284,7 +4282,7 @@ class NativeTwitchProviderAdapter:
 
     def delete_custom_reward(self, reward_id: str) -> bool:
         """Delete a reward only after confirming it belongs to this application."""
-        if not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256:
+        if not _valid_twitch_reward_id(reward_id):
             raise ValueError("A valid reward ID is required.")
         rewards = self.list_custom_rewards(force_refresh=True)
         if not any(item.get("id") == reward_id for item in rewards):
@@ -4454,9 +4452,8 @@ class NativeTwitchProviderAdapter:
                 or (after is not None and (not isinstance(after, str) or not after or len(after) > 512
                     or any(ord(char) < 33 or ord(char) > 126 for char in after)))
                 or (redemption_id is not None and (
-                    not isinstance(redemption_id, str) or not redemption_id
-                    or len(redemption_id) > 256
-                    or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)))):
+                    not isinstance(redemption_id, str)
+                    or not re.fullmatch(r"[!-~]{1,64}", redemption_id, flags=re.ASCII)))):
             raise ValueError("Reward redemption query is invalid.")
         token = self._broadcaster_access_token(
             "channel:read:redemptions",
@@ -4795,10 +4792,10 @@ class NativeTwitchProviderAdapter:
 
     def recover_custom_reward_redemption(self, reward_id: str, redemption_id: str) -> dict:
         """Resolve an ambiguous mutation by querying each authoritative Helix state."""
-        for value in (reward_id, redemption_id):
-            if (not isinstance(value, str) or not value or len(value) > 256
-                    or any(ord(char) < 33 or ord(char) > 126 for char in value)):
-                raise ValueError("Reward redemption identity is invalid.")
+        if (not _valid_twitch_reward_id(reward_id)
+                or not isinstance(redemption_id, str)
+                or not re.fullmatch(r"[!-~]{1,64}", redemption_id, flags=re.ASCII)):
+            raise ValueError("Reward redemption identity is invalid.")
         # A recovery result describes the state observed by this operation,
         # not the time at which its final response happens to arrive.
         observed_at = datetime.now().astimezone().isoformat()
@@ -4845,10 +4842,9 @@ class NativeTwitchProviderAdapter:
     def update_custom_reward_redemption(self, reward_id: str, redemption_id: str,
                                         status: str) -> dict:
         """Fulfil or cancel one redemption; never retries an ambiguous mutation."""
-        if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
-                or any(ord(char) < 33 or ord(char) > 126 for char in reward_id)
-                or not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
-                or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)
+        if (not _valid_twitch_reward_id(reward_id)
+                or not isinstance(redemption_id, str)
+                or not re.fullmatch(r"[!-~]{1,64}", redemption_id, flags=re.ASCII)
                 or not isinstance(status, str) or status not in {"FULFILLED", "CANCELED"}):
             raise ValueError("Reward redemption update is invalid.")
         token = self._broadcaster_access_token(
