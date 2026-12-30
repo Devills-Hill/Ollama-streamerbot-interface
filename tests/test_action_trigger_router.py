@@ -6932,8 +6932,7 @@ class TwitchRaidEnvelopeIdentityParityTests(unittest.TestCase):
         router=NativeActionTriggerRouter()
         for field,value in (("channel_id","654321"),("account_id","654321"),
                             ("actor_id","123456"),("channel_id","999999")):
-            event=self.make_event()
-            setattr(event,field,value)
+            event = replace(self.make_event(), **{field: value})
             with self.subTest(field=field,value=value):
                 self.assertEqual(router.route(event,[action("reject","channel.raid")]),[])
 
