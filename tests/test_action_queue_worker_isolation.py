@@ -51,7 +51,7 @@ class QueueWorkerIsolationTests(unittest.TestCase):
             def __init__(self):
                 self.states = []
 
-            def record(self, job_id, action_id, queue_id, state):
+            def record(self, job_id, action_id, queue_id, state, *, idempotency_key=None):
                 self.states.append(state)
 
         journal = RecordingJournal()
@@ -92,7 +92,7 @@ class QueueWorkerIsolationTests(unittest.TestCase):
             def __init__(self):
                 self.states = []
 
-            def record(self, job_id, action_id, queue_id, state):
+            def record(self, job_id, action_id, queue_id, state, *, idempotency_key=None):
                 self.states.append(state)
                 if state == "failed":
                     raise SystemExit("journal backend terminated during terminal write")
@@ -144,7 +144,7 @@ class QueueWorkerIsolationTests(unittest.TestCase):
         class FatalStartJournal:
             unavailable = False
 
-            def record(self, job_id, action_id, queue_id, state):
+            def record(self, job_id, action_id, queue_id, state, *, idempotency_key=None):
                 if state == "running":
                     raise SystemExit("journal backend terminated during start write")
 
@@ -187,7 +187,7 @@ class QueueWorkerIsolationTests(unittest.TestCase):
         class FatalPendingJournal:
             unavailable = False
 
-            def record(self, job_id, action_id, queue_id, state):
+            def record(self, job_id, action_id, queue_id, state, *, idempotency_key=None):
                 if state == "pending":
                     raise SystemExit("journal backend terminated during admission write")
 
@@ -215,7 +215,7 @@ class QueueWorkerIsolationTests(unittest.TestCase):
         class FatalCancelJournal:
             unavailable = False
 
-            def record(self, job_id, action_id, queue_id, state):
+            def record(self, job_id, action_id, queue_id, state, *, idempotency_key=None):
                 if state == "cancelled":
                     raise SystemExit("journal backend terminated during cancel write")
 
@@ -239,7 +239,7 @@ class QueueWorkerIsolationTests(unittest.TestCase):
         class FatalShutdownJournal:
             unavailable = False
 
-            def record(self, job_id, action_id, queue_id, state):
+            def record(self, job_id, action_id, queue_id, state, *, idempotency_key=None):
                 if state == "cancelled":
                     raise SystemExit("journal backend terminated during shutdown write")
 
@@ -260,7 +260,7 @@ class QueueWorkerIsolationTests(unittest.TestCase):
         class UnavailableJournal:
             unavailable = True
 
-            def record(self, job_id, action_id, queue_id, state):
+            def record(self, job_id, action_id, queue_id, state, *, idempotency_key=None):
                 raise AssertionError("unavailable journal must never receive writes")
 
         scheduler = ActionQueueScheduler(
