@@ -5297,7 +5297,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                     redemption.get("status").casefold()
                                     if isinstance(redemption.get("status"), str) else "unknown"
                                 ),
-                                "reward": reward,
+                                "reward": {
+                                "id": reward.get("id"), "title": reward.get("title"),
+                                "prompt": reward.get("prompt", ""), "cost": reward.get("cost"),
+                            },
                             },
                         )
                         accepted, reason = self.command_redeem_dispatch.submit_normalized_twitch_event(
