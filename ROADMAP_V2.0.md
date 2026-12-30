@@ -2932,3 +2932,11 @@
 - The test reused one router and one delivery ID across six positive and six negative identity assertions. Since the router deduplicates delivery IDs after successful admission, later assertions did not independently exercise their configured identity predicates. The event also represented the message as a plain string while Twitch's suspicious-user message contract exposes structured text.
 - Rebuilt the event with a structured message payload, complete broadcaster/suspicious-user identities and one delivery ID/router per assertion. Added a direct matcher assertion before route integration so a future mismatch can be localized to matching versus action admission. Test-only commit: `7dc79101b899b1ebdbe82ec732c74025f7600adc`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Suspicious-user classification filter fixtures use only supported Twitch classifications
+
+- Localcast job `a3a5e9ba0b1f49c88f392771304d44e6` on revision `5a23612153fd233a5edfeb4f2cc7384ad4c75ea8` passed the broadcaster/user identity test (the new direct matcher checks and route assertions both succeeded), then failed after **1,408 passed, 1 failed** at `TwitchSuspiciousUserActionTriggerTests.test_suspicious_user_classification_set_filters`.
+- The positive `classifications_any` test included `unknown`, which is not one of Twitch's supported suspicious-user classifications (`manually_added`, `ban_evader`, `banned_in_shared_channel`). The matcher correctly rejects unsupported configured classification values. The test also reused a single delivery ID/router for every case, so later assertions were deduplicated.
+- Replaced `unknown` with supported-but-absent `ban_evader` for the negative intersection cases, and gave each positive, negative, ban-evasion and malformed-filter assertion its own event delivery/router. Test-only commit: `59cf521808b67ee54defeaf8e700ddd4d30e0ad3`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
