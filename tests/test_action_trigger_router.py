@@ -2822,12 +2822,15 @@ class DeliveryClaimRetentionTests(unittest.TestCase):
         third = event("third-delivery")
 
         self.assertEqual(len(router.route(first, definition)), 1)
+        router.commit_claim(first, "a")
         self.assertEqual(len(router.route(second, definition)), 1)
+        router.commit_claim(second, "a")
         self.assertEqual(router.route(first, definition), [])
         self.assertEqual(len(router.route(third, definition)), 1)
+        router.commit_claim(third, "a")
 
-        # The duplicate observation refreshed the first claim, so the
-        # second (least recently observed) delivery was evicted instead.
+        # The duplicate observation refreshed the first committed claim, so
+        # the second (least recently observed) delivery was evicted instead.
         self.assertEqual(list(router._seen), [
             __import__("json").dumps([
                 first.deduplication_key, "a"
