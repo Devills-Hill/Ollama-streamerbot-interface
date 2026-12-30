@@ -2283,6 +2283,12 @@ def _sanitize_audit_metadata(metadata: Any) -> Any:
     if not isinstance(metadata, dict):
         return metadata
     safe = dict(metadata)
+    # Twitch EventSub emits redemption status values in lowercase; audit
+    # storage keeps the canonical Helix-style uppercase enum representation.
+    if isinstance(safe.get("status"), str):
+        safe["status"] = safe["status"].upper()
+    if isinstance(safe.get("backend_mode"), str):
+        safe["backend_mode"] = safe["backend_mode"].casefold()
     for key in _AUDIT_RAW_IDENTIFIER_FIELDS:
         if key not in safe:
             continue
