@@ -1320,7 +1320,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 adapter._receive_normalized_event(event)
             self.assertIsNone(adapter._redemption_status_store.get("123", "redemption-retry"))
             adapter._receive_normalized_event(event)
-            self.assertEqual(len(attempts), 3)
+            self.assertEqual(len(attempts), 2)
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-retry")["status"], "unfulfilled")
             adapter._receive_normalized_event(event)
@@ -1341,8 +1341,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 data={"redemption_id": "redemption-false-retry", "status": "unfulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
             )
-            with self.assertRaisesRegex(RuntimeError, "rejected event admission"):
-                adapter._receive_normalized_event(event)
+            self.assertIs(adapter._receive_normalized_event(event), False)
             self.assertIsNone(adapter._redemption_status_store.get("123", "redemption-false-retry"))
             self.assertFalse(adapter._redemption_status_store.has_delivery("eventsub-false-retry"))
             self.assertNotIn("eventsub-false-retry", adapter._pending_redemption_deliveries)
@@ -1368,8 +1367,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 data={"redemption_id": "status-retry", "status": "fulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
             )
-            with self.assertRaisesRegex(RuntimeError, "rejected event admission"):
-                adapter._receive_normalized_event(event)
+            self.assertIs(adapter._receive_normalized_event(event), False)
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "status-retry")["status"], "unfulfilled")
             self.assertFalse(adapter._redemption_status_store.has_delivery("eventsub-status-retry"))
@@ -1384,8 +1382,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-follow-retry",
                 data={"broadcaster_user_id": "123", "user_id": "456"},
             )
-            with self.assertRaisesRegex(RuntimeError, "rejected event admission"):
-                adapter._receive_normalized_event(event)
+            self.assertIs(adapter._receive_normalized_event(event), False)
 
     def test_runtime_health_exposes_sanitized_optional_worker_failures(self):
         with tempfile.TemporaryDirectory() as root:
