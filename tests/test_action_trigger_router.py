@@ -11736,7 +11736,7 @@ class CanonicalEventMetadataContextTests(unittest.TestCase):
             occurred_at="2026-12-27T12:00:00Z", delivery_id="custom-meta-1",
             data={"name": "sample"},
         )
-        matches = router.route(event, [action("custom-action", "custom.event")])
+        matches = router.route(event, [action("custom-action", "custom.event", config={"event_name": "sample"})])
         arguments = matches[0][1].arguments.snapshot()
         self.assertEqual(arguments["event_meta"]["event_type"], "custom.event")
         self.assertEqual(arguments["event"]["meta"]["provider"], "custom")
