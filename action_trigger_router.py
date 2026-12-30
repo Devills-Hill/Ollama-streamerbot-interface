@@ -4007,15 +4007,13 @@ class NativeActionTriggerRouter:
         # an explicit null when the normalized event has no authoritative actor
         # identity, matching the top-level and event payload contracts.
         event_meta["actor_identity"] = actor_identity_context
-        if any(key in event.data for key in (
-            "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name"
-        )):
-            # Preserve explicit nulls when broadcaster identity was supplied
-            # but failed channel-scope validation; consumers must not mistake
-            # omitted/untrusted names for trusted metadata.
+        if "broadcaster_user_login" in event.data:
+            # Preserve explicit null when a supplied broadcaster identity fails
+            # channel-scope validation; omit fields the provider never supplied.
             event_meta["broadcaster_login"] = (
                 event.data.get("broadcaster_user_login") if broadcaster_matches_channel else None
             )
+        if "broadcaster_user_name" in event.data:
             event_meta["broadcaster_name"] = (
                 event.data.get("broadcaster_user_name") if broadcaster_matches_channel else None
             )
