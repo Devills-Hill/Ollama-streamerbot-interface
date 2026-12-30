@@ -1,3 +1,9 @@
+### P0 First timer deadline regression supplies the required runtime safety gate — December 30, 2026
+
+- Full-suite run on `4d2b3c055d4b1f3b88fb96bd1b227a5e6f679255`: **1,136 passed, 1 failed**. The first-deadline test invoked `_tick()` on a newly constructed scheduler without installing the safety callback. The current scheduler correctly does no work until a runtime safety gate is configured, so no deadline was created.
+- Added the required always-allow test gate before ticking; the assertion continues to verify the configured interval plus bounded jitter.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Timer definition-change tests mutate configuration during the admission safety check — December 30, 2026
 
 - Localcast full pytest on `761c0bf1657a761e3486142015f17d0ce972b485`: **1,133 passed, 1 failed**. `test_definition_disabled_during_safety_check_is_not_submitted` mutated the action only on the second safety callback, but the mutation needed to occur during the first pre-admission callback. The second callback is the deferred worker guard, after the queue admission has already happened. The adjacent interval-edit test had the same off-by-one fixture.
