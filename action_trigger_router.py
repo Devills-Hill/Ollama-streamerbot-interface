@@ -4282,6 +4282,8 @@ class NativeActionTriggerRouter:
                             subscription_subtype = candidate_subtype
                     broadcaster_id = event.data.get("broadcaster_user_id")
                     actor_id = event.data.get("user_id")
+                    actor_login = event.data.get("user_login")
+                    actor_name = event.data.get("user_name")
                     broadcaster_valid = (
                         _is_twitch_user_id(broadcaster_id)
                         and isinstance(event.channel_id, str)
