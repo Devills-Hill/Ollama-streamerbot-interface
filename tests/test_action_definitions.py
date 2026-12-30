@@ -1413,12 +1413,13 @@ class FollowRaidTriggerConfigTests(unittest.TestCase):
             validate_action_definition(self._definition("channel.follow", {"minimum_viewers": 5}))
 
     def test_raid_viewer_bounds_and_source_channel_are_validated(self):
-        config = {"source_channel_id": "raider-1", "minimum_viewers": 5, "maximum_viewers": 50}
+        config = {"source_channel_id": "123456", "minimum_viewers": 5, "maximum_viewers": 50}
         action = self._definition("channel.raid", config)
         self.assertEqual(validate_action_definition(action)["triggers"][0]["config"], config)
         for invalid in ({"minimum_viewers": True}, {"maximum_viewers": -1},
                         {"minimum_viewers": 9, "maximum_viewers": 2},
-                        {"source_channel_id": ""}, {"unknown": 1}):
+                        {"source_channel_id": ""}, {"source_channel_id": "not-numeric"},
+                        {"unknown": 1}):
             with self.assertRaises(ValueError):
                 validate_action_definition(self._definition("channel.raid", invalid))
 
