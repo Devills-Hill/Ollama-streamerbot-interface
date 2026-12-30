@@ -4010,15 +4010,18 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
             with self.subTest(status=status):
                 event = redemption_event(
                     provider="twitch", platform="twitch",
-                    event_type=("channel.reward_redemption_update" if status == "canceled" else "channel.reward_redemption"), channel_id="100",
+                    event_type=("channel.reward_redemption_update" if status.casefold() == "canceled" else "channel.reward_redemption"), channel_id="100",
                     account_id="100", actor_id="200", occurred_at=None,
                     delivery_id=f"reward-status-flags-{index}",
                     data={"broadcaster_user_id": "100", "user_id": "200",
                           "reward": {"id": "12345", "title": "Reward", "cost": 1},
                           "status": status},
                 )
+                trigger_type = ("channel.reward_redemption_update"
+                                if status.casefold() == "canceled"
+                                else "channel.reward_redemption")
                 args = NativeActionTriggerRouter().route(
-                    event, [action("reward", "channel.reward_redemption")]
+                    event, [action("reward", trigger_type)]
                 )[0][1].arguments.snapshot()
                 for key in ("redemptionUnfulfilled", "redemptionFulfilled",
                             "redemptionCanceled"):
@@ -4042,8 +4045,11 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                       "reward": {"id": "12345", "title": "Reward",
                                  "prompt": "", "cost": 250}},
             )
+            trigger_type = ("channel.reward_redemption"
+                            if status == "unfulfilled"
+                            else "channel.reward_redemption_update")
             args = NativeActionTriggerRouter().route(
-                event, [action("redemption-status", "channel.reward_redemption_update")]
+                event, [action("redemption-status", trigger_type)]
             )[0][1].arguments.snapshot()
             self.assertEqual(args["redemptionStatusNormalized"], status)
             self.assertEqual(args["redemptionStatusIsTerminal"], terminal)
