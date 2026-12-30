@@ -2918,8 +2918,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and (not chat_output or settings.get("chat_output_enabled", True) is True)
             and (platform is None or str(settings.get("send_platform") or "twitch") == platform)
             # Reading settings may execute an injected/provider-backed callback.
-            # Re-read the durable stop after that callback so a stop activated
-            # during settings resolution cannot leave a stale allow decision.
+            # Re-read Stop and emergency controls after that callback so a stop
+            # activated during settings resolution cannot leave a stale allow.
+            and not self.stop_event.is_set()
+            and not self._stop_requested.is_set()
             and not emergency_stop_active(self.data_dir)
         )
 
@@ -4197,7 +4199,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _proactive_worker(self) -> None:
         while not self._background_shutdown.wait(5):
-            if self.stop_event.is_set() or emergency_stop_active(self.data_dir):
+            if (self.stop_event.is_set() or self._stop_requested.is_set()
+                    or emergency_stop_active(self.data_dir)):
                 continue
             try:
                 settings = self.settings_provider()
@@ -6445,7 +6448,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _assert_native_twitch_mutation_session(self, adapter: Any, operation: str, *, after_request: bool = False) -> None:
         """Reject acknowledgements from a Twitch session that changed in flight."""
-        if (adapter is not self.native_twitch_adapter
+        if (self.stop_event.is_set() or self._stop_requested.is_set()
+                or adapter is not self.native_twitch_adapter
                 or not self._active_provider_adapter_is_current(adapter)):
             if after_request:
                 error = RuntimeError(f"Twitch {operation} acknowledgement belongs to a replaced session.")
@@ -7202,7 +7206,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             )
                             return ""
                         self._record_usage(record_chat_output, 1, "chat")
-                    if index < len(chunks) - 1 and self.stop_event.wait(1.5):
+                    if index < len(chunks) - 1 and (
+                            self._stop_requested.wait(1.5) or self.stop_event.is_set()):
                         self._record_usage(record_suppressed_output, len(chunks) - index - 1)
                         return ""
         with self._lock:
