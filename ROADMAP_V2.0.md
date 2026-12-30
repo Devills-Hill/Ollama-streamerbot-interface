@@ -1,3 +1,9 @@
+### P0 Membership-group conditions require complete immutable identity — December 30, 2026
+
+- The fail-fast suite reached `ConditionalActionExecutionTests.test_membership_group_condition_fails_closed_without_resolver_or_identity` after 437 passing tests. The membership resolver was invoked with only an actor ID; missing provider/account identity did not prevent a resolver from returning `True`, so a condition could grant membership based on an incomplete identity.
+- Membership-group conditions now require a callable resolver, non-empty provider, broadcaster/account ID, and immutable actor ID before invoking the resolver. Lookup failure remains closed and membership operators remain restricted to `is_member` / `is_not_member`.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused membership-condition tests and the full suite are pending.
+
 ### P0 Native Action weighted random groups initialize deterministic outcome state — December 30, 2026
 
 - The fail-fast suite reached `NativeActionExecutionContractTests.test_random_group_runs_one_weighted_enabled_child` after 409 passing tests. A valid random group entered selection before assigning `outcome_status`; the later defensive invalid-branch guard read the uninitialized local and raised `UnboundLocalError`, failing an otherwise valid workflow.
