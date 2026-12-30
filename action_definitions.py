@@ -2136,7 +2136,9 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 raise ValueError(f"Chat settings {key} must be an integer from 0 to 86400.")
         return config
     if trigger_type == "channel.suspicious_user":
-        allowed = common | {"event_types", "low_trust_status", "user_id", "user_login", "message_contains", "classification"}
+        allowed = common | {"event_types", "low_trust_status", "user_id", "user_login",
+                            "message_contains", "classification", "classifications_any",
+                            "classifications_all", "classifications_none"}
         if set(config) - allowed:
             raise ValueError("Suspicious-user trigger contains unsupported fields.")
         supported = {"message", "update"}
@@ -2158,9 +2160,18 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             raise ValueError("Suspicious-user user_login must be a Twitch login.")
         if "low_trust_status" in config and config["low_trust_status"] not in {"active_monitoring", "restricted", "no_treatment"}:
             raise ValueError("Suspicious-user low_trust_status is unsupported.")
-        if "classification" in config and config["classification"] not in {
-                "manually_added", "ban_evader", "banned_in_shared_channel"}:
+        supported_classifications = {"manually_added", "ban_evader", "banned_in_shared_channel"}
+        if "classification" in config and config["classification"] not in supported_classifications:
             raise ValueError("Suspicious-user classification is unsupported.")
+        for key in ("classifications_any", "classifications_all", "classifications_none"):
+            if key not in config:
+                continue
+            values = config[key]
+            if (not isinstance(values, list) or not values or len(values) > 32
+                    or any(not isinstance(value, str) or value not in supported_classifications
+                           for value in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError(f"Suspicious-user {key} must contain unique supported Twitch classifications.")
         return config
     if trigger_type in {"channel.moderator", "channel.vip"}:
         allowed = common | {"event_types", "user_id", "user_login"}
