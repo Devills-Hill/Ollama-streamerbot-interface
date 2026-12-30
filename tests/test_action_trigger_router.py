@@ -73,7 +73,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
               text="hello there", channel_id="100", actor_id="actor-1"):
         return NormalizedEvent(
             provider="twitch", platform="twitch", event_type=event_type,
-            channel_id=channel_id, actor_id=actor_id,
+            channel_id=channel_id, account_id=channel_id, actor_id=actor_id,
             occurred_at="2026-12-23T12:00:00Z", delivery_id=delivery_id,
             data={"text": text},
         )
