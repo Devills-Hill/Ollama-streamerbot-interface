@@ -2241,6 +2241,42 @@ class NativeTwitchProviderAdapter:
             }
         if not isinstance(snapshot, dict):
             snapshot = {}
+        broadcaster_worker = self._broadcaster_websocket
+        broadcaster_reader = getattr(broadcaster_worker, "diagnostics", None)
+        if callable(broadcaster_reader):
+            try:
+                broadcaster_snapshot = broadcaster_reader()
+            except BaseException:
+                broadcaster_snapshot = {}
+            if isinstance(broadcaster_snapshot, dict):
+                snapshot = dict(snapshot)
+                for field in ("optional_subscription_status",
+                              "optional_subscription_retry_state",
+                              "optional_subscription_retry_details"):
+                    primary = snapshot.get(field)
+                    secondary = broadcaster_snapshot.get(field)
+                    merged = dict(primary) if isinstance(primary, dict) else {}
+                    if isinstance(secondary, dict):
+                        merged.update(secondary)
+                    snapshot[field] = merged
+                for field, limit in (("optional_recovery_history", 32),
+                                     ("optional_recovery_history_archive", 128),
+                                     ("subscription_revocations", 32)):
+                    primary = snapshot.get(field)
+                    secondary = broadcaster_snapshot.get(field)
+                    left = primary if isinstance(primary, list) else []
+                    right = secondary if isinstance(secondary, list) else []
+                    snapshot[field] = (left + right)[-limit:]
+                snapshot["broadcaster_subscriptions_status"] = (
+                    broadcaster_snapshot.get("broadcaster_subscriptions_status", "unknown")
+                )
+                snapshot["broadcaster_subscriptions_error"] = (
+                    broadcaster_snapshot.get("broadcaster_subscriptions_error", "")
+                )
+                snapshot["broadcaster_eventsub_state"] = broadcaster_snapshot.get("state", "unknown")
+                snapshot["broadcaster_eventsub_worker_alive"] = (
+                    broadcaster_snapshot.get("worker_alive") is True
+                )
         state = snapshot.get("state")
         if (not isinstance(state, str)
                 or state not in {"connecting", "awaiting_welcome", "subscribing", "connected",
@@ -2365,6 +2401,18 @@ class NativeTwitchProviderAdapter:
             "transport": "eventsub",
             "state": state,
             "worker_alive": snapshot.get("worker_alive") is True,
+            "broadcaster_eventsub_state": (
+                snapshot.get("broadcaster_eventsub_state")
+                if isinstance(snapshot.get("broadcaster_eventsub_state"), str)
+                and snapshot.get("broadcaster_eventsub_state") in {
+                    "connecting", "awaiting_welcome", "subscribing", "connected",
+                    "reconnecting", "stopping", "stopped", "authorization_revoked",
+                    "authorization_error", "unknown",
+                } else "not_configured"
+            ),
+            "broadcaster_eventsub_worker_alive": (
+                snapshot.get("broadcaster_eventsub_worker_alive") is True
+            ),
             "registered_socket_count": bounded_count("registered_socket_count"),
             "pending_socket_close_count": bounded_count("pending_socket_close_count"),
             "socket_close_error_count": close_error_count,
