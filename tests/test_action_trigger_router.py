@@ -7417,8 +7417,11 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
             data={"broadcaster_user_id": "123456789",
                   "user_id": "234567890", "user_login": "SomeViewer",
                   "text": "please unban me"})
-        self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match", "channel.unban_request",
-            config={"user_id": "234567890", "user_login": "someviewer"})])), 1)
+        matching = action("match", "channel.unban_request",
+            config={"user_id": "234567890", "user_login": "someviewer"})
+        self.assertTrue(NativeActionTriggerRouter._matches(
+            matching["triggers"][0], event), msg="direct unban-request matcher rejected canonical create envelope")
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [matching])), 1)
         for index, config in enumerate(({"user_id": "２00"}, {"user_id": "200x"},
                        {"user_login": "invalid login"}, {"user_login": "x" * 26},
                        {"user_login": "another"})):
