@@ -27,7 +27,7 @@ window.LocalCastEventSubscriptions = (() => {
   const saved=parseObject("stream-events-json");const key=categoryKey(saved);const names=key?getNames(saved):[];
   const legacyFull=names.length===30&&names.some(name=>typeof name==="string"&&name.toLowerCase()==="watchstreak");
   const legacyCore=names.length===3&&LEGACY_DEFAULT_TWITCH_EVENTS.every(name=>names.some(item=>item.toLowerCase()===name.toLowerCase()));
-  if(!key||legacyFull||legacyCore){saveNames("stream-events-json",NATIVE_TWITCH_EVENTS.slice());}
+  if(!key||legacyFull||legacyCore){saveNames("stream-events-json",TWITCH_EVENT_CATALOG.slice());}
   else {const migrated=migrateNames(names);if(migrated.includes("AdBreakStarting")&&!migrated.includes("AdBreakUpcoming"))migrated.push("AdBreakUpcoming");if(JSON.stringify(names)!==JSON.stringify(migrated))saveNames("stream-events-json",migrated);}
   const responses=parseObject("event-response-events-json");const responseKey=categoryKey(responses);
   if(responseKey){
