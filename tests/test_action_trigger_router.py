@@ -6843,7 +6843,9 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
                        {"broadcaster_user_login": "STREAMER"},
                        {"broadcaster_user_name": "streamer"}):
             with self.subTest(config=config):
-                self.assertEqual(len(self.router.route(self.event, [
+                # A successful route claims this delivery; each independent
+                # filter case must start with an unclaimed router.
+                self.assertEqual(len(NativeActionTriggerRouter().route(self.event, [
                     action("broadcaster", "channel.subscription", config=config),
                 ])), 1)
         for config in ({"broadcaster_user_id": "101"},
