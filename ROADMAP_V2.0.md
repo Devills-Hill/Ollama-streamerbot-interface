@@ -1,3 +1,9 @@
+### P0 Native Action execution rejects mutation of the protected nested action stack — December 30, 2026
+
+- The fail-fast suite reached `NativeActionExecutionContractTests.test_engine_restores_nested_action_stack_after_executor_mutation` after 400 passing tests. The engine restored the caller's stack in `finally`, but only validated that the mutated stack remained structurally valid. An executor could replace the active frame with another valid action ID and the invocation would incorrectly report success.
+- The post-execution integrity check now requires the original stack object and the exact expected parent-plus-current-action contents before accepting the result. The existing regression verifies a hostile executor cannot rewrite the caller's nested-action stack and that restoration still occurs.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused native action execution tests and the full suite are pending.
+
 ### P0 Native Variable Power dashboard/runtime mismatch resolved — December 30, 2026
 
 - The previous full-suite failure was a real configuration-contract mismatch: duplicate nested `power_variable` definitions shadowed each other; the active registered executor consumed `exponent`, while the stale test and one new-action default supplied `amount`. Removed the shadowed implementation and aligned the UI default, executor limit, and regression fixtures to the documented `exponent` contract and ±1,024 range.
