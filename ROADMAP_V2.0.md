@@ -3655,3 +3655,11 @@
 - Follow-up verification of the metadata correction exposed an additional contract: when broadcaster identity fields are present but the broadcaster ID conflicts with channel scope, the projected login/name keys must remain explicitly `null` (not be omitted). Updated the projector to distinguish absent metadata from supplied-but-untrusted metadata.
 - Follow-up production commit: `cb6cc1c1f24dfb03ed350bc23ffba4667f5d6693`.
 - The failed run `c9e7de154976cf2cf613322b0a060bf1` stopped at `1,181 passed, 1 failed` on `1708b8c33b1a34a0219526424de9bdffc0e552af`; exact failure: `NativeActionTriggerRouterTests.test_broadcaster_names_are_not_trusted_when_payload_id_disagrees` (missing explicit-null keys). Status remains IMPLEMENTED — NOT VERIFIED pending rerun.
+
+
+### Canonical actor identity null metadata contract — December 30, 2026
+
+- Dell1 full-suite run `db5d2c9d1bcf3295c771dffd8242844f` on `6f4a42199d6ab5720d904f6b1ec4b349e9b687fa` stopped at **1,233 passed, 1 failed**: `NativeActionTriggerRouterTests.test_event_context_actor_id_is_canonical_and_preserves_null`.
+- Root cause: `event_meta.actor_identity` was omitted when no authoritative actor identity existed, while the established action-context contract and regression test require an explicit null. The top-level and event payload already preserve null. Restored the same explicit-null behavior in event metadata; no untrusted actor data is copied from payload fields.
+- Production commit: `8ff093c455595d8a0411baa00dcbf256e4242f92`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
