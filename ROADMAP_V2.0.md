@@ -2503,3 +2503,10 @@
 - The complete envelope exposed a contract distinction: `cumulative_months` and `duration_months` are mandatory positive counts for subscription-message events; `streak_months`, `total`, and `cumulative_total` may be zero or omitted. Updated the positive zero case to retain required counts at 1 while testing zero on the optional counters. The omission case already keeps mandatory defaults. Production code unchanged.
 - Test-only commit: `a0ebe99962b70c44c16739091df66acacb5d10d9`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Subscription counter positive case needs matcher/projection isolation
+
+- Localcast job `b40a8a034529f10e3149a0a54dc82a0c` on revision `a0ebe99962b70c44c16739091df66acacb5d10d9` failed after **1,340 passed, 1 failed** at the positive zero/omitted subscription counter test even after keeping required cumulative/duration counts positive.
+- Added a direct `_matches` assertion and included the exact counter payload in the route assertion message. This determines whether the remaining rejection is counter validation or the subsequent action-context projection. Diagnostic-only commit: `1a67c767ed2e4e783a74bcb33e5eb269448fe22d`.
+- Status: IMPLEMENTED — NOT VERIFIED pending diagnostic rerun.
