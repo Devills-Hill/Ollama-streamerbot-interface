@@ -5127,39 +5127,56 @@ class NativeActionTriggerRouter:
                             moderation_context["automodApproved"] = status == "approved"
                             moderation_context["automodDenied"] = status == "denied"
                             moderation_context["automodInvalid"] = status == "invalid"
-                    if event.event_type == "channel.suspicious_user.update":
+                    if event.event_type in {
+                            "channel.suspicious_user.update", "channel.suspicious_user.message"}:
                         status = event.data.get("low_trust_status")
-                        if isinstance(status, str) and status in {"none", "low_trust", "restricted"}:
+                        if isinstance(status, str) and status in {
+                                "active_monitoring", "restricted", "no_treatment"}:
                             moderation_context["lowTrustStatus"] = status
-                            moderation_context["isLowTrust"] = status == "low_trust"
+                            moderation_context["isLowTrust"] = status in {"active_monitoring", "restricted"}
+                            moderation_context["isActiveMonitoring"] = status == "active_monitoring"
                             moderation_context["isRestricted"] = status == "restricted"
-                            moderation_context["hasNoLowTrust"] = status == "none"
+                            moderation_context["hasNoLowTrust"] = status == "no_treatment"
+                        if event.event_type == "channel.suspicious_user.update":
                             moderation_context["suspiciousUserStatusUpdated"] = True
-                        shared = event.data.get("shared_ban_channel_ids")
-                        if isinstance(shared, list) and len(shared) <= 100 and all(
-                            _is_twitch_user_id(item) for item in shared
-                        ):
-                            shared_channel_ids = list(dict.fromkeys(shared))
-                            moderation_context["sharedBanChannelIds"] = shared_channel_ids
-                            moderation_context["sharedBanChannelCount"] = len(shared_channel_ids)
-                            moderation_context["hasSharedBanChannels"] = bool(shared_channel_ids)
-                        types = event.data.get("types")
-                        if isinstance(types, list) and len(types) <= 32 and all(
-                            isinstance(item, str) and re.fullmatch(r"[a-z_]{1,64}", item, flags=re.ASCII)
-                            for item in types
-                        ):
-                            suspicious_types = list(dict.fromkeys(types))
-                            moderation_context["suspiciousUserTypes"] = suspicious_types
-                            moderation_context["suspiciousUserTypeCount"] = len(suspicious_types)
-                            moderation_context["hasSuspiciousUserTypes"] = bool(suspicious_types)
-                    if event.event_type == "channel.suspicious_user.message":
-                        moderation_context["suspiciousUserMessage"] = True
-                        message = event.data.get("message")
-                        if isinstance(message, Mapping):
-                            content = message.get("text")
-                            if isinstance(content, str) and len(content) <= 5000:
-                                moderation_context["message"] = content
-                                moderation_context["rawInput"] = content
+                            for source, target in (
+                                    ("moderator_user_id", "moderatorUserId"),
+                                    ("moderator_user_login", "moderatorUserLogin"),
+                                    ("moderator_user_name", "moderatorUserName")):
+                                value = event.data.get(source)
+                                if isinstance(value, str) and value:
+                                    moderation_context[target] = value
+                        else:
+                            shared = event.data.get("shared_ban_channel_ids")
+                            if shared is None:
+                                shared_channel_ids = []
+                            elif isinstance(shared, list) and len(shared) <= 500 and all(
+                                    _is_twitch_user_id(item) for item in shared):
+                                shared_channel_ids = list(dict.fromkeys(shared))
+                            else:
+                                shared_channel_ids = None
+                            if shared_channel_ids is not None:
+                                moderation_context["sharedBanChannelIds"] = shared_channel_ids
+                                moderation_context["sharedBanChannelCount"] = len(shared_channel_ids)
+                                moderation_context["hasSharedBanChannels"] = bool(shared_channel_ids)
+                            types = event.data.get("types")
+                            supported_types = {"manually_added", "ban_evader", "banned_in_shared_channel"}
+                            if isinstance(types, list) and len(types) <= len(supported_types) and all(
+                                    isinstance(item, str) and item in supported_types for item in types):
+                                suspicious_types = list(dict.fromkeys(types))
+                                moderation_context["suspiciousUserTypes"] = suspicious_types
+                                moderation_context["suspiciousUserTypeCount"] = len(suspicious_types)
+                                moderation_context["hasSuspiciousUserTypes"] = bool(suspicious_types)
+                            evaluation = event.data.get("ban_evasion_evaluation")
+                            if evaluation in {"possible", "likely", "unknown"}:
+                                moderation_context["banEvasionEvaluation"] = evaluation
+                            moderation_context["suspiciousUserMessage"] = True
+                            message = event.data.get("message")
+                            if isinstance(message, Mapping):
+                                content = message.get("text")
+                                if isinstance(content, str) and len(content) <= 5000:
+                                    moderation_context["message"] = content
+                                    moderation_context["rawInput"] = content
                     if event.event_type in {"channel.unban_request.create", "channel.unban_request.resolve"}:
                         request_id = event.data.get("id", event.data.get("request_id"))
                         status = event.data.get("status")
