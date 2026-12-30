@@ -88,6 +88,19 @@ class MembershipGroupTests(unittest.TestCase):
  def test_duplicate_group_name_and_bad_identity_rejected(self):
   with self.assertRaises(ValueError): self.store.create_group("REGULARS")
   with self.assertRaises(ValueError): self.store.add_member("regulars",**self.ident(user_id="１２３"))
+ def test_unencodable_unicode_is_rejected_before_membership_persistence(self):
+  with self.assertRaisesRegex(ValueError,"group name is invalid"):
+   self.store.create_group("Bad\\ud800")
+  with self.assertRaisesRegex(ValueError,"display_name is invalid"):
+   self.store.add_member("regulars",**self.ident(display_name="Bad\\ud800"))
+  self.assertFalse(self.store.contains("regulars",**self.ident()))
+
+ def test_persisted_unencodable_group_name_is_rejected(self):
+  self.path.parent.mkdir(parents=True,exist_ok=True)
+  self.path.write_text('{"schema_version":1,"revision":0,"groups":{"bad":{"name":"Bad\\\\ud800","members":{}}}}')
+  with self.assertRaisesRegex(ValueError,"group name is invalid"):
+   MembershipGroupStore(self.path)
+
  def test_excessively_nested_membership_state_is_reported_as_invalid(self):
   self.path.parent.mkdir(parents=True,exist_ok=True)
   self.path.write_text("["*1500+"0"+"]"*1500)
