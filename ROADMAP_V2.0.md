@@ -3104,3 +3104,11 @@
 - Added regression coverage for Listen-only context admission and for rejecting context when Listen is off even if React is selected.
 - Renamed remaining browser-side backup globals and export schema identifiers to LocalCast names; removed stale external-host product aliases from the shipped browser runtime.
 - Current full-suite CI is being rerun against the latest develop revision. Live Twitch receipt and bot-account send are not claimed verified by CI.
+
+
+### Twitch protocol audit follow-up
+
+- Checked the current official Twitch Chat and EventSub references against the native client. `channel.chat.message` is a bot-user subscription; the Helix send contract uses `broadcaster_id` plus the selected sender's `sender_id`, and HTTP 200 alone is not delivery confirmation: `data[0].is_sent` and `drop_reason` determine the result. `twitch_chat_sender.py` already follows that acknowledgement contract and avoids retrying ambiguous post-send failures.
+- `channel.follow` v2 requires `moderator:read:followers` and the authorizing user ID to match `moderator_user_id`; when authorization is from the broadcaster, Twitch explicitly requires the broadcaster ID in that condition. Updated the EventSub session to use the verified broadcaster subscription client/ID when available, with bot-as-moderator fallback. Added a focused test.
+- `channel.raid` v1 accepts exactly one of `from_broadcaster_user_id` or `to_broadcaster_user_id`. LocalCast subscribes to the configured target broadcaster (incoming raids), validates that target, and retains both source and destination identities for correct direction guidance. The UI's single Raid entry therefore means incoming raids, not outgoing raid-start notifications.
+- `stream_events_json` is a per-event LocalCast processing/context gate, not a transport subscription list. It now applies on the next event and no longer triggers an unnecessary native runtime restart. Actual EventSub transport subscription health remains reported by the Twitch provider runtime.
