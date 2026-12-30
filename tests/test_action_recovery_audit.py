@@ -277,6 +277,10 @@ class RecoveryAuditAnchorStoreTests(unittest.TestCase):
         with self.assertRaises(audit.RecoveryAuditIntegrityError):
             self.anchor.snapshot()
 
+    def test_anchor_json_nesting_scan_ignores_container_characters_inside_strings(self):
+        payload = b'{"value":"' + b'[' * 2000 + b'"}'
+        audit._validate_json_nesting(payload)
+
     def test_deeply_nested_checkpoint_history_json_is_reported_as_integrity_error(self):
         history_path = self.anchor.history_path
         history_path.write_bytes(b'[' * 2000 + b'0' + b']' * 2000 + b'\\n')
