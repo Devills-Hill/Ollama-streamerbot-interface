@@ -8160,6 +8160,15 @@ class TwitchChatNotificationActionVariableTests(unittest.TestCase):
         self.assertEqual(named_args["gifter"], "Gift Sender")
         self.assertEqual(named_args["gifterName"], "gifter")
         self.assertEqual(named_args["recipientId"], "300")
+        mismatched = replace(event(anonymous=False), actor_id="201",
+            delivery_id="sub-gift-chatter-mismatch")
+        mismatched_matches = NativeActionTriggerRouter().route(
+            mismatched, [action("mismatched-gift", "channel.chat.notification")])
+        self.assertEqual(len(mismatched_matches), 1)
+        mismatched_args = mismatched_matches[0][1].arguments.snapshot()
+        self.assertNotIn("gifterId", mismatched_args)
+        self.assertNotIn("gifter", mismatched_args)
+        self.assertNotIn("gifterName", mismatched_args)
         anonymous = NativeActionTriggerRouter().route(
             event(anonymous=True), [action("anonymous-gift", "channel.chat.notification")])
         self.assertEqual(len(anonymous), 1)
