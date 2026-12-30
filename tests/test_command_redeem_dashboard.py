@@ -22,7 +22,7 @@ class CommandRedeemDashboardTests(unittest.TestCase):
             'return "legacy:command-name:"+slug+',
             self.source,
         )
-        self.assertNotIn('return "streamerbot:command-name:', self.source)
+        self.assertNotIn("streamerbot", self.source.casefold())
 
     def test_history_safe_retry_matches_case_insensitive_profile_identity(self):
         self.assertIn(
