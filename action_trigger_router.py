@@ -3999,17 +3999,24 @@ class NativeActionTriggerRouter:
             "channel_id": event.channel_id,
             "account_id": event.account_id,
             "actor_id": event.actor_id,
-            "actor_identity": actor_identity_context,
             "broadcaster_id": (
                 event.channel_id if event.provider == "twitch" else None
             ),
-            "broadcaster_login": (
-                event.data.get("broadcaster_user_login") if broadcaster_matches_channel else None
-            ),
-            "broadcaster_name": (
-                event.data.get("broadcaster_user_name") if broadcaster_matches_channel else None
-            ),
         })
+        # Optional identity metadata is omitted when the normalized event does
+        # not carry it. This keeps the context contract distinct from explicit
+        # null actor_id while preventing empty placeholders from leaking into
+        # templates and downstream action consumers.
+        if actor_identity_context is not None:
+            event_meta["actor_identity"] = actor_identity_context
+        if broadcaster_matches_channel:
+            for source, target in (
+                ("broadcaster_user_login", "broadcaster_login"),
+                ("broadcaster_user_name", "broadcaster_name"),
+            ):
+                value = event.data.get(source)
+                if isinstance(value, str) and value:
+                    event_meta[target] = value
         event_payload["meta"] = event_meta
         arguments = {
             "event": event_payload,
