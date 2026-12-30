@@ -2908,3 +2908,11 @@
 - The test instantiated `NormalizedEvent` without its required `actor_id` argument; this was a fixture construction error, not a production chat-settings matcher failure.
 - Added explicit `actor_id=None` for the broadcaster-level chat-settings update event. Test-only commit: `181db729487570683e6654be94c2aa0359714089`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Chat settings matcher accepts nullable Twitch duration fields only for disabled modes
+
+- Localcast job `302bfc557042bdd9608f79873a27e417` on revision `0a822cf21d64249a20e25fedd813bd226d042ef8` passed the shoutout/shared-chat tests and reached `TwitchChatSettingsActionTriggerTests.test_chat_settings_trigger_matches_exact_boolean_and_duration_filters`; after **1,402 passed**, the valid event was rejected because `follower_mode_duration_minutes` was explicitly `null` while `follower_mode` was false.
+- Unlike the prior missing-`actor_id` fixture-construction issue, this exposed a production contract mismatch: Twitch can return null duration values when a duration-based mode is disabled. The matcher previously rejected every present non-integer duration, including that valid nullable state.
+- Updated validation so each nullable duration is accepted only when its associated mode is explicitly false; non-null values still require bounded non-boolean integers, and null with an enabled/unknown mode fails closed. Production commit: `be410186367aada5fef56496e143b6830697ce21`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
