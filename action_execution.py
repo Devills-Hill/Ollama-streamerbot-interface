@@ -2472,7 +2472,8 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         except (TypeError, ValueError):
             return StepExecutionOutcome("Argument empty fallback lookup is invalid.")
         return StepExecutionOutcome(result={
-            "name": name, "found": lookup.found, "value": value,
+            "name": name, "variable_name": variable_name, "found": lookup.found,
+            "used_default": not lookup.found,
         }, has_result=True)
 
     def argument_copy_or_default(config: Mapping[str, Any], context: ExecutionContext,
