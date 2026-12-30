@@ -5562,26 +5562,42 @@ class TwitchChannelUpdateTriggerTests(unittest.TestCase):
 
 class TwitchCharityBroadcasterIdentityFilterTests(unittest.TestCase):
     def test_charity_campaign_broadcaster_identity_filters(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.charity_campaign.start", channel_id="123",
-            actor_id=None, occurred_at="2026-12-27T00:00:00Z",
-            delivery_id="charity-broadcaster-identity",
-            data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer Display", "charity_name": "Good Cause",
-                  "current_amount": {"value": 0, "currency": "USD"}})
-        router = NativeActionTriggerRouter()
-        for config in ({"broadcaster_user_id": "123"},
-                       {"broadcaster_user_login": "STREAMER"},
-                       {"broadcaster_user_name": "streamer display"}):
+        def event_for(delivery_id):
+            return NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.charity_campaign.start",
+                channel_id="123", account_id="123", actor_id=None,
+                occurred_at="2026-12-27T00:00:00Z",
+                delivery_id=delivery_id,
+                data={
+                    "broadcaster_user_id": "123",
+                    "broadcaster_user_login": "streamer",
+                    "broadcaster_user_name": "Streamer Display",
+                    "id": "campaign-1", "campaign_id": "campaign-1",
+                    "charity_name": "Good Cause",
+                    "target_amount": {"value": 10000, "currency": "USD"},
+                },
+            )
+        for index, config in enumerate((
+            {"broadcaster_user_id": "123"},
+            {"broadcaster_user_login": "STREAMER"},
+            {"broadcaster_user_name": "streamer display"},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("charity-match",
-                    "channel.charity", config=config)])), 1)
-        for config in ({"broadcaster_user_id": "124"},
-                       {"broadcaster_user_login": "other"},
-                       {"broadcaster_user_name": "Other"}):
+                event = event_for(f"charity-identity-match-{index}")
+                self.assertEqual(len(NativeActionTriggerRouter().route(event, [
+                    action("charity-match", "channel.charity", config=config)
+                ])), 1)
+        for index, config in enumerate((
+            {"broadcaster_user_id": "124"},
+            {"broadcaster_user_login": "other"},
+            {"broadcaster_user_name": "Other"},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("charity-miss",
-                    "channel.charity", config=config)]), [])
+                event = event_for(f"charity-identity-miss-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(event, [
+                    action("charity-miss", "channel.charity", config=config)
+                ]), [])
 
 
 class TwitchCharityTriggerTests(unittest.TestCase):
