@@ -1,3 +1,10 @@
+### P0 Subscription-end subtype filter tests use the complete Twitch EventSub envelope — December 30, 2026
+
+- Full-suite run on `872060329f69fe431b671a97c34e8494a0bb45b6`: **1,278 passed, 1 failed**. The positive subscription subtype-filter test used `channel.subscription.end` but omitted its required `ended_at` timestamp and canonical broadcaster/user login and display-name fields. The router correctly rejected the malformed EventSub payload before applying the configured subtype list.
+- Updated both positive and malformed-filter fixtures with the complete subscription-end payload shape, including RFC3339 `ended_at`. The malformed filter cases remain malformed and are still expected to reject.
+- Reference: Twitch Channel Subscription End EventSub payload schema.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Native Twitch chat identity filters enforce actor/payload consistency at the trigger boundary — December 30, 2026
 
 - Full-suite run on `56c0e4af2280d0ba4ee8163725b43701129127d2`: **1,275 passed, 1 failed**. The actor-mismatch regression still admitted a Twitch chat action when the configured identity matched payload data but the normalized actor differed. Although the shared identity helper contains an actor check, the trigger now enforces this security invariant explicitly before applying user ID/login/display-name filters.
