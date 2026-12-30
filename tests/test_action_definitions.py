@@ -3023,8 +3023,13 @@ class TwitchModerationDefinitionTests(unittest.TestCase):
             invalid = sample_action()
             invalid["triggers"] = [{"id": "suspicious", "type": "channel.suspicious_user",
                                     "enabled": True, "config": invalid_config}]
-            with self.subTest(config=invalid_config), self.assertRaises(ValueError):
-                validate_action_definition(invalid)
+            with self.subTest(config=invalid_config):
+                try:
+                    validate_action_definition(invalid)
+                except ValueError:
+                    pass
+                else:
+                    self.fail(f"Invalid suspicious-user trigger config was accepted: {invalid_config!r}")
 
     def test_twitch_moderator_vip_and_shield_mode_trigger_filters(self):
         cases = (
