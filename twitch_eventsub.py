@@ -6292,14 +6292,28 @@ class TwitchEventSubWebSocketClient:
         )
         if not self._session_matches(session_id, session_generation):
             return result
+        # EventSub v2 requires moderator_user_id to match the user access
+        # token that authorizes the subscription. Prefer the already-verified
+        # broadcaster grant (the broadcaster is a moderator of their own
+        # channel); use the bot token only when no broadcaster subscription
+        # client is available and the bot itself has moderator authorization.
+        broadcaster_follow_client = self.broadcaster_subscription_client
+        if (broadcaster_follow_client is not None
+                and (callable(getattr(broadcaster_follow_client, "subscribe_follows", None))
+                     or callable(getattr(broadcaster_follow_client, "reconcile_subscriptions", None)))):
+            follow_client = broadcaster_follow_client
+            follow_moderator_user_id = self.broadcaster_user_id
+        else:
+            follow_client = self.subscription_client
+            follow_moderator_user_id = self.bot_user_id
         self._subscribe_optional(
-            "follows", getattr(self.subscription_client, "subscribe_follows", None),
-            result, reconciliation_client=self.subscription_client,
+            "follows", getattr(follow_client, "subscribe_follows", None),
+            result, reconciliation_client=follow_client,
             desired_specs=[build_follow_subscription(
                 broadcaster_user_id=self.broadcaster_user_id,
-                moderator_user_id=self.bot_user_id,
+                moderator_user_id=follow_moderator_user_id,
                 session_id=session_id,
-            )], moderator_user_id=self.bot_user_id,
+            )], moderator_user_id=follow_moderator_user_id,
             expected_session_generation=session_generation, **common,
         )
         if not self._session_matches(session_id, session_generation):
