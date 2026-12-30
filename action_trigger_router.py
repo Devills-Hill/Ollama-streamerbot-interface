@@ -855,6 +855,10 @@ class NativeActionTriggerRouter:
                     return False
             if not _is_rfc3339_timestamp(event.data.get("followed_at")):
                 return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "broadcaster_user_id", "broadcaster_user_login",
+                    "broadcaster_user_name"):
+                return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
             if "user_name" in config:
