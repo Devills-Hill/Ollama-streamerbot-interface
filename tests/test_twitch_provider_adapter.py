@@ -1,5 +1,6 @@
 """Contract tests for the composed native Twitch provider adapter."""
 import json
+from dataclasses import replace
 import tempfile
 import threading
 import time
@@ -264,7 +265,9 @@ class NativeTwitchShoutoutMappingTests(unittest.TestCase):
     def test_shoutout_rejects_missing_target_or_moderator_identity(self):
         for key in ("to_broadcaster_user_id", "moderator_user_login"):
             event = self.make_event()
-            event.data.pop(key)
+            payload = dict(event.data)
+            payload.pop(key)
+            event = replace(event, data=payload)
             with self.subTest(key=key), self.assertRaises(ValueError):
                 normalized_twitch_event_to_runtime(event)
 
@@ -7225,7 +7228,8 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
 
     def test_chat_notification_maps_badges_and_color_to_chatter(self):
         event = self.make_event(False)
-        event.data.update({
+        payload = dict(event.data)
+        payload.update({
             "broadcaster_user_login": "channel",
             "broadcaster_user_name": "Channel",
             "system_message": "Announcement",
@@ -7235,6 +7239,7 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             ],
             "color": "#12aBcF",
         })
+        event = replace(event, data=payload)
 
         mapped = normalized_twitch_event_to_runtime(event)
 
@@ -7247,22 +7252,26 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
 
     def test_chat_notification_rejects_malformed_badges_and_color(self):
         event = self.make_event(False)
-        event.data.update({
+        payload = dict(event.data)
+        payload.update({
             "broadcaster_user_login": "channel",
             "broadcaster_user_name": "Channel",
             "system_message": "Announcement",
             "badges": [{"set_id": "subscriber", "id": "12", "info": "x" * 257}],
         })
+        event = replace(event, data=payload)
         with self.assertRaisesRegex(ValueError, "badge metadata"):
             normalized_twitch_event_to_runtime(event)
 
         event = self.make_event(False)
-        event.data.update({
+        payload = dict(event.data)
+        payload.update({
             "broadcaster_user_login": "channel",
             "broadcaster_user_name": "Channel",
             "system_message": "Announcement",
             "color": "not-a-color",
         })
+        event = replace(event, data=payload)
         with self.assertRaisesRegex(ValueError, "chatter color"):
             normalized_twitch_event_to_runtime(event)
 
