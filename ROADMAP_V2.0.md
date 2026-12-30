@@ -1,3 +1,10 @@
+### P0 Reward redemption trigger validation now matches Twitch field limits and canonical statuses — December 30, 2026
+
+- Fail-fast CI exposed a stale reward-redemption validation contract. The trigger schema accepted reward titles up to 100 characters although Twitch Channel Points reward titles are bounded to 45; it also compared status values case-sensitively despite the test and dashboard allowing lowercase input.
+- The validator now caps `reward_title` at 45 characters, normalizes `unfulfilled` / `fulfilled` / `canceled` to Twitch's uppercase status values, and rejects non-text status values with a controlled `ValueError` rather than leaking an attribute error.
+- Added an assertion that the normalized saved trigger contains `UNFULFILLED`. The next Dell1 run is queued after this correction.
+- Status: IMPLEMENTED — NOT VERIFIED. Re-run the focused reward-redemption validation test, then continue fail-fast full-suite execution.
+
 ### P0 Native Twitch AutoMod trigger definitions now validate event-specific filters — December 30, 2026
 
 - Closed the remaining API/backend gap in the AutoMod editor workflow. Trigger definition validation previously fell through to the generic config return for both AutoMod trigger types, so unsupported fields, malformed Twitch identities, invalid levels and hold/update-inappropriate filters could be saved and only fail later at runtime.
