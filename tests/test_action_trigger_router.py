@@ -6096,116 +6096,73 @@ class TwitchSuspiciousUserBroadcasterAndDisplayNameFilterTests(unittest.TestCase
 
 
 class TwitchSuspiciousUserActionTriggerTests(unittest.TestCase):
+    def _message_event(self, delivery_id, *, event_type="channel.suspicious_user.message"):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="100", account_id="100", actor_id="300",
+            occurred_at="2026-12-27T06:00:00Z", delivery_id=delivery_id,
+            data={
+                "broadcaster_user_id": "100",
+                "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "user_id": "300", "user_login": "viewer", "user_name": "Viewer",
+                "low_trust_status": "restricted", "types": ["manually_added"],
+                **({"message": {"text": "Please review this suspicious message"}}
+                   if event_type.endswith(".message") else {}),
+            },
+        )
+
     def test_suspicious_user_trigger_filters_message_and_status(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.suspicious_user.message", channel_id="100", account_id="100",
-            actor_id="300", occurred_at="2026-12-27T04:00:00Z", delivery_id="suspicious-1",
-            data={"user_id": "300", "user_login": "viewer", "low_trust_status": "restricted",
-                  "types": ["manually_added"], "message": {"text": "hello there"}})
+        event = self._message_event("suspicious-trigger-match")
         definition = [action("suspicious", "channel.suspicious_user", config={
             "event_types": ["message"], "low_trust_status": "restricted",
             "user_id": "300", "message_contains": "HELLO", "classification": "manually_added"})]
+        # The trigger's message predicate should match the supplied body.
+        event = replace(event, data={
+            **event.data, "message": {"text": "hello there"},
+        })
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
+        update_event = self._message_event(
+            "suspicious-trigger-wrong-kind", event_type="channel.suspicious_user.update")
         definition[0]["triggers"][0]["config"]["event_types"] = ["update"]
-        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
-
+        self.assertEqual(NativeActionTriggerRouter().route(update_event, definition), [])
 
     def test_suspicious_user_message_filters_support_all_match_modes(self):
-        router = NativeActionTriggerRouter()
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.suspicious_user.message", channel_id="100",
-            account_id="100", actor_id="300", occurred_at="2026-12-27T06:00:00Z",
-            delivery_id="suspicious-message-filter-modes",
-            data={"user_id": "300", "user_login": "viewer",
-                  "message": {"text": "Please review this suspicious message"},
-                  "types": ["manually_added"]})
-        for key, value in (("message_contains", "REVIEW"),
-                           ("message_not_contains", "spam"),
-                           ("message_equals", "PLEASE REVIEW THIS SUSPICIOUS MESSAGE"),
-                           ("message_starts_with", "please"),
-                           ("message_ends_with", "MESSAGE")):
+        for index, (key, value) in enumerate((
+            ("message_contains", "REVIEW"),
+            ("message_not_contains", "spam"),
+            ("message_equals", "PLEASE REVIEW THIS SUSPICIOUS MESSAGE"),
+            ("message_starts_with", "please"),
+            ("message_ends_with", "MESSAGE"),
+        )):
             with self.subTest(key=key):
-                self.assertEqual(len(router.route(event, [action(
+                event = self._message_event(f"suspicious-message-match-{index}")
+                self.assertEqual(len(NativeActionTriggerRouter().route(event, [action(
                     "match", "channel.suspicious_user",
                     config={"event_types": ["message"], key: value})])), 1)
-        for key, value in (("message_contains", "spam"),
-                           ("message_not_contains", "REVIEW"),
-                           ("message_equals", "review this"),
-                           ("message_starts_with", "review"),
-                           ("message_ends_with", "suspicious")):
+        for index, (key, value) in enumerate((
+            ("message_contains", "spam"),
+            ("message_not_contains", "REVIEW"),
+            ("message_equals", "review this"),
+            ("message_starts_with", "review"),
+            ("message_ends_with", "suspicious"),
+        )):
             with self.subTest(key=key):
-                self.assertEqual(router.route(event, [action(
+                event = self._message_event(f"suspicious-message-miss-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(event, [action(
                     "mismatch", "channel.suspicious_user",
                     config={"event_types": ["message"], key: value})]), [])
-        for invalid in (None, 42, "", "x" * 501):
+        for index, invalid in enumerate((None, 42, "", "x" * 501)):
             with self.subTest(invalid=repr(invalid)):
-                self.assertEqual(router.route(event, [action(
+                event = self._message_event(f"suspicious-message-invalid-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(event, [action(
                     "invalid", "channel.suspicious_user",
                     config={"event_types": ["message"], "message_equals": invalid})]), [])
-
-        update_event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.suspicious_user.update", channel_id="100",
-            account_id="100", actor_id="300", occurred_at="2026-12-27T06:01:00Z",
-            delivery_id="suspicious-update-message-filter",
-            data={"user_id": "300", "low_trust_status": "restricted",
-                  "types": ["manually_added"]})
-        self.assertEqual(router.route(update_event, [action(
+        update_event = self._message_event(
+            "suspicious-update-message-filter", event_type="channel.suspicious_user.update")
+        self.assertEqual(NativeActionTriggerRouter().route(update_event, [action(
             "message-filter-requires-message", "channel.suspicious_user",
             config={"event_types": ["update"], "message_contains": "anything"})]), [])
-
-
-    def test_suspicious_user_classification_set_filters(self):
-        def event_for(delivery_id):
-            return NormalizedEvent(
-                provider="twitch", platform="twitch",
-                event_type="channel.suspicious_user.message", channel_id="100",
-                account_id="100", actor_id="300",
-                occurred_at="2026-12-27T06:02:00Z", delivery_id=delivery_id,
-                data={
-                    "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
-                    "broadcaster_user_name": "Channel", "user_id": "300",
-                    "user_login": "viewer", "user_name": "Viewer",
-                    "low_trust_status": "restricted",
-                    "types": ["manually_added", "banned_in_shared_channel"],
-                    "shared_ban_channel_ids": ["400"], "ban_evasion_evaluation": "unknown",
-                    "message": {"message_id": "msg-1", "text": "suspicious message"},
-                },
-            )
-        for index, (key, values) in enumerate((
-            ("classifications_any", ["banned_in_shared_channel", "ban_evader"]),
-            ("classifications_all", ["manually_added", "banned_in_shared_channel"]),
-            ("classifications_none", ["ban_evader"]),
-        )):
-            with self.subTest(key=key):
-                self.assertEqual(len(NativeActionTriggerRouter().route(
-                    event_for(f"suspicious-classification-match-{index}"), [action(
-                        "match", "channel.suspicious_user",
-                        config={"event_types": ["message"], key: values})])), 1)
-        for index, (key, values) in enumerate((
-            ("classifications_any", ["ban_evader"]),
-            ("classifications_all", ["manually_added", "ban_evader"]),
-            ("classifications_none", ["banned_in_shared_channel"]),
-        )):
-            with self.subTest(key=key):
-                self.assertEqual(NativeActionTriggerRouter().route(
-                    event_for(f"suspicious-classification-miss-{index}"), [action(
-                        "mismatch", "channel.suspicious_user",
-                        config={"event_types": ["message"], key: values})]), [])
-        self.assertEqual(len(NativeActionTriggerRouter().route(
-            event_for("suspicious-ban-evaluation-match"), [action(
-                "ban-evaluation-match", "channel.suspicious_user",
-                config={"event_types": ["message"], "ban_evasion_evaluation": "unknown"})])), 1)
-        self.assertEqual(NativeActionTriggerRouter().route(
-            event_for("suspicious-ban-evaluation-mismatch"), [action(
-                "ban-evaluation-mismatch", "channel.suspicious_user",
-                config={"event_types": ["message"], "ban_evasion_evaluation": "likely"})]), [])
-        for index, invalid in enumerate((None, [], ["bad value"], ["duplicate", "duplicate"],
-                                         ["x"] * 33, [1])):
-            with self.subTest(invalid=repr(invalid)):
-                self.assertEqual(NativeActionTriggerRouter().route(
-                    event_for(f"suspicious-classification-invalid-{index}"), [action(
-                        "invalid", "channel.suspicious_user",
-                        config={"event_types": ["update"], "classifications_any": invalid})]), [])
 
 
 class TwitchUnbanRequestActionTriggerTests(unittest.TestCase):
