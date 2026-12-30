@@ -4716,12 +4716,16 @@ class NativeActionService:
         if not callable(safety_check) or not _safety_check_allows(safety_check):
             raise PermissionError("Runtime safety interlocks do not permit trigger execution.")
         if (isinstance(queue_wait_timeout, bool)
-                or not isinstance(queue_wait_timeout, (int, float))
-                or not math.isfinite(float(queue_wait_timeout))
-                or not 0 <= float(queue_wait_timeout) <= 30):
+                or not isinstance(queue_wait_timeout, (int, float))):
+            raise ValueError("Event queue wait timeout must be between 0 and 30 seconds.")
+        try:
+            queue_wait_timeout = float(queue_wait_timeout)
+        except (OverflowError, TypeError, ValueError):
+            raise ValueError("Event queue wait timeout must be between 0 and 30 seconds.") from None
+        if not math.isfinite(queue_wait_timeout) or not 0 <= queue_wait_timeout <= 30:
             raise ValueError("Event queue wait timeout must be between 0 and 30 seconds.")
         queue_deadline = (
-            time.monotonic() + float(queue_wait_timeout)
+            time.monotonic() + queue_wait_timeout
             if queue_wait_timeout > 0 else None
         )
         with self._event_dispatch_guard(event):
