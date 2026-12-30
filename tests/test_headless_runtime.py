@@ -3785,6 +3785,72 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
         self.assertEqual(runtime.snapshot()["event_reactions_sent"], 1)
 
+    def test_scheduled_ad_uses_separate_five_minute_event_and_permissions(self):
+        runtime = self.make_runtime()
+        settings = {
+            "event_reactions_enabled": True,
+            "chat_output_enabled": True,
+            "stream_events_json": '{"Twitch":["AdBreakStarting","AdBreakUpcoming"]}',
+            "event_response_events_json": '{"Twitch":["AdBreakUpcoming"]}',
+        }
+        adapter = Mock()
+        adapter.broadcaster_user_id = "123"
+        runtime.settings_provider = lambda: settings
+        runtime.connected.set()
+        runtime.stream_live.set()
+        try:
+            with patch.object(runtime, "_active_provider_adapter", return_value=adapter), \
+                 patch.object(runtime, "get_twitch_ad_schedule", return_value={
+                     "next_ad_at": 1_800_000_300, "duration": 90,
+                 }) as schedule, \
+                 patch("headless_runtime.time.time", return_value=1_800_000_000), \
+                 patch.object(runtime, "_maybe_react_to_event") as react:
+                runtime._check_ad_schedule()
+            schedule.assert_called_once_with("123")
+            react.assert_called_once_with(
+                "Twitch", "AdBreakUpcoming", runtime.session_generation,
+                {
+                    "scheduled_ad_notice": True,
+                    "next_ad_at": 1_800_000_300,
+                    "seconds_until": 300,
+                    "duration": 90,
+                },
+            )
+            # The upcoming notice is independently deduplicated.
+            with patch.object(runtime, "_active_provider_adapter", return_value=adapter), \
+                 patch.object(runtime, "get_twitch_ad_schedule", return_value={
+                     "next_ad_at": 1_800_000_300, "duration": 90,
+                 }), \
+                 patch("headless_runtime.time.time", return_value=1_800_000_000), \
+                 patch.object(runtime, "_maybe_react_to_event") as duplicate:
+                runtime._check_ad_schedule()
+            duplicate.assert_not_called()
+        finally:
+            runtime.native_action_service.shutdown()
+
+    def test_scheduled_ad_requires_its_own_listen_and_react_permissions(self):
+        runtime = self.make_runtime()
+        settings = {
+            "event_reactions_enabled": True,
+            "chat_output_enabled": True,
+            "stream_events_json": '{"Twitch":["AdBreakStarting"]}',
+            "event_response_events_json": '{"Twitch":["AdBreakStarting"]}',
+        }
+        adapter = Mock()
+        adapter.broadcaster_user_id = "123"
+        runtime.settings_provider = lambda: settings
+        runtime.connected.set()
+        runtime.stream_live.set()
+        try:
+            with patch.object(runtime, "_active_provider_adapter", return_value=adapter), \
+                 patch.object(runtime, "get_twitch_ad_schedule") as schedule, \
+                 patch.object(runtime, "_maybe_react_to_event") as react:
+                runtime._check_ad_schedule()
+            schedule.assert_not_called()
+            react.assert_not_called()
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_unverified_ad_break_compatibility_event_cannot_activate_native_actions(self):
         runtime = self.make_runtime()
         try:
