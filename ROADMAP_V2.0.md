@@ -1,3 +1,11 @@
+### P0 Native Twitch AutoMod message triggers now have usable dashboard filters and provider-shaped previews — December 30, 2026
+
+- Traced both catalogue-supported AutoMod trigger types through the native EventSub subscription, normalizer, provider adapter and trigger router. Backend matching already supported broadcaster and affected-viewer identity, message text predicates, hold category/level, and update decision status. The Actions editor had no dedicated AutoMod branch, leaving these trigger types configurable only through raw JSON.
+- Added a dedicated editor for hold and update triggers. Shared filters include broadcaster/viewer identity and message contains/equals/starts-with/ends-with/not-contains. Hold-only filters expose category and bounded integer level (0–100); update-only filters expose approved/denied status. Serialization emits only keys supported by the selected event family.
+- Corrected preview fixtures to match normalized contracts. Hold previews include message fragments, message ID, held timestamp, category and level. Update previews omit hold-only fields and include only the decision status. Both use configured message text and status/category/level values.
+- Added source-contract regression coverage for editor fields, family-specific serialization and both preview payload shapes.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js` and `node --check web/assets/js/app.js`; integration commands: `python -m unittest tests.test_action_trigger_router tests.test_twitch_eventsub tests.test_twitch_provider_adapter`. Tests were not executed in this session; browser save/reload and real moderator-scoped AutoMod EventSub delivery remain outstanding.
+
 ### P0 Chat-command named argument defaults reject duplicate aliases and escaped control sequences — December 30, 2026
 
 - Fail-fast CI reached the command-trigger definition suite and exposed an invalid-default case that was not rejected. Named argument defaults are normalized case-insensitively; duplicate keys that differ only by case must be rejected rather than silently overwriting one another. Both named and positional defaults now reject escaped newline/carriage-return/tab sequences as well as literal control characters, with bounded values and entry counts retained.
