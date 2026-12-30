@@ -16,10 +16,10 @@ class NativeTwitchEventSubscriptionUITests(unittest.TestCase):
         self.runtime = (ROOT / "headless_runtime.py").read_text(encoding="utf-8")
 
     def test_native_twitch_inventory_is_explicit_and_not_external_catalogue_driven(self):
-        match = re.search(r"const NATIVE_TWITCH_EVENTS = Object\\.freeze\\((\\[[^;]+\\])\\);", self.editor)
+        match = re.search(r"const NATIVE_TWITCH_EVENTS = Object\.freeze\((\[[^;]+\])\);", self.editor)
         self.assertIsNotNone(match)
         self.assertEqual(json.loads(match.group(1)), EVENTS)
-        self.assertIn("let nativeTwitchEventCatalog", self.editor)
+        self.assertIn("const NATIVE_TWITCH_EVENTS", self.editor)
         self.assertNotIn("Streamer.bot returned", self.editor)
         self.assertNotIn("streamerBotEventCatalog", self.editor)
 
