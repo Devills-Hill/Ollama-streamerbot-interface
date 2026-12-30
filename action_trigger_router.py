@@ -3459,7 +3459,7 @@ class NativeActionTriggerRouter:
                 if (type(cumulative) is not int or not 1 <= cumulative <= 10_000_000
                         or type(duration) is not int or not 1 <= duration <= 10_000_000
                         or (streak is not None and
-                            (type(streak) is not int or not 1 <= streak <= cumulative))):
+                            (type(streak) is not int or not 0 <= streak <= cumulative))):
                     return False
             configured_event_types = config.get("event_types")
             if "event_types" in config and (
