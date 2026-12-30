@@ -10293,7 +10293,7 @@ class TwitchBanUnbanPayloadValidationRegressionTests(unittest.TestCase):
             "banned_at": "2026-12-27T12:00:00Z", "ends_at": None}
         if data:
             payload.update(data)
-        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10140", provider="twitch", event_type=event_type,
+        return NormalizedEvent(platform="twitch", actor_id=payload.get("user_id"), occurred_at=None, delivery_id="test-event-10140", provider="twitch", event_type=event_type,
             channel_id=channel_id, data=payload)
 
     def test_ban_rejects_broadcaster_channel_mismatch(self):
