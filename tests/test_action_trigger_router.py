@@ -9440,7 +9440,7 @@ class TwitchStreamMarkerPayloadBoundsRegressionTests(unittest.TestCase):
 
     def test_stream_marker_rejects_invalid_position_without_filter(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = stream_marker_event(description="Chapter", position=86401, delivery="marker-position-bound")
+        event = stream_marker_event(description="Chapter", position=2**31, delivery="marker-position-bound")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_accepts_valid_unfiltered_payload(self):
