@@ -6675,6 +6675,7 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
                 "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
                 "broadcaster_user_name": "Streamer", "tier": "2000", "is_gift": True,
                 "total": 1, "cumulative_total": 1, "is_anonymous": False,
+                "user_id": "200", "user_login": "gifter", "user_name": "Gifter",
                 "gifter_user_id": "200", "gifter_user_login": "gifter",
                 "gifter_user_name": "Gifter",
             },
