@@ -124,8 +124,8 @@ class IdempotencyArchiveStatusMonotonicityTests(unittest.TestCase):
         # Startup must fail closed if an active keyed journal exists without its
         # corresponding archive; these tests exercise subsequent status merging.
         bootstrap = ActionInvocationJournal(active)
-        bootstrap.idempotency_archive_path = archive_path
         empty_export = bootstrap.export_idempotency_archive()
+        bootstrap.idempotency_archive_path = archive_path
         bootstrap.bootstrap_configured_idempotency_archive(empty_export)
         return ActionInvocationJournal(active, idempotency_archive_path=archive_path), archive_path
 
