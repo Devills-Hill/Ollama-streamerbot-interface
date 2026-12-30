@@ -2142,7 +2142,8 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "outside_recovery_window", "rewards_scanned", "pages_scanned", "retried",
         "archive_records", "source_journal_revision", "current_journal_revision",
         "records_removed", "revision", "entry_count", "imported_count", "card_count", "migrations",
-        "reason", "backend_mode", "kind", "status",
+        "reason", "backend_mode", "kind", "status", "model", "operation",
+        "verification_status", "disposition", "scope",
     }
     if (not isinstance(safe_metadata, dict) or len(safe_metadata) > 12
             or set(safe_metadata) - allowed_audit_metadata):
