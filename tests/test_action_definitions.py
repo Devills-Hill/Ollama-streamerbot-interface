@@ -760,7 +760,7 @@ class ActionDefinitionTests(unittest.TestCase):
             validate_action_definition(action)
 
     def test_random_number_float_mode_is_validated_and_rejects_integer_bounds(self):
-        item = definition()
+        item = sample_action()
         item["subactions"] = [{
             "id": "rng", "type": "random.number", "enabled": True,
             "name": "Random", "config": {"mode": "float"},
