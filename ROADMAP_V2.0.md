@@ -3448,3 +3448,11 @@
 - Root cause: the timestamp test helper built only a broadcaster ID and timestamps. The goal matcher correctly requires the complete Twitch goal event payload (`id`, `type`, `description`, `current_amount`, `target_amount`, and `started_at`) before it can validate timestamp variants. The helper now provides those required fields, while each test still overrides the timestamp under examination. Production validation and assertions are unchanged.
 - Fixture correction commit: c5ded94d1d09e43939d3c63c736c6bde6309e841.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Poll lifecycle timestamp fixture corrected — December 30, 2026
+
+- Full-suite job `db0baa6a4b335ab261a78b7363ff02ed` on revision `8e88410e18efb3dab5dbce7d6fba679753775050` stopped at **1,756 passed, 1 failed** in `TwitchLifecycleTriggerTimestampContractTests.test_poll_lifecycle_timestamps`.
+- Root cause: the shared timestamp helper still contained only a goal payload. Poll and prediction matchers correctly reject incomplete event envelopes. Expanded the helper with valid poll title/status/voting/choices and prediction title/outcomes/locks timestamp fields, while preserving the deliberately varied timestamp values in each assertion. No production code or assertions changed.
+- Fixture correction commit: `f0f4c2e55f1771f90d6bdec5c2f53fefe1370f1d`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
