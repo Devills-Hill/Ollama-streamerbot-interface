@@ -2441,15 +2441,15 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.notification",
-            channel_id="100", actor_id="gifter-7",
+            channel_id="100", actor_id="7",
             occurred_at="2026-12-28T12:00:00Z", delivery_id="notice-gift-roles",
             data={"broadcaster_user_id": "100", "notice_type": "sub_gift",
                   "notice_data": {
                       "sub_gift": {"sub_tier": "1000", "is_gift": True,
-                                   "recipient_user_id": "recipient-1",
+                                   "recipient_user_id": "1",
                                    "recipient_user_login": "recipient",
                                    "recipient_user_name": "Recipient",
-                                   "gifter_user_id": "gifter-7",
+                                   "gifter_user_id": "7",
                                    "gifter_user_login": "gifter",
                                    "gifter_user_name": "Gift Sender"},
                   }},
@@ -2457,16 +2457,16 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertTrue(router._matches({
             "type": "channel.chat.notification", "enabled": True,
             "config": {"notice_types": ["sub_gift"], "tier": "1000",
-                       "is_gift": True, "gifter_user_id": "gifter-7",
+                       "is_gift": True, "gifter_user_id": "7",
                        "subscriber_user_login": "recipient"},
         }, event))
         self.assertFalse(router._matches({
             "type": "channel.chat.notification", "enabled": True,
-            "config": {"gifter_user_id": "recipient-1"},
+            "config": {"gifter_user_id": "1"},
         }, event))
         self.assertFalse(router._matches({
             "type": "channel.chat.notification", "enabled": True,
-            "config": {"subscriber_user_id": "gifter-7"},
+            "config": {"subscriber_user_id": "7"},
         }, event))
 
     def test_new_subscription_gift_flag_and_gift_batch_filters(self):
