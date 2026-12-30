@@ -45,6 +45,7 @@ class NativeTwitchEventSubscriptionUITests(unittest.TestCase):
     def test_guidance_uses_native_twitch_wording(self):
         self.assertIn("function describeNativeTwitchEvent(name)", self.guidance)
         self.assertNotIn("Streamer.bot", self.guidance)
+        self.assertNotIn("describeStreamerBotEvent", self.guidance)
 
 if __name__ == "__main__":
     unittest.main()
