@@ -4375,7 +4375,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._log("Runtime rejected an event exceeding the 256 KiB intake limit.")
                 return False
             event_snapshot = json.loads(encoded_event)
-        except BaseException as exc:
+        except Exception as exc:
             with self._lock:
                 self._dropped_events += 1
             self._log(f"Runtime could not validate an incoming event ({type(exc).__name__}).")
