@@ -4322,16 +4322,10 @@ class TwitchCheerUnfilteredPayloadValidationTests(unittest.TestCase):
 class TwitchSubscriptionOptionalCounterPayloadValidationTests(unittest.TestCase):
     @staticmethod
     def _event(delivery_id, data):
-        return NormalizedEvent(provider="twitch", platform="twitch",
+        return subscription_event(provider="twitch", platform="twitch",
             event_type="channel.subscription", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
-            delivery_id=delivery_id,
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer", "user_id": "200",
-                  "user_login": "viewer", "user_name": "Viewer",
-                  "event_type": "channel.subscription.message", "is_gift": False,
-                  "cumulative_months": 1, "duration_months": 1,
-                  "message": {"text": "Thanks for the support!"}, **data})
+            delivery_id=delivery_id, data=data)
 
     def test_present_subscription_counters_are_nonnegative_integers(self):
         router = NativeActionTriggerRouter()
@@ -4346,20 +4340,31 @@ class TwitchSubscriptionOptionalCounterPayloadValidationTests(unittest.TestCase)
                     self.assertEqual(router.route(event, [action("reject",
                         "channel.subscription")]), [])
 
-    def test_zero_and_omitted_subscription_counters_remain_valid(self):
+    def test_zero_optional_counters_and_omitted_streak_remain_valid(self):
         router = NativeActionTriggerRouter()
         for index, data in enumerate((
-            {"cumulative_months": 1, "streak_months": 0, "duration_months": 1,
+            {"cumulative_months": 1, "duration_months": 1,
              "total": 0, "cumulative_total": 0},
-            {},
+            {"cumulative_months": 1, "duration_months": 1},
         )):
             event = self._event(f"subscription-counter-valid-{index}", data)
             with self.subTest(data=data):
-                self.assertTrue(NativeActionTriggerRouter._matches(
-                    {"type": "channel.subscription", "config": {}}, event),
-                    msg=f"matcher rejected {data!r}")
                 self.assertEqual(len(router.route(event, [action("match",
-                    "channel.subscription")])), 1, msg=repr(data))
+                    "channel.subscription")])), 1)
+
+    def test_zero_required_or_present_streak_months_are_rejected(self):
+        router = NativeActionTriggerRouter()
+        for data in (
+            {"cumulative_months": 0, "duration_months": 1},
+            {"cumulative_months": 1, "duration_months": 0},
+            {"cumulative_months": 2, "duration_months": 1, "streak_months": 0},
+        ):
+            event = self._event("subscription-counter-zero-required", data)
+            with self.subTest(data=data):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.subscription")]), [])
+
+
 
 
 class TwitchNoticeIdentityIsolationTests(unittest.TestCase):
