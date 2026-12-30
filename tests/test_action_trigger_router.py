@@ -7032,7 +7032,7 @@ class TwitchSharedChatParticipantFilterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.shared_chat.begin",
             channel_id="123456789", account_id="123456789", actor_id=None,
             occurred_at="2026-12-27T12:00:00Z", delivery_id="shared-chat-participants",
-            data={"host_broadcaster_user_id": "234567890", "host_broadcaster_user_login": "hostlogin",
+            data={"broadcaster_user_id": "123456789", "host_broadcaster_user_id": "234567890", "host_broadcaster_user_login": "hostlogin",
                   "participants": [{"broadcaster_user_id": "234567890", "broadcaster_user_login": "hostlogin"},
                                   {"broadcaster_user_id": "345678901", "broadcaster_user_login": "guestlogin"}]},
         )
