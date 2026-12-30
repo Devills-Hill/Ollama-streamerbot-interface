@@ -10310,7 +10310,9 @@ class TwitchBanUnbanPayloadValidationRegressionTests(unittest.TestCase):
 
     def test_ban_accepts_rfc3339_timezone_offset_timestamps(self):
         trigger = {"type": "channel.ban", "config": {}}
+        # A timed ban is not permanent; Twitch supplies ends_at for timeouts.
         self.assertTrue(matches_trigger(trigger, self._event(data={
+            "is_permanent": False,
             "banned_at": "2026-12-27T13:00:00+01:00",
             "ends_at": "2026-12-27T14:00:00+01:00"})))
 

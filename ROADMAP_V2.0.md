@@ -3372,3 +3372,11 @@
 - AutoMod messages use the moderator grant when it has `moderator:manage:automod`; warnings, unban requests, suspicious users, shield mode, shoutouts and moderator-role events use whichever same-user grant actually has their corresponding read scope. The moderator OAuth request no longer adds redundant read scopes already requested by the broadcaster grant; this avoids unnecessary permission expansion and consent churn.
 - Added `TwitchEventSubPerFamilyAuthorizationSelectionTests` to verify that each family uses the token that carries its required scope. The full CI job `d47b1950495ac4f86819808a0853dbeb` is running against commit `3cf00e85d3ab53b5d476d9aed2438eb2dc220146`; it does not yet include this per-family selection test or the latest scope correction. A new full run is required after that job finishes.
 - EventSub remains IMPLEMENTED — NOT VERIFIED. HTTP 400 rejections have not yet been resolved or rechecked against a live Twitch connection.
+
+
+### Ban timeout fixture corrected to match Twitch payload semantics — December 30, 2026
+
+- Dell1 full-suite run `cd72d2c475fa7e779327d5d3784cd6cc` reached 1,685 passing tests before stopping at `TwitchBanUnbanPayloadValidationRegressionTests.test_ban_accepts_rfc3339_timezone_offset_timestamps`.
+- The failing test used `is_permanent: true` together with a non-null `ends_at`. That is a contradictory fixture: a timed ban with an expiry must be represented as non-permanent. The RFC3339 offset timestamps themselves are supported by the production parser; the fixture now sets `is_permanent: false` while retaining the timezone-offset timestamp assertions.
+- This is a test-contract correction, not a relaxation of production validation. Focused and full-suite reruns are required.
+- Status: IMPLEMENTED — NOT VERIFIED.
