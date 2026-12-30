@@ -2097,8 +2097,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
             return_value={"profiles": [profile]},
         )
         dispatch_queue = SimpleNamespace(size=0, capacity=1)
+        attempts = []
         def submit_once_full_then_admit(*args, **kwargs):
-            if submit.call_count == 0:
+            attempts.append((args, kwargs))
+            if len(attempts) == 1:
                 dispatch_queue.size = 1  # Simulate another producer winning the slot.
                 return False, "queue_full"
             dispatch_queue.size = 1
