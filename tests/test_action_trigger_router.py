@@ -12040,7 +12040,7 @@ class TwitchModeratorDisplayNameParityTests(unittest.TestCase):
     def test_shoutout_can_filter_moderator_display_name(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.shoutout.create", channel_id="100", account_id="100",
-            actor_id=None, occurred_at="2026-12-27T12:00:00Z", delivery_id="shoutout-mod-name",
+            actor_id="300", occurred_at="2026-12-27T12:00:00Z", delivery_id="shoutout-mod-name",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer", "to_broadcaster_user_id": "200",
                   "to_broadcaster_user_login": "target", "to_broadcaster_user_name": "Target",
