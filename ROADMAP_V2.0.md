@@ -1,3 +1,10 @@
+### P0 Queue bulk-cancel regression keeps the selected queue pending until cancellation — December 30, 2026
+
+- Localcast full pytest on `d45a63ce1a2c64e32127d2928230ddf05bcc0add`: **820 passed, 1 failed**. `QueueBulkControlTests.test_clear_pending_cancels_only_selected_queue_and_preserves_running_jobs` submitted work to an active secondary queue with its own worker, then assumed the job remained pending. The secondary worker was free to execute it before `clear_pending()`; this was a race in the test setup, not evidence that production bulk cancellation failed.
+- Paused only the secondary queue before submitting its pending job. The test now isolates the intended contract: clear one queue's pending work while preserving a running job and another queue's pending job.
+- Test commit: `564fa5af7272efbafec18ad476fa0832ca769689`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Get Input dashboard cancellation is exercised through the real HTTP route — December 30, 2026
 
 - Existing WSGI integration coverage already verified that the dashboard can list a waiting prompt and submit a response that unblocks the actual broker request. It also covered stale response rejection.
