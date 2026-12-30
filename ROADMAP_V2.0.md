@@ -1,3 +1,9 @@
+### P0 Native Action stream-marker matcher uses Twitch's actual EventSub type — December 30, 2026
+
+- Full-suite run on `2d14f3b96c12c4381318e3d68001f783b132a498`: **1,289 passed, 1 failed**. Tracing the failing positive description filter through the adapter and router exposed a production mismatch: `normalize_stream_marker_notification` emits the canonical Twitch EventSub type `channel.stream_marker`, but the Native Action matcher required the invented `channel.stream.marker.create` value. Consequently every real stream-marker notification was rejected regardless of filter configuration.
+- Corrected the matcher to accept the actual normalized type. Updated both positive and negative filter fixtures to use the exact normalized envelope: broadcaster ID, marker ID, description, position, timestamp and no actor identity (the EventSub marker is broadcaster-authored and normalizer sets `actor_id=None`).
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Canonical Twitch stream-marker EventSub events reach Native Actions routing — December 30, 2026
 
 - Localcast job `f686bd56619e8fd3e4fa7936a06f75a4` tested revision `2d14f3b96c12c4381318e3d68001f783b132a498` and failed after **1,289 passed, 1 failed**. Exact failure: `TwitchStreamMarkerDescriptionFilterValidationTests.test_description_filter_matches_case_insensitively`.
