@@ -8570,14 +8570,19 @@ class TwitchAutoModAndTrustSafetyContextTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="automod.message.update",
             channel_id="999", account_id="999", actor_id="200", occurred_at=None,
             delivery_id="automod-context-mismatch",
-            data={"broadcaster_user_id": "100", "user_id": "200",
-                  "user_login": "viewer", "status": "denied", "level": 1},
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+                "moderator_user_id": "300", "moderator_user_login": "mod",
+                "moderator_user_name": "Moderator",
+                "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+                "message_id": "decision-1", "message": {"text": "held message"},
+                "status": "denied",
+            },
         )
-        args = NativeActionTriggerRouter().route(
-            event, [action("automod-mismatch", "twitch.automod.message.update")])[0][1].arguments.snapshot()
-        for key in ("broadcastUserId", "userId", "userName"):
-            self.assertNotIn(key, args)
-        self.assertEqual(args["automodStatus"], "denied")
+        matches = NativeActionTriggerRouter().route(
+            event, [action("automod-mismatch", "twitch.automod.message.update")])
+        self.assertEqual(matches, [])
 
 
 class TwitchModeratorVipDisplayNameFilterTests(unittest.TestCase):
