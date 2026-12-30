@@ -11377,7 +11377,7 @@ class TwitchStreamAndPollEnumTypeRegressionTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.guest_star_guest.update",
-            channel_id="100", actor_id="200",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-star-1",
             data={"broadcaster_user_id": "100", "session_id": "session-1",
                   "guest_user_id": "200", "state": "ready", "slot_id": "slot-1"},
