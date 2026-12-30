@@ -7200,7 +7200,7 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
             channel_id="1234567890", account_id="1234567890", actor_id=None,
             occurred_at=event.occurred_at, delivery_id="ad-break-auto-no-requester",
             data={"broadcaster_user_id": "1234567890", "duration_seconds": 90,
-                  "is_automatic": True})
+                  "is_automatic": True, "started_at": "2026-12-27T00:00:00Z"})
         self.assertEqual(NativeActionTriggerRouter().route(automatic, [action("requester-required",
             "channel.ad_break.begin", config={"requester_user_name": "Moderator Display"})]), [])
 
@@ -7209,7 +7209,8 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
             channel_id="100", account_id="100", actor_id=None,
             occurred_at="2026-12-27T00:00:00Z", delivery_id="ad-break-no-duration",
-            data={"broadcaster_user_id": "100", "is_automatic": False},
+            data={"broadcaster_user_id": "100", "is_automatic": False,
+                  "started_at": "2026-12-27T00:00:00Z"},
         )
         trigger = action("ad-break-duration", "channel.ad_break.begin",
                          config={"minimum_duration_seconds": 1})
@@ -7331,18 +7332,17 @@ class TwitchCheerBroadcasterIdentityFilterTests(unittest.TestCase):
                   "broadcaster_user_name": "Streamer Display", "bits": 250,
                   "message": "cheers", "user_id": "200", "user_login": "cheerer",
                   "user_name": "Cheerer", "is_anonymous": False})
-        router = NativeActionTriggerRouter()
         for config in ({"broadcaster_user_id": "100"},
                        {"broadcaster_user_login": "STREAMER"},
                        {"broadcaster_user_name": "streamer display"}):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("broadcaster-match",
+                self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("broadcaster-match",
                     "channel.cheer", config=config)])), 1)
         for config in ({"broadcaster_user_id": "101"},
                        {"broadcaster_user_login": "other"},
                        {"broadcaster_user_name": "Other"}):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("broadcaster-miss",
+                self.assertEqual(NativeActionTriggerRouter().route(event, [action("broadcaster-miss",
                     "channel.cheer", config=config)]), [])
 
 class TwitchCheerIdentityFilterTests(unittest.TestCase):
@@ -7355,14 +7355,13 @@ class TwitchCheerIdentityFilterTests(unittest.TestCase):
                   "broadcaster_user_name": "Streamer Display", "bits": 250,
                   "message": "cheers", "user_id": "200", "user_login": "SomeCheerer",
                   "user_name": "Some Cheerer", "is_anonymous": False})
-        router = NativeActionTriggerRouter()
-        self.assertEqual(len(router.route(event, [action("mixed-case", "channel.cheer",
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("mixed-case", "channel.cheer",
             config={"user_id": "200", "user_login": "somecheerer"})])), 1)
         for config in ({"user_id": "２00"}, {"user_id": "200x"},
                        {"user_login": "invalid login"}, {"user_login": "x" * 26},
                        {"user_login": "someoneelse"}):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("reject-identity",
+                self.assertEqual(NativeActionTriggerRouter().route(event, [action("reject-identity",
                     "channel.cheer", config=config)]), [])
 
 
