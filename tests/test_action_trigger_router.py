@@ -11191,10 +11191,10 @@ class TwitchCheerRaidPayloadRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.raid", "config": {}}
         self.assertFalse(matches_trigger(trigger, self._raid(), channel_id="999"))
 
-    def test_raid_accepts_valid_source_or_target_scoped_event(self):
+    def test_raid_is_scoped_to_target_broadcaster_channel(self):
         trigger = {"type": "channel.raid", "config": {}}
         self.assertTrue(matches_trigger(trigger, self._raid()))
-        self.assertTrue(matches_trigger(trigger, self._raid(channel_id="100")))
+        self.assertFalse(matches_trigger(trigger, self._raid(channel_id="100")))
         self.assertFalse(matches_trigger(trigger, self._raid(channel_id="999")))
 
 
