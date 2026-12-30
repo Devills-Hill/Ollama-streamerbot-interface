@@ -849,7 +849,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         )
         matches = router.route(event, [action("safe-action", "chat.message")])
         self.assertEqual(len(matches), 1)
-        arguments = matches[0][1].arguments.snapshot()
+        arguments = matches[0][1].arguments
         payload = arguments.snapshot()["event"]
         self.assertEqual(payload["text"], "hello")
         self.assertEqual(payload["user"]["user_name"], "Viewer")
