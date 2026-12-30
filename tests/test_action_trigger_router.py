@@ -4435,6 +4435,20 @@ class AccountScopedTriggerFilterRoutingTests(unittest.TestCase):
         self.assertEqual([item[0] for item in router.route(matching, definition)], ["account-only"])
         self.assertEqual(router.route(other, definition), [])
 
+    def test_platform_channel_and_actor_filters_are_enforced(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.follow", channel_id="channel-1",
+            account_id="account-1", actor_id="200", occurred_at=None,
+            delivery_id="common-scope-follow", data={})
+        for key, value in (("platform", "twitch"), ("channel_id", "channel-1"),
+                           ("actor_id", "200")):
+            with self.subTest(key=key):
+                definition = [action("scoped", "channel.follow", config={key: value})]
+                self.assertEqual([item[0] for item in router.route(event, definition)], ["scoped"])
+                definition = [action("scoped", "channel.follow", config={key: "mismatch"})]
+                self.assertEqual(router.route(event, definition), [])
+
     def test_account_id_filter_does_not_fall_back_to_channel_id(self):
         event = self._follow_event(None, "missing-account")
         definition = [action("account-only", "channel.follow", config={"account_id":"100"})]
