@@ -1,3 +1,10 @@
+### P0 Native JSON Get Object Path is non-destructive when lookup misses — December 30, 2026
+
+- Full pytest execution reached the new missing-path regression after 277 passing tests. The lookup correctly reported `found=false` but overwrote an existing destination variable with an empty string. A missing object key or array index is a read miss, not a request to erase previously stored state.
+- Updated `core.json.get-path` to write the destination only when the path resolves. The result metadata still reports `found=false` and `value=null`; the previous destination remains intact. Updated the two existing missing-path/source tests to assert the non-destructive contract.
+- Commits: executor `0888b629fa83c0c8f9fda0a2f87249af199b930c`; regressions `dac84c184679bb15075bde53a7e95bcb143a030a`.
+- Status: IMPLEMENTED — NOT VERIFIED. The exposing run used pre-fix revision `3e0a0d0a7133e094d59242384b85ebcf9f131ae4`; post-fix focused and full pytest verification is pending.
+
 ### P0 Native Action Get Object Path preserves the destination on a missing lookup — December 30, 2026
 
 - A full-suite run reached `NativeActionExecutionContractTests.test_core_json_get_path_missing_path_preserves_destination` after 277 passing tests. The executor overwrote the configured destination with an empty string when a JSON path was absent, contradicting the tested non-destructive lookup contract.
