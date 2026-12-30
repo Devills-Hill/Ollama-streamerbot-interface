@@ -1,3 +1,9 @@
+### P0 Native Action list membership compares auto-typed numeric values consistently — December 30, 2026
+
+- The fail-fast suite reached `ConditionalAutoTypeListParityTests.test_auto_type_is_applied_to_each_membership_candidate` after 449 passing tests. Auto-type parsed `"1e3"` as a finite float and `"1000"` as an integer, but list membership required identical Python types; mathematically equal numeric values therefore failed to match.
+- Added one bounded comparison rule for membership candidates and list Contains: numeric int/float values compare numerically, while booleans remain distinct from integers and non-numeric values retain strict type matching. This preserves existing strict equality semantics for the explicit Equals operator.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused conditional auto-type/list tests and the full suite are pending.
+
 ### P0 Native Action control-flow dispatch restored after escaped-newline corruption — December 30, 2026
 
 - The fail-fast suite reached `LoopFrameMetadataValidationTests.test_loop_control_rejects_malformed_frame_entry_without_crashing` after 442 passing tests. Inspection of the actual source showed the previous control-flow initialization edit had inserted literal backslash-n sequences into a Python comment. That commented out the `flow.stop` / `logic.break` branch header, causing subsequent `elif` dispatch to attach to the wrong conditional and loop-break to fall through as unsupported.
