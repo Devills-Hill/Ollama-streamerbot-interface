@@ -1,3 +1,10 @@
+### P0 Twitch EventSub reconnect adopts transferred subscriptions without resubmitting — December 30, 2026
+
+- Cross-checked the reconnect flow against Twitch's official EventSub WebSocket contract: a `session_reconnect` URL carries the old session's subscriptions to the replacement connection; the old socket must remain open until the replacement receives its welcome. Recreating/reconciling every subscription during the handoff is unnecessary and risks consuming the 30-second grace window with API requests.
+- Replaced the reconnect-time full `_subscribe()` call with an atomic session adoption under the existing notification/status lock order. It increments the session generation, binds the replacement session ID, preserves verified required/optional subscription health and retry state, and rebinds retained desired-spec transport IDs for later recovery. Fresh sessions after genuine disconnect still perform full subscription reconciliation.
+- Extended the successful-handoff regression to assert no additional bot/broadcaster subscription calls occur and all retained desired specs point to the replacement session.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused EventSub handoff tests and full suite pending.
+
 ### P0 Archive bootstrap fixture exports before attaching the configured archive path — December 30, 2026
 
 - The next fail-fast run on `b66a3421960e8191623652a6ffc08212734c7026` again reached the archive monotonicity fixture. The empty bootstrap export was requested after setting `idempotency_archive_path`; the export API correctly switched to reading the configured archive, which had not yet been installed.
