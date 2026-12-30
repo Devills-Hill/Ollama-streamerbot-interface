@@ -7667,8 +7667,6 @@ class TwitchSubscriptionActionVariableTests(unittest.TestCase):
                 "user_name": "Recipient", "user_login": "recipient",
                 "tier": "1000", "is_gift": True,
                 "is_prime": True, "is_free_trial": False,
-                "gifter_user_id": "300", "gifter_user_name": "Gifter",
-                "gifter_user_login": "gifter",
             },
         )
         matches = router.route(event, [action("subscription", "channel.subscription")])
@@ -7677,9 +7675,9 @@ class TwitchSubscriptionActionVariableTests(unittest.TestCase):
         self.assertEqual(args["user"], "Recipient")
         self.assertEqual(args["userName"], "recipient")
         self.assertEqual(args["userId"], "200")
-        self.assertEqual(args["gifter"], "Gifter")
-        self.assertEqual(args["gifterName"], "gifter")
-        self.assertEqual(args["gifterId"], "300")
+        self.assertNotIn("gifter", args)
+        self.assertNotIn("gifterName", args)
+        self.assertNotIn("gifterId", args)
         self.assertTrue(args["isGift"])
         self.assertEqual(args["subscriptionTier"], 1000)
         self.assertEqual(args["subscriptionEventType"], "channel.subscribe")
