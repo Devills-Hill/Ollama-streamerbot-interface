@@ -113,7 +113,11 @@ EVENT_TRIGGER_TYPES = {
     "quote.shown": {"quote.shown"},
     "custom.event": {"custom.event"},
     "sub_counter.rollover": {"sub_counter.rollover"},
-    "global.variable.changed": {"global.variable.changed"},
+    "global.variable.changed": {
+        "global.variable.changed", "global.variable.created",
+        "global.variable.updated", "global.variable.deleted",
+        "user.global.variable.updated",
+    },
     "global.variable.created": {"global.variable.changed"},
     "global.variable.updated": {"global.variable.changed"},
     "global.variable.deleted": {"global.variable.changed"},
