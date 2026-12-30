@@ -3436,8 +3436,14 @@ class TwitchGoalPayloadCompletenessTests(unittest.TestCase):
         trigger = {"type": "channel.goal", "config": {}}
         required = ("id", "type", "description", "current_amount", "target_amount", "started_at")
         for field in required:
-            event = self._event()
-            event.data.pop(field)
+            data = self._event().data
+            data.pop(field)
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.goal.progress",
+                channel_id="100", account_id="100", actor_id=None,
+                occurred_at="2026-12-27T12:00:00Z", delivery_id="goal-missing-" + field,
+                data=data,
+            )
             with self.subTest(field=field):
                 self.assertFalse(NativeActionTriggerRouter()._matches(trigger, event))
         self.assertTrue(NativeActionTriggerRouter()._matches(trigger, self._event()))
