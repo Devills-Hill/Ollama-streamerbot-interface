@@ -1828,7 +1828,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 "broadcaster_user_name": "Channel Display",
                 "user_id": "234567", "user_login": "viewer_login",
                 "user_name": "Viewer Display", "redemption_id": "redeem-1",
-                "status": "unfulfilled", "user_input": "hello",
+                "status": "unfulfilled", "redeemed_at": "2026-12-23T12:20:00Z", "user_input": "hello",
                 "reward": {"id": "12345", "title": "VIP", "prompt": "Choose",
                            "cost": 250},
             },
