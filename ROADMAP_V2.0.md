@@ -1,3 +1,9 @@
+### P0 Numeric-range filter regressions use valid raid and redemption envelopes — December 30, 2026
+
+- Full-suite run on `81e04cf02d6a29c274a2427983d3a8a2a236c1ab`: **1,222 passed, 1 failed**. The numeric-range test's raid fixture lacked the source/target identity required by the raid matcher, and its reward-redemption fixture omitted required EventSub identity, redemption timestamp and reward fields. The test therefore never reached the numeric-bound validation it intended to cover.
+- The raid fixture now has matching numeric source/target, actor, channel and account identities. The reward fixture now contains a complete valid redemption envelope, including RFC3339 `redeemed_at` and the full reward object; invalid numeric range configurations remain the only negative variable.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Subscription gift route tests supply the full action-context broadcaster envelope — December 30, 2026
 
 - Localcast full pytest on `273c6b305bd806035b87ae453cae77f4830158ff`: **1,221 passed, 1 failed**. The matcher accepted the new-subscription gift event, but the action-context projection requires the broadcaster account ID to match the channel plus validated broadcaster login/display name before admitting subscription variables. Both recipient-gift and gift-batch fixtures omitted those envelope fields.
