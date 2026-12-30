@@ -4946,24 +4946,31 @@ class TwitchHypeTrainTriggerTests(unittest.TestCase):
             occurred_at="2026-12-27T00:05:00Z", delivery_id="hype-broadcaster-identity",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer Display",
-                  "id": "train-1", "level": 3, "total": 900})
-        router = NativeActionTriggerRouter()
-        self.assertFalse(router._matches({"type": "channel.hype_train", "config": {}},
+                  "id": "train-1", "level": 3, "total": 900,
+                  "progress": 500, "goal": 1000,
+                  "started_at": "2026-12-27T00:00:00Z"})
+        self.assertFalse(NativeActionTriggerRouter()._matches(
+            {"type": "channel.hype_train", "config": {}},
             replace(event, account_id="999")))
-        self.assertFalse(router._matches({"type": "channel.hype_train", "config": {}},
+        self.assertFalse(NativeActionTriggerRouter()._matches(
+            {"type": "channel.hype_train", "config": {}},
             replace(event, actor_id="200")))
-        for config in ({"broadcaster_user_id": "100"},
-                       {"broadcaster_user_login": "STREAMER"},
-                       {"broadcaster_user_name": "streamer display"}):
+        for index, config in enumerate(({"broadcaster_user_id": "100"},
+                                        {"broadcaster_user_login": "STREAMER"},
+                                        {"broadcaster_user_name": "streamer display"})):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("identity-match",
-                    "channel.hype_train", config=config)])), 1)
-        for config in ({"broadcaster_user_id": "101"},
-                       {"broadcaster_user_login": "other"},
-                       {"broadcaster_user_name": "Other"}):
+                case_event = replace(event, delivery_id=f"hype-broadcaster-match-{index}")
+                self.assertEqual(len(NativeActionTriggerRouter().route(case_event, [
+                    action("identity-match", "channel.hype_train", config=config)
+                ])), 1)
+        for index, config in enumerate(({"broadcaster_user_id": "101"},
+                                        {"broadcaster_user_login": "other"},
+                                        {"broadcaster_user_name": "Other"})):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("identity-miss",
-                    "channel.hype_train", config=config)]), [])
+                case_event = replace(event, delivery_id=f"hype-broadcaster-miss-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(case_event, [
+                    action("identity-miss", "channel.hype_train", config=config)
+                ]), [])
 
     def test_hype_train_event_and_threshold_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.hype_train.progress", channel_id="100", actor_id=None, occurred_at=None, delivery_id="hype-router-1", data={"broadcaster_user_id":"100","id":"train-1","level":3,"total":900,"progress":500})
