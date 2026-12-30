@@ -57,5 +57,5 @@ function describeEventReaction(source,name){
  if(k.includes("command"))return "For this "+category+" command event: acknowledge the command's actual purpose and supplied arguments; do not expose internal commands, secrets, or implementation details.";
  return "For this "+category+" event ("+readable+"): infer the event's purpose only from its name and payload, then create a brief, relevant in-character acknowledgement. Use supplied names and values when present, never invent a person, amount, action, result, or visual detail, and stay silent if a public reaction would be inappropriate.";
 }
- return Object.freeze({describeStreamerBotEvent,describeEventReaction});
+ return Object.freeze({describeNativeTwitchEvent,describeEventReaction});
 })();
