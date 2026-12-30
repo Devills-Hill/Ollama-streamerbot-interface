@@ -1,3 +1,9 @@
+### P0 Native Action subscription trigger accepts every normalized subscription subtype — December 30, 2026
+
+- Localcast full pytest on `50692433af7722fa2d8bd0c231810926281894eb`: **1,240 passed, 1 failed**. The failing regression exercised the explicit event-type filter for subscription subtypes; `channel.subscription.community_gift`, `channel.subscription.gift_upgrade`, and `channel.subscription.prime_upgrade` were accepted by the subtype validator but absent from the top-level event-to-trigger dispatch map. The matcher therefore rejected them before applying the configured subtype filter.
+- Added all three normalized subtype aliases to the `channel.subscription` trigger dispatch mapping. Existing subtype validation and filter semantics are unchanged.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
+
 ### P0 Subscription event-type filter tests use complete subtype-specific EventSub envelopes — December 30, 2026
 
 - Full-suite run on `50692433af7722fa2d8bd0c231810926281894eb`: **1,240 passed, 1 failed**. The subscription event-type filter test reused the generic chat fixture, which omitted broadcaster/account identity, canonical user identity, tier, and subtype-specific fields. The matcher correctly rejected the invalid synthetic subscription before evaluating its event-type filter.
