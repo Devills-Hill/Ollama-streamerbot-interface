@@ -14,6 +14,12 @@ class SubCounterScopeTests(unittest.TestCase):
         self.path = Path(self.temp.name) / "sub-counters.json"
         self.store = SubCounterStore(self.path)
 
+    def test_excessively_nested_sub_counter_json_is_reported_as_invalid(self):
+        self.path.write_text("[" * 1500 + "0" + "]" * 1500, encoding="utf-8")
+        self.path.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, "Sub-counter data is invalid"):
+            self.store.get("channel-123")
+
     def test_scope_must_be_canonical_and_unicode_scalar_text(self):
         invalid = (" channel", "channel ", "channel\\n", "channel\\x7f",
                    "channel\\ud800", "", "  ")
