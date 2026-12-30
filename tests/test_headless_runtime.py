@@ -2252,7 +2252,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
             ("ShieldModeBegin", None, "channel.shield_mode.begin", "shield-1", "moderator_user_id"),
             ("ShieldModeEnd", None, "channel.shield_mode.end", "shield-1", "moderator_user_id"),
             ("SuspiciousUserMessage", "message", "channel.suspicious_user.message", "sus-1", "user_id"),
-            ("SuspiciousUserUpdate", "update", "channel.suspicious_user.update", "sus-1", "user_id"),
             ("UnbanRequestCreated", "create", "channel.unban_request.create", "unban-1", "request_id"),
             ("UnbanRequestResolved", "resolve", "channel.unban_request.resolve", "unban-1", "request_id"),
             ("ChannelWarningSent", "send", "channel.warning.send", "warning-1", "user_id"),
@@ -2286,7 +2285,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                         } else []}
                     ),
                     **({"moderator_user_id": "moderator-actor"}
-                       if runtime_type in {"ChannelWarningSent", "ChannelWarningAcknowledged", "UnbanRequestResolved", "SuspiciousUserUpdate"} else {}),
+                       if runtime_type in {"ChannelWarningSent", "ChannelWarningAcknowledged", "UnbanRequestResolved"} else {}),
                     **({"chatter": {"userId": "notice-chatter", "userLogin": "chatter", "userName": "Chatter"}}
                        if runtime_type == "ChatNotification" else {}),
                     **({"event_type": event_kind} if event_kind is not None else {}),
@@ -2325,37 +2324,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertNotIn("meta", normalized.data)
         runtime.native_action_service.shutdown()
 
-    def test_native_suspicious_user_update_uses_nested_moderator_user_actor(self):
-        from provider_contracts import NormalizedEvent
-        runtime = self.make_runtime()
-        runtime.connected.set()
-        runtime.stream_live.set()
-        runtime.stream_state = "live"
-        runtime.settings_provider = lambda: {"action_execution_enabled": True, "offline_mode": False}
-        runtime.native_action_service.dispatch_event = Mock()
-        event = {
-            "timestamp": "2026-12-27T12:15:00Z",
-            "source": "Twitch",
-            "type": "SuspiciousUserUpdate",
-            "delivery_id": "suspicious-update-nested-moderator",
-            "data": {
-                "event_type": "update",
-                "user_id": "affected-user",
-                "moderator_user": {"userId": "moderator-actor"},
-                "meta": {"provider": "twitch", "channel_id": "channel-1",
-                         "account_id": "channel-1", "delivery_id": "suspicious-update-nested-moderator"},
-            },
-        }
-        runtime._handle_event(event, runtime.session_generation)
-        normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
-        self.assertIsInstance(normalized, NormalizedEvent)
-        self.assertEqual(normalized.event_type, "channel.suspicious_user.update")
-        self.assertEqual(normalized.actor_id, "moderator-actor")
-        self.assertEqual(normalized.data["user_id"], "affected-user")
-        runtime.native_action_service.shutdown()
-
-    def test_native_suspicious_user_update_accepts_all_nested_moderator_actor_aliases(self):
-        from provider_contracts import NormalizedEvent
+    def test_native_suspicious_user_update_remains_opaque_without_published_schema(self):
         runtime = self.make_runtime()
         runtime.connected.set()
         runtime.stream_live.set()
@@ -2363,28 +2332,28 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.settings_provider = lambda: {"action_execution_enabled": True, "offline_mode": False}
         runtime.native_action_service.dispatch_event = Mock()
         generation = runtime.session_generation
-        for index, alias in enumerate(("requestor_user", "requester_user", "actor")):
+        for index, participant_fields in enumerate((
+            {"user_id": "affected-user", "moderator_user": {"userId": "moderator-1"}},
+            {"user_id": "affected-user", "requestor_user": {"userId": "moderator-2"}},
+            {"user_id": "affected-user", "requester_user": {"userId": "moderator-3"}},
+            {"user_id": "affected-user", "actor": {"userId": "moderator-4"}},
+            {"user_id": "affected-user", "moderator_user_id": "moderator-5"},
+        )):
             runtime.native_action_service.dispatch_event.reset_mock()
             event = {
                 "timestamp": "2026-12-27T12:15:00Z",
                 "source": "Twitch",
                 "type": "SuspiciousUserUpdate",
-                "delivery_id": f"suspicious-update-alias-{index}",
+                "delivery_id": f"suspicious-update-opaque-{index}",
                 "data": {
                     "event_type": "update",
-                    "user_id": "affected-user",
-                    alias: {"userId": f"moderator-{index}"},
+                    **participant_fields,
                     "meta": {"provider": "twitch", "channel_id": "channel-1",
                              "account_id": "channel-1"},
                 },
             }
             runtime._handle_event(event, generation)
-            runtime.native_action_service.dispatch_event.assert_called_once()
-            normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
-            self.assertIsInstance(normalized, NormalizedEvent)
-            self.assertEqual(normalized.event_type, "channel.suspicious_user.update")
-            self.assertEqual(normalized.actor_id, f"moderator-{index}")
-            self.assertEqual(normalized.data["user_id"], "affected-user")
+            runtime.native_action_service.dispatch_event.assert_not_called()
         runtime.native_action_service.shutdown()
 
     def test_native_ad_break_action_uses_requester_as_actor(self):
