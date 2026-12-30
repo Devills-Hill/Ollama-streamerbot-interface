@@ -6770,6 +6770,29 @@ void initialiseDashboardAccess();
      });
      return result;
     };
+   }else if(trigger.type==="channel.cheer"){
+    const draft={...trigger.config};
+    const textField=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
+    textField("Broadcaster Twitch user ID (optional)","broadcaster_user_id",32);
+    textField("Broadcaster login (optional)","broadcaster_user_login",25);
+    textField("Cheerer Twitch user ID (optional; anonymous cheers have no user identity)","user_id",32);
+    textField("Cheerer login (optional)","user_login",25);
+    textField("Cheerer display name (optional)","user_name",100);
+    const numberField=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="number";input.min="1";input.max="10000000";input.step="1";input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});wrap.append(input);row.append(wrap)};
+    numberField("Minimum bits (optional)","minimum_bits");
+    numberField("Maximum bits (optional)","maximum_bits");
+    textField("Message contains (optional, case-insensitive)","message_contains",500);
+    row.append(make("p","Native Twitch Cheer EventSub filters. Anonymous cheers have no user identity; leave cheerer identity fields empty to include them. Bit limits are inclusive."));
+    readConfig=()=>{
+     const result={};
+     for(const key of ["broadcaster_user_id","broadcaster_user_login","user_id","user_login","user_name","message_contains"])if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim();
+     for(const key of ["minimum_bits","maximum_bits"])if(draft[key]!==undefined&&draft[key]!==""){
+      if(!Number.isSafeInteger(draft[key])||draft[key]<1||draft[key]>10000000)throw new Error(key+" must be a whole number from 1 to 10000000.");
+      result[key]=draft[key];
+     }
+     if(result.minimum_bits!==undefined&&result.maximum_bits!==undefined&&result.minimum_bits>result.maximum_bits)throw new Error("Minimum bits cannot exceed maximum bits.");
+     return result;
+    };
    }else if(trigger.type==="channel.charity"){
     const draft={...trigger.config};
     const eventOptions=[["start","Campaign started"],["progress","Campaign progress"],["stop","Campaign stopped"],["donate","Charity donation"]];
