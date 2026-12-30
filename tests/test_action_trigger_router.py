@@ -3102,7 +3102,9 @@ class TwitchChatModerationTargetIdentityTests(unittest.TestCase):
             event_type="channel.chat.clear_user_messages", channel_id="100",
             account_id="100", actor_id="300", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="chat-clear-user-target",
-            data={"target_user_id": "200", "target_user_login": "TargetViewer"})
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "target_user_id": "200",
+                  "target_user_login": "TargetViewer", "target_user_name": "Target Viewer"})
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event, [action("match",
             "channel.chat.clear", config={"event_types": ["clear_user_messages"],
