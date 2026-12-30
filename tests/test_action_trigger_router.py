@@ -11585,7 +11585,7 @@ class CanonicalEventMetadataContextTests(unittest.TestCase):
             "event_type": "channel.guest_star_settings.update",
             "delivery_id": "guest-settings-context-1",
             "channel_id": "100", "account_id": "100",
-            "actor_id": None, "broadcaster_id": "100",
+            "actor_id": None, "actor_identity": None, "broadcaster_id": "100",
             "custom_adapter_field": "preserved",
         }
         self.assertEqual(arguments["event_meta"], expected)
