@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import math
 from typing import Any
 import requests
 
@@ -81,6 +82,9 @@ def llama_chat_completion(base_url: str, model: str, messages: list[dict[str, st
                           options: dict[str, Any], timeout: float,
                           allowed_hosts: set[str] | None = None) -> dict[str, Any]:
     """Call llama.cpp through loopback or an explicitly trusted internal service host."""
+    if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+            or not math.isfinite(timeout) or not 1 <= timeout <= 600):
+        raise ValueError("llama.cpp request timeout must be a finite number between 1 and 600 seconds.")
     base_url = validate_local_llama_url(base_url, allowed_hosts=allowed_hosts)
     payload = {
         "model": model, "messages": messages, "stream": False,
