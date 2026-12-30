@@ -15,7 +15,7 @@ from provider_contracts import NormalizedEvent
 def classify_stream_event(normalized: NormalizedEvent) -> str:
     """Map known event families to conservative, privacy-neutral awareness categories."""
     event_name = re.sub(r"[_\-\s]", "", normalized.event_type.casefold())
-    source = normalized.source.casefold()
+    source = normalized.provider.casefold()
     if source == "application":
         return "application"
     for prefix in ("twitch", "youtube", "kick", "streamlabs", "streamelements"):
