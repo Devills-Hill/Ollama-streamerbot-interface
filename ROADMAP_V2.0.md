@@ -1,3 +1,10 @@
+### P0 Native Twitch unban, warning and chat-clear preview variants — December 30, 2026
+
+- Traced the three existing editor workflows against the native EventSub normalizers and trigger router. Each editor exposed both lifecycle variants, but preview generation always used the default event. This meant selecting appeal resolution, warning acknowledgement, or clearing one user's messages still previewed appeal creation, warning send, or whole-chat clear.
+- Preview routing now uses the selected normalized EventSub event type. Fixtures reflect the corresponding normalized payload: unban resolution status/text/moderator identity; warning acknowledgement's base participant payload (the normalizer does not add send-only warning details); and target-user identity only for clear-user-messages.
+- Added source-contract regression coverage for all three event families and their variant-specific fields.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js` and `node --check web/assets/js/app.js`; integration command: `python -m unittest tests.test_action_trigger_router tests.test_twitch_eventsub`. Browser preview execution and real EventSub matching remain outstanding. Tests were not executed in this session.
+
 ### P0 Native chat-command viewer identity filters are now accepted and enforced end to end — December 30, 2026
 
 - Fail-fast CI exposed a schema mismatch: `action_definitions.py` validated `user_id`, `user_login`, and `user_name` in the chat-message trigger but omitted them from the chat-command allowlist, despite the validation test and trigger-router contract expecting those filters.
