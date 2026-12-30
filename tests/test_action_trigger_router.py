@@ -10522,6 +10522,9 @@ class TwitchUnbanRequestPayloadValidationRegressionTests(unittest.TestCase):
         self.assertTrue(matches_trigger(trigger, valid))
 
         offset = self._event("channel.unban_request.resolve", {
+            "moderator_user_id": "300", "moderator_user_login": "moderator",
+            "moderator_user_name": "Moderator", "status": "approved",
+            "resolution_text": "Approved",
             "created_at": "2026-12-27T13:00:00+01:00",
             "resolved_at": "2026-12-27T13:05:00+01:00"})
         self.assertTrue(matches_trigger(trigger, offset))
