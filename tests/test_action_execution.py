@@ -2866,7 +2866,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.lookup("source").value, {"nested": [1, True]})
         self.assertEqual(observed, [{"source_name": "source", "target_name": "destination", "copied": True}])
 
-    def test_core_variable_copy_missing_source_leaves_target_unchanged(self):
+    def test_core_variable_copy_missing_source_clears_target(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
         context = ExecutionContext(variables={"destination": "preserve"})
@@ -2874,7 +2874,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             step("copy", "core.variables.copy", {"source_name": "missing", "target_name": "destination"}),
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
-        self.assertEqual(context.lookup("destination").value, "preserve")
+        self.assertEqual(context.lookup("destination").value, "")
         self.assertEqual(context.lookup("last_result").value, {
             "source_name": "missing", "target_name": "destination", "copied": False,
         })
