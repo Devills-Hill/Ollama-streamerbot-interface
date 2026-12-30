@@ -1919,6 +1919,7 @@ class NativeTwitchProviderAdapter:
             self.client_id, self.oauth
         )
         self._broadcaster_subscription_client = None
+        self._moderator_subscription_client = None
         self._chat_sender = chat_sender or TwitchChatSender(
             self.client_id, self.oauth, self.broadcaster_user_id,
             broadcaster_token_provider=self.broadcaster_oauth,
@@ -3000,6 +3001,7 @@ class NativeTwitchProviderAdapter:
         if not REQUIRED_CHAT_SCOPES.issubset(set(scopes)):
             raise RuntimeError("The Twitch bot account is missing required chat permissions.")
         broadcaster_subscription_client = None
+        moderator_subscription_client = None
         if self.broadcaster_oauth is not None:
             try:
                 broadcaster_status = self.broadcaster_oauth.store.status()
@@ -3015,6 +3017,23 @@ class NativeTwitchProviderAdapter:
                 broadcaster_subscription_client = TwitchEventSubSubscriptionClient(
                     self.client_id, self.broadcaster_oauth
                 )
+        # The moderator grant is a separate OAuth token. It may share the
+        # broadcaster socket only when it represents that same Twitch user;
+        # EventSub forbids mixing different user identities in one session.
+        if self._moderation_oauth is not None:
+            try:
+                moderator_status = self._moderation_oauth.store.status()
+            except Exception:
+                moderator_status = None
+            if (isinstance(moderator_status, dict)
+                    and moderator_status.get("connected") is True
+                    and moderator_status.get("user_id") == self.broadcaster_user_id
+                    and isinstance(moderator_status.get("scopes"), list)
+                    and all(isinstance(scope, str) for scope in moderator_status["scopes"])):
+                moderator_subscription_client = TwitchEventSubSubscriptionClient(
+                    self.client_id, self._moderation_oauth
+                )
+        self._moderator_subscription_client = moderator_subscription_client
         # A Twitch WebSocket session can only contain subscriptions created
         # by one Twitch user. Keep bot and broadcaster authorizations on
         # independent sockets, while both callbacks feed the same runtime.
@@ -3047,11 +3066,13 @@ class NativeTwitchProviderAdapter:
                     on_status=lambda *_args, **_kwargs: None,
                     history_path=Path(self.data_dir) / "twitch_eventsub_broadcaster_connection_history.json",
                     broadcaster_only=True,
+                    moderator_subscription_client=moderator_subscription_client,
                 )
             else:
                 self._broadcaster_websocket.bot_user_id = self.broadcaster_user_id
                 self._broadcaster_websocket.subscription_client = broadcaster_subscription_client
                 self._broadcaster_websocket.broadcaster_subscription_client = broadcaster_subscription_client
+                self._broadcaster_websocket.moderator_subscription_client = moderator_subscription_client
         elif self._broadcaster_websocket is not None:
             if not self._broadcaster_websocket.stop():
                 raise RuntimeError("The Twitch broadcaster EventSub worker did not stop cleanly.")
