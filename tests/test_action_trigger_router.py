@@ -8790,7 +8790,6 @@ class TwitchAutoModDecisionContextTests(unittest.TestCase):
                 })
             else:
                 data["status"] = status
-                data["held_at"] = "2026-12-27T12:30:00Z"
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type=event_type,
                 channel_id="100", actor_id="200", occurred_at=None,
@@ -8803,13 +8802,14 @@ class TwitchAutoModDecisionContextTests(unittest.TestCase):
             self.assertEqual(args["automodMessageText"], "please review this")
             self.assertEqual(args["message"], "please review this")
             self.assertEqual(args["rawInput"], "please review this")
-            self.assertEqual(args["automodHeldAt"], "2026-12-27T12:30:00Z")
             if status is None:
+                self.assertEqual(args["automodHeldAt"], "2026-12-27T12:30:00Z")
                 self.assertTrue(args["automodMessageHeld"])
                 self.assertFalse(args["automodMessageUpdated"])
                 for key in ("automodApproved", "automodDenied", "automodInvalid"):
                     self.assertNotIn(key, args)
             else:
+                self.assertNotIn("automodHeldAt", args)
                 self.assertFalse(args["automodMessageHeld"])
                 self.assertTrue(args["automodMessageUpdated"])
                 self.assertEqual(args["automodDecision"], "denied")
