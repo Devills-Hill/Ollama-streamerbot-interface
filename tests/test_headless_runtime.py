@@ -5001,6 +5001,23 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(sum(results), 1)
         self.assertEqual(runtime.reply_queue.qsize(), 1)
 
+    def test_stop_request_blocks_native_action_and_chat_output_before_stop_event(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.session_generation = 7
+        runtime.stop_event.clear()
+        runtime._stop_requested.set()
+        try:
+            self.assertFalse(runtime.stop_event.is_set())
+            self.assertFalse(runtime._native_action_final_safety_allows(lambda: True))
+            self.assertFalse(runtime._native_command_output_safety_check(7))
+            self.assertFalse(runtime._runtime_chat_final_interlocks_allow("twitch"))
+        finally:
+            runtime._stop_requested.clear()
+            runtime.native_action_service.shutdown()
+
     def test_reply_queue_waits_for_capacity_without_dropping_admitted_chat(self):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {
