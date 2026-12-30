@@ -1332,7 +1332,7 @@ def normalize_chat_message_moderation_notification(frame: dict[str, Any], *,
             raise TwitchEventSubError("EventSub chat message moderation status is invalid.")
         data["status"] = status
     occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "chat message moderation")
-    actor_id = event["moderator_user_id"] if event_type.endswith(".update") else event["user_id"]
+    actor_id = event["moderator_user_id"] if event_type == "channel.unban_request.resolve" else event["user_id"]
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=actor_id,
         occurred_at=occurred_at, delivery_id=delivery_id, data=data)
