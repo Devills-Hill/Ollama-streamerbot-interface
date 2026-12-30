@@ -11263,9 +11263,9 @@ class TwitchRewardRedemptionPayloadValidationRegressionTests(unittest.TestCase):
         self.assertFalse(matches_trigger(trigger, self._event()))
 
     def test_redemption_accepts_valid_update(self):
-        trigger = {"type": "channel.reward_redemption_update", "config": {"status": "unfulfilled"}}
+        trigger = {"type": "channel.reward_redemption_update", "config": {"status": "fulfilled"}}
         self.assertTrue(matches_trigger(trigger, self._event(
-            "channel.reward_redemption_update")))
+            "channel.reward_redemption_update", {"status": "fulfilled"})))
 
 
 class TwitchSubscriptionLifecyclePayloadValidationTests(unittest.TestCase):
