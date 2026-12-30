@@ -2728,7 +2728,7 @@ class NativeActionTriggerRouter:
                     or event.data.get("stream_type") != config["stream_type"]):
                 return False
         if trigger.get("type") == "channel.stream_marker":
-            if event.provider != "twitch" or event.event_type != "channel.stream.marker.create":
+            if event.provider != "twitch" or event.event_type != "channel.stream_marker":
                 return False
             broadcaster_id = event.data.get("broadcaster_user_id")
             if (not _is_twitch_user_id(broadcaster_id)
