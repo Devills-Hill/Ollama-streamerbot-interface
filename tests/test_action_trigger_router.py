@@ -10046,44 +10046,49 @@ class TwitchCheerIdentityPayloadRegressionTests(unittest.TestCase):
 class TwitchPollPredictionConsistencyRegressionTests(unittest.TestCase):
     def test_poll_rejects_unknown_status_without_filter(self):
         trigger = {"type": "channel.poll", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9903", provider="twitch", event_type="channel.poll.progress",
-            data={"status": "UNKNOWN"})
+        event = poll_event(delivery_id="poll-unknown-status",
+            event_type="channel.poll.progress", channel_id="100", data={"status": "UNKNOWN"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_poll_rejects_total_votes_inconsistent_with_choices(self):
         trigger = {"type": "channel.poll", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9909", provider="twitch", event_type="channel.poll.progress",
+        event = poll_event(delivery_id="poll-inconsistent-votes",
+            event_type="channel.poll.progress", channel_id="100",
             data={"total_votes": 5, "choices": [
-                {"id": "a", "title": "A", "votes": 2},
-                {"id": "b", "title": "B", "votes": 2}]})
+                {"id": "a", "title": "A", "votes": 2, "channel_points_votes": 0, "bits_votes": 0},
+                {"id": "b", "title": "B", "votes": 2, "channel_points_votes": 0, "bits_votes": 0}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_poll_accepts_consistent_vote_totals(self):
         trigger = {"type": "channel.poll", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9917", provider="twitch", event_type="channel.poll.progress",
+        event = poll_event(delivery_id="poll-consistent-votes",
+            event_type="channel.poll.progress", channel_id="100",
             data={"total_votes": 5, "choices": [
-                {"id": "a", "title": "A", "votes": 2},
-                {"id": "b", "title": "B", "votes": 3}]})
+                {"id": "a", "title": "A", "votes": 2, "channel_points_votes": 0, "bits_votes": 0},
+                {"id": "b", "title": "B", "votes": 3, "channel_points_votes": 0, "bits_votes": 0}]})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_prediction_rejects_winner_missing_from_outcomes(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9925", provider="twitch", event_type="channel.prediction.end",
+        event = prediction_event(delivery_id="prediction-missing-winner",
+            event_type="channel.prediction.end", channel_id="100",
             data={"winning_outcome_id": "missing", "outcomes": [
-                {"id": "yes", "title": "Yes", "channel_points": 2, "users": 1}]})
+                {"id": "yes", "title": "Yes", "color": "BLUE", "channel_points": 2, "users": 1}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_prediction_rejects_winner_id_on_non_end_event(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9932", provider="twitch", event_type="channel.prediction.progress",
+        event = prediction_event(delivery_id="prediction-winner-on-progress",
+            event_type="channel.prediction.progress", channel_id="100",
             data={"winning_outcome_id": "yes"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_prediction_accepts_winner_matching_outcome(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9938", provider="twitch", event_type="channel.prediction.end",
+        event = prediction_event(delivery_id="prediction-matching-winner",
+            event_type="channel.prediction.end", channel_id="100",
             data={"winning_outcome_id": "yes", "outcomes": [
-                {"id": "yes", "title": "Yes", "channel_points": 2, "users": 1}]})
+                {"id": "yes", "title": "Yes", "color": "BLUE", "channel_points": 2, "users": 1}]})
         self.assertTrue(matches_trigger(trigger, event))
 
 
