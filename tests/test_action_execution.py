@@ -1439,7 +1439,9 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             child = []
             current.append(child)
             current = child
-        context = ExecutionContext(variables={"items": [deeply_nested]})
+        context = ExecutionContext()
+        # Inject corrupted persisted state after normal scope validation to exercise executor guards.
+        context.variables._values["items"] = [deeply_nested]
         result = ActionExecutionEngine(registry).execute(action([
             step("contains", "core.json.array-contains", {
                 "source_name": "items", "target_name": "found", "value": "safe",
@@ -1457,7 +1459,9 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             child = []
             current.append(child)
             current = child
-        context = ExecutionContext(variables={"items": [deeply_nested]})
+        context = ExecutionContext()
+        # Inject corrupted persisted state after normal scope validation to exercise executor guards.
+        context.variables._values["items"] = [deeply_nested]
         for action_id, config in (
             ("core.json.array-contains", {
                 "source_name": "items", "target_name": "found", "value": "safe",
