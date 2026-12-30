@@ -14,6 +14,10 @@ def _value(value, field, limit=64):
     if not isinstance(value,str): raise ValueError(f"{field} must be text")
     value=unicodedata.normalize("NFKC",value).strip()
     if not value or len(value)>limit or any(ord(c)<32 for c in value): raise ValueError(f"{field} is invalid")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError(f"{field} is invalid") from exc
     return value
 
 def _identity(provider,platform,account_id,user_id):
