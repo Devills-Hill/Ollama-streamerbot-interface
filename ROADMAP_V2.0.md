@@ -3237,3 +3237,13 @@
 - Regression tests cover worker creation with distinct token providers, bot-only and broadcaster-only subscription selection, shared callback routing, health merging and lifecycle ownership.
 - Latest CI before the final test-fixture correction: 1,527 passed, 1 failed. Failure was an incomplete `channel.shoutout.receive` test fixture missing documented source broadcaster identity and viewer count; the fixture now includes those required EventSub fields. New CI job b6c3397d51421f0ec0942efef2db759d queued against develop.
 - Status: IMPLEMENTED — NOT VERIFIED. Focused integration and full suite must pass; live Twitch verification must confirm subscriptions become enabled on both sockets.
+
+
+### EventSub dual-session verification follow-up — December 30, 2026
+
+- Added explicit adapter diagnostics regression coverage proving bot and broadcaster family statuses are merged and broadcaster worker state is exposed.
+- Full CI job 9eecd2b60cdffccf5fb51ddb6b1bf4af reached 1,533 passed before stopping on a stale moderation fixture that expected a normalized unban event to route despite a broadcaster/channel identity mismatch. The source correctly rejects mismatched scope; the test was corrected on develop (commit 485f897).
+- Full CI job f28a44a7b5842c960340c611260d2f95 reached 1,534 passed before stopping on an incomplete AutoMod hold fixture. The production normalizer requires moderator identity fields and a valid held_at timestamp; the fixture now includes those required EventSub fields (commit 92647e8).
+- Earlier failures in this run were likewise corrected against production contracts: shoutout.receive lacked source broadcaster identity/viewer_count; malformed raid viewer counts were expected to route despite fail-closed validation; and ban actor_id incorrectly identified the moderator rather than the affected user.
+- New full CI job 7de8b64b6f70d74d48cc02b0c9c44645 queued against develop after these corrections. The EventSub/provider-adapter test modules have not yet been reached because the runner stops at the first failure.
+- Status remains IMPLEMENTED — NOT VERIFIED. Do not deploy this architecture as verified until the focused EventSub/provider tests and full suite pass, then confirm both sessions and live subscription delivery against Twitch.
