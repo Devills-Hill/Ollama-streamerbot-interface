@@ -6627,8 +6627,10 @@ class TwitchChatMessageModerationTriggerTests(unittest.TestCase):
         held = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.chat.user_message_hold", channel_id="100", account_id="100",
             actor_id="200", occurred_at="2026-12-27T12:00:00Z", delivery_id="held-identity-case",
-            data={"user_id": "200", "user_login": "SomeViewer",
-                  "message": {"text": "held"}})
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer",
+                  "user_id": "200", "user_login": "SomeViewer", "user_name": "Some Viewer",
+                  "message_id": "held-identity-case", "message": {"text": "held"}})
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(held, [action("mixed-case",
             "channel.chat.message_moderation",
