@@ -4356,7 +4356,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                   "redemption_id": "redemption-1",
                   "redeemed_at": "2026-12-28T12:00:00Z",
                   "status_updated_at": "2026-12-28T12:05:00Z",
-                  "reward": {"id": "12345", "title": "Reward", "cost": 100},
+                  "reward": {"id": "12345", "title": "Reward", "prompt": "Redeem this reward", "cost": 100},
                   "status": "unfulfilled"},
         )
         args = NativeActionTriggerRouter().route(
@@ -4378,7 +4378,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "user_id": "200",
                   "redemption_id": "redemption-1",
                   "redeemed_at": "2026-12-28T12:00:00Z",
-                  "reward": {"id": "12345", "title": "Reward", "cost": 100},
+                  "reward": {"id": "12345", "title": "Reward", "prompt": "Redeem this reward", "cost": 100},
                   "status": "fulfilled"},
         )
         args = NativeActionTriggerRouter().route(
@@ -10225,7 +10225,7 @@ class TwitchFollowRewardIdentityPayloadRegressionTests(unittest.TestCase):
             "user_login": "redeemer", "user_name": "Redeemer",
             "redemption_id": "redemption-1", "redeemed_at": "2026-12-27T12:00:00Z",
             "status": "unfulfilled", "reward": {"id": "12345",
-                "title": "Reward", "cost": 100}}
+                "title": "Reward", "prompt": "Redeem this reward", "cost": 100}}
         if data:
             payload.update(data)
         return NormalizedEvent(
@@ -13317,7 +13317,7 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
         event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-13161", provider="twitch", event_type="channel.reward_redemption",
             channel_id="123", data={"redeemed_at": "2026-12-27T13:00:00+01:00",
                 "broadcaster_user_id": "123", "reward": {"id": "12345",
-                    "title": "Reward", "cost": 100}, "status": "unfulfilled"})
+                    "title": "Reward", "prompt": "Redeem this reward", "cost": 100}, "status": "unfulfilled"})
         self.assertTrue(matches_trigger(trigger, event))
 
 
