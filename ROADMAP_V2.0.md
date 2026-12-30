@@ -1,3 +1,10 @@
+### P0 Recovery-anchor restore regressions initialize their audit fixtures — December 30, 2026
+
+- Localcast full pytest on `61dd71f264d137161ef132917557fe53bc5afabe`: **860 passed, 1 failed**. The symlink category regression passed. The next recovery-anchor restore test failed before exercising production behavior because it had been placed in `RecoveryAuditAnchorEvidenceTests` without initializing the `audit_store` and `anchor` fixtures that its body uses.
+- Initialized the same isolated audit store and anchor in that test class setup. No production code or assertion was weakened.
+- Test commit: `d862b005033fee937201deedd7b04d54e65f5e80`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Recovery-anchor evidence reports no-follow symlink rejection as an unsafe source — December 30, 2026
 
 - Localcast full pytest on `96b36ee18d224144c8d3af09886a3333d015f425`: **859 passed, 1 failed**. The symlink evidence test confirmed the source was not followed, but `O_NOFOLLOW` correctly raised `ELOOP` and the evidence helper categorized that as a generic preservation failure. The contract distinguishes an unsafe source from an I/O failure.
