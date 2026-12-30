@@ -11566,6 +11566,9 @@ class CanonicalEventMetadataContextTests(unittest.TestCase):
             occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-settings-context-1",
             data={
                 "broadcaster_user_id": "100", "slot_count": 4,
+                "is_moderator_send_live_enabled": True,
+                "is_browser_source_audio_enabled": False,
+                "group_layout": "tiled",
                 "meta": {
                     "custom_adapter_field": "preserved", "event_type": "stale",
                     "actor_id": "spoofed-actor", "broadcaster_id": "999",
