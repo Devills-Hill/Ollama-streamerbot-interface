@@ -6714,10 +6714,42 @@ class TwitchPollPredictionEventTypeValidationTests(unittest.TestCase):
             ("channel.poll", "channel.poll.begin", {"begin", "progress", "end"}),
             ("channel.prediction", "channel.prediction.begin", {"begin", "progress", "lock", "end"}),
         ):
+            data = {
+                "broadcaster_user_id": "123",
+                "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+            }
+            if trigger_type == "channel.poll":
+                data.update({
+                    "id": "poll-1", "title": "Poll", "status": "ACTIVE",
+                    "started_at": "2026-12-27T00:00:00Z",
+                    "ends_at": "2026-12-27T00:05:00Z",
+                    "bits_voting": {"is_enabled": False, "amount_per_vote": 0},
+                    "channel_points_voting": {"is_enabled": False, "amount_per_vote": 0},
+                    "total_votes": 0,
+                    "choices": [
+                        {"id": "choice-1", "title": "Yes", "votes": 0,
+                         "channel_points_votes": 0, "bits_votes": 0},
+                        {"id": "choice-2", "title": "No", "votes": 0,
+                         "channel_points_votes": 0, "bits_votes": 0},
+                    ],
+                })
+            else:
+                data.update({
+                    "id": "prediction-1", "title": "Prediction",
+                    "started_at": "2026-12-27T00:00:00Z",
+                    "locks_at": "2026-12-27T00:05:00Z",
+                    "outcomes": [
+                        {"id": "outcome-1", "title": "Yes", "color": "BLUE",
+                         "channel_points": 0, "users": 0},
+                        {"id": "outcome-2", "title": "No", "color": "PINK",
+                         "channel_points": 0, "users": 0},
+                    ],
+                })
             event = NormalizedEvent(provider="twitch", platform="twitch",
-                event_type=event_type, channel_id="123", actor_id=None,
+                event_type=event_type, channel_id="123", account_id="123", actor_id=None,
                 occurred_at="2026-12-27T00:00:00Z",
-                delivery_id=f"{trigger_type}-event-types", data={})
+                delivery_id=f"{trigger_type}-event-types", data=data)
             for malformed in (None, "begin", [], ["begin", "begin"],
                               ["unsupported"], [None], [["begin"]], ["x" * 257]):
                 with self.subTest(trigger=trigger_type, filters=malformed):
