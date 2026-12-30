@@ -668,8 +668,6 @@ def normalize_reward_redemption_update_notification(frame: dict[str, Any], *, br
         normalized_frame, broadcaster_user_id=broadcaster_user_id,
         allow_status_updates=True,
     )
-    if event.data.get("status") not in {"fulfilled", "canceled"}:
-        raise TwitchEventSubError("Reward redemption update must carry a terminal status.")
     updated_at = _validated_eventsub_timestamp(
         metadata.get("message_timestamp"), "reward redemption update",
     )
@@ -721,14 +719,13 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
     status = event.get("status")
     user_input = event.get("user_input", "")
     if (not _safe_eventsub_text(redemption_id, maximum=64)
-            or not isinstance(status, str) or status not in {"unfulfilled", "fulfilled", "canceled"}
+            or not isinstance(status, str)
+            or status not in {"unknown", "unfulfilled", "fulfilled", "canceled"}
             or not _safe_eventsub_text(user_input, maximum=500, allow_empty=True)):
         raise TwitchEventSubError("EventSub reward redemption metadata is invalid.")
-    # Creation notifications must start unfulfilled. The update normalizer
-    # opts into terminal statuses so those transitions can be synchronized
-    # without ever being mistaken for a new redemption by the event router.
-    if not allow_status_updates and status != "unfulfilled":
-        raise TwitchEventSubError("New EventSub reward redemption must be unfulfilled.")
+    # Twitch documents all four redemption statuses on both add and update
+    # notifications. Keep the delivery valid even when the state is unknown;
+    # the Native Action router separately suppresses non-actionable states.
     redeemed_at = _validated_eventsub_timestamp(redeemed_at, "reward redemption")
     reward = _object(event.get("reward"), "reward")
     reward_id, title, prompt, cost = (
