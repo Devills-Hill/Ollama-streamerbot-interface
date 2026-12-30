@@ -2016,7 +2016,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "source": "Twitch", "type": "ChatMessage",
             "delivery_id": "eventsub-delivery-1",
             "data": {
-                "meta": {"provider": "twitch", "channel_id": "12345"},
+                "meta": {"provider": "twitch", "channel_id": "12345", "account_id": "12345"},
                 "message": {"text": "?hello", "message_id": "chat-message-1"},
                 "user": {
                     "userId": "234567", "userName": "Viewer",
@@ -2175,7 +2175,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         event = {
             "source": "Twitch", "type": "ChatMessage", "delivery_id": "permission-event-1",
             "data": {
-                "meta": {"provider": "twitch", "channel_id": "12345"},
+                "meta": {"provider": "twitch", "channel_id": "12345", "account_id": "12345"},
                 "message": {"text": "!staff"},
                 "user": {"userId": "234567", "userName": "Viewer", "roles": []},
             },
