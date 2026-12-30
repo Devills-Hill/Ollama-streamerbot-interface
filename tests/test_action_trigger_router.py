@@ -10947,8 +10947,13 @@ class TwitchPollVotingPayloadValidationTests(unittest.TestCase):
         event = self._event({
             "bits_voting": {"is_enabled": True, "amount_per_vote": 1},
             "channel_points_voting": {"is_enabled": False, "amount_per_vote": 0},
-            "choices": [{"id": "choice-1", "title": "A", "votes": 3,
-                         "channel_points_votes": 2, "bits_votes": 1}],
+            "total_votes": 3,
+            "choices": [
+                {"id": "choice-1", "title": "A", "votes": 3,
+                 "channel_points_votes": 2, "bits_votes": 1},
+                {"id": "choice-2", "title": "B", "votes": 0,
+                 "channel_points_votes": 0, "bits_votes": 0},
+            ],
         })
         self.assertTrue(matches_trigger(trigger, event))
 
