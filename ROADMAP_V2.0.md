@@ -3263,3 +3263,15 @@
 - Completed the AutoMod decision fixture so hold events include hold-only category/level/held_at fields and decisions include only status, with the moderator and participant identities required by the production normalizer.
 - Membership context production defect fixed in commit ae29848: normalized membership events use the affected user as actor_id, so context projection now requires that exact identity instead of incorrectly requiring None.
 - Latest CI job 11c3e01c8af66a0e332e88ea6045233f queued after these changes. Full suite and EventSub/provider adapter tests remain unverified.
+
+
+### Moderator OAuth routing for moderator-scoped EventSub families — December 30, 2026
+
+- Source review of Twitch's official AutoMod and Channel Moderation EventSub references showed several families require moderator-specific scopes and the moderator identity in their condition. The moderator account had its own OAuth grant, but EventSub previously used only the broadcaster token for these requests.
+- The broadcaster EventSub session now receives a separate moderator subscription client only when the moderator grant's user ID matches the broadcaster ID. Moderator-scoped families are routed through that token: AutoMod messages, moderator roles, warnings, unban requests, suspicious users, shield mode and shoutouts. Different user identities are never mixed into one WebSocket session.
+- Added the read scopes needed for those subscriptions to the moderator authorization request: moderator:read:automod_settings, moderator:read:shoutouts, moderator:read:shield_mode, moderator:read:suspicious_users, moderator:read:unban_requests and moderator:read:warnings. Existing manage scopes remain. The moderator account must be reauthorized once to grant newly requested scopes.
+- Updated the Connections page copy to explain that the moderator grant also authorizes moderator-scoped EventSub notifications.
+- Adapter and EventSub tests now assert same-user moderator-token routing and reject mixing a different moderator identity.
+- CI job 75de64214c98f71a579e8e92894123fe reached 1,545 passed before stopping at an AutoMod action-router test whose fixture omitted the required broadcaster/moderator/user/message envelope and expected an unsupported status value. Twitch documents only approved/denied for AutoMod message updates; the fixture now covers valid approved/denied payloads and asserts invalid status is rejected. Correction commit: 38ae3488cb9d2044d05689c12ee3a49141ebd9e5.
+- A fresh CI run was requested after the moderator routing changes but the runner connection timed out; verification is still pending.
+- Status remains IMPLEMENTED — NOT VERIFIED. Do not mark the EventSub workflow complete until CI reaches the new EventSub/provider-adapter tests and live Twitch verifies the separate bot/broadcaster sessions and moderator-scoped subscriptions.
