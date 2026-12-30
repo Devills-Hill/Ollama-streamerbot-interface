@@ -42,6 +42,11 @@ class NoExternalStreamerbotRuntimeTests(unittest.TestCase):
             root / "README.md",
             root / "Dockerfile",
         ))
+        # Test modules are executable project code too: stale imports of removed
+        # transport modules must fail during collection, not reintroduce a shim.
+        test_directory = root / "tests"
+        if test_directory.is_dir():
+            protected_paths.extend(test_directory.rglob("*.py"))
         # Include every shipped browser asset and nested deployment script.
         for directory, suffixes in (
             (root / "web", {".js", ".html", ".css"}),
@@ -58,7 +63,7 @@ class NoExternalStreamerbotRuntimeTests(unittest.TestCase):
         # intentionally preserves some documented data semantics and disabled
         # legacy profile IDs. Ban actual runtime/deployment integration points.
         forbidden_patterns = (
-            r"(?im)^\s*(?:from|import)\s+streamerbot_(?:connection|protocol|provider_adapter)\b",
+            r"(?im)^\s*(?:from|import)\s+streamerbot_[a-z0-9_]+\b",
             r"\bStreamerBot(?:Connection|Protocol|ProviderAdapter)\b",
             r"\b(?:STREAMERBOT|STREAMER_BOT)_[A-Z0-9_]+\b",
             r"\bstreamerbot_(?:host|port|password|url)\b",
