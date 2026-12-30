@@ -27,6 +27,23 @@ class ActionAuditPrivacyTests(unittest.TestCase):
         for forbidden in ("arguments", "password", "viewer_memory", "secret-value"):
             self.assertNotIn(forbidden, encoded)
 
+    def test_action_definition_audit_accepts_only_hashed_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(webapp, "DATA_DIR", root), patch.object(
+                webapp, "AUDIT_FILE", root / "audit.jsonl"
+            ):
+                webapp.append_audit_event(
+                    "native_action_definition_saved", {"action_id_hash": "b" * 16},
+                )
+                with self.assertRaises(ValueError):
+                    webapp.append_audit_event(
+                        "native_action_definition_saved", {"action_id_hash": "raw-action-id"},
+                    )
+            record = json.loads((root / "audit.jsonl").read_text(encoding="utf-8").strip())
+        self.assertEqual(record["event"], "native_action_definition_saved")
+        self.assertEqual(record["metadata"], {"action_id_hash": "b" * 16})
+
     def test_audit_rejects_unregistered_event_and_unbounded_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
