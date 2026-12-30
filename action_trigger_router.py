@@ -3533,9 +3533,8 @@ class NativeActionTriggerRouter:
                         or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in name)):
                     return False
             redemption_id = event.data.get("redemption_id")
-            if (not isinstance(redemption_id, str) or not redemption_id.strip()
-                    or len(redemption_id) > 64
-                    or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in redemption_id)):
+            if (not isinstance(redemption_id, str)
+                    or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", redemption_id, flags=re.ASCII)):
                 return False
             if not _is_rfc3339_timestamp(event.data["redeemed_at"]):
                 return False
@@ -3547,8 +3546,8 @@ class NativeActionTriggerRouter:
             )
             cost = reward.get("cost")
             status = event.data.get("status")
-            if (not isinstance(reward_id, str) or not reward_id.strip()
-                    or len(reward_id) > 64 or not reward_id.isascii() or not reward_id.isdigit()
+            if (not isinstance(reward_id, str)
+                    or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", reward_id, flags=re.ASCII)
                     or not isinstance(reward_title, str) or not reward_title.strip() or len(reward_title) > 45
                     or not isinstance(reward_prompt, str) or len(reward_prompt) > 1000
                     or isinstance(cost, bool) or not isinstance(cost, int) or not 1 <= cost <= 10_000_000
@@ -3572,8 +3571,14 @@ class NativeActionTriggerRouter:
                 expected = config.get(key)
                 if key not in config:
                     continue
-                if (not isinstance(expected, str) or not expected.strip()
-                        or len(expected) > (64 if key == "reward_id" else 45)):
+                if (key == "reward_id" and (
+                        not isinstance(expected, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", expected, flags=re.ASCII)
+                )):
+                    return False
+                if (key == "reward_title" and (
+                        not isinstance(expected, str) or not expected.strip() or len(expected) > 45
+                )):
                     return False
                 if key == "status":
                     if expected.casefold() not in {"unfulfilled", "fulfilled", "canceled"}:
