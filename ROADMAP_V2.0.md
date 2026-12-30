@@ -1,3 +1,10 @@
+### P0 Journal restart integration regression imports its thread synchronization primitive — December 30, 2026
+
+- Full Localcast pytest on `64c02292c46aabfa01fabc2cafb87105b06e78ee`: **653 passed, 1 failed**. The batch-shutdown restart regression referenced `threading.Event()` without importing `threading`, so execution stopped before the production behavior was exercised.
+- Added the missing test-module import. No production behavior changed.
+- Test commit: `6e0a53e13e441d17655249ffe7840ba5cdaef396`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Fatal restore-temp cleanup test permits the cleanup directory sync — December 30, 2026
 
 - Full-suite run on `41bd98b8eed309f865d3cfb00c82a1eac45bfeed`: **649 passed, 1 failed**. The fatal temp-file fsync test patched every `os.fsync` call to raise `SystemExit`, including the subsequent directory fsync performed after the temporary file had been successfully unlinked. The implementation correctly reported cleanup durability uncertainty rather than pretending cleanup had fully completed.
