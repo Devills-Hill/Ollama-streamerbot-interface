@@ -6739,6 +6739,34 @@ void initialiseDashboardAccess();
      if(!watcher_name||watcher_name.length>80||!filter||filter.length>128)throw new Error("Watcher selector and filter are required and bounded.");
      return {path:path.replaceAll("\\","/"),watcher_name,filter};
     };
+   }else if(trigger.type==="channel.subscription.gift_subscription"){
+    const draft={...trigger.config};
+    const field=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=typeof draft[key]==="string"?draft[key]:"";input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
+    field("Gift recipient Twitch user ID (optional)","recipient_user_id",32);
+    field("Gift recipient login (optional)","recipient_user_login",25);
+    field("Gift recipient display name (optional)","recipient_user_name",100);
+    const tierWrap=make("label","Subscription tier (optional)");const tier=make("select");
+    [["","Any tier"],["1000","Tier 1"],["2000","Tier 2"],["3000","Tier 3"]].forEach(([value,label])=>tier.append(new Option(label,value)));
+    tier.value=draft.tier||"";tier.addEventListener("change",()=>{draft.tier=tier.value||undefined});tierWrap.append(tier);row.append(tierWrap);
+    row.append(make("p","Matches only individual recipient gift subscriptions (channel.subscribe with is_gift=true), not the gifter's batch notification."));
+    readConfig=()=>{const result={};for(const key of ["recipient_user_id","recipient_user_login","recipient_user_name"])if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim();if(draft.tier){if(!["1000","2000","3000"].includes(draft.tier))throw new Error("Choose a supported Twitch subscription tier.");result.tier=draft.tier}return result};
+   }else if(trigger.type==="channel.subscription.gift_bomb"){
+    const draft={...trigger.config};
+    const field=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=typeof draft[key]==="string"?draft[key]:"";input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
+    field("Gifter Twitch user ID (optional)","gifter_user_id",32);
+    field("Gifter login (optional)","gifter_user_login",25);
+    field("Gifter display name (optional)","gifter_user_name",100);
+    const tierWrap=make("label","Subscription tier (optional)");const tier=make("select");
+    [["","Any tier"],["1000","Tier 1"],["2000","Tier 2"],["3000","Tier 3"]].forEach(([value,label])=>tier.append(new Option(label,value)));
+    tier.value=draft.tier||"";tier.addEventListener("change",()=>{draft.tier=tier.value||undefined});tierWrap.append(tier);row.append(tierWrap);
+    const numberField=(label,key,defaultValue)=>{const wrap=make("label",label);const input=make("input");input.type="number";input.min="2";input.max="10000000";input.step="1";input.value=draft[key]===undefined?"":String(draft[key]);input.placeholder=String(defaultValue);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});wrap.append(input);row.append(wrap)};
+    numberField("Minimum gifts (optional; default 2)","minimum_gifts",2);
+    numberField("Maximum gifts (optional)","maximum_gifts", "");
+    row.append(make("p","Matches Twitch subscription gift-batch events (channel.subscription.gift). Anonymous gift batches can match when gifter identity filters are empty."));
+    readConfig=()=>{const result={};for(const key of ["gifter_user_id","gifter_user_login","gifter_user_name"])if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim();if(draft.tier){if(!["1000","2000","3000"].includes(draft.tier))throw new Error("Choose a supported Twitch subscription tier.");result.tier=draft.tier}for(const key of ["minimum_gifts","maximum_gifts"])if(draft[key]!==undefined&&draft[key]!==""){if(!Number.isSafeInteger(draft[key])||draft[key]<2||draft[key]>10000000)throw new Error("Gift counts must be whole numbers from 2 to 10000000.");result[key]=draft[key]}if(result.minimum_gifts!==undefined&&result.maximum_gifts!==undefined&&result.minimum_gifts>result.maximum_gifts)throw new Error("Minimum gifts cannot exceed maximum gifts.");return result};
+   }else if(trigger.type==="channel.subscription.pay_it_forward"){
+    row.append(make("p","Matches Twitch Pay It Forward, Community Pay It Forward and Shared Chat Pay It Forward chat-notification events."));
+    readConfig=()=>({});
    }else if(trigger.type==="channel.reward_redemption"||trigger.type==="channel.reward_redemption_update"){
     const draft={...trigger.config};
     const field=(label,key,type="text",placeholder="",maximumLength=500)=>{
