@@ -3776,3 +3776,11 @@
 - The prior fixture completion exposed a second contract mismatch: Twitch shoutout-create is broadcaster-scoped EventSub, so normalized `actor_id` must be `None`; moderator identity remains in payload fields. Changed only the fixture envelope identity. Required timestamp remains present and assertions unchanged.
 - Test-only commit: `e640873d5f181f17956131bfe0dfb714f8b2b8e7`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Twitch follow timestamp parity fixture — December 30, 2026
+
+- Full-suite job `0e41fde848788a44d5aa8022b53bc3e9`, revision `2e958295f9e76436b808dfd4f06861ab847540ed`: **1,832 passed, 1 failed** at `TwitchFollowTimestampParityTests.test_accepts_rfc3339_offset_and_utc_follow_timestamps`.
+- Root cause: both independent timestamp cases reused the same EventSub `delivery_id`; router deduplication correctly suppressed the second delivery. Changed the fixture to derive a distinct delivery ID per timestamp. Production deduplication and assertions unchanged.
+- Test-only commit: `27da39d933305624f6930dba1b72a7d80b906338`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
