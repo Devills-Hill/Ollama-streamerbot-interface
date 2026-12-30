@@ -958,6 +958,16 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertIs(context.variables.lookup("enabled").value, True)
         self.assertEqual(context.variables._values["bad"], float("inf"))
 
+    def test_core_variable_power_executor_accepts_integer_exponent_directly(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"coins": 3})
+        outcome = registry.get("core.variables.power")(
+            {"name": "coins", "amount": 3}, context, threading.Event(),
+        )
+        self.assertIsNone(outcome, msg=f"executor returned {outcome!r}")
+        self.assertEqual(context.variables.lookup("coins").value, 27)
+
     def test_core_variable_power_supports_integer_fractional_and_negative_exponents(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
