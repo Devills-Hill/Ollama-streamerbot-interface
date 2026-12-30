@@ -326,9 +326,21 @@ class NativeActionFileTailScheduler:
                                     if not current:
                                         break
                                     self.submit(action_id, safety_check=tail_safety, context=context)
-                            except BaseException:
+                            except BaseException as exc:
                                 # Keep this line and subsequent lines pending;
                                 # queue pressure must not silently lose events.
+                                # Also surface the failure class so an admission
+                                # stall cannot masquerade as an idle healthy watcher.
+                                with self._lock:
+                                    self._watch_errors += 1
+                                    error_name = type(exc).__name__
+                                    self._last_error = (
+                                        f"admission_failed:{error_name}"
+                                        if isinstance(error_name, str)
+                                        and error_name.isascii()
+                                        and error_name.isalnum()
+                                        else "admission_failed:OtherError"
+                                    )
                                 break
                             state["pending"] = remainder
                             state["line_number"] += 1
