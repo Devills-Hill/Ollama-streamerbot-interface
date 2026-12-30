@@ -11734,7 +11734,7 @@ class CanonicalEventMetadataContextTests(unittest.TestCase):
             provider="custom", platform="custom", event_type="custom.event",
             channel_id=None, account_id=None, actor_id=None,
             occurred_at="2026-12-27T12:00:00Z", delivery_id="custom-meta-1",
-            data={"name": "sample"},
+            data={"event_name": "sample"},
         )
         matches = router.route(event, [action("custom-action", "custom.event", config={"event_name": "sample"})])
         arguments = matches[0][1].arguments.snapshot()
