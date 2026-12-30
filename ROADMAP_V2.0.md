@@ -2323,3 +2323,11 @@
 - Localcast job `97f59d6bd20d0ed0cef46a3e57a8eb03` on revision `144adb7220fde9fc4855095e43b9c1f902aebaf5` failed after **1,310 passed, 1 failed**. Exact failure: `TwitchPredictionOptionalPayloadValidationTests.test_present_outcome_counters_are_validated_without_thresholds` raised `TypeError: '_Outcome' object is not callable` because `unittest.TestCase` already defines `_outcome` as its internal result state.
 - Renamed the fixture helper to `_prediction_outcome`; test payload/assertions unchanged. Test-only commit: `83dc2abb499f3b201a59b8c6ca83789246da7142`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Twitch subscription tier tests use a valid broadcaster-scoped envelope
+
+- Localcast job `843c07997b2e6675740e504fdf5794c9` on revision `d58c42c376ccb5ed47957f4e73e3563389d78430` failed after **1,317 passed, 1 failed**. Exact failure: `TwitchSubscriptionEventTierValidationTests.test_supported_event_tiers_and_omitted_legacy_tier_remain_valid` expected routing from synthetic generic subscription events that omitted required broadcaster ID/login/display name. The positive cases also supplied a noncanonical generic subtype in the legacy event_type field.
+- Both invalid-tier and positive tier tests now share a complete broadcaster/redeemer identity envelope. Positive cases use the supported `channel.subscription.message` subtype with `is_gift=False`; the legacy no-tier case omits subtype metadata entirely. Invalid tier values remain the only malformed field in their test.
+- Test-only commit: `f9cee77ef6d96f3e999208cdb99c4e3657f94351`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
