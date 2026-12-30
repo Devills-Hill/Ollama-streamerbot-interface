@@ -11830,6 +11830,22 @@ class TwitchSuspiciousUserEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_suspicious_user_notification(self._frame("message",
                 {**event, "low_trust_status": "no_treatment"}), broadcaster_user_id="100")
+        valid = {**self._common(), "low_trust_status": "active_monitoring",
+                 "shared_ban_channel_ids": None, "types": ["manually_added"],
+                 "ban_evasion_evaluation": "unknown",
+                 "message": {"message_id": "msg-2", "text": "hello"}}
+        invalid_events = (
+            {**valid, "types": []},
+            {**valid, "types": ["unknown"]},
+            {**valid, "ban_evasion_evaluation": "impossible"},
+            {**valid, "user_login": "bad login"},
+            {**valid, "user_name": "x" * 26},
+        )
+        for invalid in invalid_events:
+            with self.subTest(event=invalid), self.assertRaises(TwitchEventSubError):
+                normalize_suspicious_user_notification(
+                    self._frame("message", invalid), broadcaster_user_id="100",
+                )
 
     def test_builds_moderator_scoped_subscriptions(self):
         from twitch_eventsub import TwitchEventSubSubscriptionClient
