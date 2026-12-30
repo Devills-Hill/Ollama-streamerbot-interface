@@ -2338,3 +2338,10 @@
 - Localcast job `0eef0f0ff01dc763af7c2dd2cc0c2eef` on revision `37e1b686322022b2b45a7e33716efec5e0dab1e6` failed after **1,317 passed, 1 failed** at `TwitchSubscriptionEventTierValidationTests.test_supported_event_tiers_and_omitted_legacy_tier_remain_valid`, despite adding broadcaster and redeemer identity fields.
 - Added a direct `NativeActionTriggerRouter._matches` assertion with the exact event data in its failure message before the route assertion. This isolates matcher contract rejection from queue/context creation and will identify which subcase/payload is still invalid. Diagnostic-only test commit: `1a32dd6eb09372e5812d6108f66e484ac3783eda`.
 - Status: IMPLEMENTED — NOT VERIFIED; next full run is diagnostic.
+
+
+### Subscription route diagnostic compares pre- and post-sanitization event data
+
+- Localcast job `2a87021082410551cb5f37e8ce7c8c37` on revision `af854cdb6fef60b99f9702d8b62a30748f9cf1ce` failed after **1,317 passed, 1 failed**. The direct matcher assertion passed, but `route()` still returned no action, indicating the rejection occurs after the direct matcher invocation or after event sanitization.
+- Instrumented the router's matcher call to capture the actual event data seen by `route()` and included the candidate action in the assertion message. Diagnostic-only commit: `c2d8f7c0fd7eb568ef583eaf1424467acadba03b`.
+- Status: IMPLEMENTED — NOT VERIFIED; next full run is execution-path diagnostic.
