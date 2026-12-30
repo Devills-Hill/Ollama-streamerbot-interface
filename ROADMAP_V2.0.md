@@ -1931,3 +1931,11 @@
 - Replaced that test value with `"bad" + chr(0xD800)`, ensuring the regression actually exercises the invalid Unicode scalar. Production validation is unchanged.
 - Test-only commit: `f271eac3547c2b911e644f147212fadd9e0ad606`.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
+
+
+### OBS trigger identifier validation test respects normalized-event Unicode boundary
+
+- Follow-up Localcast run on `63228a1b23718864577652e605181cf97fa6027b`: **1,223 passed, 1 failed**. The first correction generated a real lone surrogate, but `NormalizedEvent.__post_init__` correctly rejects surrogate code points in provider data before the router is called. The test was therefore failing at event construction, not at the router validation it intended to cover.
+- Reworked the regression to use a valid normalized OBS event and supply each malformed identifier only in the action trigger configuration. This reaches the router's own fail-closed configuration validation while preserving the provider event contract.
+- Test-only commit: `676ae4b1d3797a7b70a6ef60da5e16a6d8dd82f0`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
