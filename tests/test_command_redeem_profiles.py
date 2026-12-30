@@ -182,6 +182,29 @@ class CommandRedeemProfileTests(unittest.TestCase):
                 store.values_for_event(profile, "provider-event-sync")
             self.assertEqual(sync.call_count, 2)
 
+    def test_event_roll_directory_fsync_failure_keeps_committed_retry_value(self):
+        profile = self.profile()
+        with tempfile.TemporaryDirectory() as directory:
+            store = EventRollStore(Path(directory) / "rolls.json")
+            real_fsync = __import__("os").fsync
+            calls = 0
+
+            def fail_directory_sync(fd):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise OSError("directory sync unavailable")
+                return real_fsync(fd)
+
+            with patch("command_redeem_profiles.os.fsync", side_effect=fail_directory_sync):
+                with self.assertWarnsRegex(RuntimeWarning, "durability is uncertain"):
+                    first = store.values_for_event(profile, "provider-event-fsync-failure")
+
+            with patch("command_redeem_profiles.secrets.randbelow", side_effect=AssertionError("retry rerolled")):
+                second = store.values_for_event(profile, "provider-event-fsync-failure")
+            self.assertEqual(second, first)
+            self.assertEqual(calls, 2)
+
     def test_event_roll_store_sets_private_file_mode_once(self):
         profile = self.profile()
         with tempfile.TemporaryDirectory() as directory:
