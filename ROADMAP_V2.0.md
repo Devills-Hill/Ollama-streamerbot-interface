@@ -1,3 +1,9 @@
+### Twitch application credential editor visibility — December 30, 2026
+
+- The application credential editor now starts hidden before authenticated status loads. After the credential-status API confirms the source, it remains hidden when a complete credential pair is supplied through the container environment (`.env`/Compose); it is revealed when credentials are absent or dashboard-managed.
+- Added regression coverage for environment-source reporting, secret-free status, initial hidden markup and source-based visibility logic. Updated the app.js cache key.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires test execution and browser confirmation with both environment variables configured in the deployed container.
+
 ### P0 Separate scheduled and started Twitch ad events — December 30, 2026
 
 - Added distinct `AdBreakUpcoming` and `AdBreakStarting` controls. `AdBreakUpcoming` is a LocalCast-generated runtime event sourced from Twitch's broadcaster ad schedule; it is not incorrectly represented as a native EventSub delivery.
