@@ -3388,6 +3388,15 @@ class ActionExecutionEngine:
                             if resolution_failed:
                                 outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison value contains a missing or unsupported reference."
                         matched = False
+                        def condition_values_equal(left: Any, right: Any) -> bool:
+                            # Auto-typed numeric candidates may parse as int or
+                            # float independently (for example "1000" vs "1e3").
+                            # Compare those numerically, but never equate bools
+                            # with integers.
+                            if (isinstance(left, (int, float)) and not isinstance(left, bool)
+                                    and isinstance(right, (int, float)) and not isinstance(right, bool)):
+                                return left == right
+                            return type(left) is type(right) and left == right
                         try:
                             if outcome_status == ActionExecutionStatus.FAILED:
                                 raise ValueError("Condition comparison value is missing.")
@@ -3509,7 +3518,7 @@ class ActionExecutionEngine:
                             elif operator in {"one_of", "not_one_of"}:
                                 if not isinstance(expected, list):
                                     raise TypeError("Membership condition requires a list.")
-                                found = any(type(actual) is type(item) and actual == item for item in expected)
+                                found = any(condition_values_equal(actual, item) for item in expected)
                                 matched = found if operator == "one_of" else not found
                             elif operator in {"one_of_ignore_case", "not_one_of_ignore_case"}:
                                 if not isinstance(actual, str) or not isinstance(expected, list) or any(not isinstance(item, str) for item in expected):
@@ -3526,7 +3535,7 @@ class ActionExecutionEngine:
                                 else:
                                     matched = ((isinstance(actual, str) and isinstance(expected, str)
                                                 and expected in actual)
-                                               or (isinstance(actual, list) and any(type(item) is type(expected) and item == expected for item in actual)))
+                                               or (isinstance(actual, list) and any(condition_values_equal(item, expected) for item in actual)))
                             elif operator in {"starts_with", "ends_with", "starts_with_ignore_case", "ends_with_ignore_case"}:
                                 if not isinstance(actual, str) or not isinstance(expected, str):
                                     raise TypeError("String condition requires text values.")
