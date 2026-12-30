@@ -9794,7 +9794,7 @@ class TwitchPollChoicePayloadRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.poll", "config": {}}
         event = poll_event(delivery_id="poll-valid-unfiltered-choice",
             event_type="channel.poll.progress", channel_id="100",
-            data={"choices": [
+            data={"total_votes": 1, "choices": [
                 {"id": "choice-1", "title": "Choice", "votes": 1,
                  "channel_points_votes": 0, "bits_votes": 0},
                 {"id": "choice-2", "title": "Alternative", "votes": 0,
