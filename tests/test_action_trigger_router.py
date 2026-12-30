@@ -1336,7 +1336,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         arguments = matches[0][1].arguments.snapshot()
         self.assertNotIn("role", arguments)
         self.assertIsNone(arguments["userId"])
-        self.assertIsNone(arguments["user"])
+        self.assertNotIn("user", arguments)
 
     def test_elevated_twitch_roles_are_rejected_without_valid_channel_identity(self):
         for data in (
