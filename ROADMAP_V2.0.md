@@ -3845,3 +3845,12 @@
 - Corrected only the fixture to `actor_id=None`; action-variable expectations and production validation remain unchanged.
 - Test fixture commit: `8a071f5f524129021afacbb625b6135b4306dfb2`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Shoutout moderator display-name fixture follows normalized EventSub actor — December 30, 2026
+
+- Localcast CI job `05045f6a2fc0e764ca6fcee0f5f8ede8` on revision `7cb15b051d419591ef622516d2c0a15dc3731bdb` stopped after **1,831 passed, 1 failed** at `TwitchModeratorDisplayNameParityTests.test_shoutout_can_filter_moderator_display_name`.
+- Traced the full path: `normalize_shoutout_notification()` sets `actor_id` to `moderator_user_id` for `channel.shoutout.create`; the action matcher correctly enforces that canonical actor identity before evaluating the moderator display-name filter. The manually constructed regression fixture incorrectly set `actor_id=None`, so it never reached the filter assertion.
+- Changed only the fixture actor to `300`, matching its existing `moderator_user_id`. The moderator display-name match/mismatch assertions and production validation are unchanged.
+- Test-only commit: `cb2a4a940767628ee3bd1391963bbf9c41927174`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
