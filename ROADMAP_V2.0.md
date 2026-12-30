@@ -1,3 +1,10 @@
+### P1 Sub-counter persistence rejects excessively nested JSON with a domain error — December 30, 2026
+
+- Traced the application-owned sub-counter read path from the action/API store into `SubCounterStore._read()`. The file is size-bounded, but a small JSON document can still exceed Python's decoder recursion limit. The previous direct `json.loads()` call leaked `RecursionError` instead of returning the store's documented invalid-data failure, unlike the membership-group store's bounded malformed-state handling.
+- Wrapped UTF-8 decoding and JSON parsing failures (`UnicodeDecodeError`, `JSONDecodeError`, `RecursionError`) as the stable `ValueError("Sub-counter data is invalid.")` domain error. This preserves fail-closed behavior and prevents pathological persisted state from escaping as an unclassified runtime exception.
+- Added `SubCounterScopeTests.test_excessively_nested_sub_counter_json_is_reported_as_invalid`.
+- Status: IMPLEMENTED — NOT VERIFIED. Required host command: `python -m unittest tests.test_sub_counter.SubCounterScopeTests.test_excessively_nested_sub_counter_json_is_reported_as_invalid`, then `python -m unittest tests.test_sub_counter`. No test execution is claimed: the current session has no repository checkout, and outbound GitHub access from the container is unavailable.
+
 ### P0 llama.cpp readiness contains recursive model-inventory decode failures — December 30, 2026
 
 - Traced dashboard/runtime readiness through `llama_check()`: it first confirms the llama.cpp `/health` endpoint, then decodes `/v1/models`. The existing error boundary handled request, JSON-value and type errors, but not `RecursionError`. A pathological deeply nested model-inventory response could therefore escape the diagnostics function and break whichever dashboard/API request was collecting readiness, despite the health endpoint having succeeded.
