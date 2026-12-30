@@ -2073,5 +2073,5 @@
 ### Twitch chat actor mismatch regression asserts the fail-closed output shape
 
 - Localcast full pytest on `c81bb458c23e10a7ecd7738ad162e12e7ee91e12`: **1,249 passed, 1 failed**. The failing regression confirmed mismatched payload user identity is not exported, but then asserted both that `role` was absent and that the absent key returned `None`, causing a `KeyError` before the remaining identity assertions.
-- Corrected the test to consistently assert absence for omitted `role` and `user` fields, preserving the fail-closed contract. No production code changed.
+- Corrected the test to consistently assert absence for omitted `role`, `userId`, and `user` fields. The first rerun still failed because `userId` retained a contradictory `assertIsNone` lookup; the second correction now asserts the actual omitted-field contract. No production code changed.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending; this correction is test-only and does not establish Twitch chat integration completion.
