@@ -6902,6 +6902,35 @@ void initialiseDashboardAccess();
     subtype.addEventListener("change",()=>{draft.event_types=Array.from(subtype.selectedOptions).map(option=>option.value)});
     subtypeWrap.append(subtype);row.append(subtypeWrap);
     readConfig=()=>{const result={};["platform","channel_id","actor_id","user_id","user_login"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});if(draft.tier)result.tier=draft.tier;if(typeof draft.is_gift==="boolean")result.is_gift=draft.is_gift;if(Array.isArray(draft.event_types)&&draft.event_types.length)result.event_types=[...new Set(draft.event_types)];return result};
+   }else if(trigger.type==="channel.chat.notification"){
+    const draft={...trigger.config};
+    const noticeTypes=[
+     ["sub","New subscription"],["resub","Resubscription"],["sub_gift","Gift subscription"],
+     ["community_sub_gift","Community gift"],["gift_paid_upgrade","Gift upgrade"],["prime_paid_upgrade","Prime upgrade"],
+     ["pay_it_forward","Pay it forward"],["community_pay_it_forward","Community pay it forward"],
+     ["unraid","Unraid"],["announcement","Announcement"],["bits_badge_tier","Bits badge tier"],
+     ["charity_donation","Charity donation"],["watch_streak","Watch streak"],["modiversary","Modiversary"],
+     ["gifted_drops_summary","Gifted drops summary"],["raid","Raid"],
+     ["shared_chat_sub","Shared-chat subscription"],["shared_chat_resub","Shared-chat resubscription"],
+     ["shared_chat_sub_gift","Shared-chat gift subscription"],["shared_chat_community_sub_gift","Shared-chat community gift"],
+     ["shared_chat_gift_paid_upgrade","Shared-chat gift upgrade"],["shared_chat_prime_paid_upgrade","Shared-chat Prime upgrade"],
+     ["shared_chat_pay_it_forward","Shared-chat pay it forward"],["shared_chat_announcement","Shared-chat announcement"],
+     ["shared_chat_modiversary","Shared-chat modiversary"],["shared_chat_gifted_drops_summary","Shared-chat gifted drops"]
+    ];
+    const noticeWrap=make("label","Notice types (optional; empty means all)");const notices=make("select");notices.multiple=true;notices.size=8;
+    noticeTypes.forEach(([value,label])=>{const option=make("option",label);option.value=value;option.selected=Array.isArray(draft.notice_types)&&draft.notice_types.includes(value);notices.append(option)});
+    notices.addEventListener("change",()=>{draft.notice_types=Array.from(notices.selectedOptions).map(option=>option.value)});
+    noticeWrap.append(notices);row.append(noticeWrap);
+    const addSelect=(label,key,options)=>{const wrap=make("label",label);const select=make("select");options.forEach(([value,text])=>{const option=make("option",text);option.value=value;select.append(option)});select.value=draft[key]===undefined?"":String(draft[key]);select.addEventListener("change",()=>{draft[key]=select.value===""?undefined:select.value==="true"?true:select.value==="false"?false:select.value});wrap.append(select);row.append(wrap)};
+    addSelect("Chatter anonymity (optional)","anonymous",[["","Any"],["true","Anonymous"],["false","Identified"]]);
+    addSelect("Subscription tier (optional)","tier",[["","Any tier"],["1000","Tier 1"],["2000","Tier 2"],["3000","Tier 3"]]);
+    addSelect("Gift notice (optional)","is_gift",[["","Any"],["true","Gift"],["false","Not a gift"]]);
+    addSelect("Upgrade notice (optional)","is_upgrade",[["","Any"],["true","Upgrade"],["false","Not an upgrade"]]);
+    addSelect("Upgrade type (optional)","upgrade_type",[["","Any"],["paid","Paid gift upgrade"],["prime","Prime upgrade"]]);
+    const field=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=256;input.value=typeof draft[key]==="string"?draft[key]:"";input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
+    field("Subscriber user ID (optional)","subscriber_user_id");field("Subscriber login (optional)","subscriber_user_login");field("Gifter user ID (optional)","gifter_user_id");field("Gifter login (optional)","gifter_user_login");
+    row.append(make("p","Filters native Twitch chat notices, including subscription upgrades, pay-it-forward and shared-chat notice variants. Notice types are exact Twitch notice_type values."));
+    readConfig=()=>{const result={};if(Array.isArray(draft.notice_types)&&draft.notice_types.length)result.notice_types=[...new Set(draft.notice_types)];if(typeof draft.anonymous==="boolean")result.anonymous=draft.anonymous;if(draft.tier)result.tier=draft.tier;for(const key of ["is_gift","is_upgrade"])if(typeof draft[key]==="boolean")result[key]=draft[key];if(["paid","prime"].includes(draft.upgrade_type))result.upgrade_type=draft.upgrade_type;for(const key of ["subscriber_user_id","subscriber_user_login","gifter_user_id","gifter_user_login"])if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim();return result};
    }else if(trigger.type==="custom.event"){
     const draft={...trigger.config};
     const wrap=make("label","Exact custom event name (required)");const input=make("input");input.type="text";input.maxLength=128;input.value=typeof draft.event_name==="string"?draft.event_name:"";input.placeholder="for example inventory.updated";input.addEventListener("input",()=>{draft.event_name=input.value});wrap.append(input);row.append(wrap);
