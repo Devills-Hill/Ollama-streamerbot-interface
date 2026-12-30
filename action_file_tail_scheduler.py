@@ -212,6 +212,8 @@ class NativeActionFileTailScheduler:
                     if (not isinstance(action_id, str) or not isinstance(trigger_id, str)
                             or not isinstance(config, Mapping)):
                         continue
+                    # Capture the path before callbacks can mutate a live snapshot.
+                    config_path = config.get("path")
                     key = (action_id, trigger_id)
                     active.add(key)
                     # Snapshot the path before any safety/host callback runs.
