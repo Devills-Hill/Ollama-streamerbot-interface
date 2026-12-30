@@ -3432,3 +3432,11 @@
 - Root cause: the shared Hype Train fixture supplied the broadcaster channel and payload identity but omitted the normalized envelope's required `account_id`. The matcher intentionally requires `event.account_id == broadcaster_user_id`; the offset timestamp itself is accepted by the RFC3339 parser. The fixture now supplies `account_id="100"`, preserving production validation and the timestamp assertions.
 - Fixture correction commit: 06316182c1bc3aff732d9044f64a94adb1e6b10c.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Poll voting positive fixture corrected — December 30, 2026
+
+- Full-suite job `fa164c2340dad80d9e8af5e3b17ac471` on revision `e0a3819c658ab4664aa7e2f7bc670363afb7654d` failed at 1,752 passed on `TwitchPollVotingPayloadValidationTests.test_poll_accepts_valid_voting_configuration_and_counts`.
+- Root cause: the positive fixture replaced the valid two-choice poll with one choice and retained `total_votes=0` while the choice carried three votes. Twitch poll payloads require at least two choices and consistent total/choice counts. The fixture now has two choices and `total_votes=3`; production checks and assertions are unchanged.
+- Fixture correction commit: d309671c15abd5d94066306f0071b5bcf5adaf16.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
