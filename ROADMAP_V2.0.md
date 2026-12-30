@@ -2916,3 +2916,11 @@
 - Unlike the prior missing-`actor_id` fixture-construction issue, this exposed a production contract mismatch: Twitch can return null duration values when a duration-based mode is disabled. The matcher previously rejected every present non-integer duration, including that valid nullable state.
 - Updated validation so each nullable duration is accepted only when its associated mode is explicitly false; non-null values still require bounded non-boolean integers, and null with an enabled/unknown mode fails closed. Production commit: `be410186367aada5fef56496e143b6830697ce21`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Moderator/VIP role fixtures use canonical numeric Twitch user identities
+
+- Localcast job `570c4015fd45acad30d14f10e4ac492c` on revision `9656271778f68303008a28b98d70e8f7598b9198` passed the chat settings test after the nullable-duration matcher change, then failed after **1,403 passed, 1 failed** at `TwitchModeratorRoleActionTriggerTests.test_moderator_role_trigger_filters_lifecycle_and_user`.
+- The role fixtures used nonnumeric IDs such as `moderator-1` for Twitch moderator/user/actor identity. `_is_twitch_user_id()` correctly rejects these values before evaluating role lifecycle filters. The adjacent VIP and Shield Mode fixtures repeated the same invalid identity pattern.
+- Replaced moderator and VIP fixture identities with numeric Twitch IDs consistently across events, actor envelopes and configured filters. Test-only commit: `c81f6d1cd1fc133911d67d5b220d36fae89c3fd7`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
