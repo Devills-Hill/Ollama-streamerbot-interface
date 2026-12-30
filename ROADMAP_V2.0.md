@@ -1,4 +1,12 @@
 
+### Cheer identity fixture delivery isolation — December 30, 2026
+
+- Dell1 full-suite run `f7751da6caabea601e29c0d856f41c16` on revision `5fb6e75ab058bc2bb25f385d298c5da88afc3a78` reached **1,841 passed, 1 failed** at `TwitchCheerIdentityParityTests.test_accepts_anonymous_and_identified_cheers_with_exact_identity_shape`.
+- The anonymous and identified cheer fixtures shared a delivery ID while using the same router. The router correctly deduplicates a repeated delivery; gave the independent cases distinct IDs. Production identity handling unchanged.
+- Test commit: `2da592e34a2cb41f5f8e9bc94008494dc61c7899`.
+- Status: IMPLEMENTED — NOT VERIFIED pending CI.
+
+
 ### Shoutout display-name deduplication fixture — December 30, 2026
 
 - Dell1 full-suite run `9732134999ad06d1615ce881a7a96ea9` on revision `d36bda06e9669b2a6942346e9e5ecd68a27fb8c0` reached **1,839 passed, 1 failed** at `TwitchShoutoutDisplayNameFilterTests.test_create_and_receive_display_names_match_case_insensitively`.
