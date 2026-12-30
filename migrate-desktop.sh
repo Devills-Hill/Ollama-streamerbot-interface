@@ -7,7 +7,7 @@ SETTINGS_FILE="${1:-$HOME/.config/localcast-ai/settings.json}"
 MODEL_SOURCE="${2:-}"
 
 if [[ ! -f "$ROOT_DIR/.env" ]]; then
-  echo "Create .env from .env.example and configure the Streamer.bot connection before migrating." >&2
+  echo "Create .env from .env.example and configure LocalCast environment settings before migrating." >&2
   exit 1
 fi
 
@@ -52,7 +52,7 @@ if source.is_file():
         raise SystemExit("Legacy settings file is unreadable or invalid JSON.")
 
 allowed = {
-    "bot_login", "stream_url", "stream_events_json", "event_response_events_json", "send_platform",
+    "bot_login", "stream_events_json", "event_response_events_json", "send_platform",
     "personality_state", "personality_preset", "personality_intensity",
     "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm",
     "trait_friendliness", "trait_eccentricity", "response_length", "humour_level",
@@ -65,19 +65,6 @@ allowed = {
 settings = {key: value for key, value in raw.items() if key in allowed}
 if not isinstance(settings.get("bot_login"), str) or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", settings["bot_login"]):
     settings.pop("bot_login", None)
-url = settings.get("stream_url")
-try:
-    parsed = urlsplit(url) if isinstance(url, str) else None
-    if (parsed and parsed.scheme in {"ws", "wss"} and parsed.hostname
-            and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment
-            and (parsed.port is None or 1 <= parsed.port <= 65535)):
-        if parsed.hostname in {"localhost", "127.0.0.1", "::1"}:
-            netloc = "host.docker.internal" + (f":{parsed.port}" if parsed.port else "")
-            settings["stream_url"] = urlunsplit((parsed.scheme, netloc, parsed.path, "", ""))
-    else:
-        settings["stream_url"] = "ws://host.docker.internal:8080/"
-except ValueError:
-    settings["stream_url"] = "ws://host.docker.internal:8080/"
 if settings.get("personality_state") not in {"auto", "curious", "excited", "playful", "sarcastic", "thoughtful", "confused", "angry", "sad"}:
     settings.pop("personality_state", None)
 # Retired presets are normalised during import so legacy character styling
@@ -174,7 +161,7 @@ docker compose exec -T backend python -c 'import json,os,sys,tempfile; data=sys.
 
 echo "Migration complete."
 echo "Legacy passwords, action permissions, local paths and GPU settings were deliberately not imported."
-echo "Set STREAMERBOT_PASSWORD in .env if needed; configure hardware and inference in the dashboard."
+echo "Configure hardware and inference in the dashboard."
 if [[ -n "$MODEL_SOURCE" ]]; then
   echo "Imported model: models/$MODEL_NAME (MODEL_FILE updated in .env)."
 else
