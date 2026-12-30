@@ -3296,9 +3296,16 @@ class ActionExecutionEngine:
                         resolver = context.metadata.get("_native_action_membership_group_resolver")
                         group_id = config.get("group_id")
                         try:
-                            if not callable(resolver) or not isinstance(group_id, str) or not group_id:
-                                raise ValueError("Membership group lookup is unavailable.")
-                            member = resolver(group_id, context.arguments.snapshot())
+                            identity = context.arguments.snapshot()
+                            provider = identity.get("provider")
+                            account_id = identity.get("account_id")
+                            actor_id = identity.get("actor_id")
+                            if (not callable(resolver) or not isinstance(group_id, str) or not group_id
+                                    or not isinstance(provider, str) or not provider.strip()
+                                    or not isinstance(account_id, str) or not account_id.strip()
+                                    or not isinstance(actor_id, str) or not actor_id.strip()):
+                                raise ValueError("Membership group lookup requires a provider account and immutable actor identity.")
+                            member = resolver(group_id, identity)
                             if type(member) is not bool:
                                 raise ValueError("Membership group lookup returned an invalid result.")
                             lookup = VariableLookup(True, member)
