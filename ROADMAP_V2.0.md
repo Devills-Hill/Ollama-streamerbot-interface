@@ -1,3 +1,9 @@
+### P1 Native Actions Get Input HTTP-to-worker integration coverage — December 30, 2026
+
+- Added `NativeActionInputPromptHTTPIntegrationTests` to exercise the real WSGI routes with an `InputPromptBroker` and a waiting action worker: dashboard polling exposes the prompt, HTTP response reaches the blocked worker, and stale prompt IDs return HTTP 409.
+- Test commit: `2c3f60f111ef8bf429b80af059f5ae64904fbcd1`.
+- Status: IMPLEMENTED — NOT VERIFIED. The current full-suite run includes these tests; runtime result pending. Browser-driven dialog interaction remains unverified.
+
 ### P0 Startup recovery regression fixture uses the legal completion transition — December 30, 2026
 
 - Full Localcast pytest on `d0effd23bc2067ce5d954a5876b232cc6ec3d74f`: **600 passed, 1 failed**. The startup-recovery test created a completed record with an illegal direct `pending → completed` transition, despite the journal state machine requiring `pending → running → completed`.
