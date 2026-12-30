@@ -3512,3 +3512,11 @@
 - Full-suite job `e2d0fa7f87fe6dc827c1d6a68fa9453d` on revision `9fc9ae9ff856ddc812290a8a628bdb02d2bef03c` reached **1,777 passed, 1 failed**. The first canonical fixture correction exposed a mistaken test expectation: the router intentionally admits an incoming raid only for the target broadcaster channel. A source-channel-scoped normalized event is not an accepted action event for this target-channel workflow.
 - Changed the regression to assert target-channel acceptance and explicit source/third-channel rejection. Production routing is unchanged. Test commit: `1a8198f15ac63b84755abcaa4ea7425f9df86f11`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Channel update scope regression fixture now includes the normalized account identity
+
+- Localcast job `743037614bdae752f59357b2e45d7da0` on revision `6844931951c5ede722b3a8881eb6a8826f7972ec` failed after **1,780 passed, 1 failed** at `TwitchChannelUpdateScopeRegressionTests.test_channel_update_accepts_valid_scoped_update`.
+- Production matcher requires a Twitch channel-update envelope to have `channel_id` and `account_id` both equal to the payload `broadcaster_user_id`, with no actor. The fixture had the correct broadcaster/channel ID but omitted `account_id`, so the positive assertion never reached the title filter. Added the explicit normalized account identity to the fixture; production matching and assertions were not weakened.
+- Test-only commit: `7adf0676bed4d0fbf55947f206812555307e19c2`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
