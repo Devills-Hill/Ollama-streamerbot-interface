@@ -3074,6 +3074,11 @@ class TwitchRewardMutationAuditTests(unittest.TestCase):
             self.assertTrue(webapp._append_twitch_reward_audit_event("delete", "reward-456"))
         append.assert_called_once_with("twitch_custom_reward_deleted", {"reward_id": "reward-456"})
 
+    def test_reward_manager_surfaces_audit_warning_after_confirmed_mutation(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
+        self.assertIn('result.audit_recorded===false?" Twitch confirmed the change, but the local audit log could not be recorded."', script)
+        self.assertIn('result.audit_recorded===false?" Twitch confirmed deletion, but the local audit log could not be recorded."', script)
+
     def test_reward_api_returns_confirmed_result_and_audit_health_separately(self):
         source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
         route = source[source.index('if self.path == "/api/v1/commands-redeems/rewards":'):
