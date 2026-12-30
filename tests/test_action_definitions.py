@@ -3411,3 +3411,39 @@ class TwitchCharityCampaignIdentitySchemaTests(unittest.TestCase):
             "enabled": True, "config": {"campaign_id": "   "}}]
         with self.assertRaises(ValueError):
             validate_action_definition(item)
+
+class AutoModTriggerDefinitionValidationTests(unittest.TestCase):
+    def _validate_automod(self, trigger_type, config):
+        item = sample_action()
+        item["triggers"] = [{
+            "id": "automod-trigger", "type": trigger_type,
+            "enabled": True, "config": config,
+        }]
+        return validate_action_definition(item)["triggers"][0]["config"]
+
+    def test_hold_trigger_accepts_only_hold_filters_and_validates_identity(self):
+        config = self._validate_automod("twitch.automod.message.hold", {
+            "broadcaster_user_id": "12345", "broadcaster_user_login": "mychannel",
+            "user_id": "67890", "user_login": "viewer_1", "user_name": "Viewer",
+            "category": "sexuality", "level": 50, "message_contains": "hello",
+            "message_not_contains": "spam",
+        })
+        self.assertEqual(config["level"], 50)
+        for invalid in (
+            {"user_id": "not-numeric"}, {"user_login": "bad login"},
+            {"level": True}, {"level": 101}, {"status": "approved"},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self._validate_automod("twitch.automod.message.hold", invalid)
+
+    def test_update_trigger_accepts_decisions_and_rejects_hold_only_filters(self):
+        config = self._validate_automod("twitch.automod.message.update", {
+            "user_id": "67890", "status": "denied", "message_equals": "blocked text",
+        })
+        self.assertEqual(config["status"], "denied")
+        for invalid in (
+            {"status": "pending"}, {"category": "sexuality"},
+            {"level": 4}, {"broadcaster_user_id": "not-numeric"},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self._validate_automod("twitch.automod.message.update", invalid)
