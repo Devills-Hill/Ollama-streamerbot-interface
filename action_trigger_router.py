@@ -3555,6 +3555,14 @@ class NativeActionTriggerRouter:
                     or not isinstance(status, str)
                     or status.casefold() not in {"unfulfilled", "fulfilled", "canceled"}):
                 return False
+            # The add event may be fulfilled when the reward skips the request
+            # queue. Cancellation is only actionable on the update event.
+            if (event.event_type == "channel.reward_redemption"
+                    and status.casefold() not in {"unfulfilled", "fulfilled"}):
+                return False
+            if (event.event_type == "channel.reward_redemption_update"
+                    and status.casefold() not in {"fulfilled", "canceled"}):
+                return False
             if (not isinstance(event.data["user_input"], str)
                     or len(event.data["user_input"]) > 500):
                 return False
