@@ -2458,3 +2458,10 @@
 - Localcast job `3d3ab63cd438f24c256876bf5e2d4cef` on revision `575167516cefcf01b02cd1c9477ab984b06e7e67` stopped during collection: `IndentationError` in `tests/test_action_trigger_router.py` line 4049. The diagnostic subTest wrapper had introduced inconsistent indentation; no tests executed in that run.
 - Replaced the complete status-alias test method with consistently indented code, retained a subTest per status and added an explicit route-count assertion with payload context. Test-only commit: `a6a030cc69abcea43c12f47e94976514b75dcaa7`.
 - Status: IMPLEMENTED — NOT VERIFIED; focused/full suite rerun pending.
+
+
+### Reward string boundary fixtures now satisfy the normalized redemption contract
+
+- Localcast job `8b769c02b680fe6728a8145cd97a7867` on revision `b7db5754293ca5c904ed28acaa0ce3201df7193c` passed collection and failed after **1,333 passed, 1 failed** at `TwitchRewardRedemptionStringBoundaryTests.test_maximum_reward_id_and_title_lengths_are_accepted`.
+- The boundary tests supplied only reward/status and omitted required normalized envelope fields. They also used `"r" * 64` as a supposedly valid reward ID even though the Twitch ID contract accepts numeric IDs or UUIDs, not arbitrary letters. Rebuilt the cases with the shared complete `redemption_event` fixture, 65/64-digit numeric IDs, 46/45-character titles, valid prompt and positive integer cost. Test-only commit: `c5b164d63b50b5131cf9046283c00eb80cc8f078`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
