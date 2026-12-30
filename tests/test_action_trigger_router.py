@@ -11021,11 +11021,33 @@ class TwitchPollPredictionGoalPayloadScopeRegressionTests(unittest.TestCase):
     def _event(self, trigger_type, suffix, data=None, channel_id="100"):
         payload = {"broadcaster_user_id": "100"}
         if trigger_type == "channel.poll":
-            payload.update({"status": "ACTIVE", "total_votes": 10,
-                "choices": [{"id": "choice-1", "title": "Yes", "votes": 10}]})
+            payload.update({
+                "id": "poll-1", "title": "Choose a game", "status": "ACTIVE",
+                "started_at": "2026-12-27T12:00:00Z",
+                "ends_at": "2026-12-27T12:05:00Z", "total_votes": 10,
+                "bits_voting": {"is_enabled": False, "amount_per_vote": 0},
+                "channel_points_voting": {"is_enabled": False, "amount_per_vote": 0},
+                "choices": [
+                    {"id": "choice-1", "title": "Yes", "votes": 10,
+                     "channel_points_votes": 0, "bits_votes": 0},
+                    {"id": "choice-2", "title": "No", "votes": 0,
+                     "channel_points_votes": 0, "bits_votes": 0},
+                ],
+            })
         elif trigger_type == "channel.prediction":
-            payload.update({"outcomes": [{"id": "outcome-1", "title": "Yes",
-                "channel_points": 100, "users": 2}]})
+            payload.update({
+                "id": "prediction-1", "title": "Who wins?",
+                "started_at": "2026-12-27T12:00:00Z",
+                "locks_at": "2026-12-27T12:05:00Z",
+                "outcomes": [
+                    {"id": "outcome-1", "title": "Yes", "color": "BLUE",
+                     "channel_points": 100, "users": 2},
+                    {"id": "outcome-2", "title": "No", "color": "PINK",
+                     "channel_points": 0, "users": 0},
+                ],
+            })
+            if suffix in {"lock", "end"}:
+                payload["locked_at"] = "2026-12-27T12:06:00Z"
         else:
             payload.update({"id": "goal-1", "type": "follower", "description": "Followers", "current_amount": 10, "target_amount": 100, "started_at": "2026-12-27T12:00:00Z"})
         if data:
