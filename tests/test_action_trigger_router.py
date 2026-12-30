@@ -4035,27 +4035,28 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
         for status, terminal in (
             ("unfulfilled", False), ("fulfilled", True), ("canceled", True),
         ):
-            event = redemption_event(
-                provider="twitch", platform="twitch",
-                event_type=("channel.reward_redemption" if status == "unfulfilled" else "channel.reward_redemption_update"), channel_id="100",
-                account_id="100", actor_id="200", occurred_at=None,
-                delivery_id=f"redemption-status-alias-{status}",
-                data={"broadcaster_user_id": "100", "user_id": "200",
-                      "redemption_id": "redemption-1", "status": status,
-                      "reward": {"id": "12345", "title": "Reward",
-                                 "prompt": "", "cost": 250}},
-            )
-            trigger_type = ("channel.reward_redemption"
-                            if status == "unfulfilled"
-                            else "channel.reward_redemption_update")
-            args = NativeActionTriggerRouter().route(
-                event, [action("redemption-status", trigger_type)]
-            )[0][1].arguments.snapshot()
-            self.assertEqual(args["redemptionStatusNormalized"], status)
-            self.assertEqual(args["redemptionStatusIsTerminal"], terminal)
-            self.assertEqual(args["redemptionIsUnfulfilled"], status == "unfulfilled")
-            self.assertEqual(args["redemptionIsFulfilled"], status == "fulfilled")
-            self.assertEqual(args["redemptionIsCanceled"], status == "canceled")
+            with self.subTest(status=status):
+                    event = redemption_event(
+                    provider="twitch", platform="twitch",
+                    event_type=("channel.reward_redemption" if status == "unfulfilled" else "channel.reward_redemption_update"), channel_id="100",
+                    account_id="100", actor_id="200", occurred_at=None,
+                    delivery_id=f"redemption-status-alias-{status}",
+                    data={"broadcaster_user_id": "100", "user_id": "200",
+                          "redemption_id": "redemption-1", "status": status,
+                          "reward": {"id": "12345", "title": "Reward",
+                                     "prompt": "", "cost": 250}},
+                )
+                trigger_type = ("channel.reward_redemption"
+                                if status == "unfulfilled"
+                                else "channel.reward_redemption_update")
+                args = NativeActionTriggerRouter().route(
+                    event, [action("redemption-status", trigger_type)]
+                )[0][1].arguments.snapshot()
+                self.assertEqual(args["redemptionStatusNormalized"], status)
+                self.assertEqual(args["redemptionStatusIsTerminal"], terminal)
+                self.assertEqual(args["redemptionIsUnfulfilled"], status == "unfulfilled")
+                self.assertEqual(args["redemptionIsFulfilled"], status == "fulfilled")
+                self.assertEqual(args["redemptionIsCanceled"], status == "canceled")
 
     def test_redemption_input_metadata_distinguishes_empty_and_nonempty_input(self):
         for user_input, has_input, expected_length in (
