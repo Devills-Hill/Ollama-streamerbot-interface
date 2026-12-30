@@ -3650,3 +3650,8 @@
 - The context projector inserted null placeholders for optional `actor_identity`, `broadcaster_login`, and `broadcaster_name`. The established contract keeps the canonical nullable `actor_id`, but omits optional identity objects/names when the normalized event does not supply them. Updated the projector to retain that sparse contract while preserving broadcaster scope checks.
 - Production commit: `46b00ad143a9d5de9a5926c486778ea8a58f2b52`.
 - Status: IMPLEMENTED — NOT VERIFIED; focused and full-suite verification pending.
+
+
+- Follow-up verification of the metadata correction exposed an additional contract: when broadcaster identity fields are present but the broadcaster ID conflicts with channel scope, the projected login/name keys must remain explicitly `null` (not be omitted). Updated the projector to distinguish absent metadata from supplied-but-untrusted metadata.
+- Follow-up production commit: `cb6cc1c1f24dfb03ed350bc23ffba4667f5d6693`.
+- The failed run `c9e7de154976cf2cf613322b0a060bf1` stopped at `1,181 passed, 1 failed` on `1708b8c33b1a34a0219526424de9bdffc0e552af`; exact failure: `NativeActionTriggerRouterTests.test_broadcaster_names_are_not_trusted_when_payload_id_disagrees` (missing explicit-null keys). Status remains IMPLEMENTED — NOT VERIFIED pending rerun.
