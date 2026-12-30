@@ -3479,3 +3479,12 @@
 - Added both zero-valued vote fields to each choice. No production validation or assertions were changed.
 - Test fixture correction commit: `a0815a16205891bcc7775289c70605a078409784`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Poll/prediction payload-scope regression fixtures aligned with Twitch schemas — December 30, 2026
+
+- Full Localcast CI job `871a3c3d9b02b9f5abbdc582757fd9a4` on revision `b672a8fd27775c519981c8297ee3d093728f1265` reached **1,761 passed, 1 failed** at `TwitchPollPredictionGoalPayloadScopeRegressionTests.test_poll_accepts_valid_progress`.
+- Root cause: this older scope-regression helper used abbreviated poll/prediction payloads that the production matcher correctly rejects. Poll choices lacked complete vote counters; poll metadata omitted the title, timestamps and voting configurations. Prediction omitted title, timestamps, second outcome and outcome color.
+- Replaced the abbreviated positive fixtures with complete normalized poll and prediction payloads. Negative scope and unknown-event assertions are unchanged; production code is unchanged.
+- Fixture correction commit: `4f87423e2fdef6e49871a978e7d6d89927b81059`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
