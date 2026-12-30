@@ -3069,3 +3069,11 @@
 - The failing hold/update fixtures lacked the broadcaster identity and message ID required by the production moderation matcher. The first fixture set was updated with broadcaster scope and message IDs; the adjacent identity-filter fixture also lacked broadcaster scope and a message ID, so that path was normalized as well.
 - Test-only commit for the identity-filter fixture: `157f95410ec3709522cf8316a3101f8ce35102c0`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Twitch chat moderation user display-name filters now reach the identity matcher
+
+- Localcast job `3d931a51421be3b7196e9f8f497e8e01` on revision `93a969ea13ecbab56ae0e19df80a3036bca1f936` passed **1,449 tests** before failing at `TwitchChatMessageModerationTriggerTests.test_moderation_display_name_filter_matches_case_insensitively_and_fails_closed`.
+- Root cause: `channel.chat.message_moderation` validated optional `user_name` payload shape and allowed `user_name` in trigger configuration, but its final identity matcher call supplied only user ID and login. A mismatching configured display name was therefore ignored and the action routed.
+- Added `user_name` to `_matches_twitch_identity_filter`, matching the same user identity contract used by other Twitch moderation triggers. Production commit: `a16f4240ce172b5de8380821f9bcf25c77ed9021`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
