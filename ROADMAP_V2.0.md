@@ -3019,3 +3019,12 @@
 - The user-message-clear fixture omitted `broadcaster_user_id`, which the matcher requires to equal channel scope, and omitted the target display name despite modelling the target's normalized identity. The test stopped before checking the configured target ID and event subtype.
 - Added canonical broadcaster ID/login/display name and target ID/login/display name. Test-only commit: `e4dd858478cfcd560feb048a93f16fb78c658a18`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Twitch moderation router regressions progressed through unban, warning and chat-clear workflows
+
+- Localcast job `62c73da2ce541fc12750bb7c9bdc358a` on revision `f95354e4f136d7b8b2deab1208d4afb13c40ce54`: **1,418 passed, 1 failed** at the warning fixture; the unban-request matcher regression passed after the `_not_contains` precedence correction.
+- Localcast job `820259b3d376ff90ab9b543cb31829d3` on revision `4fec334d6e1f281dbfdca402e3d2336e83b85ad5`: **1,419 passed, 1 failed** at the chat-clear fixture; the warning send/acknowledge regression passed after adding broadcaster scope.
+- Added canonical broadcaster and target identity to the chat-clear fixture in commit `e4dd858478cfcd560feb048a93f16fb78c658a18`.
+- Later CI attempts were pinned to intermediate commits during the parallel retirement of legacy Streamer.bot modules and stopped during test collection because stale tests imported modules removed by that in-progress cleanup (`streamerbot_diagnostics`, `streamerbot_protocol`, `streamerbot_request_policy`). The current branch tree has removed those legacy test paths; a fresh current-head full run is needed before promoting the chat-clear change.
+- Status: IMPLEMENTED — NOT VERIFIED pending a current-head full-suite run.
