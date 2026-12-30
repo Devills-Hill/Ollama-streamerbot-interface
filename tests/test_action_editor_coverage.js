@@ -455,3 +455,22 @@ test("dashboard API queue rejects an already-aborted request before admission", 
   assert.equal(queue.active, 0);
   assert.equal(queue.waiting, 0);
 });
+
+test("subscription trigger editor exposes every normalized Twitch subscription event variant", () => {
+  const start = dashboard.indexOf('const subtypeWrap=make("label","Event types (optional; empty means all)")');
+  const end = dashboard.indexOf('readConfig=()=>{const result={};', start);
+  const editor = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(editor, "", "subscription event selector must be discoverable");
+  for (const eventType of [
+    "channel.subscribe",
+    "channel.subscription.gift",
+    "channel.subscription.message",
+    "channel.subscription.end",
+    "channel.subscription.community_gift",
+    "channel.subscription.gift_upgrade",
+    "channel.subscription.prime_upgrade",
+  ]) {
+    assert.ok(editor.includes(JSON.stringify(eventType)), `Missing selectable subscription event: ${eventType}`);
+  }
+  assert.ok(editor.includes("subtype.size=7"), "selector should show all seven supported variants without scrolling");
+});
