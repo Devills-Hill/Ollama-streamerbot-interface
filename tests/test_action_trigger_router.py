@@ -736,7 +736,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(args["commandMatchedAlias"], "!track")
         self.assertEqual(args["commandAliasIndex"], 1)
         self.assertEqual(args["commandMatchedAliases"], ["!track"])
-        self.assertEqual(args["commandTriggerIds"], ["track-action"])
+        self.assertEqual(args["commandTriggerIds"], ["trigger-1"])
 
     def test_chat_command_alias_index_respects_case_sensitive_alias_order(self):
         event = NormalizedEvent(
