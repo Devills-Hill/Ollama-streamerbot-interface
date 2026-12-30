@@ -2061,7 +2061,9 @@ class NativeActionExecutionContractTests(unittest.TestCase):
     def test_core_json_object_keys_rejects_unpaired_surrogate_and_preserves_target(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
-        context = ExecutionContext(variables={"payload": {"\ud800": 1}, "objectKeys": ["keep"]})
+        context = ExecutionContext(variables={"payload": {}, "objectKeys": ["keep"]})
+        # Inject invalid persisted data after normal context validation to exercise executor guards.
+        context.variables._values["payload"] = {"\ud800": 1}
         self.assertEqual(ord(next(iter(context.variables.lookup("payload").value))), 0xD800)
         result = ActionExecutionEngine(registry).execute(action([
             step("keys", "core.json.object-keys", {
@@ -2074,7 +2076,9 @@ class NativeActionExecutionContractTests(unittest.TestCase):
     def test_core_json_object_values_rejects_unpaired_surrogate_and_preserves_target(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
-        context = ExecutionContext(variables={"payload": {"broken": "\ud800"}, "objectValues": ["keep"]})
+        context = ExecutionContext(variables={"payload": {}, "objectValues": ["keep"]})
+        # Inject invalid persisted data after normal context validation to exercise executor guards.
+        context.variables._values["payload"] = {"broken": "\ud800"}
         result = ActionExecutionEngine(registry).execute(action([
             step("values", "core.json.object-values", {
                 "source_name": "payload", "target_name": "objectValues",
