@@ -1,3 +1,9 @@
+### P0 Twitch UUID redemption recovery checkpoints now survive restart — December 30, 2026
+
+- Extended the reward identity correction into EventSub's durable redemption-history checkpoint store. Two persistence boundaries still accepted decimal-only reward IDs, which meant a UUID-shaped reward could be admitted and processed but its Helix pagination cursor could not be saved or restored. A restart during recovery could therefore lose its checkpoint and repeat the history scan.
+- Added one strict reward-ID validator for legacy decimal IDs and canonical UUIDs, used for both writing checkpoints and validating persisted history documents. Added a round-trip regression that writes a UUID checkpoint, inspects the durable document, and restores it into a new client.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused EventSub persistence tests and the full suite are pending.
+
 ### P0 Suspicious-user message and treatment-update workflows now follow their distinct Twitch EventSub schemas — December 30, 2026
 
 - Cross-checked the official Twitch suspicious-user Message and Update EventSub payloads. The message event carries classification `types`, `shared_ban_channel_ids`, `ban_evasion_evaluation`, and the message body; the update event carries the moderator identity and a low-trust treatment status, but not the message-only fields. Twitch classification tokens are `manually_added`, `ban_evader`, and `banned_in_shared_channel`; evaluation values are `possible`, `likely`, and `unknown`. citeturn173590search0
