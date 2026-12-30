@@ -6121,7 +6121,7 @@ class TwitchSuspiciousUserActionTriggerTests(unittest.TestCase):
     def _message_event(self, delivery_id, *, event_type="channel.suspicious_user.message"):
         return NormalizedEvent(
             provider="twitch", platform="twitch", event_type=event_type,
-            channel_id="123456789", account_id="123456789", actor_id="234567890",
+            channel_id="123456789", account_id="123456789", actor_id="345678901",
             occurred_at="2026-12-27T06:00:00Z", delivery_id=delivery_id,
             data={
                 "broadcaster_user_id": "123456789",
