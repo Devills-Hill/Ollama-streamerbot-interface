@@ -860,14 +860,14 @@ class NativeDispatchService:
                 command_prefix=command_prefix,
             )
         if event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
-            status = data.get("status")
-            if event_type == "channel.reward_redemption" and status not in {"unfulfilled", "fulfilled"}:
-                return False, "non_actionable_status_ignored"
             if data.get("broadcaster_user_id") != channel_id:
                 return False, "broadcaster_identity_mismatch"
             payload_actor_id = data.get("user_id")
             if normalized_actor_id is not None and normalized_actor_id != payload_actor_id:
                 return False, "actor_identity_mismatch"
+            status = data.get("status")
+            if event_type == "channel.reward_redemption" and status not in {"unfulfilled", "fulfilled"}:
+                return False, "non_actionable_status_ignored"
             reward = data.get("reward")
             if type(reward) is not dict:
                 return False, "invalid_reward"
