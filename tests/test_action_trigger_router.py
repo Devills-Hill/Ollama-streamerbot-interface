@@ -2005,8 +2005,8 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_reward_redemption_rejects_ids_and_input_outside_eventsub_bounds(self):
         router = NativeActionTriggerRouter()
         base = {
-            "broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
-            "broadcaster_user_name": "Broadcaster", "user_id": "123456789",
+            "broadcaster_user_id": "123456789", "broadcaster_user_login": "broadcaster",
+            "broadcaster_user_name": "Broadcaster", "user_id": "234567890",
             "user_login": "viewer_login", "user_name": "Viewer",
             "redemption_id": "redemption-123", "status": "unfulfilled",
             "redeemed_at": "2026-12-23T12:20:00Z", "user_input": "x" * 500,
@@ -2014,7 +2014,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         }
         valid = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-            channel_id="100", actor_id="123456789",
+            channel_id="123456789", account_id="123456789", actor_id="234567890",
             occurred_at="2026-12-23T12:20:00Z", delivery_id="reward-bounds-valid",
             data=base,
         )
@@ -2031,7 +2031,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 data["reward"] = override["reward"]
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-                channel_id="100", actor_id="123456789",
+                channel_id="234567890", actor_id="234567890",
                 occurred_at="2026-12-23T12:20:00Z", delivery_id=f"reward-bounds-{index}",
                 data=data,
             )
