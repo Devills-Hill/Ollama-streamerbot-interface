@@ -86,7 +86,8 @@ class StandaloneNativeTwitchSettingsTests(unittest.TestCase):
         self.assertNotIn("send_platform", webapp.SAFE_SETTINGS)
         self.assertNotIn("bot_login", webapp.SAFE_SETTINGS)
         self.assertIn("twitch_broadcaster_user_id", webapp.SETTING_RESTART_KEYS)
-        self.assertIn("stream_events_json", webapp.SETTING_RESTART_KEYS)
+        self.assertNotIn("stream_events_json", webapp.SETTING_RESTART_KEYS)
+        self.assertEqual(webapp.setting_apply_info("stream_events_json")["mode"], "next_event")
         self.assertEqual(webapp.setting_apply_info("twitch_broadcaster_user_id")["mode"], "runtime_restart")
 
     def test_safe_settings_migrates_provider_without_discarding_legacy_user_data(self):
@@ -3149,7 +3150,7 @@ class WebBackupCentreTests(unittest.TestCase):
                  }):
                 result = webapp.configuration_overview()
         self.assertEqual(result["active_configuration"], "Quiet Stream")
-        self.assertEqual(result["restart_dependent_settings"], ["stream_events_json", "twitch_broadcaster_user_id"])
+        self.assertEqual(result["restart_dependent_settings"], ["twitch_broadcaster_user_id"])
         self.assertTrue(result["hardware"]["restart_required"])
         self.assertEqual(result["selected_model"]["name"], "sample.gguf")
         self.assertEqual(result["model_effective_overrides"]["temperature"], {"global": 0.7, "effective": 0.5})
