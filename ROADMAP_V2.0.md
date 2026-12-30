@@ -1,4 +1,13 @@
 
+### Shoutout cooldown chronology fixture timezone — December 30, 2026
+
+- Full-suite job `2a0dcfdc95be26b6931d318c461ea43b` on revision `e70a0efeb7d9d1d3df74b47982120051cdf9fae7` reached **1,835 passed, 1 failed** at `TwitchShoutoutTimestampParityTests.test_requires_start_timestamp_and_validates_cooldown_chronology`.
+- Root cause: the test's start time was `2026-12-27T00:00:00+02:00` (22:00Z on the prior date), while the supposedly earlier cooldown fixture was `2026-12-26T23:59:59Z` (almost two hours later). Production correctly accepted it.
+- Changed both early-cooldown cases to `2026-12-26T21:59:59Z`, which is one second before the start instant. Invalid-format cases and production chronology validation are unchanged.
+- Test commit: `f7959738e26bb445defb62011556e7d0da8eb392`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite execution.
+
+
 ### Shoutout moderator display-name fixture identity — December 30, 2026
 
 - Full-suite job `f36c2bfb71bf7be7691a94bf5f34267e` on revision `dbbb8969869603b9c97a4b918f96163978ca67b5` stopped after **1,831 passed, 1 failed** at `TwitchModeratorDisplayNameParityTests.test_shoutout_can_filter_moderator_display_name`.
