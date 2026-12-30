@@ -812,8 +812,9 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             color = config.get("color", "primary")
             if not isinstance(color, str) or color not in {"primary", "blue", "green", "orange", "purple"}:
                 raise ValueError("Twitch announcement color is invalid.")
-            if any(ord(ch) < 32 or ord(ch) == 127 for ch in message):
-                raise ValueError("Twitch announcement message must not contain control characters.")
+            if (any(ord(ch) < 32 or ord(ch) == 127 for ch in message)
+                    or re.search(r"\\[nrt]", message, flags=re.IGNORECASE)):
+                raise ValueError("Twitch announcement message must not contain control characters or escaped control sequences.")
             if set(config) - {"message", "color"}:
                 raise ValueError("Twitch announcement contains unsupported configuration fields.")
             config["message"] = message
