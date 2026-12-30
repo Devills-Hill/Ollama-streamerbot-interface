@@ -84,6 +84,51 @@ class ActionAuditPrivacyTests(unittest.TestCase):
             hashlib.sha256(b"private-reward-id").hexdigest()[:16],
         )
 
+    def test_dashboard_workflow_audit_metadata_allowlist_matches_call_sites(self):
+        records = [
+            ("twitch_eventsub_overflow_redemptions_recovered", {
+                "checked": 2, "recovered": 1, "outside_recovery_window": 0,
+                "rewards_scanned": 1, "pages_scanned": 1, "partial": False,
+            }),
+            ("twitch_eventsub_pending_deliveries_retried", {"retried": 1, "pending": 0}),
+            ("model_parameters_updated", {"model": "local-test-model", "keys": ["temperature"]}),
+            ("network_allowlist_updated", {"entry_count": 2}),
+            ("viewer_memory_saved", {"operation": "digest_pin"}),
+            ("native_action_idempotency_archive_bootstrapped", {"archive_records": 1}),
+            ("native_action_idempotency_archive_verified", {
+                "archive_sha256": "a" * 64, "archive_records": 1,
+                "source_journal_revision": 2, "current_journal_revision": 2,
+                "verification_status": "verified", "covers_current_identities": True,
+                "retention_authorized": False, "replayed": False, "records_removed": 0,
+            }),
+            ("native_action_store_restored", {"action_count": 1, "revision": 2}),
+            ("native_file_watcher_unknown_outcome_reviewed", {
+                "event_id_hash": "b" * 16, "disposition": "acknowledged_without_replay",
+            }),
+            ("native_file_watcher_saved", {
+                "watcher_id_hash": "c" * 16, "references_confirmed": True,
+            }),
+            ("native_file_watcher_deleted", {
+                "watcher_id_hash": "c" * 16, "references_confirmed": False,
+            }),
+            ("command_redeem_history_deleted", {"scope": "all", "removed": 3}),
+            ("command_redeem_profiles_imported", {"imported_count": 2}),
+            ("character_continuity_saved", {"card_count": 4}),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(webapp, "DATA_DIR", root), patch.object(
+                webapp, "AUDIT_FILE", root / "audit.jsonl"
+            ):
+                for event, metadata in records:
+                    with self.subTest(event=event):
+                        webapp.append_audit_event(event, metadata)
+            persisted = [
+                json.loads(line) for line in (root / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+            ]
+        self.assertEqual([item["event"] for item in persisted], [event for event, _ in records])
+        self.assertEqual(len(persisted), len(records))
+
     def test_audit_rejects_unregistered_event_and_unbounded_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
