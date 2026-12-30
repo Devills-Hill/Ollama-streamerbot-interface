@@ -1,3 +1,10 @@
+### P0 Chat-command contains-filter regression uses an actually empty argument string — December 30, 2026
+
+- Localcast full pytest on `d62b9a28c41fccb464d906eab7646e29e52efe7b`: **1,160 passed, 1 failed**. The failing negative fixture paired `arguments_contains: "play"` with the message `!song play Daft Punk`, which correctly matches the production substring contract; the test labelled this as an empty-arguments case despite supplying arguments.
+- Split the scenarios: retain a real non-matching substring case for the populated argument list, and add a separate `!song` event with no argument text to verify that the contains filter fails closed on empty arguments. Production matcher unchanged.
+- Test commit: `0bb02aa5b453ad48e2390a18e36eccf91cdf9392`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Channel-update router test fixtures consistently model Twitch broadcaster envelopes — December 30, 2026
 
 - Audited the channel-update router tests after the first full-suite failure. Several adjacent route-level fixtures also omitted `account_id` and/or `broadcaster_user_id`, although production routing intentionally requires the channel, account and broadcaster IDs to agree.
