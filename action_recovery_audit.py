@@ -22,6 +22,32 @@ def _canonical(value: dict) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
+def _validate_json_nesting(payload: bytes, *, max_depth: int = 64) -> None:
+    """Reject excessive JSON container nesting before invoking the JSON decoder."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for byte in payload:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif byte == 0x5C:
+                escaped = True
+            elif byte == 0x22:
+                in_string = False
+            continue
+        if byte == 0x22:
+            in_string = True
+        elif byte in (0x5B, 0x7B):
+            depth += 1
+            if depth > max_depth:
+                raise ValueError("JSON nesting exceeds the supported depth.")
+        elif byte in (0x5D, 0x7D):
+            depth -= 1
+            if depth < 0:
+                raise ValueError("JSON container nesting is malformed.")
+
+
 class RecoveryAuditIntegrityError(ValueError):
     pass
 
@@ -169,6 +195,7 @@ class RecoveryAuditAnchorStore:
         records, previous = [], GENESIS
         for sequence, line in enumerate(payload.splitlines(), 1):
             try:
+                _validate_json_nesting(line)
                 entry = json.loads(line, object_pairs_hook=reject_duplicate_keys)
                 if not isinstance(entry, dict) or set(entry) != {"sequence", "previous_hash", "pinned_at", "checkpoint", "hash"}:
                     raise ValueError
@@ -386,6 +413,7 @@ class RecoveryAuditAnchorStore:
         finally:
             os.close(fd)
         try:
+            _validate_json_nesting(payload)
             document = json.loads(payload)
             if not isinstance(document, dict) or set(document) != {"schema_version", "checkpoint", "pinned_at"}:
                 raise ValueError
