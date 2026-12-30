@@ -2701,3 +2701,10 @@
 - The gift fixture used a descriptive `gifter-1` instead of a numeric Twitch user ID and omitted broadcaster identity, gifter login/display name, `is_anonymous`, and the required positive gift `total`. The resubscription fixture likewise omitted broadcaster identity, canonical user identity, positive month counters and the message object. The router correctly rejected the incomplete gift before evaluating `event_types`.
 - Rebuilt both events as valid Twitch normalized envelopes, preserving the intended positive subtype match and cross-subtype negative assertions. Test-only commit: `300bfce08f5d2e9021efc8874d8b9966d2bc9aaf`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Gift subtype fixture omits the generic legacy is_gift field
+
+- Localcast job `66f223fe3765b1cb97fcf3cc7a91d513` on revision `7810d1f52326e81ec87c7a160aece1a7f8ae5f9a` failed after **1,359 passed, 1 failed** at the gift positive route assertion. The shared `subscription_event()` fixture supplied `is_gift=False` by default for all subtype events. That legacy flag is valid for generic `channel.subscribe` envelopes, but Twitch's `channel.subscription.gift` batch event has an authoritative gift subtype and does not carry this boolean; the matcher correctly rejects contradictory `is_gift=False` metadata.
+- Extended the fixture helper with an explicit `omit_fields` option and removed `is_gift` only from the canonical gift event. The resubscription message retains its required `is_gift=False` field and complete message/counter envelope. Test-only commit: `7fe83020cdc56f6f554751f32cfa69facd986ba4`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
