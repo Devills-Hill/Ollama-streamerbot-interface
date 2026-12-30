@@ -2,7 +2,8 @@
 
 - The fail-fast suite reached `ConditionalActionExecutionTests.test_membership_group_condition_fails_closed_without_resolver_or_identity` after 437 passing tests. The membership resolver was invoked with only an actor ID; missing provider/account identity did not prevent a resolver from returning `True`, so a condition could grant membership based on an incomplete identity.
 - Membership-group conditions now require a callable resolver, non-empty provider, broadcaster/account ID, and immutable actor ID before invoking the resolver. Lookup failure remains closed and membership operators remain restricted to `is_member` / `is_not_member`.
-- Status: IMPLEMENTED — NOT VERIFIED. Focused membership-condition tests and the full suite are pending.
+- The follow-up fail-fast run confirmed the incomplete-identity case is rejected. It also exposed a stale KeyboardInterrupt regression fixture that omitted the now-required provider/account identity and therefore never reached its resolver; the fixture now supplies a complete identity so process-control exception propagation is actually exercised.
+- Status: IMPLEMENTED — NOT VERIFIED. Re-run the focused membership-condition batch and full suite on the latest develop revision.
 
 ### P0 Native Action weighted random groups initialize deterministic outcome state — December 30, 2026
 
