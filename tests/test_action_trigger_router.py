@@ -6263,42 +6263,59 @@ class TwitchUnbanRequestActionTriggerTests(unittest.TestCase):
 
 class TwitchWarningIdentityFilterParityTests(unittest.TestCase):
     def test_warning_broadcaster_target_and_acknowledging_moderator_filters(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.warning.acknowledge", channel_id="100",
-            account_id="100", actor_id="300", occurred_at="2026-12-27T12:00:00Z",
-            delivery_id="warning-identities",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer Display", "user_id": "200",
-                  "user_login": "viewer", "user_name": "Viewer Display",
-                  "moderator_user_id": "300", "moderator_user_login": "moderator",
-                  "moderator_user_name": "Moderator Display", "reason": "Rule violation"})
-        router = NativeActionTriggerRouter()
-        for config in (
+        def event_for(delivery_id):
+            return NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.warning.acknowledge", channel_id="100",
+                account_id="100", actor_id="300",
+                occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery_id,
+                data={
+                    "broadcaster_user_id": "100",
+                    "broadcaster_user_login": "streamer",
+                    "broadcaster_user_name": "Streamer Display",
+                    "user_id": "200", "user_login": "viewer",
+                    "user_name": "Viewer Display",
+                    "moderator_user_id": "300", "moderator_user_login": "moderator",
+                    "moderator_user_name": "Moderator Display",
+                    "reason": "Rule violation",
+                },
+            )
+        matching_configs = (
             {"broadcaster_user_id": "100"}, {"broadcaster_user_login": "STREAMER"},
             {"broadcaster_user_name": "streamer display"}, {"user_id": "200"},
             {"user_login": "VIEWER"}, {"user_name": "viewer display"},
             {"moderator_user_id": "300"}, {"moderator_user_login": "MODERATOR"},
             {"moderator_user_name": "moderator display"},
-        ):
+        )
+        for index, config in enumerate(matching_configs):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("match",
-                    "channel.warning", config=config)])), 1)
-        for config in (
+                self.assertEqual(len(NativeActionTriggerRouter().route(
+                    event_for(f"warning-identity-match-{index}"), [action(
+                        "match", "channel.warning", config=config)])), 1)
+        rejected_configs = (
             {"broadcaster_user_id": "101"}, {"broadcaster_user_login": "other"},
             {"broadcaster_user_name": "Other"}, {"user_id": "201"},
             {"user_login": "other"}, {"user_name": "Other Viewer"},
             {"moderator_user_id": "301"}, {"moderator_user_login": "other"},
             {"moderator_user_name": "Other Moderator"},
-        ):
+        )
+        for index, config in enumerate(rejected_configs):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("miss",
-                    "channel.warning", config=config)]), [])
-        send_event = NormalizedEvent(provider="twitch", platform="twitch",
+                self.assertEqual(NativeActionTriggerRouter().route(
+                    event_for(f"warning-identity-miss-{index}"), [action(
+                        "miss", "channel.warning", config=config)]), [])
+        send_event = NormalizedEvent(
+            provider="twitch", platform="twitch",
             event_type="channel.warning.send", channel_id="100", account_id="100",
-            actor_id="300", occurred_at=event.occurred_at, delivery_id="warning-send-no-mod",
-            data={"broadcaster_user_id": "100", "user_id": "200", "reason": "Rule violation"})
-        self.assertEqual(router.route(send_event, [action("mod-only", "channel.warning",
-            config={"moderator_user_name": "Moderator Display"})]), [])
+            actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="warning-send-no-mod",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "reason": "Rule violation"},
+        )
+        self.assertEqual(NativeActionTriggerRouter().route(send_event, [
+            action("mod-only", "channel.warning",
+                   config={"moderator_user_name": "Moderator Display"})
+        ]), [])
 
 
 class TwitchWarningActionTriggerTests(unittest.TestCase):
