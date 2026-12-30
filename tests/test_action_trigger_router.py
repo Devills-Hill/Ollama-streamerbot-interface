@@ -8657,7 +8657,7 @@ class TwitchModeratorVipMembershipContextTests(unittest.TestCase):
                 self.assertEqual(args["userName"], "viewer")
                 self.assertEqual(args[flag], event_type.endswith(".add"))
 
-    def test_membership_identity_is_suppressed_on_channel_mismatch(self):
+    def test_membership_event_rejects_channel_mismatch(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.moderator.add",
             channel_id="999", account_id="999", actor_id="200",
@@ -8667,12 +8667,9 @@ class TwitchModeratorVipMembershipContextTests(unittest.TestCase):
         )
         matches = NativeActionTriggerRouter().route(
             event, [action("membership", "channel.moderator")])
-        self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments.snapshot()
-        for key in ("broadcastUserId", "userId", "user", "userName", "isModerator"):
-            self.assertNotIn(key, args)
-        self.assertEqual(args["membershipType"], "moderator")
-        self.assertEqual(args["membershipAction"], "add")
+        # A Twitch membership notification must match the broadcaster channel
+        # envelope; mismatched identities are rejected before action routing.
+        self.assertEqual(matches, [])
 
 
 class TwitchShieldModeLifecycleContextTests(unittest.TestCase):
