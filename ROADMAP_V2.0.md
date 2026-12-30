@@ -3206,3 +3206,13 @@
 - Production commit: b9208dd1278a5c791e0029712ae557abf0fa1e4d. Regression commit: dc10415fa103e27cd1e79e305e2aeca769fff606.
 - Latest available full-suite run before these commits: revision a5da17551c227b18fa0304485fa56a8501e18d4f, 1,512 passed, 1 failed at tests/test_action_trigger_router.py::TwitchSubscriptionUpgradeStateTests::test_upgrade_events_confirm_subscribed_state_without_end_state. This run does not include the ad scheduler changes.
 - Status: IMPLEMENTED — NOT VERIFIED pending a current-head test run and live Twitch timing verification.
+
+
+### Twitch EventSub rejection diagnostics now classify bounded provider messages — December 30, 2026
+
+- The live dashboard still showed widespread optional EventSub failures after deployment: http_400 across subscriptions, follows, rewards, polls, predictions, goals, charity, moderation and other families; some authorization-sensitive families still reported http_403. Chat notifications and stream lifecycle were enabled, so the socket and core session were alive.
+- Root cause of the diagnostic blind spot: _create_subscription discarded Twitch's rejection body and retained only the HTTP status. That prevented distinguishing unsupported versions, malformed conditions, transport/session errors and authorization identity requirements.
+- Added bounded parsing of the Twitch rejection response and maps known message patterns to fixed safe diagnostic labels. Provider message text, IDs and other response data are never copied into the exception or dashboard. Unknown responses retain the HTTP status classification.
+- Added focused regression tests for known categories, unknown-body fallback, response closure and non-disclosure.
+- CI job 5e0eed0542420199bb19e762e254b427 queued against the latest develop revision; verification pending.
+- Status: IMPLEMENTED — NOT VERIFIED. This change improves diagnosis; it does not claim the currently failing live subscriptions are repaired. After deployment, a fresh EventSub session/retry is needed to capture the new safe reason labels and fix the specific rejected contracts.
