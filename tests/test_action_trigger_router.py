@@ -6543,7 +6543,7 @@ class TwitchCheerBroadcasterIdentityFilterTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer Display", "bits": 250,
                   "message": "cheers", "user_id": "200", "user_login": "cheerer",
-                  "user_name": "Cheerer"})
+                  "user_name": "Cheerer", "is_anonymous": False})
         router = NativeActionTriggerRouter()
         for config in ({"broadcaster_user_id": "100"},
                        {"broadcaster_user_login": "STREAMER"},
@@ -6566,7 +6566,8 @@ class TwitchCheerIdentityFilterTests(unittest.TestCase):
             delivery_id="cheer-identity-case",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer Display", "bits": 250,
-                  "message": "cheers", "user_id": "200", "user_login": "SomeCheerer"})
+                  "message": "cheers", "user_id": "200", "user_login": "SomeCheerer",
+                  "user_name": "Some Cheerer", "is_anonymous": False})
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event, [action("mixed-case", "channel.cheer",
             config={"user_id": "200", "user_login": "somecheerer"})])), 1)
@@ -8380,7 +8381,11 @@ class TwitchCheerPayloadBoundsRegressionTests(unittest.TestCase):
     def test_cheer_accepts_valid_unfiltered_payload(self):
         trigger = {"type": "channel.cheer", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.cheer",
-            data={"bits": 10, "message": "cheer"})
+            channel_id="100", data={"broadcaster_user_id": "100",
+                "broadcaster_user_login": "broadcaster",
+                "broadcaster_user_name": "Broadcaster", "user_id": "200",
+                "user_login": "cheerer", "user_name": "Cheerer",
+                "is_anonymous": False, "bits": 10, "message": "cheer"})
         self.assertTrue(matches_trigger(trigger, event))
 
 
@@ -8816,7 +8821,8 @@ class TwitchCheerIdentityPayloadRegressionTests(unittest.TestCase):
     def _event(self, data=None, channel_id="100"):
         payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
             "broadcaster_user_name": "Streamer", "user_id": "200",
-            "user_login": "cheerer", "user_name": "Cheerer", "bits": 50, "message": "Cheer!"}
+            "user_login": "cheerer", "user_name": "Cheerer", "bits": 50, "message": "Cheer!",
+            "is_anonymous": False}
         if data:
             payload.update(data)
         return NormalizedEvent(provider="twitch", event_type="channel.cheer",
@@ -8836,7 +8842,8 @@ class TwitchCheerIdentityPayloadRegressionTests(unittest.TestCase):
 
     def test_cheer_accepts_anonymous_cheer(self):
         trigger = {"type": "channel.cheer", "config": {}}
-        event = self._event({"user_id": None, "user_login": None, "user_name": None})
+        event = self._event({"user_id": None, "user_login": None, "user_name": None,
+                              "is_anonymous": True})
         self.assertTrue(matches_trigger(trigger, event))
 
 
@@ -10915,7 +10922,7 @@ class TwitchCheerDisplayNameFilterTests(unittest.TestCase):
         event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.cheer",
             channel_id="100",account_id="100",actor_id="200",occurred_at="2026-12-27T12:00:00Z",
             delivery_id="cheer-display-name",data={"broadcaster_user_id":"100",
-            "user_id":"200","user_login":"cheerer","user_name":"Some Cheerer",
+            "user_id":"200","user_login":"cheerer","user_name":"Some Cheerer", "is_anonymous":False,
             "bits":250,"message":"cheers"})
         router=NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event,[action("match","channel.cheer",
