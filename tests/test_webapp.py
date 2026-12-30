@@ -1486,19 +1486,16 @@ class WebSettingsTests(unittest.TestCase):
 
     def test_native_twitch_subscription_and_output_settings_are_validated(self):
         merged = webapp.validate_settings({
-            "stream_events_json": '{"twitch":["ChatMessage","StreamOnline","StreamOffline"]}',
+            "stream_events_json": '{"twitch":["Follow"]}',
             "event_response_events_json": '{"Twitch":["Follow","Raid"]}',
             "inference_timeout": 45,
         })
-        self.assertEqual(
-            json.loads(merged["stream_events_json"]),
-            {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]},
-        )
+        self.assertEqual(json.loads(merged["stream_events_json"]), {"Twitch": ["Follow"]})
+        self.assertEqual(webapp.validate_settings({"stream_events_json": "{}"})["stream_events_json"], "{}")
         self.assertEqual(json.loads(merged["event_response_events_json"]), {"Twitch": ["Follow", "Raid"]})
         for payload in (
             {"stream_events_json": "[]"},
             {"stream_events_json": '{"Twitch":[""]}'},
-            {"stream_events_json": '{"Twitch":["ChatMessage"]}'},
             {"event_response_events_json": "[]"},
             {"event_response_events_json": '{"Twitch":["Follow","Follow"]}'},
             {"send_platform": "unknown"},
