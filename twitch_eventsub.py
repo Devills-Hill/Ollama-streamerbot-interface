@@ -71,7 +71,7 @@ BROADCASTER_EVENTSUB_HEALTH_FAMILIES = (
     "shield_mode", "suspicious_users", "unban_requests", "warnings",
     "chat_clears", "chat_message_delete", "chat_message_moderation",
     "cheers", "hype_train", "polls", "predictions", "goals", "charity",
-    "stream_markers", "shared_chat", "shoutouts", "guest_star", "automod_messages",
+    "shared_chat", "shoutouts", "guest_star", "automod_messages",
 )
 
 GUEST_STAR_EVENT_TYPES = {
@@ -5354,8 +5354,6 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_goal_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == CHANNEL_UPDATE_TYPE:
                 event = normalize_channel_update_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
-            elif subscription_type == STREAM_MARKER_TYPE:
-                event = normalize_stream_marker_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in SHOUTOUT_EVENT_TYPES:
                 event = normalize_shoutout_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in CHAT_MESSAGE_MODERATION_EVENT_TYPES:
@@ -6419,16 +6417,6 @@ class TwitchEventSubWebSocketClient:
                 "charity", getattr(self.broadcaster_subscription_client, "subscribe_charity", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=[{"type": kind, "version": CHARITY_EVENT_VERSION, "condition": {"broadcaster_user_id": self.broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(CHARITY_EVENT_TYPES)],
-                expected_session_generation=session_generation, **common,
-            )
-            if not self._session_matches(session_id, session_generation):
-                return result
-            self._subscribe_optional(
-                "stream_markers", getattr(self.broadcaster_subscription_client, "subscribe_stream_marker", None),
-                result, reconciliation_client=self.broadcaster_subscription_client,
-                desired_specs=[{"type": STREAM_MARKER_TYPE, "version": STREAM_MARKER_VERSION,
-                    "condition": {"user_id": self.broadcaster_user_id},
-                    "transport": {"method": "websocket", "session_id": session_id}}],
                 expected_session_generation=session_generation, **common,
             )
             if not self._session_matches(session_id, session_generation):
@@ -8416,7 +8404,6 @@ EVENTSUB_REVOCATION_FAMILY_BY_TYPE = {
     **{event_type: "shared_chat" for event_type in SHARED_CHAT_EVENT_TYPES},
     **{event_type: "guest_star" for event_type in GUEST_STAR_EVENT_TYPES},
     **{event_type: "shoutouts" for event_type in SHOUTOUT_EVENT_TYPES},
-    STREAM_MARKER_TYPE: "stream_markers",
     CHANNEL_UPDATE_TYPE: "channel_updates",
     **{event_type: "charity" for event_type in CHARITY_EVENT_TYPES},
     **{event_type: "goals" for event_type in GOAL_EVENT_TYPES},
