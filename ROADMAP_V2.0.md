@@ -3126,3 +3126,11 @@
 
 - Fixed the EventSub event-to-action-trigger routing table: native `channel.subscribe`, `channel.subscription.gift`, `channel.subscription.message` and `channel.subscription.end` notifications now map to the `channel.subscription` Native Action trigger. The previous table accepted only the non-native generic `channel.subscription` envelope, so real Twitch subscription events could be received but would never match the action. Added regression coverage for all native lifecycle subtypes and a delivery-ID replay across distinct subtypes.
 - Full CI is being rerun against the latest develop revision after this correction; do not treat earlier failed runs against stale revisions as verification of the fix.
+
+
+### Native event settings are no longer exposed as raw JSON in Advanced settings — December 30, 2026
+
+- Kept `stream_events_json` as the persisted backend setting and the data source for the Listen controls.
+- Changed the Advanced settings inventory presentation to show an owner-managed placeholder instead of the saved JSON or its runtime default. The field remains read-only and links to Stream → Events & reactions.
+- Added a focused UI regression asserting the raw value is not rendered.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused test execution and dashboard browser verification remain pending.
