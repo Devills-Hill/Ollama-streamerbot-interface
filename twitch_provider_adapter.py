@@ -3411,9 +3411,17 @@ class NativeTwitchProviderAdapter:
         except BaseException as exc:
             shutdown_errors.append(exc)
         try:
+            if (self._broadcaster_websocket is not None
+                    and not self._broadcaster_websocket.stop()):
+                shutdown_errors.append(
+                    RuntimeError("The Twitch broadcaster EventSub worker did not stop cleanly.")
+                )
+        except BaseException as exc:
+            shutdown_errors.append(exc)
+        try:
             if self._websocket is not None and not self._websocket.stop():
                 shutdown_errors.append(
-                    RuntimeError("The Twitch EventSub worker did not stop cleanly.")
+                    RuntimeError("The Twitch bot EventSub worker did not stop cleanly.")
                 )
         except BaseException as exc:
             shutdown_errors.append(exc)
