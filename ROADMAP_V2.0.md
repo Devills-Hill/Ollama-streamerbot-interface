@@ -3535,3 +3535,11 @@
 - Full-suite job `e88a62d75abfa4cc57fb17b6b5aaf7ca` on revision `08bbb0f5f0bca0ae8c9c2bb02477773207ca782c` again failed at `TwitchRewardRedemptionPayloadValidationRegressionTests.test_redemption_accepts_valid_update` (**1,784 passed, 1 failed**).
 - Inspection of the complete production matcher identified the actual mismatch: update notifications are valid only in terminal `fulfilled` or `canceled` states, but the positive update fixture and configured status were both `unfulfilled`. The previous fixture enrichment did not address this status contract. Updated the positive case to use `fulfilled`; negative cases and production validation remain unchanged.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Guest Star settings trigger regression fixture — December 30, 2026
+
+- Full-suite job `b22712b39ddc8b6a3bc1f6631fbd0926` on revision `aacac96a9647a54b7eb80fdde12ece8b97dd5a80` failed at `TwitchStreamAndPollEnumTypeRegressionTests.test_guest_star_settings_trigger_matches_without_session_id` (**1,798 passed, 1 failed**).
+- The production Guest Star matcher requires the normalized event `account_id` to equal the broadcaster ID. The positive settings fixture omitted `account_id`, unlike the adjacent dispatch-contract fixture. Added `account_id="100"` to the positive matcher fixture; production scope enforcement is unchanged.
+- Test-only commit: `30e117891589cde59231b809b2485f7ffdec2f42`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
