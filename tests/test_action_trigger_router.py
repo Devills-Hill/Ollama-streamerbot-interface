@@ -4456,6 +4456,8 @@ class AccountScopedTriggerFilterRoutingTests(unittest.TestCase):
             with self.subTest(key=key):
                 definition = [action("scoped", "custom.event",
                     config={"event_name": "scope.event", key: value})]
+                self.assertTrue(router._matches(definition[0]["triggers"][0], event),
+                                msg=f"scope key={key}, event={event!r}")
                 self.assertEqual([item[0] for item in router.route(event, definition)], ["scoped"])
                 definition = [action("scoped", "custom.event",
                     config={"event_name": "scope.event", key: "mismatch"})]
