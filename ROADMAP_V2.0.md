@@ -1,3 +1,10 @@
+### P0 Suspicious-user lifecycle tests distinguish Update from Message EventSub schemas — December 30, 2026
+
+- Full-suite run on `1ba33616e05119e00d7eb56d468893069f1cb87d`: **1,268 passed, 1 failed**. The failing empty-collection test used `channel.suspicious_user.update` while supplying message-only fields (`shared_ban_channel_ids`, `types`) and an empty `types` array. Twitch documents those fields on `channel.suspicious_user.message`, where `types` contains at least one supported value. The update event instead carries moderator identity and a low-trust status.
+- Aligned all adjacent suspicious-user regressions with the provider contract: update tests now include moderator attribution and the documented `active_monitoring`, `restricted`, and `no_treatment` statuses; message projection tests use the message subtype, canonical user/broadcaster identity, supported `types` values and structured message. The empty-list case now tests an empty shared-ban list while retaining the required non-empty user-type array.
+- Reference: Twitch Channel Moderation EventSub schema for suspicious-user update/message. citeturn428783search0
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Suspicious-user identity filter regression supplies broadcaster-scoped EventSub identity — December 30, 2026
 
 - Full-suite run on `ecdc458df62c52d25d38e1f87bc45b269ac534c1`: **1,267 passed, 1 failed**. The case-insensitive user identity test omitted `broadcaster_user_id`, which is required to bind the suspicious-user notification to its channel. The matcher correctly rejected the event before evaluating user filters.
