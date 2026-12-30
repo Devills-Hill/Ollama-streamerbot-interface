@@ -1262,16 +1262,20 @@ class NativeActionExecutionContractTests(unittest.TestCase):
     def test_core_variable_floor_and_ceiling_handle_positive_and_negative_fractions(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
-        context = ExecutionContext(variables={"positive": 2.8, "negative": -2.8, "whole": 4})
+        context = ExecutionContext(variables={
+            "positive": 2.8, "negative_floor": -2.8,
+            "negative_ceiling": -2.8, "whole": 4,
+        })
         result = ActionExecutionEngine(registry).execute(action([
             step("floor-positive", "core.variables.floor", {"name": "positive"}),
-            step("floor-negative", "core.variables.floor", {"name": "negative"}),
+            step("floor-negative", "core.variables.floor", {"name": "negative_floor"}),
             step("ceil-positive", "core.variables.ceiling", {"name": "whole"}),
-            step("ceil-negative", "core.variables.ceiling", {"name": "negative"}),
+            step("ceil-negative", "core.variables.ceiling", {"name": "negative_ceiling"}),
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(context.variables.lookup("positive").value, 2)
-        self.assertEqual(context.variables.lookup("negative").value, -2)
+        self.assertEqual(context.variables.lookup("negative_floor").value, -3)
+        self.assertEqual(context.variables.lookup("negative_ceiling").value, -2)
         self.assertEqual(context.variables.lookup("whole").value, 4)
 
     def test_core_variable_floor_and_ceiling_reject_invalid_values_without_mutation(self):
