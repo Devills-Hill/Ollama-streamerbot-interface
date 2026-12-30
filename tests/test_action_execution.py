@@ -4446,7 +4446,7 @@ class NativeActionFlowControlTests(unittest.TestCase):
         result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
             action([switch]), context=ExecutionContext(variables={"choice": "yes"}),
         )
-        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED, msg=f"switch result={result!r}")
         self.assertEqual(result.error, "Switch branch definition is invalid.")
 
     def test_switch_does_not_execute_disabled_default_branch(self):
