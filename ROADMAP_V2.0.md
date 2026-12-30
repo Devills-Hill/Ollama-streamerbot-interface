@@ -1,3 +1,9 @@
+### P0 Subscription null-tier regression invokes the router matcher API — December 30, 2026
+
+- Localcast full pytest on `17ccf149519bd928f5206f601dc84c2f8bc8cd0f`: **1,246 passed, 1 failed**. The failing test called an undefined `matches_trigger` helper, raising `NameError` before exercising the null-tier rejection.
+- Corrected the regression to call `NativeActionTriggerRouter._matches(trigger, event)`, the actual matcher used by production routing. This is a test harness correction; it does not change matcher behavior.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
+
 ### P0 Gift recipient filters fail closed because Twitch EventSub does not identify individual gift recipients — December 30, 2026
 
 - Full-suite run on `e308e1b0e274b973eb0b180b44de700cc9653b13`: **1,245 passed, 1 failed**. The test expected a Twitch `channel.subscription.gift` notification to provide a recipient identity through an arbitrary `notice_data` extension. Twitch's official EventSub schema identifies the gifter (or null for anonymous gifts), broadcaster, gift count, tier and anonymity; it does not identify each recipient.
