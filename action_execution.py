@@ -3744,7 +3744,7 @@ class ActionExecutionEngine:
                 # Third-party/native executors run inside a bounded worker.
                 # Convert fatal callback failures to a safe failed-step result
                 # rather than allowing SystemExit-like exceptions to kill the worker.
-                status, message = ActionExecutionStatus.FAILED, "Sub-action executor raised an exception."
+                status, message = ActionExecutionStatus.FAILED, "Action execution failed unexpectedly."
             finished = time.monotonic()
             records.append(StepExecutionRecord(
                 step_id, str(step_type), self._step_status(status),
