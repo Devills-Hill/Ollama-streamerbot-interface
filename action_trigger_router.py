@@ -679,9 +679,15 @@ class NativeActionTriggerRouter:
                 return False
             if "is_automatic" in event.data and type(event.data["is_automatic"]) is not bool:
                 return False
-            if "requester_user_id" in event.data and event.data["requester_user_id"] is not None:
-                if not _is_twitch_user_id(event.data["requester_user_id"]):
+            requester_id = event.data.get("requester_user_id")
+            if requester_id is not None:
+                if not _is_twitch_user_id(requester_id) or event.actor_id != requester_id:
                     return False
+            elif event.actor_id is not None:
+                # The EventSub normalizer has no actor when Twitch omits the
+                # optional requester; don't allow an unrelated actor to be
+                # smuggled into the normalized envelope.
+                return False
             for key in ("broadcaster_user_login", "requester_user_login"):
                 if key in event.data and event.data[key] is not None and (
                         not isinstance(event.data[key], str)
