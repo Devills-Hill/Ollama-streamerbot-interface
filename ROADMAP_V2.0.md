@@ -3196,3 +3196,13 @@
 - Audited moderator-scoped EventSub contracts. The broadcaster OAuth client was issuing contracts with `moderator_user_id` set to the bot ID for shield mode, AutoMod, warnings, unban requests and suspicious-user events. Twitch requires the moderator ID in these contracts to be the user represented by the authorizing user token.
 - Aligned those contracts to the broadcaster ID, matching the broadcaster account used by this subscription client. This avoids submitting a broadcaster-authorized request that claims a different moderator identity.
 - Status: IMPLEMENTED — NOT VERIFIED. Requires focused tests and a live Twitch subscription attempt to confirm the affected families are accepted.
+
+### Scheduled Twitch ad warning uses an exact five-minute deadline — December 30, 2026
+
+- Root cause of timing drift: the runtime polled Twitch's authoritative next_ad_at schedule every 15 seconds and dispatched immediately when a poll first observed 300 seconds or less. The announcement could therefore be late by nearly one polling interval.
+- Changed the scheduler to calculate the remaining time from Twitch's absolute next_ad_at timestamp and return a bounded wait to the five-minute deadline. The worker now wakes at that deadline instead of waiting for the next fixed 15-second tick; it continues refreshing the schedule while the ad is further away so schedule changes are picked up.
+- The upcoming warning remains a one-time event at five minutes; AdBreakStarting remains a separate native EventSub event for actions when the ad actually begins. No repeated public chat countdown messages were added.
+- Added a regression proving that a schedule 301 seconds away waits one second and dispatches at 300 seconds, rather than firing early or waiting for the next 15-second poll.
+- Production commit: b9208dd1278a5c791e0029712ae557abf0fa1e4d. Regression commit: dc10415fa103e27cd1e79e305e2aeca769fff606.
+- Latest available full-suite run before these commits: revision a5da17551c227b18fa0304485fa56a8501e18d4f, 1,512 passed, 1 failed at tests/test_action_trigger_router.py::TwitchSubscriptionUpgradeStateTests::test_upgrade_events_confirm_subscribed_state_without_end_state. This run does not include the ad scheduler changes.
+- Status: IMPLEMENTED — NOT VERIFIED pending a current-head test run and live Twitch timing verification.
