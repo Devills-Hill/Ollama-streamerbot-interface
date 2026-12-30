@@ -980,7 +980,7 @@ class NativeActionServiceTests(unittest.TestCase):
                     "gifter_user_id": "1171297606",
                     "gifter_user_login": "saint_prototype_nr5",
                     "gifter_user_name": "Saint_Prototype_NR5",
-                    "subscriptionEventType": "channel.subscription.gift",
+                    "event_type": "channel.subscription.gift",
                     "tier": "1000",
                     "is_anonymous": False,
                     "cumulative_months": 2,
