@@ -1,3 +1,9 @@
+### P0 Native Action trigger event-context regression asserts canonical metadata rather than a pre-enrichment payload — December 30, 2026
+
+- Localcast full pytest on `0aac42f03f5d9023293ec4020e7b883bff318366`: **1,238 passed, 1 failed**. The failing legacy assertion compared the routed `event` object to only the original two input fields. The router intentionally enriches that object with canonical actor, broadcaster, and `meta` fields before it enters the execution context; the assertion therefore rejected the current context contract.
+- Replaced the stale exact-dictionary comparison with focused assertions for the original message, canonical actor/broadcaster identity, and event metadata. Production routing is unchanged.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
+
 ### P0 Native Action trigger privacy regression reads the immutable argument stack through its public snapshot API — December 30, 2026
 
 - Localcast full pytest on `9791c7f90f5cd078b66e166677eec34994bbf537`: **1,236 passed, 1 failed**. The failing regression attempted dictionary subscripting on `ExecutionArgumentStack`, which intentionally exposes `lookup()` and `snapshot()` rather than mutable mapping/subscript semantics. The failure occurred in the test before any privacy assertions ran.
