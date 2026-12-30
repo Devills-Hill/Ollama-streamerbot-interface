@@ -1,3 +1,11 @@
+### P0 Addressed Twitch chat replies now backpressure on a full inference queue — December 30, 2026
+
+- Traced the final chat-ingress path through `HeadlessChatbotRuntime._handle_event()` to `_queue_reply()`. The runtime previously returned `False` and discarded an addressed message as soon as the bounded reply queue reached the configured `max_pending_replies` limit. EventSub had already received a successful callback result because the message was admitted to the earlier runtime event queue.
+- `_queue_reply()` now retains the current message while waiting on the reply queue's `not_full` condition, rechecking session generation and stop state before admission. This applies backpressure to the runtime event consumer so the upstream bounded event queue fills and the EventSub callback can use its retryable pending-admission path for subsequent messages. If the reply worker is unavailable, the message is rejected with a specific output diagnostic instead of waiting forever.
+- Added an interruptible `_stop_requested` signal that is published before Stop waits for the event-execution fence. A producer blocked on reply capacity exits promptly when Stop is requested, avoiding a shutdown deadlock.
+- Added regressions for capacity release, preserved reply admission, and Stop interruption.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `python -m unittest tests.test_headless_runtime.HeadlessRuntimeTests.test_reply_queue_waits_for_capacity_without_dropping_admitted_chat tests.test_headless_runtime.HeadlessRuntimeTests.test_reply_queue_backpressure_is_interruptible_by_stop_request tests.test_headless_runtime.HeadlessRuntimeTests.test_reply_queue_enforces_configured_limit_across_concurrent_producers`, followed by `python -m unittest tests.test_headless_runtime`. The current CI job predates this fix.
+
 ### P0 Native Twitch Shoutout dual-direction filter execution — December 30, 2026
 
 - End-to-end trace of the new dashboard configuration exposed a backend matching defect: when a trigger subscribed to both `create` and `receive`, configuring the target identity for create and source identity for receive caused both variants to fail. The matcher previously attempted to match all three direction-specific identity groups against every event, although Twitch payloads intentionally omit the opposite-direction fields.
