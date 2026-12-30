@@ -1,3 +1,9 @@
+### P0 Pre-restore backup close regression targets the backup descriptor — December 30, 2026
+
+- Full-suite run on `960e76c2e9f90f0bb399934d53c6e8ccfd793d90`: **636 passed, 1 failed**. The test named for a backup descriptor close failure injected `SystemExit` on the first close call, which is the already-read source journal descriptor. The implementation correctly propagated that source-close failure before creating a backup; the test never reached the backup descriptor it intended to exercise.
+- Corrected the fault injection to fail on the second close call, after the source descriptor closes normally and the backup bytes have been written and synced. The assertion continues to require a durability-uncertain result with complete retained backup evidence.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Journal candidate atomic-publication fixture contains a valid restore document — December 30, 2026
 
 - Localcast full pytest on `fda8b80991a2cc12d6f5cfad32338e5aa8683e2f`: **630 passed, 1 failed**. `JournalCandidateAtomicPublicationTests.test_directory_sync_failure_reports_complete_visible_candidate` successfully found the published candidate and verified its digest, but inspection rejected its deliberately malformed `schema_version: 999` payload. That fixture contradicted the test's claim that the visible candidate is a valid restore source.
