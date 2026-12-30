@@ -1,12 +1,11 @@
 ### Provider-neutral custom event action routing — December 30, 2026
 
-- Full-suite job `1f8bf38fcff822858f258f7392abdc2d` on revision `055b2673e17a50762f5607891977381e64871715` stopped at **1,813 passed, 1 failed**: `CanonicalEventMetadataContextTests.test_non_twitch_event_also_gets_provider_neutral_metadata`.
-- Root cause: the regression test built a `custom.event` trigger without its required `config.event_name`. The production router already maps `custom.event` to the corresponding trigger and correctly rejects incomplete trigger configuration. The earlier attempted production mapping was a duplicate dictionary key and had no effect; removed it.
-- Corrected the test envelope to configure `event_name="sample"`, matching the event payload. No production matching or validation was weakened.
-- Production cleanup commit: `898ae92ffb8cf5c8301756d2e5eebf11f75c9eed`.
-- Test commit: `2bc7c27ebe1ee0975e8404622943f52b93068cc6`.
-- Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite execution.
-
+- Full-suite job `dce6d88937ecab72da15bd5e3493edc6` on revision `4984053ef65ed01387d2976dd42d2b658fa1cd17` failed after **1,813 passed, 1 failed** at `CanonicalEventMetadataContextTests.test_non_twitch_event_also_gets_provider_neutral_metadata`.
+- Re-inspection of the production matcher and fixture shows the actual contract mismatch: custom action matching compares `config.event_name` against `event.data.event_name`; the fixture supplied `data.name`. The trigger was correctly rejected.
+- Corrected the test event payload to use `event_name`. Production routing and validation are unchanged.
+- Previous test correction commit: `2bc7c27ebe1ee0975e8404622943f52b93068cc6`.
+- Current test correction commit: `fbd656eb4ded9bfdf04ead290acb72f1743afef3`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
 ### AutoMod malformed-status context test envelope — December 30, 2026
 
 - Dell1 full-suite run `871a3c3d9b02b9f5abbdc582757fd9a4` reached **1,806 passed, 1 failed** at `NativeAutoModActionContextValidationTests.test_malformed_automod_status_is_omitted_from_action_context`.
