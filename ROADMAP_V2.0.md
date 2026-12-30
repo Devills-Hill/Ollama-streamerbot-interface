@@ -3168,3 +3168,12 @@
 - Removed the unused category-visibility renderer and its app wrapper from the browser runtime. The native Twitch event inventory, Listen/React controls, per-event guidance/cooldowns and persisted settings are unchanged.
 - Added a focused UI regression proving the redundant panel and renderer are absent while the canonical Events & reactions editor remains present.
 - Status: IMPLEMENTED — NOT VERIFIED pending focused test execution and dashboard browser verification.
+
+
+### Twitch EventSub Hype Train subscriptions use current API version — December 30, 2026
+
+- Audited the reported EventSub failures against Twitch's current official EventSub reference. The client was requesting all three `channel.hype_train.*` event types with version `1`; Twitch currently requires version `2` for begin, progress and end. This is a concrete request-contract defect consistent with the reported HTTP 400 family failure.
+- Updated the subscription contract to version `2`. The notification normalizer continues accepting version `1` during transition so already-active legacy subscriptions do not become unreadable before the next session reconciliation replaces them.
+- Added a focused regression asserting the current subscription version. Not yet executed; live Twitch acceptance is also pending.
+- Other reported 400/403 families remain under audit. A 403 must be tied to the exact authorizing token and required scope; it is not treated as fixed by this change.
+- Status: IMPLEMENTED — NOT VERIFIED.
