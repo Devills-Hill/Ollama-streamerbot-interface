@@ -6087,6 +6087,42 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
             adapter._websocket.diagnostics.return_value["pending_socket_close_count"] = 99999
             self.assertEqual(adapter.diagnostics()["pending_socket_close_count"], 0)
 
+    def test_diagnostics_merge_bot_and_broadcaster_subscription_health(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "state": "connected", "worker_alive": True,
+                "optional_subscription_status": {
+                    "chat_notifications": {"status": "enabled"},
+                    "chat_message_delete": {"status": "enabled"},
+                },
+                "broadcaster_subscriptions_status": "not_configured",
+            }
+            adapter._broadcaster_websocket = Mock()
+            adapter._broadcaster_websocket.diagnostics.return_value = {
+                "state": "connected", "worker_alive": True,
+                "optional_subscription_status": {
+                    "channel_subscriptions": {"status": "enabled"},
+                    "ad_breaks": {"status": "unavailable", "reason": "authorization_requirement"},
+                },
+                "broadcaster_subscriptions_status": "partial",
+                "broadcaster_subscriptions_error": "authorization_requirement",
+            }
+
+            result = adapter.diagnostics()
+
+            self.assertEqual(result["optional_subscription_status"], {
+                "chat_notifications": {"status": "enabled"},
+                "chat_message_delete": {"status": "enabled"},
+                "channel_subscriptions": {"status": "enabled"},
+                "ad_breaks": {"status": "unavailable", "reason": "authorization_requirement"},
+            })
+            self.assertEqual(result["broadcaster_subscriptions_status"], "partial")
+            self.assertEqual(result["broadcaster_subscriptions_error"], "authorization_requirement")
+            self.assertEqual(result["broadcaster_eventsub_state"], "connected")
+            self.assertTrue(result["broadcaster_eventsub_worker_alive"])
+
     def test_default_chat_sender_uses_runtime_data_directory_for_durable_metrics(self):
         with tempfile.TemporaryDirectory() as root:
             credentials = Path(root) / "twitch-app-credentials.json"
