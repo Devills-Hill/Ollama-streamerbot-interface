@@ -306,50 +306,53 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         gift = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.subscription.gift", channel_id="100",
-            account_id="100", actor_id="gifter-7",
+            account_id="100", actor_id="700",
             occurred_at="2026-12-28T12:00:00Z", delivery_id="eventsub-gift-role",
             data={
-                "broadcaster_user_id": "100", "user_id": "gifter-7",
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "700",
                 "user_login": "gifter_login", "user_name": "Gifter Name",
-                "tier": "1000", "is_gift": True,
+                "tier": "1000", "is_anonymous": False, "total": 1,
             },
         )
         self.assertTrue(router._matches({
             "type": "channel.subscription", "enabled": True,
-            "config": {"gifter_user_id": "gifter-7",
+            "config": {"gifter_user_id": "700",
                        "gifter_user_login": "gifter_login",
                        "gifter_user_name": "Gifter Name"},
         }, gift))
         self.assertFalse(router._matches({
             "type": "channel.subscription", "enabled": True,
-            "config": {"subscriber_user_id": "gifter-7"},
+            "config": {"subscriber_user_id": "700"},
         }, gift))
         self.assertFalse(router._matches({
             "type": "channel.subscription", "enabled": True,
-            "config": {"recipient_user_id": "gifter-7"},
+            "config": {"recipient_user_id": "700"},
         }, gift))
 
         resub = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.subscription.message", channel_id="100",
-            account_id="100", actor_id="subscriber-42",
+            account_id="100", actor_id="420",
             occurred_at="2026-12-28T12:01:00Z", delivery_id="eventsub-resub-role",
             data={
-                "broadcaster_user_id": "100", "user_id": "subscriber-42",
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "420",
                 "user_login": "subscriber_login", "user_name": "Subscriber Name",
-                "tier": "2000", "is_gift": False,
+                "tier": "2000", "cumulative_months": 12, "duration_months": 1,
+                "message": {"text": "Thanks!"},
             },
         )
         self.assertTrue(router._matches({
             "type": "channel.subscription", "enabled": True,
-            "config": {"subscriber_user_id": "subscriber-42",
+            "config": {"subscriber_user_id": "420",
                        "subscriber_user_login": "subscriber_login",
                        "subscriber_user_name": "Subscriber Name",
-                       "recipient_user_id": "subscriber-42"},
+                       "recipient_user_id": "420"},
         }, resub))
         self.assertFalse(router._matches({
             "type": "channel.subscription", "enabled": True,
-            "config": {"gifter_user_id": "subscriber-42"},
+            "config": {"gifter_user_id": "420"},
         }, resub))
 
         # When the normalized adapter provides the explicit gifter tuple,
@@ -357,20 +360,22 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         explicit_gifter = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.subscription.gift", channel_id="100",
-            account_id="100", actor_id="gifter-7",
+            account_id="100", actor_id="700",
             occurred_at="2026-12-28T12:02:00Z", delivery_id="eventsub-explicit-gifter",
-            data={"broadcaster_user_id": "100", "user_id": "legacy-gifter",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "700",
                   "user_login": "legacy_login", "user_name": "Legacy Gifter",
-                  "gifter_user_id": "gifter-7", "gifter_user_login": "gifter_login",
-                  "gifter_user_name": "Gifter Name", "tier": "1000", "is_gift": True},
+                  "gifter_user_id": "700", "gifter_user_login": "gifter_login",
+                  "gifter_user_name": "Gifter Name", "tier": "1000",
+                  "is_anonymous": False, "total": 1},
         )
         self.assertTrue(router._matches({
             "type": "channel.subscription", "enabled": True,
-            "config": {"gifter_user_id": "gifter-7"},
+            "config": {"gifter_user_id": "700"},
         }, explicit_gifter))
         self.assertFalse(router._matches({
             "type": "channel.subscription", "enabled": True,
-            "config": {"gifter_user_id": "legacy-gifter"},
+            "config": {"gifter_user_id": "701"},
         }, explicit_gifter))
 
     def test_dedicated_gift_subscription_and_gift_bomb_route_distinct_events(self):
