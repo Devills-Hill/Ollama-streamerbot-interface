@@ -1573,6 +1573,13 @@ class TwitchEventSubTests(unittest.TestCase):
         }
         event = normalize_reward_redemption_notification(frame, broadcaster_user_id="channel-1")
         self.assertEqual(len(event.data["user_input"]), 500)
+        for status in ("fulfilled", "canceled", "unknown"):
+            documented = json.loads(json.dumps(frame))
+            documented["payload"]["event"]["status"] = status
+            normalized = normalize_reward_redemption_notification(
+                documented, broadcaster_user_id="channel-1",
+            )
+            self.assertEqual(normalized.data["status"], status)
         invalid_cases = (
             ("user_input", "x" * 501),
             ("id", "r" * 65),
@@ -1622,7 +1629,7 @@ class TwitchEventSubTests(unittest.TestCase):
                 frame, broadcaster_user_id="other",
             )
 
-    def test_reward_redemption_update_rejects_non_terminal_status(self):
+    def test_reward_redemption_update_accepts_documented_status_values(self):
         from twitch_eventsub import (
             REWARD_REDEMPTION_UPDATE_TYPE,
             normalize_reward_redemption_update_notification,
@@ -1641,7 +1648,14 @@ class TwitchEventSubTests(unittest.TestCase):
                 "reward": {"id": "12345", "title": "Reward", "prompt": "", "cost": 10},
             }},
         }
-        for status in ("unfulfilled", None, "pending"):
+        for status in ("unknown", "unfulfilled", "fulfilled", "canceled"):
+            documented = json.loads(json.dumps(frame))
+            documented["payload"]["event"]["status"] = status
+            event = normalize_reward_redemption_update_notification(
+                documented, broadcaster_user_id="channel-1",
+            )
+            self.assertEqual(event.data["status"], status)
+        for status in (None, "pending"):
             invalid = json.loads(json.dumps(frame))
             invalid["payload"]["event"]["status"] = status
             with self.subTest(status=status), self.assertRaises(TwitchEventSubError):
