@@ -26,10 +26,10 @@ window.LocalCastEventSubscriptions = (() => {
   const legacyFull=names.length===30&&names.some(name=>typeof name==="string"&&name.toLowerCase()==="watchstreak");
   const legacyCore=names.length===3&&LEGACY_DEFAULT_TWITCH_EVENTS.every(name=>names.some(item=>item.toLowerCase()===name.toLowerCase()));
   if(!key||legacyFull||legacyCore){saveNames("stream-events-json",NATIVE_TWITCH_EVENTS.slice());}
-  else {const migrated=migrateNames(names);if(JSON.stringify(names)!==JSON.stringify(migrated))saveNames("stream-events-json",migrated);}
+  else {const migrated=migrateNames(names);if(migrated.includes("AdBreakStarting")&&!migrated.includes("AdBreakUpcoming"))migrated.push("AdBreakUpcoming");if(JSON.stringify(names)!==JSON.stringify(migrated))saveNames("stream-events-json",migrated);}
   const responses=parseObject("event-response-events-json");const responseKey=categoryKey(responses);
   if(responseKey){
-   const responseNames=getNames(responses);const migrated=migrateNames(responseNames);
+   const responseNames=getNames(responses);const migrated=migrateNames(responseNames);if(migrated.includes("AdBreakStarting")&&!migrated.includes("AdBreakUpcoming"))migrated.push("AdBreakUpcoming");
    if(JSON.stringify(responseNames)!==JSON.stringify(migrated))saveNames("event-response-events-json",migrated);
   }
  }
