@@ -21,13 +21,6 @@
 - Backend commit: `9c94756cdfa359db7cff4f04df58b4905968071b`.
 - Status: IMPLEMENTED — NOT VERIFIED. The exposing full run failed on pre-fix revision `353d22a031aeec962b9a728ad2933c42549b2734` after 226 passed. Post-fix focused and full pytest verification is pending.
 
-### P0 Native Action Copy Argument no longer overwrites a target when the source is missing — December 30, 2026
-
-- Full pytest execution reached `NativeActionExecutionContractTests.test_core_argument_copy_missing_source_leaves_target_unchanged` after 225 passing tests. The executor reported `copied: false` but still wrote an empty string to the target, contradicting the action contract and destroying an existing value.
-- Changed `core.arguments.copy-argument` to mutate the target only when the source lookup succeeds. A missing source now leaves the target untouched while retaining the existing `copied: false` execution result.
-- Backend commit: `7852c78062d7b352669fe1bfaa16a5de59b6e8e0`.
-- Status: IMPLEMENTED — NOT VERIFIED. The exposing full run failed on pre-fix revision `b22b3d86fc06c75ceabb53a2520754b11548fe1b` after 225 passed. Post-fix focused and full pytest verification is pending.
-
 ### P0 Native Twitch charity trigger enforces amount range and currency contract — December 30, 2026
 
 - Full pytest execution reached `NativeTwitchEventTriggerSchemaTests.test_native_event_trigger_filters_reject_invalid_contracts` after 197 passing tests and identified an accepted charity filter where `minimum_amount` exceeded `maximum_amount`.
