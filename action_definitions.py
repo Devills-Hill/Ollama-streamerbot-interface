@@ -2021,7 +2021,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
     if trigger_type == "channel.ad_break.begin":
         allowed = common | {"minimum_duration_seconds", "maximum_duration_seconds", "is_automatic"}
         if set(config) - allowed:
-            raise ValueError("Ad-break trigger config contains unsupported fields.")
+            raise ValueError("Ad-break trigger contains unsupported fields.")
         for key, maximum in (("platform", 40), ("channel_id", 256),
                              ("account_id", 256), ("actor_id", 256)):
             if key in config:
