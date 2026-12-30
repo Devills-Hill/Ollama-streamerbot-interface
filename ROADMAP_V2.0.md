@@ -1,3 +1,10 @@
+### P0 Malformed chat badges omit the role variable instead of publishing null — December 30, 2026
+
+- Localcast full pytest on `22eee3daecb42d8d0a17f6b3cbe547e7573cbbad`: **1,218 passed, 1 failed**. The malformed/missing badge test expected a `role` key with a null value, but the action-context contract deliberately omits role information when badge evidence is missing or malformed. Only a valid bounded empty badge list establishes the ordinary viewer role.
+- Changed the assertion to verify the `role` variable is absent. This preserves the security property that malformed or missing badges cannot be interpreted as viewer or elevated-role evidence.
+- Test commit: `88ef741a4b4f69ce181f95e9c34db684a9553076`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Follow identity-filter regression supplies the required Twitch EventSub envelope — December 30, 2026
 
 - Localcast full pytest on `0519c23c8888ef1ce917701309ff8f7690228670`: **1,213 passed, 1 failed**. The follow identity-filter fixture used a descriptive actor ID and supplied only `user_id`; production follow validation requires matching numeric broadcaster/channel scope, account binding, valid broadcaster/user login and display name, and a valid `followed_at` timestamp.
