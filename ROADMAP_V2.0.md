@@ -1,3 +1,11 @@
+### Poll choice vote-range test envelope — December 30, 2026
+
+- Full-suite job `dac212232514320c943f39a4521ecdfe` on revision `252260e003c2c1d7bce2677b1df920e72710ccaa` reached **1,820 passed, 1 failed** at `TwitchPollMaximumVoteFilterTests.test_choice_vote_range_and_invalid_configuration`.
+- The synthetic progress event omitted required poll fields and each choice's `channel_points_votes` and `bits_votes`; it also used a non-null normalized actor. The production matcher correctly rejected the malformed EventSub envelope before evaluating choice thresholds.
+- Replaced the hand-built event with the existing complete `poll_event` helper, preserving the intended eight-vote choice boundary and invalid-filter cases. Production code unchanged.
+- Test commit: `6d3336caa00c9a5e1becd543ca7ab8c5a846bcce`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite execution.
+
 ### Shoutout viewer-range actor identity fixture — December 30, 2026
 
 - Full-suite job `6e3aa51d6259f9ab13bc0ee8e4097636` on revision `6570822140df0f72bb23f61a11af218b7647c0bc` reached **1,815 passed, 1 failed** at `NativeShoutoutViewerRangeTests.test_shoutout_viewer_range_includes_boundaries_and_rejects_outside`.
