@@ -824,7 +824,7 @@ def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user
     event_type = metadata.get("subscription_type")
     if (metadata.get("message_type") != "notification"
             or not isinstance(event_type, str) or event_type not in HYPE_TRAIN_EVENT_TYPES
-            or metadata.get("subscription_version") != HYPE_TRAIN_EVENT_VERSION):
+            or metadata.get("subscription_version") not in {"1", HYPE_TRAIN_EVENT_VERSION}):
         raise TwitchEventSubError("EventSub notification is not a supported Hype Train event.")
     delivery_id = metadata.get("message_id")
     if not _safe_eventsub_text(delivery_id, maximum=256):
