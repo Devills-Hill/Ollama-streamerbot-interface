@@ -2609,3 +2609,10 @@
 - Localcast job `7a45acea1fa8b217a5013197125b2d32` on revision `ad82eac45a3ac711180c6b219344e7480467d9fc` showed the direct `_matches()` assertion passes for each of the platform/channel/actor filters, but the second `route()` call returned no action after **1,346 passed, 1 failed**.
 - Root cause: the test reused one router and one delivery ID across multiple logically independent route calls. The router correctly deduplicates already-seen deliveries, so later assertions were suppressed even though their matchers returned true. Each case now uses a distinct delivery ID via `dataclasses.replace`. Test-only commit: `c9a7accfceeab84e7bbaf067a01fe4dbddacd007`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Scope test edit restored unrelated delivery-deduplication assertion
+
+- Localcast job `e3d80a9b8fb69dddc6a43422e2f22e09` on revision `ae678782fd73a63ff4130af9da2f20595ea9201b` failed after **1,227 passed, 1 failed** with `NameError: scoped_event is not defined` in the pre-existing `test_provider_delivery_identity_deduplicates_but_missing_identity_does_not`.
+- The scope-test edit had accidentally replaced an unrelated `router.route(event, definition)` occurrence elsewhere in the file. Restored that test and completed the scope loop correctly: unique delivery IDs for positive and negative checks, same router instance, and explicit matcher assertions. Test-only commit: `79452637a22905aad1bbf465b23106479b0acca8`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
