@@ -2964,3 +2964,10 @@
 - The first create fixture omitted required `broadcaster_user_id`, which the matcher checks alongside the channel ID before request/user/status/text filters. The adjacent create/resolve text filter tests also reused the same router and delivery ID for multiple successful routes, causing deduplication to invalidate subsequent predicate checks.
 - Added a shared complete broadcaster-scoped create/resolve fixture with user/moderator identity, request status, timestamps and the appropriate text fields. Every positive/negative filter case now has an isolated delivery/router. Test-only commit: `d3ead09b4021a173f6543743740b4fa2d9ab8642`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Warning identity filter parity test isolates each acknowledge delivery
+
+- While normalizing the adjacent Twitch identity filter tests, the warning acknowledge test was found to route nine positive and nine negative assertions through one router using one delivery ID. That made later assertions dependent on the router's idempotency cache rather than the configured identity predicates.
+- Reworked the test to create a fresh canonical broadcaster/target/moderator acknowledge envelope and unique delivery/router for each identity assertion. The send-event negative case remains a separate delivery. Test-only commit: `67a7ed596b21d3de385ff1f18ae2b7cff7297b64`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
