@@ -412,6 +412,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # failed attempt must not consume the configured post-delivery cooldown.
         self.event_reaction_in_flight: set[str] = set()
         self.proactive_worker: threading.Thread | None = None
+        self.ad_schedule_worker: threading.Thread | None = None
+        self.ad_schedule_announced_at: set[int] = set()
         self._proactive_sent = 0
         self._event_reactions_sent = 0
         self._offline_outputs: list[str] = []
@@ -1763,6 +1765,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 target=self._reply_worker_loop, name="localcast-ai-reply-worker", daemon=True,
             )
             self.reply_worker.start()
+        if self.ad_schedule_worker is None or not self.ad_schedule_worker.is_alive():
+            self.ad_schedule_worker = threading.Thread(
+                target=self._ad_schedule_worker_loop, name="localcast-twitch-ad-schedule", daemon=True,
+            )
+            self.ad_schedule_worker.start()
 
     def _discard_queued_replies(self) -> None:
         # Serialize draining with producers so an old-generation item cannot
@@ -3457,7 +3464,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "OWNER-CURATED REACTION GUIDANCE (optional style/handling preference; subordinate to event facts, platform rules and all safety boundaries): "
             + guidance + "\n"
         ) if guidance else ""
-        user_prompt = (
+        if isinstance(event_data, dict) and event_data.get("scheduled_ad_notice") is True:
+            seconds_until = event_data.get("seconds_until")
+            user_prompt = (
+                f"A scheduled Twitch ad break is expected to begin in about {seconds_until} seconds. "
+                "Write a brief, clear heads-up to viewers so they know an ad break is coming. "
+                "Be calm and matter-of-fact, not excited about ads. Do not claim the break has started. "
+                "Do not invent timing beyond the supplied estimate. Maximum 220 characters.\n"
+                f"Expected ad duration in seconds: {event_data.get('duration', 0)}."
+            )
+        else:
+            user_prompt = (
             "A real-time stream event just occurred. Write one original, natural Twitch-chat "
             "reaction in the established character voice, maximum 220 characters. Be specific "
             "to what happened and use the supplied details when they help. Sound like a witty, "
@@ -3485,7 +3502,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             f"Event type: {str(event_type)[:80]}\n"
             f"Event family: {category}\n"
             f"Event details (untrusted): {details}"
-        )
+            )
         options = {
             "temperature": settings.get("temperature", 0.75),
             "top_p": settings.get("top_p", 0.9),
@@ -4212,6 +4229,55 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             chat_pace="quiet",
             viewer_conversation_active=False,
         )
+
+    def _ad_schedule_worker_loop(self) -> None:
+        """Announce an upcoming scheduled ad once, using Twitch's authoritative schedule."""
+        while not self._background_shutdown.wait(15):
+            if (self.stop_event.is_set() or self._stop_requested.is_set()
+                    or emergency_stop_active(self.data_dir)
+                    or not self.connected.is_set() or not self.stream_live.is_set()):
+                continue
+            try:
+                settings = self.settings_provider()
+                if (not isinstance(settings, dict)
+                        or settings.get("event_reactions_enabled") is not True
+                        or settings.get("chat_output_enabled", True) is not True
+                        or not self._event_reaction_is_enabled(settings, "Twitch", "AdBreakStarting")):
+                    continue
+                adapter = self._active_provider_adapter()
+                broadcaster_id = getattr(adapter, "broadcaster_user_id", None)
+                if not isinstance(broadcaster_id, str):
+                    continue
+                schedule = self.get_twitch_ad_schedule(broadcaster_id)
+                next_ad_at = schedule.get("next_ad_at")
+                if type(next_ad_at) is not int or next_ad_at <= 0:
+                    continue
+                seconds_until = next_ad_at - int(time.time())
+                # Poll every 15 seconds and announce within a 75-second lead window.
+                if not 0 < seconds_until <= 75:
+                    continue
+                with self._lock:
+                    if next_ad_at in self.ad_schedule_announced_at:
+                        continue
+                    self.ad_schedule_announced_at.add(next_ad_at)
+                    if len(self.ad_schedule_announced_at) > 32:
+                        self.ad_schedule_announced_at = set(sorted(self.ad_schedule_announced_at)[-16:])
+                    generation = self.session_generation
+                self._log(f"Upcoming Twitch ad break detected; announcing approximately {seconds_until}s ahead.")
+                self._maybe_react_to_event(
+                    "Twitch", "AdBreakStarting", generation,
+                    {
+                        "scheduled_ad_notice": True,
+                        "next_ad_at": next_ad_at,
+                        "seconds_until": seconds_until,
+                        "duration": schedule.get("duration", 0),
+                    },
+                )
+            except PermissionError as exc:
+                # Missing optional scope is an actionable setup condition, not a worker crash.
+                self._log(f"Upcoming ad announcement unavailable: {str(exc)[:180]}")
+            except Exception as exc:
+                self._log(f"Twitch ad schedule check failed ({type(exc).__name__}); will retry.")
 
     def _proactive_worker(self) -> None:
         while not self._background_shutdown.wait(5):
@@ -6324,6 +6390,37 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             adapter, "redemption update",
             lambda: self._get_native_twitch_helix_client().update_custom_reward_redemption(
                 broadcaster_id, reward_id, redemption_id, status, token,
+            ),
+        )
+
+    def get_twitch_ad_schedule(self, broadcaster_id: str) -> dict[str, int]:
+        """Read the active broadcaster's upcoming ad using its matching ads-read grant."""
+        if not isinstance(broadcaster_id, str) or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+            raise ValueError("A valid Twitch broadcaster ID is required.")
+        adapter = self.native_twitch_adapter
+        if adapter is None or not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError("The active native Twitch broadcaster session is unavailable.")
+        oauth = getattr(adapter, "broadcaster_oauth", None)
+        try:
+            status = oauth.store.status() if oauth is not None else None
+        except Exception:
+            status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != broadcaster_id
+                or broadcaster_id != adapter.broadcaster_user_id
+                or not isinstance(scopes, list) or "channel:read:ads" not in scopes):
+            raise PermissionError("The matching broadcaster grant lacks channel:read:ads.")
+        token = oauth.get_valid_access_token()
+        if not isinstance(token, str) or not token.strip():
+            raise PermissionError("The broadcaster access token is unavailable.")
+        if not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError("The active Twitch session changed before ad schedule lookup.")
+        return self._run_native_twitch_helix_read(
+            adapter, "ad schedule lookup",
+            lambda: self._get_native_twitch_helix_client().get_ad_schedule(broadcaster_id, token),
+            pre_dispatch_check=lambda: self._native_twitch_broadcaster_grant_is_current(
+                adapter, broadcaster_id, "channel:read:ads",
             ),
         )
 
