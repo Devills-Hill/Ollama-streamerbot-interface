@@ -8741,13 +8741,9 @@ class TwitchChatSettingsActionContextTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "moderator_user_id": "300",
                   "emote_mode": "true", "slow_mode_wait_time": -1},
         )
-        args = NativeActionTriggerRouter().route(
-            event, [action("chat-settings", "channel.chat_settings")])[0][1].arguments.snapshot()
-        self.assertNotIn("broadcastUserId", args)
-        self.assertNotIn("moderatorId", args)
-        self.assertNotIn("emoteMode", args)
-        self.assertNotIn("slowModeWaitTimeSeconds", args)
-        self.assertTrue(args["chatSettingsUpdated"])
+        matches = NativeActionTriggerRouter().route(
+            event, [action("chat-settings", "channel.chat_settings")])
+        self.assertEqual(matches, [])
 
 
 class TwitchChatSettingsDelayFilterTests(unittest.TestCase):
