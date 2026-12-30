@@ -3328,7 +3328,11 @@ class ActionExecutionEngine:
                     # a successful boolean comparison.
                     if membership_operator_invalid:
                         lookup = VariableLookup(False)
-                    if not lookup.found:
+                    if outcome_status is ActionExecutionStatus.FAILED:
+                        # Preserve the more specific configuration failure; do not
+                        # let downstream lookup/comparison handling overwrite it.
+                        pass
+                    elif not lookup.found:
                         outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition value is missing or invalid."
                     else:
                         actual = lookup.value
