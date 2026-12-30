@@ -2303,7 +2303,7 @@ class TwitchRecentChannelLookupDefinitionTests(unittest.TestCase):
                     "id": "recent-lookup", "type": kind, "enabled": True,
                     "name": "Recent Twitch lookup", "config": config,
                 }]
-                with self.subTest(kind=kind, config=config), self.assertRaises(ValueError):
+                with self.subTest(kind=kind, config=config), self.assertRaises(ValueError, msg=f"Accepted invalid pinned-chat config for {kind}: {config!r}"):
                     validate_action_definition(definition)
 
 
