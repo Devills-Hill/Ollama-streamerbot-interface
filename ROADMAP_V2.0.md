@@ -2948,3 +2948,11 @@
 - Root cause was a production allowlist omission: the suspicious-user matcher implemented and validated `ban_evasion_evaluation` later in its predicate, but the earlier allowed-config key set omitted it, rejecting every trigger that configured this supported filter before its predicate could execute.
 - Added `ban_evasion_evaluation` to the `channel.suspicious_user` config allowlist; invalid values still fail the existing matcher validation. Production commit: `faa04685f2621dc6dd586fdc51e925e22018069f`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Suspicious-user message predicate tests use complete broadcaster envelopes and distinct deliveries
+
+- Localcast job `7c653023ae9ef9664f948f61b7e5e49a` on revision `2ac0a126223dc7e7a8fa58b57cbfd5e2cbef4a76` passed the suspicious-user classification set tests and the new ban-evasion allowlist path, then failed after **1,409 passed, 1 failed** at `TwitchSuspiciousUserActionTriggerTests.test_suspicious_user_message_filters_support_all_match_modes`.
+- The message-filter fixture omitted the required broadcaster ID/login/display-name envelope and reused a single delivery ID/router for every predicate case. The adjacent general suspicious-user message test had the same missing broadcaster envelope and would also fail once reached.
+- Added a shared complete normalized message/update fixture with broadcaster and user identities, valid low-trust status/classification, and a fresh delivery/router for each positive, negative, malformed and update-without-message assertion. Test-only commit: `9c3cb4c374735b871a548f4b4658c3ffa9d67288`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
