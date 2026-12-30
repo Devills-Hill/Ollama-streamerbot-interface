@@ -4769,6 +4769,10 @@ class TwitchAutoModIdentityFilterTests(unittest.TestCase):
                   "message_id": "00000000-0000-4000-8000-000000000001",
                   "held_at": "2026-12-27T12:00:00Z",
                   "category": "SUGGESTIVE", "level": 2, "message": {"text": "hello"}})
+        self.assertTrue(NativeActionTriggerRouter._matches(
+            action("identity-match", "twitch.automod.message.hold",
+                   config={"broadcaster_user_id": "100"})["triggers"][0], event),
+            msg=f"AutoMod hold envelope rejected: {event.data!r}")
         for config in (
             {"broadcaster_user_id": "100"},
             {"broadcaster_user_login": "STREAMER"},
