@@ -2079,6 +2079,55 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
             runtime.command_redeem_dispatch.stop_workers(timeout=0)
 
+    def test_native_twitch_command_admission_waits_for_dispatch_capacity(self):
+        from types import SimpleNamespace
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "offline_mode": False, "twitch_command_prefix": "!",
+        }
+        profile = {
+            "schema_version": 1, "id": "twitch:12345:command:hello",
+            "kind": "command", "display_name": "!hello", "enabled": True,
+            "mode": "fixed_template", "template": "Hello {user}!",
+            "cooldown_seconds": 0, "per_user_cooldown_seconds": 0,
+            "rate_limit_per_minute": 3, "permission": "everyone",
+            "random_values": [],
+        }
+        runtime.command_redeem_profile_store.snapshot = Mock(
+            return_value={"profiles": [profile]},
+        )
+        submit = Mock(side_effect=[(False, "queue_full"), (True, "queued")])
+        capacity_wait = Mock(return_value=True)
+        runtime.command_redeem_dispatch = SimpleNamespace(
+            submit_normalized_twitch_event=submit,
+            worker_count=1,
+            wait_for_capacity=capacity_wait,
+        )
+        event = {
+            "source": "Twitch", "type": "ChatMessage",
+            "delivery_id": "eventsub-backpressure-command",
+            "data": {
+                "meta": {"provider": "twitch", "channel_id": "12345", "account_id": "12345"},
+                "message": {"text": "!hello", "message_id": "chat-message-backpressure"},
+                "user": {
+                    "userId": "234567", "userName": "Viewer",
+                    "userLogin": "viewer", "roles": [],
+                },
+            },
+        }
+        try:
+            runtime._handle_event(event, runtime.session_generation)
+            self.assertEqual(submit.call_count, 2)
+            capacity_wait.assert_called_once_with(timeout=0.25)
+            first_event = submit.call_args_list[0].args[0]
+            second_event = submit.call_args_list[1].args[0]
+            self.assertEqual(first_event.delivery_id, "eventsub-backpressure-command")
+            self.assertEqual(second_event.delivery_id, "eventsub-backpressure-command")
+            self.assertEqual(submit.call_args_list[0].kwargs["runtime_generation"],
+                             submit.call_args_list[1].kwargs["runtime_generation"])
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_command_response_threads_only_first_chunk_to_triggering_message(self):
         from provider_contracts import DeliveryResult
 
