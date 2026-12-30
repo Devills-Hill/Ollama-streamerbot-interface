@@ -3186,6 +3186,32 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             client._subscribe("fresh-session")
 
+    def test_chat_auxiliary_subscriptions_use_bot_identity_and_do_not_require_broadcaster_grant(self):
+        captured = []
+        self.client.broadcaster_subscription_client = None
+
+        def capture(name, callback, result, **kwargs):
+            if name in {"chat_message_delete", "chat_message_moderation",
+                        "chat_clears", "chat_settings"}:
+                captured.append((name, kwargs.get("reconciliation_client"),
+                                 kwargs.get("desired_specs")))
+
+        self.client._subscribe_optional = capture
+        self.client._subscribe("session-1")
+
+        self.assertEqual({name for name, _, _ in captured}, {
+            "chat_message_delete", "chat_message_moderation", "chat_clears",
+            "chat_settings",
+        })
+        for name, client, specs in captured:
+            with self.subTest(family=name):
+                self.assertIs(client, self.subscriptions)
+                self.assertTrue(specs)
+                self.assertTrue(all(
+                    spec["condition"].get("user_id") == "bot-1"
+                    for spec in specs
+                ))
+
     def test_broadcaster_subscription_events_use_separate_authorized_client(self):
         class BroadcasterSubscriptions:
             def __init__(self): self.calls = []
