@@ -23,6 +23,15 @@ class NativeTwitchEventSubscriptionUITests(unittest.TestCase):
         self.assertNotIn("Streamer.bot returned", self.editor)
         self.assertNotIn("streamerBotEventCatalog", self.editor)
 
+    def test_scheduled_ad_warning_is_a_separate_runtime_event(self):
+        self.assertIn('const RUNTIME_TWITCH_EVENTS = Object.freeze(["AdBreakUpcoming"])', self.editor)
+        self.assertIn('const TWITCH_EVENT_CATALOG = Object.freeze([...NATIVE_TWITCH_EVENTS, ...RUNTIME_TWITCH_EVENTS])', self.editor)
+        self.assertIn('"UpcomingAd":"AdBreakUpcoming"', self.editor)
+        self.assertIn('AdBreakUpcoming:"Twitch reports a scheduled ad break approximately five minutes ahead', self.guidance)
+        self.assertIn('AdBreakStarting:"Twitch reports that an ad break has actually started."', self.guidance)
+        self.assertIn('"Twitch", "AdBreakUpcoming"', self.runtime)
+        self.assertIn('"Twitch", "AdBreakStarting"', self.runtime)
+
     def test_listen_and_react_are_independent_and_react_defaults_off(self):
         self.assertIn('data-control="subscription"', self.editor)
         self.assertIn('data-control="response"', self.editor)
@@ -62,7 +71,7 @@ class NativeTwitchEventSubscriptionUITests(unittest.TestCase):
         self.assertIn("LEGACY_EVENT_ALIASES[name]||name", self.editor)
         self.assertNotIn("LEGACY_ALIASES", self.editor)
         self.assertIn("legacyFull", self.editor)
-        self.assertIn("saveNames(\"stream-events-json\",NATIVE_TWITCH_EVENTS.slice())", self.editor)
+        self.assertIn("saveNames(\"stream-events-json\",TWITCH_EVENT_CATALOG.slice())", self.editor)
 
     def test_server_and_runtime_defaults_match_native_inventory(self):
         encoded = json.dumps(EVENTS, separators=(",", ":"))
