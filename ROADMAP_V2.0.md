@@ -2397,3 +2397,10 @@
 - Added a shared `redemption_event` fixture builder for update identity, status/input validation and lifecycle-variable tests. It supplies the complete normalized envelope and merges intentional invalid values into otherwise valid fields. The missing-status test explicitly omits status; invalid input/cost cases now assert strict event rejection rather than expecting partial action contexts. Status lifecycle cases use add/update event types consistent with allowed states.
 - Test-only commits: `737be149712e9a3bd8ff9bd053888e052baf5a73`, `5665ebe4893e4d463a5ad3f8dd874ab0a8fab174`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Redemption input length test expectation matches the actual string length
+
+- Localcast job `ab2092d62010e551d5586337c118bc88` on revision `7d75ebcaff162ddcf2baff4cf113ea8e354871a6` failed after **1,327 passed, 1 failed**. Exact failure: `TwitchRewardRedemptionLifecycleActionVariableTests.test_redemption_input_metadata_distinguishes_empty_and_nonempty_input` expected length 13 for `"Dance please"`, which is 12 characters (5 + 1 + 6).
+- Corrected only the expected value to 12. Production behavior and payload remain unchanged. Test-only commit: `bcabf5a5a197f572d624571347586ceb6ff21d95`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
