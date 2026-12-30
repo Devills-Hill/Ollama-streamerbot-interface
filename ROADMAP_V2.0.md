@@ -3011,3 +3011,11 @@
 - The synthetic warning-send event contained target user identity and reason but omitted the required `broadcaster_user_id`. The production warning matcher correctly requires broadcaster ID to equal normalized channel scope before evaluating event subtype, target and reason filters.
 - Added canonical broadcaster ID/login/display-name fields and retained the target user identity/reason under test. Test-only commit: `707d63b159c1e02d70c485e9d2d07f7b303e798b`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Twitch chat-clear user-message fixture includes required broadcaster and target identity
+
+- Localcast job `820259b3d376ff90ab9b543cb31829d3` on revision `4fec334d6e1f281dbfdca402e3d2336e83b85ad5` passed the warning-send/acknowledgement test after the broadcaster-scope fixture correction, then failed after **1,419 passed, 1 failed** at `TwitchChatClearActionTriggerTests.test_matches_full_chat_and_user_message_clear_events`.
+- The user-message-clear fixture omitted `broadcaster_user_id`, which the matcher requires to equal channel scope, and omitted the target display name despite modelling the target's normalized identity. The test stopped before checking the configured target ID and event subtype.
+- Added canonical broadcaster ID/login/display name and target ID/login/display name. Test-only commit: `e4dd858478cfcd560feb048a93f16fb78c658a18`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
