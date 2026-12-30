@@ -2804,3 +2804,11 @@
 - Localcast job `4ffd0247e46cf2855f6cfcda8e45f845` on revision `68794fc86c9e8aafffc7bfdd1889e8b4e8e99eae` passed the poll `kind` lifecycle branch after the preceding fix, then failed after **1,372 passed, 1 failed** at the negative broadcaster identity cases: a mismatching broadcaster filter still routed an action.
 - Root cause: unlike the adjacent prediction matcher, the poll matcher validated that the normalized broadcaster ID matched channel/account scope but never called `_matches_twitch_identity_filter()` for configured broadcaster ID/login/display name. Added the same shared identity-filter enforcement used by prediction and other broadcaster-scoped triggers. Production commit: `25b1370638ae6704202301a472e118bcfbf4c011`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Poll lifecycle and choice filter tests use full provider-shaped poll events
+
+- Localcast job `c344b0838f34d24430303e36ad13dc5c` on revision `bf54e72c3bde0d46cf3ea6a6c403aaf3bd0b227a` passed the poll broadcaster identity checks after the production matcher fixes, then failed after **1,374 passed, 1 failed** at `TwitchPollTriggerTests.test_poll_choice_filters_match_same_choice_and_threshold`.
+- The choice-filter fixture omitted broadcaster/account scope, poll ID/title/status/timestamps, voting settings, and the complete choice records (including channel-points and bits vote counts). The lifecycle and malformed-choice tests nearby used the same incomplete poll envelope, which could reject before the targeted status/choice predicate.
+- Extended `poll_event()` for begin/progress/end schemas and migrated lifecycle, choice-match, mismatch, malformed-filter and missing-choice tests to complete events. Choice vote totals now reconcile with `total_votes`; independent route assertions use distinct delivery IDs. Test-only commit: `5a9817342ede5a9210a6b8355063fdee4de10783`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
