@@ -4009,14 +4009,18 @@ class NativeActionTriggerRouter:
         # templates and downstream action consumers.
         if actor_identity_context is not None:
             event_meta["actor_identity"] = actor_identity_context
-        if broadcaster_matches_channel:
-            for source, target in (
-                ("broadcaster_user_login", "broadcaster_login"),
-                ("broadcaster_user_name", "broadcaster_name"),
-            ):
-                value = event.data.get(source)
-                if isinstance(value, str) and value:
-                    event_meta[target] = value
+        if any(key in event.data for key in (
+            "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name"
+        )):
+            # Preserve explicit nulls when broadcaster identity was supplied
+            # but failed channel-scope validation; consumers must not mistake
+            # omitted/untrusted names for trusted metadata.
+            event_meta["broadcaster_login"] = (
+                event.data.get("broadcaster_user_login") if broadcaster_matches_channel else None
+            )
+            event_meta["broadcaster_name"] = (
+                event.data.get("broadcaster_user_name") if broadcaster_matches_channel else None
+            )
         event_payload["meta"] = event_meta
         arguments = {
             "event": event_payload,
