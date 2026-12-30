@@ -2264,3 +2264,11 @@
 - Both goal-type test events were incomplete: they omitted the broadcaster ID and mandatory goal fields, and incorrectly supplied an actor ID. The production goal matcher correctly rejected them before evaluating goal-type configuration.
 - Test-only correction commit: `f460ea52e2030654c42104e397920187214109c3`; both positive and negative filter fixtures now use complete broadcaster-scoped normalized goal events.
 - Full Localcast rerun job `4c9a6ca995f4200dfde596a443afce79` queued against the updated `develop` branch. Status: IMPLEMENTED — NOT VERIFIED pending run result.
+
+
+### Twitch Hype Train contribution-filter fixtures use broadcaster-scoped envelopes
+
+- Localcast job `4c9a6ca995f4200dfde596a443afce79` on revision `4d4614f6efa27098e5c296674ecffcd0617db74e` failed fast after **1,301 passed, 1 failed**. Exact failure: `TwitchHypeTrainContributionValidationTests.test_valid_contribution_filter_matches`.
+- The positive event (and both negative-control events) omitted `broadcaster_user_id` and supplied `actor_id`, while the production Hype Train matcher requires the broadcaster ID to match channel/account and requires no actor. Thus the invalid-filter cases could pass for the wrong reason and the valid case was rejected before contribution matching.
+- Corrected all three fixtures to carry broadcaster ID `100` and `actor_id=None`; contribution payload and filter assertions remain unchanged. Test-only commit: `1a03029e2b5a755ded4ca532ddded1f50a5c3ee7`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
