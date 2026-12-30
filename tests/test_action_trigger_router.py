@@ -12292,9 +12292,17 @@ class TwitchSubscriptionChatNoticeAliasTests(unittest.TestCase):
                     channel_id="100", account_id="100", actor_id="300",
                     occurred_at="2026-12-29T12:00:00Z",
                     delivery_id=f"shared-chat-notice-{index}",
-                    data={"notice_type": notice_type, "notice_data": {},
-                          "chatter_is_anonymous": False,
-                          "chatter_user_id": "300"},
+                    data={
+                        "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                        "broadcaster_user_name": "Channel",
+                        "user_id": "300", "user_login": "viewer", "user_name": "Viewer",
+                        "tier": "1000", "is_gift": False,
+                        "notice_type": notice_type, "notice_data": {},
+                        "chatter_is_anonymous": False, "chatter_user_id": "300",
+                        **({"cumulative_months": 2, "streak_months": 1,
+                            "duration_months": 1, "message": {"text": ""}}
+                           if event_type == "channel.subscription.message" else {}),
+                    },
                 )
                 matches = NativeActionTriggerRouter().route(event, [
                     action("shared-chat-notice", "channel.chat.notification",
