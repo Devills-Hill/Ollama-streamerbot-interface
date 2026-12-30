@@ -1,3 +1,9 @@
+### P0 Redemption identity-filter regression uses distinct delivery IDs for independent admissions — December 30, 2026
+
+- Full-suite run on `d317b40f83e5be50d82630393e945192b69dc3ce`: **1,231 passed, 1 failed**. The test reused one EventSub delivery ID for three independent router calls. The router's exactly-once delivery claim correctly suppresses subsequent deliveries with the same ID, so the test was inadvertently asserting identity-filter outcomes after deduplication had already claimed the event.
+- Updated the test to use distinct delivery IDs for matching, mismatching and malformed identity cases for each tested field. This preserves the production exactly-once behaviour and isolates each filter assertion.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Subscription router assertion follows the documented tuple return shape — December 30, 2026
 
 - Full-suite run on `c705d5b00c3364ea5ee0786c86274dbafcc32adb`: **1,224 passed, 1 failed**. The test treated the first element of the router result tuple as an action dictionary; the router contract returns the action identifier string there, followed by routed context.
