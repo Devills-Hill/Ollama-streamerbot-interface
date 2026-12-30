@@ -1,3 +1,9 @@
+### P0 Startup archive-repair fixtures begin from an already bootstrapped archive — December 30, 2026
+
+- Full Localcast pytest on `5b58ce849034b4ecb924a81d453a91dd0d53a23a`: **578 passed, 1 failed**. The startup-repair regression created keyed pending/running records before installing the external archive. On the next configured startup, the journal correctly refused to silently create a missing archive.
+- Updated the startup-repair, canonical-identifier and startup-reconciliation fixtures to bootstrap a verified empty archive first, then admit keyed work. The retry test still injects one archive-write failure after the active journal commit and verifies the next startup repairs the archive without replaying work.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite and archive recovery tests pending.
+
 ### P0 Twitch EventSub reconnect adopts transferred subscriptions without resubmitting — December 30, 2026
 
 - Cross-checked the reconnect flow against Twitch's official EventSub WebSocket contract: a `session_reconnect` URL carries the old session's subscriptions to the replacement connection; the old socket must remain open until the replacement receives its welcome. Recreating/reconciling every subscription during the handoff is unnecessary and risks consuming the 30-second grace window with API requests.
