@@ -51,8 +51,6 @@ EVENT_TRIGGER_TYPES = {
     "channel.subscription": {"channel.subscription"},
     "channel.subscribe": {"channel.subscription"},
     "channel.subscription.gift": {"channel.subscription"},
-    "channel.subscription.message": {"channel.subscription"},
-    "channel.subscription.end": {"channel.subscription"},
     "channel.raid": {"channel.raid"},
     "channel.chat.notification": {"channel.chat.notification", "channel.subscription.pay_it_forward"},
     "channel.chat.user_message_hold": {"channel.chat.message_moderation"},
