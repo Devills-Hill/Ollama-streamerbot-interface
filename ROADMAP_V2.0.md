@@ -2095,3 +2095,12 @@
 - Localcast full pytest on `8a4c0861b818b9582e675746ec995972bc6819c2`: **1,252 passed, 1 failed**. The failing test expected a follow action to route despite full-width Unicode digits in both normalized channel/actor IDs and the EventSub broadcaster/user IDs.
 - The production `channel.follow` matcher explicitly requires ASCII decimal Twitch user IDs and matching broadcaster/channel scope before routing. This is the fail-closed provider contract; malformed identities must not trigger actions. Updated the regression to assert no route is produced. No production code changed.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
+
+
+### Native Actions generic Twitch subscription envelope classification
+
+- Localcast full pytest on `8acf6309438874d57612f4dcee66f56a4ccfc860`: **1,255 passed, 1 failed**. The failing regression demonstrated that a legacy generic `channel.subscription` envelope with `is_gift: false` could route against a non-gift trigger even when its optional `event_type` metadata contained the unsupported value `channel.subscription.gifted`; the positive legacy case without subtype metadata also failed to route.
+- Root cause: the router validated the type of the configured `is_gift` flag but did not compare it with the legacy envelope's classification, and it did not reject unknown subtype metadata on generic subscription envelopes.
+- Added fail-closed validation for optional generic-envelope subtype metadata and exact boolean classification matching when legacy subtype metadata is absent. No test expectations were weakened.
+- Production change: `057e73cbacf70b15ac013e1bf2ea4ac31989ef17`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun job `5c2aec35c98d265e1e312057de6d1db3` is running; integration verification pending.
