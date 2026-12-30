@@ -6121,13 +6121,13 @@ class TwitchSuspiciousUserActionTriggerTests(unittest.TestCase):
     def _message_event(self, delivery_id, *, event_type="channel.suspicious_user.message"):
         return NormalizedEvent(
             provider="twitch", platform="twitch", event_type=event_type,
-            channel_id="100", account_id="100", actor_id="300",
+            channel_id="123456789", account_id="123456789", actor_id="345678901",
             occurred_at="2026-12-27T06:00:00Z", delivery_id=delivery_id,
             data={
-                "broadcaster_user_id": "100",
+                "broadcaster_user_id": "123456789",
                 "broadcaster_user_login": "streamer",
                 "broadcaster_user_name": "Streamer",
-                "user_id": "300", "user_login": "viewer", "user_name": "Viewer",
+                "user_id": "345678901", "user_login": "viewer", "user_name": "Viewer",
                 "low_trust_status": "restricted", "types": ["manually_added"],
                 **({"message": {"text": "Please review this suspicious message"}}
                    if event_type.endswith(".message") else {}),
@@ -6138,7 +6138,7 @@ class TwitchSuspiciousUserActionTriggerTests(unittest.TestCase):
         event = self._message_event("suspicious-trigger-match")
         definition = [action("suspicious", "channel.suspicious_user", config={
             "event_types": ["message"], "low_trust_status": "restricted",
-            "user_id": "300", "message_contains": "HELLO", "classification": "manually_added"})]
+            "user_id": "345678901", "message_contains": "HELLO", "classification": "manually_added"})]
         # The trigger's message predicate should match the supplied body.
         event = replace(event, data={
             **event.data, "message": {"text": "hello there"},
@@ -6193,19 +6193,19 @@ class TwitchUnbanRequestActionTriggerTests(unittest.TestCase):
         return NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type=f"channel.unban_request.{kind}",
-            channel_id="100", account_id="100",
-            actor_id="400" if resolving else "300",
+            channel_id="123456789", account_id="123456789",
+            actor_id="456789012" if resolving else "345678901",
             occurred_at="2026-12-27T05:00:00Z", delivery_id=delivery_id,
             data={
-                "broadcaster_user_id": "100",
+                "broadcaster_user_id": "123456789",
                 "broadcaster_user_login": "streamer",
                 "broadcaster_user_name": "Streamer",
-                "request_id": "request-1", "user_id": "300",
+                "request_id": "request-1", "user_id": "345678901",
                 "user_login": "viewer", "user_name": "Viewer",
                 "status": "approved" if resolving else "pending",
                 "text": "Please unban me today",
                 **({
-                    "moderator_user_id": "400", "moderator_user_login": "mod",
+                    "moderator_user_id": "456789012", "moderator_user_login": "mod",
                     "moderator_user_name": "Moderator",
                     "resolved_at": "2026-12-27T05:01:00Z",
                     "resolution_text": "Approved after review",
@@ -6216,7 +6216,7 @@ class TwitchUnbanRequestActionTriggerTests(unittest.TestCase):
     def test_unban_request_filters_create_and_resolution(self):
         event = self._event("unban-request-create")
         definition = [action("unban", "channel.unban_request", config={
-            "event_types": ["create"], "status": "pending", "user_id": "300",
+            "event_types": ["create"], "status": "pending", "user_id": "345678901",
             "message_contains": "UNBAN"})]
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         self.assertEqual(NativeActionTriggerRouter().route(
@@ -6292,25 +6292,25 @@ class TwitchWarningIdentityFilterParityTests(unittest.TestCase):
         def event_for(delivery_id):
             return NormalizedEvent(
                 provider="twitch", platform="twitch",
-                event_type="channel.warning.acknowledge", channel_id="100",
-                account_id="100", actor_id="300",
+                event_type="channel.warning.acknowledge", channel_id="123456789",
+                account_id="123456789", actor_id="345678901",
                 occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery_id,
                 data={
-                    "broadcaster_user_id": "100",
+                    "broadcaster_user_id": "123456789",
                     "broadcaster_user_login": "streamer",
                     "broadcaster_user_name": "Streamer Display",
-                    "user_id": "200", "user_login": "viewer",
+                    "user_id": "234567890", "user_login": "viewer",
                     "user_name": "Viewer Display",
-                    "moderator_user_id": "300", "moderator_user_login": "moderator",
+                    "moderator_user_id": "345678901", "moderator_user_login": "moderator",
                     "moderator_user_name": "Moderator Display",
                     "reason": "Rule violation",
                 },
             )
         matching_configs = (
-            {"broadcaster_user_id": "100"}, {"broadcaster_user_login": "STREAMER"},
-            {"broadcaster_user_name": "streamer display"}, {"user_id": "200"},
+            {"broadcaster_user_id": "123456789"}, {"broadcaster_user_login": "STREAMER"},
+            {"broadcaster_user_name": "streamer display"}, {"user_id": "234567890"},
             {"user_login": "VIEWER"}, {"user_name": "viewer display"},
-            {"moderator_user_id": "300"}, {"moderator_user_login": "MODERATOR"},
+            {"moderator_user_id": "345678901"}, {"moderator_user_login": "MODERATOR"},
             {"moderator_user_name": "moderator display"},
         )
         for index, config in enumerate(matching_configs):
@@ -6332,10 +6332,10 @@ class TwitchWarningIdentityFilterParityTests(unittest.TestCase):
                         "miss", "channel.warning", config=config)]), [])
         send_event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.warning.send", channel_id="100", account_id="100",
-            actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+            event_type="channel.warning.send", channel_id="123456789", account_id="123456789",
+            actor_id="345678901", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="warning-send-no-mod",
-            data={"broadcaster_user_id": "100", "user_id": "200",
+            data={"broadcaster_user_id": "123456789", "user_id": "234567890",
                   "reason": "Rule violation"},
         )
         self.assertEqual(NativeActionTriggerRouter().route(send_event, [
@@ -6356,7 +6356,7 @@ class TwitchWarningActionTriggerTests(unittest.TestCase):
             with self.subTest(trigger_type=trigger_type):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type=event_type,
-                    channel_id="100", account_id="100", actor_id=None,
+                    channel_id="123456789", account_id="123456789", actor_id=None,
                     occurred_at="2026-12-27T05:00:00Z", delivery_id=f"bad-filter-{trigger_type}",
                     data={},
                 )
@@ -6377,7 +6377,7 @@ class TwitchWarningActionTriggerTests(unittest.TestCase):
             with self.subTest(trigger_type=trigger_type):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type=event_type,
-                    channel_id="100", account_id="100", actor_id=None,
+                    channel_id="123456789", account_id="123456789", actor_id=None,
                     occurred_at="2026-12-27T05:00:00Z", delivery_id=f"malformed-{trigger_type}",
                     data={},
                 )
@@ -6386,14 +6386,14 @@ class TwitchWarningActionTriggerTests(unittest.TestCase):
 
     def test_warning_send_and_acknowledgement_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.warning.send",
-            channel_id="100", account_id="100", actor_id="300", occurred_at="2026-12-27T05:00:00Z",
+            channel_id="123456789", account_id="123456789", actor_id="345678901", occurred_at="2026-12-27T05:00:00Z",
             delivery_id="warning-1", data={
-                "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                "broadcaster_user_id": "123456789", "broadcaster_user_login": "streamer",
                 "broadcaster_user_name": "Streamer",
-                "user_id": "300", "user_login": "viewer", "user_name": "Viewer",
+                "user_id": "345678901", "user_login": "viewer", "user_name": "Viewer",
                 "reason": "Be kind"})
         definition = [action("warning", "channel.warning", config={
-            "event_types": ["send"], "user_id": "300", "reason_contains": "KIND"})]
+            "event_types": ["send"], "user_id": "345678901", "reason_contains": "KIND"})]
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["event_types"] = ["acknowledge"]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
@@ -6405,14 +6405,14 @@ class TwitchWarningActionTriggerTests(unittest.TestCase):
 class TwitchChatClearActionTriggerTests(unittest.TestCase):
     def test_matches_full_chat_and_user_message_clear_events(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.chat.clear_user_messages", channel_id="100", account_id="100",
-            actor_id="300", occurred_at="2026-12-27T05:00:00Z", delivery_id="clear-1",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            event_type="channel.chat.clear_user_messages", channel_id="123456789", account_id="123456789",
+            actor_id="345678901", occurred_at="2026-12-27T05:00:00Z", delivery_id="clear-1",
+            data={"broadcaster_user_id": "123456789", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer",
-                  "target_user_id": "300", "target_user_login": "viewer",
+                  "target_user_id": "345678901", "target_user_login": "viewer",
                   "target_user_name": "Viewer"})
         definition = [action("clear", "channel.chat.clear", config={
-            "event_types": ["clear_user_messages"], "target_user_id": "300"})]
+            "event_types": ["clear_user_messages"], "target_user_id": "345678901"})]
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["target_user_id"] = "999"
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
@@ -6424,10 +6424,10 @@ class TwitchChatClearActionTriggerTests(unittest.TestCase):
 class TwitchChatTargetDisplayNameFilterTests(unittest.TestCase):
     def test_message_delete_target_display_name_matches_and_rejects(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.chat.message_delete", channel_id="100",
-            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
+            event_type="channel.chat.message_delete", channel_id="123456789",
+            account_id="123456789", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id="chat-delete-target-name",
-            data={"broadcaster_user_id": "100", "target_user_id": "200",
+            data={"broadcaster_user_id": "123456789", "target_user_id": "234567890",
                   "target_user_login": "viewer", "target_user_name": "Viewer Display",
                   "message_id": "message-1"})
         router = NativeActionTriggerRouter()
@@ -6438,10 +6438,10 @@ class TwitchChatTargetDisplayNameFilterTests(unittest.TestCase):
 
     def test_clear_user_messages_target_display_name_filter(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.chat.clear_user_messages", channel_id="100",
-            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
+            event_type="channel.chat.clear_user_messages", channel_id="123456789",
+            account_id="123456789", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id="chat-clear-target-name",
-            data={"broadcaster_user_id": "100", "target_user_id": "200",
+            data={"broadcaster_user_id": "123456789", "target_user_id": "234567890",
                   "target_user_login": "viewer", "target_user_name": "Viewer Display"})
         router = NativeActionTriggerRouter()
         self.assertFalse(router._matches({"type": "channel.chat.clear", "config": {"target_user_name": "Other"}}, event))
@@ -6454,14 +6454,14 @@ class TwitchChatTargetDisplayNameFilterTests(unittest.TestCase):
 class TwitchChatMessageDeleteActionTriggerTests(unittest.TestCase):
     def test_matches_deleted_message_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.chat.message_delete", channel_id="100", account_id="100",
-            actor_id="300", occurred_at="2026-12-27T06:00:00Z", delivery_id="delete-1",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            event_type="channel.chat.message_delete", channel_id="123456789", account_id="123456789",
+            actor_id="345678901", occurred_at="2026-12-27T06:00:00Z", delivery_id="delete-1",
+            data={"broadcaster_user_id": "123456789", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer",
-                  "target_user_id": "300", "target_user_login": "viewer",
+                  "target_user_id": "345678901", "target_user_login": "viewer",
                   "target_user_name": "Viewer", "message_id": "deleted-message"})
         definition = [action("deleted", "channel.chat.message_delete", config={
-            "target_user_id": "300", "message_id": "deleted-message"})]
+            "target_user_id": "345678901", "message_id": "deleted-message"})]
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["message_id"] = "other"
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
@@ -6470,8 +6470,8 @@ class TwitchChatMessageDeleteActionTriggerTests(unittest.TestCase):
 class TwitchChatNotificationTriggerTests(unittest.TestCase):
     def test_notice_type_anonymity_and_text_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.chat.notification", channel_id="100", account_id="100",
-            actor_id="200", occurred_at="2026-12-27T12:00:00Z", delivery_id="notice-1",
+            event_type="channel.chat.notification", channel_id="123456789", account_id="123456789",
+            actor_id="234567890", occurred_at="2026-12-27T12:00:00Z", delivery_id="notice-1",
             data={"notice_type": "sub", "chatter_is_anonymous": False,
                   "system_message": "Viewer subscribed at Tier 1.",
                   "message": {"text": "Thanks for the support!"}})
@@ -6488,8 +6488,8 @@ class TwitchChatNotificationTriggerTests(unittest.TestCase):
     def test_subscription_notice_filters_use_structured_subscriber_and_gifter_metadata(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.chat.notification", channel_id="100",
-            account_id="100", actor_id="7",
+            event_type="channel.chat.notification", channel_id="123456789",
+            account_id="123456789", actor_id="7",
             occurred_at="2026-12-28T12:00:00Z", delivery_id="sub-notice-structured",
             data={
                 "notice_type": "gift_paid_upgrade",
@@ -6543,8 +6543,8 @@ class TwitchChatNotificationTriggerTests(unittest.TestCase):
     def test_subscription_notice_filters_fail_closed_for_missing_or_malformed_metadata(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.chat.notification", channel_id="100",
-            account_id="100", actor_id=None,
+            event_type="channel.chat.notification", channel_id="123456789",
+            account_id="123456789", actor_id=None,
             occurred_at="2026-12-28T12:00:00Z", delivery_id="sub-notice-missing",
             data={"notice_type": "sub", "chatter_is_anonymous": True,
                   "notice_data": {"subscription": {"sub_tier": True}}},
@@ -6569,7 +6569,7 @@ class TwitchChatNotificationTriggerTests(unittest.TestCase):
 
     def test_notice_trigger_rejects_malformed_filter_configuration(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.chat.notification", channel_id="100", account_id="100",
+            event_type="channel.chat.notification", channel_id="123456789", account_id="123456789",
             actor_id=None, occurred_at="2026-12-27T12:00:00Z", delivery_id="notice-2",
             data={"notice_type": "sub", "chatter_is_anonymous": True,
                   "system_message": "Anonymous user subscribed.", "message": {"text": ""}})
@@ -6583,15 +6583,15 @@ class TwitchChatMessageModerationTriggerTests(unittest.TestCase):
     def test_hold_and_update_filters(self):
         router = NativeActionTriggerRouter()
         held = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.chat.user_message_hold", channel_id="100", account_id="100",
-            actor_id="200", occurred_at="2026-12-27T12:00:00Z", delivery_id="held-1",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer", "user_id": "200",
+            event_type="channel.chat.user_message_hold", channel_id="123456789", account_id="123456789",
+            actor_id="234567890", occurred_at="2026-12-27T12:00:00Z", delivery_id="held-1",
+            data={"broadcaster_user_id": "123456789", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer", "user_id": "234567890",
                   "user_login": "viewer", "user_name": "Viewer",
                   "message_id": "held-message-1",
                   "message": {"text": "message awaiting review"}})
         trigger = action("held", "channel.chat.message_moderation",
-            config={"event_types": ["hold"], "user_id": "200", "message_contains": "awaiting"})
+            config={"event_types": ["hold"], "user_id": "234567890", "message_contains": "awaiting"})
         self.assertEqual(len(router.route(held, [trigger])), 1)
         self.assertEqual(router.route(held, [
             action("null-event-types", "channel.chat.message_moderation",
@@ -6604,10 +6604,10 @@ class TwitchChatMessageModerationTriggerTests(unittest.TestCase):
                            config={"message_contains": invalid_filter})
                 ]), [])
         updated = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.chat.user_message_update", channel_id="100", account_id="100",
-            actor_id="200", occurred_at="2026-12-27T12:01:00Z", delivery_id="updated-1",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer", "user_id": "200",
+            event_type="channel.chat.user_message_update", channel_id="123456789", account_id="123456789",
+            actor_id="234567890", occurred_at="2026-12-27T12:01:00Z", delivery_id="updated-1",
+            data={"broadcaster_user_id": "123456789", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer", "user_id": "234567890",
                   "user_login": "viewer", "user_name": "Viewer",
                   "message_id": "held-message-2", "status": "denied",
                   "message": {"text": "message awaiting review"}})
@@ -6620,10 +6620,10 @@ class TwitchChatMessageModerationTriggerTests(unittest.TestCase):
 
     def test_moderation_display_name_filter_matches_case_insensitively_and_fails_closed(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.chat.user_message_hold", channel_id="100", account_id="100",
-            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            event_type="channel.chat.user_message_hold", channel_id="123456789", account_id="123456789",
+            actor_id="234567890", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="moderation-display-name",
-            data={"broadcaster_user_id": "100", "user_id": "200",
+            data={"broadcaster_user_id": "123456789", "user_id": "234567890",
                   "user_login": "SomeViewer", "user_name": "Some Viewer",
                   "broadcaster_user_name": "Streamer", "message_id": "held-1",
                   "message": {"text": "held"}})
@@ -6636,10 +6636,10 @@ class TwitchChatMessageModerationTriggerTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [action("display-miss",
                     "channel.chat.message_moderation", config=config)]), [])
         missing = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.chat.user_message_hold", channel_id="100", account_id="100",
-            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            event_type="channel.chat.user_message_hold", channel_id="123456789", account_id="123456789",
+            actor_id="234567890", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="moderation-display-name-missing",
-            data={"broadcaster_user_id": "100", "user_id": "200",
+            data={"broadcaster_user_id": "123456789", "user_id": "234567890",
                   "user_login": "SomeViewer", "message_id": "held-2",
                   "message": {"text": "held"}})
         self.assertEqual(router.route(missing, [action("display-required",
@@ -6647,16 +6647,16 @@ class TwitchChatMessageModerationTriggerTests(unittest.TestCase):
 
     def test_identity_filters_validate_ids_and_match_logins_case_insensitively(self):
         held = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.chat.user_message_hold", channel_id="100", account_id="100",
-            actor_id="200", occurred_at="2026-12-27T12:00:00Z", delivery_id="held-identity-case",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            event_type="channel.chat.user_message_hold", channel_id="123456789", account_id="123456789",
+            actor_id="234567890", occurred_at="2026-12-27T12:00:00Z", delivery_id="held-identity-case",
+            data={"broadcaster_user_id": "123456789", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer",
-                  "user_id": "200", "user_login": "SomeViewer", "user_name": "Some Viewer",
+                  "user_id": "234567890", "user_login": "SomeViewer", "user_name": "Some Viewer",
                   "message_id": "held-identity-case", "message": {"text": "held"}})
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(held, [action("mixed-case",
             "channel.chat.message_moderation",
-            config={"user_id": "200", "user_login": "someviewer"})])), 1)
+            config={"user_id": "234567890", "user_login": "someviewer"})])), 1)
         for config in ({"user_id": "２00"}, {"user_id": "200x"},
                        {"user_login": "invalid login"}, {"user_login": "x" * 26},
                        {"user_login": "someoneelse"}):
@@ -6669,15 +6669,15 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
     def test_subscription_tier_filter_rejects_malformed_values_without_crashing(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
-            provider="twitch", platform="twitch", account_id="100",
-            event_type="channel.subscription.gift", channel_id="100",
-            actor_id="200", occurred_at="2026-12-27T08:00:00Z",
+            provider="twitch", platform="twitch", account_id="123456789",
+            event_type="channel.subscription.gift", channel_id="123456789",
+            actor_id="234567890", occurred_at="2026-12-27T08:00:00Z",
             delivery_id="subscription-tier-config", data={
-                "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                "broadcaster_user_id": "123456789", "broadcaster_user_login": "streamer",
                 "broadcaster_user_name": "Streamer", "tier": "1000", "is_gift": True,
                 "total": 1, "cumulative_total": 1, "is_anonymous": False,
-                "user_id": "200", "user_login": "gifter", "user_name": "Gifter",
-                "gifter_user_id": "200", "gifter_user_login": "gifter",
+                "user_id": "234567890", "user_login": "gifter", "user_name": "Gifter",
+                "gifter_user_id": "234567890", "gifter_user_login": "gifter",
                 "gifter_user_name": "Gifter",
             },
         )
@@ -6690,15 +6690,15 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
     def test_subscription_tier_filter_accepts_supported_tiers(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
-            provider="twitch", platform="twitch", account_id="100",
-            event_type="channel.subscription.gift", channel_id="100",
-            actor_id="200", occurred_at="2026-12-27T08:01:00Z",
+            provider="twitch", platform="twitch", account_id="123456789",
+            event_type="channel.subscription.gift", channel_id="123456789",
+            actor_id="234567890", occurred_at="2026-12-27T08:01:00Z",
             delivery_id="subscription-tier-valid", data={
-                "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                "broadcaster_user_id": "123456789", "broadcaster_user_login": "streamer",
                 "broadcaster_user_name": "Streamer", "tier": "2000", "is_gift": True,
                 "total": 1, "cumulative_total": 1, "is_anonymous": False,
-                "user_id": "200", "user_login": "gifter", "user_name": "Gifter",
-                "gifter_user_id": "200", "gifter_user_login": "gifter",
+                "user_id": "234567890", "user_login": "gifter", "user_name": "Gifter",
+                "gifter_user_id": "234567890", "gifter_user_login": "gifter",
                 "gifter_user_name": "Gifter",
             },
         )
@@ -6709,7 +6709,7 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
     def test_poll_rejects_duplicate_event_type_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.poll.begin",
-            channel_id="100", actor_id="actor-1",
+            channel_id="123456789", actor_id="actor-1",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="poll-duplicate",
             data={"total_votes": 0},
         )
@@ -6720,7 +6720,7 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
     def test_charity_rejects_duplicate_event_type_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.charity_campaign.start",
-            channel_id="100", actor_id="actor-1",
+            channel_id="123456789", actor_id="actor-1",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="charity-duplicate",
             data={},
         )
@@ -6791,13 +6791,13 @@ class TwitchFollowTriggerFilterTests(unittest.TestCase):
         self.router = NativeActionTriggerRouter()
         self.event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="100", account_id="100", actor_id="200",
+            channel_id="123456789", account_id="123456789", actor_id="234567890",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="follow-filter",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer", "user_id": "200", "user_login": "viewer", "user_name": "Viewer", "followed_at": "2026-12-27T12:00:00Z"},
+            data={"broadcaster_user_id": "123456789", "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer", "user_id": "234567890", "user_login": "viewer", "user_name": "Viewer", "followed_at": "2026-12-27T12:00:00Z"},
         )
 
     def test_follow_broadcaster_identity_filters(self):
-        for config in ({"broadcaster_user_id": "100"},
+        for config in ({"broadcaster_user_id": "123456789"},
                        {"broadcaster_user_login": "STREAMER"},
                        {"broadcaster_user_name": "streamer"}):
             with self.subTest(config=config):
@@ -6816,7 +6816,7 @@ class TwitchFollowTriggerFilterTests(unittest.TestCase):
 
     def test_follow_filters_match_follower_id_and_login(self):
         self.assertEqual(len(self.router.route(self.event, [
-            action("follower", "channel.follow", config={"user_id": "200", "user_login": "viewer"}),
+            action("follower", "channel.follow", config={"user_id": "234567890", "user_login": "viewer"}),
         ])), 1)
 
     def test_follow_filters_reject_nonmatching_follower(self):
@@ -7142,9 +7142,9 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
     def test_ad_break_duration_and_automatic_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
-            channel_id="100", account_id="100", actor_id=None,
+            channel_id="123456789", account_id="123456789", actor_id=None,
             occurred_at="2026-12-27T00:00:00Z", delivery_id="ad-break-filter",
-            data={"broadcaster_user_id": "100", "duration_seconds": 90,
+            data={"broadcaster_user_id": "123456789", "duration_seconds": 90,
                   "is_automatic": True, "started_at": "2026-12-27T00:00:00Z"},
         )
         matching = action("ad-break-match", "channel.ad_break.begin", config={
@@ -7212,9 +7212,9 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
     def test_ad_break_duration_filter_fails_closed_when_duration_missing(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
-            channel_id="100", account_id="100", actor_id=None,
+            channel_id="123456789", account_id="123456789", actor_id=None,
             occurred_at="2026-12-27T00:00:00Z", delivery_id="ad-break-no-duration",
-            data={"broadcaster_user_id": "100", "is_automatic": False,
+            data={"broadcaster_user_id": "123456789", "is_automatic": False,
                   "started_at": "2026-12-27T00:00:00Z"},
         )
         trigger = action("ad-break-duration", "channel.ad_break.begin",
@@ -7226,19 +7226,19 @@ class TwitchStreamMarkerIdentityFilterTests(unittest.TestCase):
     def test_marker_broadcaster_and_creator_identity_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.stream.marker.create",
-            channel_id="100", account_id="100", actor_id="200",
+            channel_id="123456789", account_id="123456789", actor_id="234567890",
             occurred_at="2026-12-27T00:00:00Z", delivery_id="marker-identities",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            data={"broadcaster_user_id": "123456789", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer Display",
-                  "user_id": "200", "user_login": "moderator",
+                  "user_id": "234567890", "user_login": "moderator",
                   "user_name": "Moderator Display", "id": "marker-identity",
                   "created_at": "2026-12-27T00:00:00Z", "description": "Highlight",
                   "position_seconds": 300})
         for config in (
-            {"broadcaster_user_id": "100"},
+            {"broadcaster_user_id": "123456789"},
             {"broadcaster_user_login": "STREAMER"},
             {"broadcaster_user_name": "streamer display"},
-            {"user_id": "200"},
+            {"user_id": "234567890"},
             {"user_login": "MODERATOR"},
             {"user_name": "moderator display"},
         ):
@@ -7256,9 +7256,9 @@ class TwitchStreamMarkerIdentityFilterTests(unittest.TestCase):
                     "channel.stream_marker", config=config)]), [])
         missing_creator = NormalizedEvent(
             provider="twitch", platform="twitch", event_type=event.event_type,
-            channel_id="100", account_id="100", actor_id=None,
+            channel_id="123456789", account_id="123456789", actor_id=None,
             occurred_at=event.occurred_at, delivery_id="marker-no-creator",
-            data={"broadcaster_user_id": "100", "id": "marker-no-creator-id",
+            data={"broadcaster_user_id": "123456789", "id": "marker-no-creator-id",
                   "created_at": "2026-12-27T00:00:00Z", "description": "Highlight",
                   "position_seconds": 300})
         self.assertEqual(NativeActionTriggerRouter().route(missing_creator, [action("creator-required",
@@ -7269,9 +7269,9 @@ class TwitchStreamMarkerPositionRangeTests(unittest.TestCase):
     def test_stream_marker_position_range(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.stream.marker.create",
-            channel_id="100", account_id="100", actor_id="200",
+            channel_id="123456789", account_id="123456789", actor_id="234567890",
             occurred_at="2026-12-27T00:00:00Z", delivery_id="marker-range",
-            data={"broadcaster_user_id": "100", "user_id": "200", "user_login": "moderator", "user_name": "Moderator", "id": "marker-range-id", "created_at": "2026-12-27T00:00:00Z", "description": "Highlight", "position_seconds": 300},
+            data={"broadcaster_user_id": "123456789", "user_id": "234567890", "user_login": "moderator", "user_name": "Moderator", "id": "marker-range-id", "created_at": "2026-12-27T00:00:00Z", "description": "Highlight", "position_seconds": 300},
         )
         match = action("marker-range", "channel.stream_marker", config={
             "minimum_position_seconds": 240, "maximum_position_seconds": 360})
