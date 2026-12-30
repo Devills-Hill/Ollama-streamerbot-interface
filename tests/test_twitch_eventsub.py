@@ -3218,9 +3218,11 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             def subscribe_channel_subscriptions(self, **kwargs): return {"status": "enabled"}
         captured = []
         broadcaster = BroadcasterSubscriptionClient()
+        moderator = FakeSubscriptionClient()
         self.client.broadcaster_only = True
         self.client.subscription_client = broadcaster
         self.client.broadcaster_subscription_client = broadcaster
+        self.client.moderator_subscription_client = moderator
         self.client._subscribe_optional = lambda name, callback, result, **kwargs: captured.append(
             (name, kwargs.get("reconciliation_client"), kwargs.get("desired_specs"))
         )
@@ -3238,8 +3240,15 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertIn("channel_subscriptions", names)
         self.assertIn("reward_redemptions", names)
         self.assertIn("ad_breaks", names)
+        moderator_families = {
+            "automod_messages", "moderator_roles", "warnings", "unban_requests",
+            "suspicious_users", "shield_mode", "shoutouts",
+        }
+        self.assertTrue(moderator_families.issubset(names))
+        for name, client, _ in captured:
+            expected = moderator if name in moderator_families else broadcaster
+            self.assertIs(client, expected, name)
         self.assertEqual(self.subscriptions.sessions, [])
-        self.assertTrue(all(client is broadcaster for _, client, _ in captured))
 
     def test_bot_session_defers_broadcaster_families_when_second_socket_is_configured(self):
         captured = []
