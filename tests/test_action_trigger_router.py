@@ -8919,7 +8919,7 @@ class TwitchModerationLifecycleContextTests(unittest.TestCase):
                     },
                 )
                 result = router.route(event, [action("moderation", trigger_type)])
-                self.assertEqual(len(result), 1)
+                self.assertEqual(len(result), 1, event_type)
                 args = result[0][1].arguments.snapshot()
                 self.assertTrue(args[flag])
                 self.assertEqual(args["moderationEventType"], event_type)
