@@ -1,3 +1,10 @@
+### P0 Native Twitch AutoMod trigger catalogue now matches editor and router filter contracts — December 30, 2026
+
+- Continued the AutoMod workflow trace from the new Actions editor into the machine-readable trigger catalogue. The catalogue omitted broadcaster/viewer identity and most message predicates that the router already enforces. It also advertised category/level filters and template fields for decision-update events even though normalized update payloads intentionally omit hold-only category/level data.
+- Updated the hold catalogue entry with broadcaster/viewer identity, all five message predicates, and hold-only category/level filters. Updated the decision entry with shared identity/message predicates and decision status only; removed misleading update template paths for category/level.
+- Added a catalogue contract regression that checks the two event families against their actual router-supported fields and normalized payload shape.
+- Status: IMPLEMENTED — NOT VERIFIED. Required command: `python -m unittest tests.test_trigger_catalogue.AutoModTriggerCatalogueContractTests`, followed by `python -m unittest tests.test_trigger_catalogue`. Tests were not executed in this session.
+
 ### P0 Native Twitch AutoMod message triggers now have usable dashboard filters and provider-shaped previews — December 30, 2026
 
 - Traced both catalogue-supported AutoMod trigger types through the native EventSub subscription, normalizer, provider adapter and trigger router. Backend matching already supported broadcaster and affected-viewer identity, message text predicates, hold category/level, and update decision status. The Actions editor had no dedicated AutoMod branch, leaving these trigger types configurable only through raw JSON.
