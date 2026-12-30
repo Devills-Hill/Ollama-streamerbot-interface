@@ -1,4 +1,12 @@
 
+### Shoutout create actor identity fixture — December 30, 2026
+
+- Dell1 full-suite run `f36c2bfb71bf7be7691a94bf5f34267e` on revision `dbbb8969869603b9c97a4b918f96163978ca67b5` reached **1,831 passed, 1 failed** at `TwitchModeratorDisplayNameParityTests.test_shoutout_can_filter_moderator_display_name`.
+- The create fixture supplied a moderator in the EventSub payload but left normalized `actor_id` null. The canonical event identity must bind the actor to `moderator_user_id`; corrected the fixture to actor ID `300`. Production identity validation remains unchanged.
+- Test commit: `fe26bf03e82065aef6230ab7f1c4b4e4e6e39404`.
+- Status: IMPLEMENTED — NOT VERIFIED pending CI.
+
+
 ### Shoutout cooldown timestamp validation — December 30, 2026
 
 - Dell1 full-suite run `6f572be1d82ce31550f2d01eff0e4d6d` on revision `27da39d933305624f6930dba1b72a7d80b906338` reached **1,835 passed, 1 failed** at `TwitchShoutoutTimestampParityTests.test_requires_start_timestamp_and_validates_cooldown_chronology`.
