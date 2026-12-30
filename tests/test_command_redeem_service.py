@@ -124,6 +124,26 @@ class NativeDispatchServiceTests(unittest.TestCase):
         ), (False, "unmatched_or_ambiguous"))
         self.assertEqual(service.queue.size, 0)
 
+    def test_non_actionable_reward_add_statuses_are_ignored_without_queueing(self):
+        for status in ("unknown", "canceled"):
+            service = NativeDispatchService()
+            event = SimpleNamespace(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption",
+                channel_id="12345", account_id="12345", actor_id="23456",
+                delivery_id=f"reward-add-{status}",
+                data={
+                    "broadcaster_user_id": "12345", "redemption_id": "redemption-1",
+                    "user_id": "23456", "user_login": "viewer", "user_name": "Viewer",
+                    "user_input": "", "redeemed_at": "2026-12-29T10:00:00Z",
+                    "status": status, "reward": {"id": "42000", "title": "Hydrate", "cost": 100},
+                },
+            )
+            with self.subTest(status=status):
+                self.assertEqual(service.submit_normalized_twitch_event(event, []),
+                                 (False, "non_actionable_status_ignored"))
+                self.assertEqual(service.queue.size, 0)
+
     def test_normalized_twitch_chat_event_routes_to_native_command_dispatch(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello")
@@ -532,7 +552,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 self.calls.append(kwargs)
                 return "applied"
 
-        for status in (["fulfilled"], {"status": "fulfilled"}, None, "unfulfilled"):
+        for status in (["fulfilled"], {"status": "fulfilled"}, None, "pending"):
             with self.subTest(status=status):
                 store = StatusStore()
                 service = NativeDispatchService()
@@ -546,6 +566,27 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 self.assertEqual(store.calls, [])
 
 
+
+    def test_reward_status_sync_persists_all_documented_statuses(self):
+        class StatusStore:
+            def __init__(self):
+                self.calls = []
+            def apply_update(self, **kwargs):
+                self.calls.append(kwargs)
+                return "applied"
+
+        for status in ("unknown", "unfulfilled", "fulfilled", "canceled"):
+            store = StatusStore()
+            service = NativeDispatchService()
+            context = {
+                "channel": "12345", "provider_redemption_id": "redemption-1",
+                "status": status, "updated_at": "2026-12-28T10:01:00Z",
+            }
+            with self.subTest(status=status):
+                self.assertEqual(service.sync_twitch_reward_status(
+                    "status-delivery", {"id": "42000"}, context, store),
+                    (True, "status_synchronized"))
+                self.assertEqual(store.calls[0]["status"], status)
 
     def test_reward_status_sync_requires_rfc3339_timestamp_shape(self):
         class StatusStore:
