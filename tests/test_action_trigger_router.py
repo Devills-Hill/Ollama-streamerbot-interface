@@ -8315,7 +8315,7 @@ class TwitchShoutoutActionVariableTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.shoutout.receive", channel_id="200",
-            account_id="200", actor_id=None,
+            account_id="200", actor_id="100",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="shoutout-receive-vars",
             data={
                 "broadcaster_user_id": "200", "broadcaster_user_login": "target",
@@ -12128,9 +12128,11 @@ class TwitchShoutoutTimestampParityTests(unittest.TestCase):
 
 class TwitchShoutoutRequiredPayloadParityTests(unittest.TestCase):
     def _event(self, event_type, data):
+        actor_id = (data.get("moderator_user_id") if event_type == "channel.shoutout.create"
+                    else data.get("from_broadcaster_user_id"))
         return NormalizedEvent(provider="twitch", platform="twitch",
             event_type=event_type, channel_id="123", account_id="123",
-            actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+            actor_id=actor_id, occurred_at="2026-12-27T00:00:00Z",
             delivery_id="shoutout-required-fields", data=data)
 
     def test_create_requires_moderator_target_and_started_at_fields(self):
