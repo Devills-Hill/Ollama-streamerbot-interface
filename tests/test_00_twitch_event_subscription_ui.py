@@ -44,6 +44,21 @@ class NativeTwitchEventSubscriptionUITests(unittest.TestCase):
         self.assertIn("Native Twitch event handling", self.index)
         self.assertIn('"Twitch":' + json.dumps(EVENTS, separators=(",", ":")), self.index)
 
+    def test_event_reactions_auto_save_without_manual_save_button(self):
+        app = (ROOT / "web/assets/js/app.js").read_text(encoding="utf-8")
+        self.assertNotIn('id="save-native-twitch-event-settings"', self.index)
+        self.assertIn('Changes save automatically.', self.index)
+        self.assertIn("function scheduleStreamEventAutoSave()", app)
+        self.assertIn("setTimeout(()=>", app)
+        self.assertIn("void saveStreamEventSettings()", app)
+        self.assertIn('document.addEventListener("localcast-event-settings-changed"', app)
+        self.assertIn('cooldown.addEventListener("change"', self.editor)
+        self.assertIn('guidance.addEventListener("input"', self.editor)
+        self.assertIn('listen.addEventListener("change"', self.editor)
+        self.assertIn('react.addEventListener("change"', self.editor)
+        self.assertIn("Newer edits remain unsaved", app)
+        self.assertIn("scheduleStreamEventAutoSave()", app)
+
     def test_event_json_backing_textareas_remain_hidden_and_advanced_inventory_masks_them(self):
         app = (ROOT / "web/assets/js/app.js").read_text(encoding="utf-8")
         css = (ROOT / "web/assets/css/app.css").read_text(encoding="utf-8")
