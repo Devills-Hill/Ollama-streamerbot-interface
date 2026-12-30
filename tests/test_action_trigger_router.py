@@ -7166,20 +7166,20 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
     def test_ad_break_broadcaster_and_requester_identity_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
-            channel_id="100", account_id="100", actor_id=None,
+            channel_id="1234567890", account_id="1234567890", actor_id=None,
             occurred_at="2026-12-27T00:00:00Z", delivery_id="ad-break-identities",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            data={"broadcaster_user_id": "1234567890", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer Display",
-                  "requester_user_id": "200", "requester_user_login": "moderator",
+                  "requester_user_id": "2345678901", "requester_user_login": "moderator",
                   "requester_user_name": "Moderator Display",
                   "duration_seconds": 90, "is_automatic": False, "started_at": "2026-12-27T00:00:00Z"},
         )
         router = NativeActionTriggerRouter()
         for config in (
-            {"broadcaster_user_id": "100"},
+            {"broadcaster_user_id": "1234567890"},
             {"broadcaster_user_login": "STREAMER"},
             {"broadcaster_user_name": "streamer display"},
-            {"requester_user_id": "200"},
+            {"requester_user_id": "2345678901"},
             {"requester_user_login": "MODERATOR"},
             {"requester_user_name": "moderator display"},
         ):
@@ -7188,7 +7188,7 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
                     "channel.ad_break.begin", config=config)])), 1)
         for config in (
             {"broadcaster_user_name": "Other"},
-            {"requester_user_id": "201"},
+            {"requester_user_id": "2345678902"},
             {"requester_user_login": "other"},
             {"requester_user_name": "Other Moderator"},
         ):
@@ -7197,9 +7197,9 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
                     "channel.ad_break.begin", config=config)]), [])
         automatic = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
-            channel_id="100", account_id="100", actor_id=None,
+            channel_id="1234567890", account_id="1234567890", actor_id=None,
             occurred_at=event.occurred_at, delivery_id="ad-break-auto-no-requester",
-            data={"broadcaster_user_id": "100", "duration_seconds": 90,
+            data={"broadcaster_user_id": "1234567890", "duration_seconds": 90,
                   "is_automatic": True})
         self.assertEqual(NativeActionTriggerRouter().route(automatic, [action("requester-required",
             "channel.ad_break.begin", config={"requester_user_name": "Moderator Display"})]), [])
