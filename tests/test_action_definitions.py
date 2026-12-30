@@ -2171,11 +2171,13 @@ class RewardRedemptionUpdateTriggerDefinitionTests(unittest.TestCase):
         definition = sample_action()
         definition["triggers"] = [{
             "id": "reward-update", "type": "channel.reward_redemption_update", "enabled": True,
-            "config": {"reward_id": "reward-1", "status": "fulfilled", "minimum_cost": 10},
+            "config": {"reward_id": "reward-1", "redemption_id": "redemption-1",
+                       "status": "fulfilled", "minimum_cost": 10},
         }]
         normalized = validate_action_definition(definition)
         self.assertEqual(normalized["triggers"][0]["config"],
-                         {"reward_id": "reward-1", "status": "fulfilled", "minimum_cost": 10})
+                         {"reward_id": "reward-1", "redemption_id": "redemption-1",
+                          "status": "fulfilled", "minimum_cost": 10})
 
     def test_reward_update_trigger_rejects_invalid_status_and_unknown_fields(self):
         for config in ({"status": "pending"}, {"unsupported_filter": "value"}):
