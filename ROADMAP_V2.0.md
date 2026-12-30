@@ -1,3 +1,10 @@
+### P0 Router delivery-deduplication fixtures include provider account scope — December 30, 2026
+
+- Localcast full pytest on `9b0e649101e385c7666346a4efb773b15de00716`: **1,197 passed, 1 failed**. The concurrent duplicate-delivery test used the shared Twitch event fixture without `account_id`. Provider delivery identity intentionally requires the adapter's explicit account scope and does not synthesize it from channel ID, so the router correctly left the fixture's events unkeyed and routed each one.
+- Updated the shared router test helper to model the normal Twitch provider envelope by setting `account_id=channel_id`. Explicit tests for missing account identity continue constructing their own events and preserve the fail-closed/no-deduplication assertions.
+- Test commit: `c85ed3b94fd4a199884bf45a28d4581dd7ce9056`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Cheer positive-path regressions model the complete Twitch identity contract — December 30, 2026
 
 - Audited the remaining positive Cheer tests after the exact-identity failure. The broad range, broadcaster-filter, login-filter, display-name and unfiltered-payload fixtures also omitted required EventSub identity fields or the boolean anonymity flag. The production matcher intentionally requires broadcaster/channel binding, a consistent actor for identified cheers, and explicit anonymity state.
