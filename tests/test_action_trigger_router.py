@@ -4193,7 +4193,7 @@ class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
             channel_id="100", actor_id="actor-1", occurred_at=None,
-            delivery_id="update-only", data={"status":"canceled","reward":{"id":"r","title":"R","cost":1}},
+            delivery_id="update-only", data={"status":"canceled","reward":{"id":"12345","title":"R","cost":1}},
         )
         self.assertEqual(NativeActionTriggerRouter().route(event, [action("new","channel.reward_redemption")]), [])
         matches = NativeActionTriggerRouter().route(event, [action("update","channel.reward_redemption_update")])
@@ -4231,7 +4231,7 @@ class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
             channel_id="100", account_id="100", actor_id="actor-1",
             occurred_at=None, delivery_id="malformed-update-filter",
-            data={"status":"fulfilled","reward":{"id":"r","title":"R","cost":1}},
+            data={"status":"fulfilled","reward":{"id":"12345","title":"R","cost":1}},
         )
         for field in ("reward_id", "reward_title", "status", "user_input_contains"):
             with self.subTest(field=field):
