@@ -1,3 +1,10 @@
+### P0 Queue worker journal test doubles accept the idempotency-aware record API — December 30, 2026
+
+- Full Localcast pytest on `95843e48ec3e4440aaaaa439dc618b84d98bf5c0`: **828 passed, 1 failed**. The first worker-isolation assertion correction passed; execution advanced to `QueueWorkerIsolationTests.test_base_exception_persists_failed_terminal_transition`. Its in-memory journal double implemented the old positional-only `record(job_id, action_id, queue_id, state)` signature, while the production queue now supplies the optional keyword-only `idempotency_key` during admission.
+- Updated all seven journal doubles in this test module to accept the current optional keyword. Their state-recording behavior is unchanged.
+- Test commit: `0079075733ef64c95541fe3eaf4012043867ebed`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Queue worker fatal-runner regression matches the established sanitized error contract — December 30, 2026
 
 - Full Localcast pytest on `d74a890f755069bd315ac7dd809533c4468eda27`: **827 passed, 1 failed**. `QueueWorkerIsolationTests.test_base_exception_from_runner_does_not_kill_worker_or_strand_jobs` expected `Action execution failed.`, while the queue worker correctly publishes the established generic sanitized message `Action execution did not complete successfully.`. Existing queue regression coverage asserts the latter exact contract.
