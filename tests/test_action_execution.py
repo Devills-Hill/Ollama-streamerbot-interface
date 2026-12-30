@@ -1881,7 +1881,9 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             child = {}
             cursor["child"] = child
             cursor = child
-        context = ExecutionContext(variables={"payload": deeply_nested})
+        context = ExecutionContext(variables={"payload": {}})
+        # Inject invalid persisted data after scope validation to exercise mutation guards.
+        context.variables._values["payload"] = deeply_nested
         for operation, config in (
             ("core.json.set-path", {"value": "new"}),
             ("core.json.delete-path", {}),
