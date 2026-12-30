@@ -1,3 +1,10 @@
+### P0 Chat-notification action-variable regression uses valid Twitch user IDs — December 30, 2026
+
+- Localcast full pytest on `a48ec0caa23ed07a56ae7ecb2858d0c3bf65a357`: **1,191 passed, 1 failed**. The notice-variable projection test used non-numeric identifiers (`recipient-42`, `gifter-7`) for Twitch user IDs. The production projection correctly validates Twitch user IDs as numeric platform identifiers, so it did not publish recipient/gifter identity from the malformed fixture.
+- Replaced those fixture values with numeric IDs while preserving the assertions for recipient/gifter variables and tier/gift metadata. The test continues to exercise the normalized notice payload shape. Production identity validation remains unchanged.
+- Test commit: `5843bc1a10f9c27103e078acb0cfd909ff48f472`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Chat notification action-variable test uses the argument-stack snapshot API — December 30, 2026
 
 - Full-suite run on `75fa17e01204f874f8af2d9933ca4a9c6e93333d`: **1,191 passed, 1 failed**. The notice-variable projection test indexed `ExecutionArgumentStack` directly even though the runtime contract exposes values through `.snapshot()`. The router returned the expected action context; the assertion failed at the test-double/API boundary.
