@@ -3802,3 +3802,12 @@
 - Added native Twitch shoutout envelope validation for broadcaster scope, create/receive directional identity fields, moderator actor identity on create, viewer count, required RFC3339 start timestamp, optional cooldown timestamp chronology, and configured identity/viewer filters.
 - Production change commit: `6fb4bab9649abdd48518d7223588134c880cb5d1`.
 - Status: IMPLEMENTED — NOT VERIFIED. Focused and full-suite tests must execute on the new revision.
+
+
+### Shoutout receive actor-scope regression fixture — December 30, 2026
+
+- Full-suite job `b8f7677283dce5d6d9d13fd052636296` at revision `6fb4bab9649abdd48518d7223588134c880cb5d1` stopped at **1,527 passed, 1 failed**: `TwitchShoutoutActionVariableTests.test_shoutout_receive_exposes_broadcaster_and_stream_start`.
+- The receive fixture assigned normalized `actor_id="200"` even though Twitch shoutout receive is broadcaster-scoped and the matcher correctly requires no normalized actor. The source broadcaster remains represented by `from_broadcaster_user_id` in the payload.
+- Corrected only the fixture to `actor_id=None`; action-variable expectations and production validation remain unchanged.
+- Test fixture commit: `8a071f5f524129021afacbb625b6135b4306dfb2`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
