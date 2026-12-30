@@ -10083,7 +10083,8 @@ class TwitchPollPredictionConsistencyRegressionTests(unittest.TestCase):
         event = prediction_event(delivery_id="prediction-missing-winner",
             event_type="channel.prediction.end", channel_id="100",
             data={"winning_outcome_id": "missing", "outcomes": [
-                {"id": "yes", "title": "Yes", "color": "BLUE", "channel_points": 2, "users": 1}]})
+                {"id": "yes", "title": "Yes", "color": "BLUE", "channel_points": 2, "users": 1},
+                {"id": "no", "title": "No", "color": "PINK", "channel_points": 0, "users": 0}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_prediction_rejects_winner_id_on_non_end_event(self):
