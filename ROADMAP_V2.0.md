@@ -1,3 +1,10 @@
+### P0 Oversized corrupt-journal evidence test accepts safe directory cleanup — December 30, 2026
+
+- Full Localcast pytest on `e1698a091a5fcdce5c0b2ddccc0d8ce961aaf200`: **625 passed, 1 failed**. The oversized-source test still required an empty recovery directory even though the production cleanup contract removes a directory created by a rejected preservation attempt.
+- Updated the assertion to accept either an absent directory or an existing empty directory, while still asserting that the oversized source is unchanged and no evidence copy exists.
+- Test commit: `53bd2a0ae6644f321d1e19cc3f712e53ce4c5b11`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P1 Native Actions Get Input HTTP-to-worker integration coverage — December 30, 2026
 
 - Added `NativeActionInputPromptHTTPIntegrationTests` to exercise the real WSGI routes with an `InputPromptBroker` and a waiting action worker: dashboard polling exposes the prompt, HTTP response reaches the blocked worker, and stale prompt IDs return HTTP 409.
