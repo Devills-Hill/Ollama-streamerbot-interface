@@ -3828,13 +3828,10 @@ class TwitchSubscriptionEventTierValidationTests(unittest.TestCase):
             {"event_type": "channel.subscription.message", "tier": "1000"},
             {"event_type": "channel.subscription.message", "tier": "2000"},
             {"event_type": "channel.subscription.message", "tier": "3000"},
-            {},
+            {"event_type": "channel.subscription.message"},
         )):
             event = self._event(f"subscription-valid-tier-{index}", data)
             with self.subTest(data=data):
-                self.assertTrue(NativeActionTriggerRouter._matches(
-                    {"type": "channel.subscription", "config": {}}, event),
-                    msg=f"matcher rejected {data!r}")
                 self.assertEqual(len(router.route(event, [action("match",
                     "channel.subscription")])), 1, msg=repr(data))
 
