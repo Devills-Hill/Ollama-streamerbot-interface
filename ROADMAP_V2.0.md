@@ -3633,3 +3633,12 @@
 - Removed the event name from the trigger-type allowlist and removed the duplicate identical event mapping. No event admission or payload validation was weakened; the actual `channel.guest_star` trigger remains Twitch-only.
 - Production commit: `e16812ff7b8789bcbeddcc670d9baed7892285c5`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Guest Star trigger taxonomy correction follow-up — December 30, 2026
+
+- Full Localcast CI job `6344c8082390704637e3bcb4a25648e9` on revision `87a6c673d10e89a05beb7b3b478b787065c509e0` failed at **1,236 passed, 1 failed** in `NativeActionTriggerRouterTests.test_every_twitch_native_trigger_rejects_foreign_provider_events`.
+- Root cause of the repeated `StopIteration`: the previous edit did not actually remove the separate `channel.guest_star_settings.update` entry from `TWITCH_NATIVE_TRIGGER_TYPES`; the native trigger set still contained an EventSub event name, for which the test correctly found no reverse trigger mapping. The event-to-trigger mapping to `channel.guest_star` and matcher branch remain valid and were preserved.
+- Removed the remaining incorrect trigger-set entry. This is the actual production correction; the earlier commit `e16812ff7b8789bcbeddcc670d9baed7892285c5` did not complete that removal.
+- Production commit: `d56f5f265924132a8cd41720da366d955026f1c7`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
