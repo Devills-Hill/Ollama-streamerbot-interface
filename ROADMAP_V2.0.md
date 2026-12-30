@@ -1,3 +1,10 @@
+### P0 Native Twitch Shoutout trigger editor and directional previews — December 30, 2026
+
+- Traced native Shoutout EventSub normalization and router matching. The backend supports create/receive variants, direction-specific source/target identities, moderator identity on create, and viewer-count bounds. The dashboard had only a generic create-shaped preview and no dedicated editor; its legacy preview keys did not match the router's supported identity filter keys.
+- Added a dedicated editor for both event variants, exact source/target/moderator identity filters, and inclusive minimum/maximum viewer bounds with integer/range validation. Preview now selects the requested event family and emits the correct directional Twitch payload: create includes target and moderator fields; receive includes source fields and omits create-only fields.
+- Added source-contract regressions for all filters and directional preview behavior.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js`, `node --check web/assets/js/app.js`, and `python -m unittest tests.test_action_trigger_router`. Browser verification must save/reload create and receive filters and test matching with real normalized events. No tests or browser checks were executed in this session.
+
 ### P0 Native Actions event dispatch retries bounded scheduler saturation — December 30, 2026
 
 - Traced `NativeActionService.dispatch_event()` through `_dispatch_event_snapshot()` to `ActionQueueScheduler.submit()`. The scheduler already supported blocking admission, but provider-triggered actions used its nonblocking default. On queue saturation, the router released unadmitted action claims and raised; the runtime logged a failure and discarded the already-acknowledged provider event. If several actions matched, earlier actions could already have been admitted, so the old runtime message incorrectly implied that nothing was queued.
