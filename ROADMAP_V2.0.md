@@ -1,3 +1,10 @@
+### P0 Twitch redemption ingress now accepts the complete documented status vocabulary — December 30, 2026
+
+- Cross-checked the custom Channel Points redemption Add and Update EventSub payloads against Twitch's official reference. Twitch documents four possible status values: `unknown`, `unfulfilled`, `fulfilled`, and `canceled`. A new redemption can already be `fulfilled` when the reward skips the request queue; the previous normalizer rejected every Add event except `unfulfilled`, and rejected `unknown` on both event types. citeturn981801view0
+- The EventSub normalizer now accepts all four documented statuses so valid notifications are acknowledged instead of retried as malformed. The Native Action router applies lifecycle-specific policy: Add events trigger only for `unfulfilled` or `fulfilled`; Update events trigger only for `fulfilled` or `canceled`. Unknown/non-terminal states remain ingested and observable but cannot execute an action.
+- The audit metadata status validator now accepts `UNKNOWN` as a documented state. Added EventSub normalization coverage for all four values and router regressions for fulfilled Add, canceled Add suppression, and terminal-only Update actions.
+- Status: IMPLEMENTED — NOT VERIFIED. Run the focused EventSub normalization and redemption router tests, then continue fail-fast full-suite execution.
+
 ### P0 Safe regex schema and runtime now agree on .NET named capture forms — December 30, 2026
 
 - Fail-fast CI exposed a schema/runtime mismatch: the editor validator rejected .NET named capture syntax `(?<name>...)` and `(?'name'...)` even though the runtime already translates those forms to Python named groups and exports captures as variables. The schema guard now permits each documented form while continuing to reject backreferences, lookarounds, atomic/conditional groups, quantified groups, and excessive capture counts.
