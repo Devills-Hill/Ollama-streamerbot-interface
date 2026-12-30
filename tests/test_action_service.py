@@ -1756,6 +1756,29 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_chat_send_preserves_process_control_exceptions(self):
+        from action_execution import ExecutionContext
+        for fatal in (KeyboardInterrupt, SystemExit):
+            with self.subTest(exception=fatal.__name__), tempfile.TemporaryDirectory() as directory:
+                def sender(message, safety, exception=fatal):
+                    raise exception("stop requested")
+                service = NativeActionService(
+                    ActionDefinitionStore(Path(directory) / "actions.json"),
+                    ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                    chat_sender=sender,
+                )
+                try:
+                    context = ExecutionContext(
+                        metadata={"_native_action_safety_check": lambda: True},
+                    )
+                    with self.assertRaises(fatal):
+                        service.executors.get("chat.send")(
+                            {"message": "hello", "platform": "twitch"},
+                            context, threading.Event(),
+                        )
+                finally:
+                    service.shutdown()
+
     def test_chat_send_rejects_mismatched_delivery_identity(self):
         from action_execution import ExecutionContext
         from provider_contracts import DeliveryResult
