@@ -478,3 +478,25 @@ test("subscription trigger editor exposes only native Twitch EventSub subscripti
   }
   assert.ok(editor.includes("subtype.size=4"), "selector should show all four provider-normalized variants");
 });
+
+test("native Twitch chat notification trigger exposes provider notice filters", () => {
+  const start = dashboard.indexOf('}else if(trigger.type==="channel.chat.notification"){');
+  const end = dashboard.indexOf('}else if(trigger.type==="custom.event"){', start);
+  const branch = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(branch, "", "chat notification trigger editor branch must exist");
+  for (const noticeType of [
+    "sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade",
+    "prime_paid_upgrade", "pay_it_forward", "community_pay_it_forward",
+    "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift",
+    "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade",
+    "shared_chat_prime_paid_upgrade", "shared_chat_pay_it_forward",
+  ]) {
+    assert.ok(branch.includes(JSON.stringify(noticeType)), `Missing Twitch notice filter: ${noticeType}`);
+  }
+  for (const key of ["notice_types", "anonymous", "tier", "is_gift", "is_upgrade",
+    "upgrade_type", "subscriber_user_id", "subscriber_user_login", "gifter_user_id",
+    "gifter_user_login"]) {
+    assert.ok(branch.includes(JSON.stringify(key)), `Missing persisted notice filter: ${key}`);
+  }
+  assert.ok(branch.includes("readConfig=()=>"), "notification filters must serialize into trigger config");
+});
