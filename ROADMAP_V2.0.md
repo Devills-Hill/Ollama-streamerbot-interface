@@ -1,3 +1,9 @@
+### P0 Archive bootstrap fixture exports before attaching the configured archive path — December 30, 2026
+
+- The next fail-fast run on `b66a3421960e8191623652a6ffc08212734c7026` again reached the archive monotonicity fixture. The empty bootstrap export was requested after setting `idempotency_archive_path`; the export API correctly switched to reading the configured archive, which had not yet been installed.
+- Reordered the fixture: export the empty journal first, then attach the archive path and pass that verified export to the bootstrap installer. This keeps the test on the supported bootstrap path and preserves fail-closed behavior for missing configured archives.
+- Status: IMPLEMENTED — NOT VERIFIED. Full-suite rerun pending.
+
 ### P0 Idempotency archive monotonicity fixtures bootstrap before the first keyed admission — December 30, 2026
 
 - Full Localcast pytest on `9e774ef3da6468852e3e21f7e358f2fa117d535d`: **574 passed, 1 failed**. The archive-conflict regression tried to construct a configured journal around an active journal that already contained an idempotency key while the external archive file did not yet exist. Startup correctly failed closed before the test could call its bootstrap method.
