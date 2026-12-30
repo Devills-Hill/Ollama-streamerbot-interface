@@ -2538,3 +2538,10 @@
 - Localcast job `0bc3acb2dc67d2c6bcfd2c678faf64b1` on revision `23d5f4c8e1ac95948cd40d8709f6fcf35d77bc40` failed after **1,343 passed, 1 failed** at `TwitchNoticeIdentityIsolationTests.test_raid_notice_exposes_raid_identity`.
 - The test used `raider-2` as the raid actor and nested raid `user_id`. Twitch user IDs are numeric strings; the production router correctly withheld `raidUserId` for that malformed identity. Replaced the fixture and expected ID with numeric `300`. Test-only commit: `1bca3bf20e1566c8cb8744c3a32600ccebeae6ac`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Raid notice identity fixture includes broadcaster identity
+
+- Localcast job `0bc3acb2dc67d2c6bcfd2c678faf64b1` on revision `23d5f4c8e1ac95948cd40d8709f6fcf35d77bc40` failed after **1,343 passed, 1 failed** at `TwitchNoticeIdentityIsolationTests.test_raid_notice_exposes_raid_identity`. The test's raider ID had been corrected to a numeric Twitch user ID, but the event still omitted broadcaster login/display name; the production notice projection requires a valid broadcaster envelope before exposing raid identity.
+- Added `broadcaster_user_login="streamer"` and `broadcaster_user_name="Streamer"` to the fixture. The raider identity and assertions remain unchanged. Test-only commit: `f57bb38c54fb6296f1bcae19f66fb235c846d697`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
