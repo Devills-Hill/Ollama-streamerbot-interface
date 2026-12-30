@@ -2665,3 +2665,10 @@
 - Localcast job `ba287d2d56917a5f0fd04f938906e2e0` on revision `ecd0926c554a65f46b436229fe252291092ba2a0` failed after **1,357 passed, 1 failed** because the revised identity test expected `account_id=None` on a legacy Twitch event without explicit account identity.
 - The production context projection intentionally preserves a Twitch-only legacy `account_id=channel_id` compatibility alias for old EventSub consumers; canonical `actor_identity` remains absent unless explicit account identity exists, and the shared scope-filter matcher still compares only `event.account_id` (never the channel fallback). Restored the legacy alias assertion to `"100"`; the separate non-Twitch test continues to assert no channel-to-account inference. Test-only commit: `8b665de5bdc373225ad44e57293bab4b7a7c302a`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Legacy Twitch account_id projection retains documented channel-scope alias
+
+- Localcast job `ba287d2d56917a5f0fd04f938906e2e0` on revision `ecd0926c554a65f46b436229fe252291092ba2a0` failed after **1,357 passed, 1 failed** at `SubscriptionEventTypeFilterRoutingTests.test_routed_context_carries_canonical_viewer_identity_only_with_explicit_account`.
+- The failing assertion expected `account_id=None` for a legacy Twitch envelope without explicit account_id. That contradicted the documented compatibility behavior and two existing tests: legacy Twitch events expose `channel_id` through the historical `account_id` action variable, while canonical `actor_identity` remains `None` unless explicit account identity exists. Current `develop` test asserts that contract (`account_id == "100"`, `actor_identity is None`). Test correction is present in current head `f8bd16c6330f62bdeaaf5cbd8eab98e20a02210d`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
