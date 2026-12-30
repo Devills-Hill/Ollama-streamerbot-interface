@@ -1,3 +1,10 @@
+### P0 Malformed journal stream-close regression respects private-file read policy — December 30, 2026
+
+- Full Localcast pytest on `19d58eef658de9492ecada8572ae5fdffcdcaf78`: **699 passed, 1 failed**. The pre-restore backup inventory test that previously reported `changed_or_unreadable` now passes. The next failure was `JournalReadStreamClosePrecedenceTests.test_json_parse_error_is_not_masked_by_fatal_stream_close`: the fixture created its malformed journal with default umask permissions, while production correctly rejects group/world-readable journal files before parsing.
+- Updated the test fixture to chmod the malformed journal to `0600` on POSIX, allowing the test to reach the intended JSON parse-versus-close exception precedence.
+- Test commit: `a1c0025653f496f144a722c097925e1a46da3261`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Legacy pre-restore backup inventory fixture uses private evidence permissions — December 30, 2026
 
 - Full-suite run on `e726a10f465e802c6c806a671a524187be401cec`: **667 passed, 1 failed**. The legacy checksum-inventory fixture wrote a file with the platform default mode (typically 0644), while the production evidence inventory intentionally refuses to checksum files with group/world permissions.
