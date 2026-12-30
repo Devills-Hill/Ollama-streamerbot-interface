@@ -1,3 +1,10 @@
+### P0 Restart integration test observes the constructor's single startup reconciliation — December 30, 2026
+
+- Full Localcast pytest on `44cdc5d4730a341c507f5f428d80bd62d4558b01`: **653 passed, 1 failed**. The batch-shutdown regression instantiated `ActionInvocationJournal`, whose constructor correctly performs startup reconciliation, then called `reconcile_startup()` a second time and incorrectly expected the first-pass result. The second pass correctly returned `clear`.
+- Updated the test to inspect the constructor's captured startup result via `snapshot()["recovery"]`, then verify all four retained invocations are durably marked `interrupted`. No production behavior changed.
+- Test commit: `91209ac0fa6da79a618cf414d5a4bcbf8d254b1c`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Restart/shutdown journal wrapper forwards idempotency metadata — December 30, 2026
 
 - Full-suite run on `39d55859d13803a461e68ad0f3e74783da06a2bc`: **653 passed, 1 failed**. The restart integration test wraps the production invocation journal to inject terminal-write failures, but its test double retained the old four-argument `record()` signature. The scheduler now correctly supplies `idempotency_key` for pending admissions, so the wrapper rejected the new supported keyword before exercising shutdown/restart recovery.
