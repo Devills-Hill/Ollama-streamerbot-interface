@@ -1,3 +1,9 @@
+### P0 Delivery-retention regression commits successful queue-admission claims before LRU eviction — December 30, 2026
+
+- Full-suite run on `fb448b54b76c6b1b737fa17798dbce2c6fa20874`: **1,264 passed, 1 failed**. After adding account scope, the LRU test reached the intended retention path but left the first two claims in-flight. Production deliberately pins in-flight claims until queue admission commits or fails, so a third delivery correctly raised capacity exhaustion instead of evicting either uncommitted claim.
+- Updated the test to call `commit_claim(event, action_id)` after each successful admission, matching the runtime contract. The duplicate observation refreshes the committed first claim; the third admission can then evict the second as intended.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Delivery-retention regression supplies the provider account scope required for authoritative deduplication — December 30, 2026
 
 - Full-suite run on `6be7ff9bb958e4826d2b3496fd9774320df98b9d`: **1,264 passed, 1 failed**. The delivery-retention test's synthetic Twitch events omitted `account_id`. The provider contract deliberately refuses to synthesize account scope from channel ID, so `NormalizedEvent.deduplication_key` returned no authoritative key and repeated observations were admitted again.
