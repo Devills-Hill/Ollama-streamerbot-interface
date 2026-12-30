@@ -874,6 +874,7 @@ class NativeActionTriggerRouter:
                     return False
         if trigger.get("type") == "channel.subscription":
             if event.provider != "twitch" or event.event_type not in {
+                "channel.subscription",  # validated legacy normalized envelope
                 "channel.subscribe", "channel.subscription.gift",
                 "channel.subscription.message", "channel.subscription.end",
                 "channel.subscription.community_gift",
