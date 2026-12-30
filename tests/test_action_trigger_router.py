@@ -102,6 +102,29 @@ def automod_event(*, event_type="automod.message.hold", delivery_id="automod-eve
 
 
 
+def hype_train_event(*, delivery_id, event_type="channel.hype_train.progress",
+                     data=None, channel_id="123"):
+    """Build a complete broadcaster-scoped normalized Hype Train event."""
+    payload = {
+        "broadcaster_user_id": channel_id,
+        "broadcaster_user_login": "streamer",
+        "broadcaster_user_name": "Streamer",
+        "id": "train-1", "level": 3, "total": 900,
+        "progress": 500, "goal": 1000,
+        "started_at": "2026-12-27T00:00:00Z",
+    }
+    if event_type == "channel.hype_train.end":
+        payload["ended_at"] = "2026-12-27T00:10:00Z"
+    payload.update(dict(data or {}))
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=channel_id, account_id=channel_id, actor_id=None,
+        occurred_at="2026-12-27T00:05:00Z", delivery_id=delivery_id,
+        data=payload,
+    )
+
+
+
 
 class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_every_native_eventsub_type_has_a_native_action_trigger_route(self):
@@ -4941,31 +4964,30 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
 
 class TwitchHypeTrainTriggerTests(unittest.TestCase):
     def test_hype_train_broadcaster_identity_filters(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.hype_train.progress", channel_id="100", account_id="100", actor_id=None,
-            occurred_at="2026-12-27T00:05:00Z", delivery_id="hype-broadcaster-identity",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer Display",
-                  "id": "train-1", "level": 3, "total": 900,
-                  "progress": 500, "goal": 1000,
-                  "started_at": "2026-12-27T00:00:00Z"})
+        event = hype_train_event(delivery_id="hype-broadcaster-identity", channel_id="100",
+            data={"broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display"})
         self.assertFalse(NativeActionTriggerRouter()._matches(
             {"type": "channel.hype_train", "config": {}},
             replace(event, account_id="999")))
         self.assertFalse(NativeActionTriggerRouter()._matches(
             {"type": "channel.hype_train", "config": {}},
             replace(event, actor_id="200")))
-        for index, config in enumerate(({"broadcaster_user_id": "100"},
-                                        {"broadcaster_user_login": "STREAMER"},
-                                        {"broadcaster_user_name": "streamer display"})):
+        for index, config in enumerate((
+            {"broadcaster_user_id": "100"},
+            {"broadcaster_user_login": "STREAMER"},
+            {"broadcaster_user_name": "streamer display"},
+        )):
             with self.subTest(config=config):
                 case_event = replace(event, delivery_id=f"hype-broadcaster-match-{index}")
                 self.assertEqual(len(NativeActionTriggerRouter().route(case_event, [
                     action("identity-match", "channel.hype_train", config=config)
                 ])), 1)
-        for index, config in enumerate(({"broadcaster_user_id": "101"},
-                                        {"broadcaster_user_login": "other"},
-                                        {"broadcaster_user_name": "Other"})):
+        for index, config in enumerate((
+            {"broadcaster_user_id": "101"},
+            {"broadcaster_user_login": "other"},
+            {"broadcaster_user_name": "Other"},
+        )):
             with self.subTest(config=config):
                 case_event = replace(event, delivery_id=f"hype-broadcaster-miss-{index}")
                 self.assertEqual(NativeActionTriggerRouter().route(case_event, [
@@ -4973,73 +4995,89 @@ class TwitchHypeTrainTriggerTests(unittest.TestCase):
                 ]), [])
 
     def test_hype_train_event_and_threshold_filters(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.hype_train.progress", channel_id="100", actor_id=None, occurred_at=None, delivery_id="hype-router-1", data={"broadcaster_user_id":"100","id":"train-1","level":3,"total":900,"progress":500})
-        router = NativeActionTriggerRouter()
-        matching = action("hype", "channel.hype_train", config={"event_types":["progress"],"minimum_level":2,"minimum_total":800})
-        self.assertEqual(len(router.route(event, [matching])), 1)
-        self.assertEqual(router.route(event, [action("hype-no", "channel.hype_train", config={"event_types":["end"]})]), [])
-        self.assertEqual(router.route(event, [action("hype-invalid", "channel.hype_train", config={"minimum_level":True})]), [])
-        self.assertEqual(router.route(event, [
-            action("hype-null-types", "channel.hype_train", config={"event_types": None})
-        ]), [])
-
-
+        event = hype_train_event(
+            delivery_id="hype-router-1", channel_id="100",
+            data={"broadcaster_user_id": "100"},
+        )
+        matching = action("hype", "channel.hype_train", config={
+            "event_types": ["progress"], "minimum_level": 2, "minimum_total": 800,
+        })
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [matching])), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="hype-no-event-type"),
+            [action("hype-no", "channel.hype_train", config={"event_types": ["end"]})]), [])
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="hype-invalid-minimum"),
+            [action("hype-invalid", "channel.hype_train", config={"minimum_level": True})]), [])
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="hype-null-types"),
+            [action("hype-null-types", "channel.hype_train", config={"event_types": None})]), [])
 
     def test_hype_train_contribution_filters_match_same_contribution(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.hype_train.progress", channel_id="123", actor_id=None,
-            occurred_at="2026-12-27T00:05:00Z", delivery_id="hype-contribution-filters",
-            data={"level": 3, "total": 900, "top_contributions": [
-                {"user_id": "viewer-a", "type": "bits", "total": 250},
-                {"user_id": "viewer-b", "type": "subscription", "total": 600},
-            ]})
-        router = NativeActionTriggerRouter()
+        event = hype_train_event(
+            delivery_id="hype-contribution-filters",
+            data={"top_contributions": [
+                {"user_id": "1234", "type": "bits", "total": 250},
+                {"user_id": "2345", "type": "subscription", "total": 600},
+            ]},
+        )
         matching = action("sub-contribution", "channel.hype_train", config={
-            "contribution_user_id": "viewer-b", "contribution_type": "subscription",
-            "minimum_contribution_total": 500})
-        self.assertEqual(len(router.route(event, [matching])), 1)
+            "contribution_user_id": "2345", "contribution_type": "subscription",
+            "minimum_contribution_total": 500,
+        })
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [matching])), 1)
         mismatched = [
             action("split-contribution", "channel.hype_train", config={
-                "contribution_user_id": "viewer-a", "contribution_type": "subscription"}),
-            action("wrong-user", "channel.hype_train", config={"contribution_user_id": "viewer-c"}),
+                "contribution_user_id": "1234", "contribution_type": "subscription"}),
+            action("wrong-user", "channel.hype_train", config={"contribution_user_id": "3456"}),
             action("below-minimum", "channel.hype_train", config={"minimum_contribution_total": 700}),
         ]
-        self.assertEqual(router.route(event, mismatched), [])
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="hype-contribution-mismatch"), mismatched), [])
 
     def test_hype_train_contribution_display_name_filter(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.hype_train.progress", channel_id="123", actor_id=None,
-            occurred_at="2026-12-27T00:05:00Z", delivery_id="hype-contribution-name",
+        event = hype_train_event(
+            delivery_id="hype-contribution-name",
             data={"top_contributions": [
-                {"user_id": "viewer-a", "user_name": "Bits Viewer",
+                {"user_id": "1234", "user_name": "Bits Viewer",
                  "type": "bits", "total": 250},
-                {"user_id": "viewer-b", "user_name": "Sub Viewer",
-                 "type": "subscription", "total": 600}]})
-        router = NativeActionTriggerRouter()
+                {"user_id": "2345", "user_name": "Sub Viewer",
+                 "type": "subscription", "total": 600},
+            ]},
+        )
         matching = action("name-match", "channel.hype_train",
             config={"contribution_user_name": "sub viewer"})
-        self.assertEqual(len(router.route(event, [matching])), 1)
-        self.assertEqual(router.route(event, [action("name-miss", "channel.hype_train",
-            config={"contribution_user_name": "Other Viewer"})]), [])
-        self.assertEqual(router.route(event, [action("invalid-name", "channel.hype_train",
-            config={"contribution_user_name": ""})]), [])
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [matching])), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="hype-contribution-name-miss"),
+            [action("name-miss", "channel.hype_train",
+                    config={"contribution_user_name": "Other Viewer"})]), [])
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="hype-contribution-name-invalid"),
+            [action("invalid-name", "channel.hype_train",
+                    config={"contribution_user_name": ""})]), [])
 
     def test_hype_train_contribution_filters_reject_malformed_or_missing_data(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.hype_train.progress", channel_id="123", actor_id=None,
-            occurred_at="2026-12-27T00:05:00Z", delivery_id="hype-contribution-invalid",
-            data={"top_contributions": [{"user_id": "viewer", "type": "bits", "total": 250}]})
-        router = NativeActionTriggerRouter()
-        for config in ({"contribution_user_id": ""}, {"contribution_type": "gift"},
-                       {"minimum_contribution_total": True}, {"minimum_contribution_total": -1}):
+        event = hype_train_event(
+            delivery_id="hype-contribution-invalid",
+            data={"top_contributions": [{"user_id": "1234", "type": "bits", "total": 250}]},
+        )
+        for index, config in enumerate((
+            {"contribution_user_id": ""}, {"contribution_type": "gift"},
+            {"minimum_contribution_total": True}, {"minimum_contribution_total": -1},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("invalid-contribution", "channel.hype_train", config=config)]), [])
-        missing = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.hype_train.end", channel_id="123", actor_id=None,
-            occurred_at="2026-12-27T00:05:00Z", delivery_id="hype-contribution-missing", data={})
-        self.assertEqual(router.route(missing, [
+                case_event = replace(event, delivery_id=f"hype-contribution-invalid-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(
+                    case_event, [action("invalid-contribution", "channel.hype_train", config=config)]
+                ), [])
+        missing = hype_train_event(
+            delivery_id="hype-contribution-missing",
+            event_type="channel.hype_train.end",
+        )
+        self.assertEqual(NativeActionTriggerRouter().route(missing, [
             action("needs-contributions", "channel.hype_train",
-                config={"contribution_type": "bits"})
+                   config={"contribution_type": "bits"})
         ]), [])
 
 
