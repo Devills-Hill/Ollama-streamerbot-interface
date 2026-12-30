@@ -6938,6 +6938,54 @@ void initialiseDashboardAccess();
      }
      return result;
     };
+   }else if(["channel.suspicious_user","channel.shield_mode","channel.moderator","channel.vip"].includes(trigger.type)){
+    const draft={...trigger.config};
+    const options={
+     "channel.suspicious_user":[["message","Suspicious message"],["update","Treatment updated"]],
+     "channel.shield_mode":[["begin","Shield Mode activated"],["end","Shield Mode deactivated"]],
+     "channel.moderator":[["add","Moderator added"],["remove","Moderator removed"]],
+     "channel.vip":[["add","VIP added"],["remove","VIP removed"]]
+    }[trigger.type];
+    const eventWrap=make("label","Event types (optional; empty means all)");const eventSelect=make("select");eventSelect.multiple=true;eventSelect.size=2;
+    options.forEach(([value,label])=>{const option=make("option",label);option.value=value;option.selected=Array.isArray(draft.event_types)&&draft.event_types.includes(value);eventSelect.append(option)});
+    eventSelect.addEventListener("change",()=>{draft.event_types=Array.from(eventSelect.selectedOptions,option=>option.value)});eventWrap.append(eventSelect);row.append(eventWrap);
+    const textField=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=typeof draft[key]==="string"?draft[key]:"";input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
+    if(trigger.type==="channel.suspicious_user"){
+     const statusWrap=make("label","Low-trust treatment status (optional)");const status=make("select");
+     [["","Any status"],["active_monitoring","Active monitoring"],["restricted","Restricted"],["no_treatment","No treatment"]].forEach(([value,label])=>status.append(new Option(label,value)));
+     status.value=draft.low_trust_status||"";status.addEventListener("change",()=>{draft.low_trust_status=status.value||undefined});statusWrap.append(status);row.append(statusWrap);
+     textField("Suspicious user ID (optional)","user_id",32);textField("Suspicious user login (optional)","user_login",25);
+     textField("Moderator-only message contains (optional)","message_contains",500);textField("Exact classification (optional)","classification",64);
+     for(const [key,label] of [["classifications_any","Match any classifications (comma-separated)"],["classifications_all","Require all classifications (comma-separated)"],["classifications_none","Exclude classifications (comma-separated)"]]){
+      textField(label,key,500);
+     }
+     row.append(make("p","Message and classification data are moderator-only Twitch context. Classification filters use Twitch classification tokens separated by commas."));
+    }else if(trigger.type==="channel.shield_mode"){
+     textField("Moderator user ID (optional)","moderator_user_id",32);textField("Moderator login (optional)","moderator_user_login",25);textField("Moderator display name (optional)","moderator_user_name",100);
+    }else{
+     textField(trigger.type==="channel.vip"?"VIP user ID (optional)":"Moderator user ID (optional)","user_id",32);
+     textField(trigger.type==="channel.vip"?"VIP login (optional)":"Moderator login (optional)","user_login",25);
+     textField(trigger.type==="channel.vip"?"VIP display name (optional)":"Moderator display name (optional)","user_name",100);
+    }
+    readConfig=()=>{
+     const result={};
+     if(Array.isArray(draft.event_types)&&draft.event_types.length)result.event_types=[...new Set(draft.event_types)];
+     const keys=trigger.type==="channel.suspicious_user"?["user_id","user_login","message_contains","classification","classifications_any","classifications_all","classifications_none"]:
+      trigger.type==="channel.shield_mode"?["moderator_user_id","moderator_user_login","moderator_user_name"]:["user_id","user_login","user_name"];
+     for(const key of keys){
+      if(typeof draft[key]!=="string"||!draft[key].trim())continue;
+      if(["classifications_any","classifications_all","classifications_none"].includes(key)){
+       const values=[...new Set(draft[key].split(",").map(value=>value.trim()).filter(Boolean))];
+       if(!values.length||values.length>32||values.some(value=>!/^[a-z_]{1,64}$/.test(value)))throw new Error("Classification filters must be comma-separated Twitch classification tokens (letters and underscores only).");
+       result[key]=values;
+      }else result[key]=draft[key].trim();
+     }
+     if(trigger.type==="channel.suspicious_user"&&draft.low_trust_status){
+      if(!["active_monitoring","restricted","no_treatment"].includes(draft.low_trust_status))throw new Error("Choose a supported low-trust treatment status.");
+      result.low_trust_status=draft.low_trust_status;
+     }
+     return result;
+    };
    }else if(trigger.type==="channel.subscription"){
     const draft={...trigger.config};
     const field=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=key==="tier"?4:256;input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
