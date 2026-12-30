@@ -3146,6 +3146,8 @@ class JournalRawDescriptorClosePrecedenceTests(unittest.TestCase):
             path = Path(directory) / "invocations.json"
             journal = ActionInvocationJournal(path)
             path.write_text('{"schema_version":1,"revision":0,"records":[]}', encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
             real_open, real_close = os.open, os.close
             journal_fd = None
 
@@ -3174,6 +3176,8 @@ class JournalRawDescriptorClosePrecedenceTests(unittest.TestCase):
             path = Path(directory) / "invocations.json"
             journal = ActionInvocationJournal(path)
             path.write_text('{"schema_version":1,"revision":0,"records":[]}', encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
             real_open, real_close = os.open, os.close
             journal_fd = None
             close_attempts = []
