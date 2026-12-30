@@ -1,8 +1,8 @@
 /* Native Twitch event catalog, listening and reaction controls. */
 window.LocalCastEventSubscriptions = (() => {
- const NATIVE_TWITCH_EVENTS = Object.freeze(["AdBreakStarting","AutoModMessageHeld","AutoModMessageModerationUpdated","Ban","ChannelUpdate","ChannelWarningAcknowledged","ChannelWarningSent","CharityCampaign","CharityDonation","ChatCleared","ChatMessage","ChatMessageDeleted","ChatMessageHeld","ChatMessageModerationUpdated","ChatMessagesCleared","ChatNotification","ChatSettings","Cheer","Follow","Goal","GuestStarGuestUpdated","GuestStarSessionEnded","GuestStarSessionStarted","GuestStarSettingsUpdated","HypeTrain","ModeratorAdded","ModeratorRemoved","Poll","Prediction","Raid","RewardRedemption","SharedChatParticipantsUpdated","SharedChatSessionEnded","SharedChatSessionStarted","ShieldModeBegin","ShieldModeEnd","Shoutout","StreamMarker","StreamOffline","StreamOnline","Subscription","SuspiciousUserMessage","SuspiciousUserUpdate","Unban","UnbanRequestCreated","UnbanRequestResolved","VIPAdded","VIPRemoved"]);
+ const NATIVE_TWITCH_EVENTS = Object.freeze(["AdBreakStarting","AdBreakUpcoming","AutoModMessageHeld","AutoModMessageModerationUpdated","Ban","ChannelUpdate","ChannelWarningAcknowledged","ChannelWarningSent","CharityCampaign","CharityDonation","ChatCleared","ChatMessage","ChatMessageDeleted","ChatMessageHeld","ChatMessageModerationUpdated","ChatMessagesCleared","ChatNotification","ChatSettings","Cheer","Follow","Goal","GuestStarGuestUpdated","GuestStarSessionEnded","GuestStarSessionStarted","GuestStarSettingsUpdated","HypeTrain","ModeratorAdded","ModeratorRemoved","Poll","Prediction","Raid","RewardRedemption","SharedChatParticipantsUpdated","SharedChatSessionEnded","SharedChatSessionStarted","ShieldModeBegin","ShieldModeEnd","Shoutout","StreamMarker","StreamOffline","StreamOnline","Subscription","SuspiciousUserMessage","SuspiciousUserUpdate","Unban","UnbanRequestCreated","UnbanRequestResolved","VIPAdded","VIPRemoved"]);
  const LEGACY_DEFAULT_TWITCH_EVENTS = Object.freeze(["ChatMessage","StreamOnline","StreamOffline"]);
- const LEGACY_EVENT_ALIASES = Object.freeze({"CoinCheer":"Cheer","GiftBomb":"Subscription","GiftPaidUpgrade":"ChatNotification","GiftSub":"Subscription","GoalEnd":"Goal","HypeChat":"ChatNotification","HypeChatLevel":"ChatNotification","HypeTrainEnd":"HypeTrain","HypeTrainLevelUp":"HypeTrain","HypeTrainStart":"HypeTrain","HypeTrainUpdate":"HypeTrain","Modiversary":"Subscription","RaidStart":"Raid","ReSub":"Subscription","Sub":"Subscription","UpcomingAd":"AdBreakStarting","UserBanned":"Ban","UserTimedOut":"Ban","UserUnbanned":"Unban","UserUntimedOut":"Unban","VipAdded":"VIPAdded"});
+ const LEGACY_EVENT_ALIASES = Object.freeze({"CoinCheer":"Cheer","GiftBomb":"Subscription","GiftPaidUpgrade":"ChatNotification","GiftSub":"Subscription","GoalEnd":"Goal","HypeChat":"ChatNotification","HypeChatLevel":"ChatNotification","HypeTrainEnd":"HypeTrain","HypeTrainLevelUp":"HypeTrain","HypeTrainStart":"HypeTrain","HypeTrainUpdate":"HypeTrain","Modiversary":"Subscription","RaidStart":"Raid","ReSub":"Subscription","Sub":"Subscription","UpcomingAd":"AdBreakUpcoming","UserBanned":"Ban","UserTimedOut":"Ban","UserUnbanned":"Unban","UserUntimedOut":"Unban","VipAdded":"VIPAdded"});
  const NATIVE_NAMES = new Set(NATIVE_TWITCH_EVENTS.map(name => name.toLowerCase()));
  let $ = id => document.getElementById(id);
  let announceStatus = () => {};
@@ -66,9 +66,9 @@ window.LocalCastEventSubscriptions = (() => {
   const listening=new Set(getNames(parseObject("stream-events-json")));
   const reacting=new Set(getNames(parseObject("event-response-events-json")));
   const fragment=document.createDocumentFragment();
-  const toolbar=document.createElement("div");toolbar.className="event-catalog-toolbar";toolbar.setAttribute("role","search");toolbar.setAttribute("aria-label","Search native Twitch events");
-  const searchLabel=document.createElement("label");searchLabel.className="event-catalog-search";searchLabel.textContent="Search native events";
-  const search=document.createElement("input");search.type="search";search.id="native-event-search";search.placeholder="Search event name";search.setAttribute("aria-label","Search native Twitch event names");searchLabel.appendChild(search);
+  const toolbar=document.createElement("div");toolbar.className="event-catalog-toolbar";toolbar.setAttribute("role","search");toolbar.setAttribute("aria-label","Search Twitch events");
+  const searchLabel=document.createElement("label");searchLabel.className="event-catalog-search";searchLabel.textContent="Search events";
+  const search=document.createElement("input");search.type="search";search.id="native-event-search";search.placeholder="Search event name";search.setAttribute("aria-label","Search Twitch event names");searchLabel.appendChild(search);
   const enabledLabel=document.createElement("label");enabledLabel.className="event-catalog-enabled";const enabled=document.createElement("input");enabled.type="checkbox";enabled.id="native-event-enabled-only";enabled.setAttribute("aria-label","Show only events enabled under Listen");const enabledText=document.createElement("span");enabledText.textContent="Listen enabled only";enabledLabel.append(enabled,enabledText);
   toolbar.append(searchLabel,enabledLabel);fragment.appendChild(toolbar);
   const card=document.createElement("article");card.className="card event-source-card";card.style.margin="0";card.dataset.source="Twitch";
@@ -120,7 +120,7 @@ window.LocalCastEventSubscriptions = (() => {
   const applyFilter=(announce=true)=>{
    const query=search.value.trim().toLowerCase();let visible=0;
    rows.forEach(({item,listen})=>{const show=(!query||item.dataset.eventSearch.includes(query))&&(!enabled.checked||listen.checked);item.hidden=!show;if(show)visible++;});
-   const message=visible+" of "+NATIVE_TWITCH_EVENTS.length+" native Twitch events shown. Search affects display only.";
+   const message=visible+" of "+NATIVE_TWITCH_EVENTS.length+" Twitch events shown. Search affects display only.";
    if(filterTimer!==null){clearTimeout(filterTimer);filterTimer=null;}
    if(announce)announceStatusNode(status,message);else filterTimer=setTimeout(()=>{filterTimer=null;announceStatusNode(status,message);},300);
   };
@@ -139,7 +139,7 @@ window.LocalCastEventSubscriptions = (() => {
   };
   listenAll.addEventListener("click",()=>void bulk(true));stopAll.addEventListener("click",()=>void bulk(false));
   fragment.appendChild(card);root.replaceChildren(fragment);
-  announceStatusNode(status,NATIVE_TWITCH_EVENTS.length+" native Twitch events available. Listen is enabled by default; React is off by default. Every event has an independent Listen control.");
+  announceStatusNode(status,NATIVE_TWITCH_EVENTS.length+" Twitch events available. Listen is enabled by default; React is off by default. Scheduled ad warnings are separate from ad-break start events.");
   applyFilter();
  }
  return Object.freeze({configure,renderSubscriptions,setCatalog:renderSubscriptions});
