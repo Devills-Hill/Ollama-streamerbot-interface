@@ -11938,12 +11938,12 @@ class TwitchCommunityGiftParticipantRoleTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.subscription.community_gift",
-            channel_id="100", account_id="100", actor_id="gifter-7",
+            channel_id="100", account_id="100", actor_id="700",
             occurred_at="2026-12-28T13:00:00Z",
             delivery_id="community-gift-participant-roles",
             data={
                 "broadcaster_user_id": "100",
-                "user_id": "gifter-7",
+                "user_id": "700",
                 "user_login": "gifter_login",
                 "user_name": "Gifter Name",
                 "tier": "1000",
@@ -11953,16 +11953,16 @@ class TwitchCommunityGiftParticipantRoleTests(unittest.TestCase):
         )
         self.assertTrue(router._matches({
             "type": "channel.subscription", "enabled": True,
-            "config": {"gifter_user_id": "gifter-7",
+            "config": {"gifter_user_id": "700",
                        "gifter_user_login": "gifter_login"},
         }, event))
         self.assertFalse(router._matches({
             "type": "channel.subscription", "enabled": True,
-            "config": {"recipient_user_id": "gifter-7"},
+            "config": {"recipient_user_id": "700"},
         }, event))
         self.assertFalse(router._matches({
             "type": "channel.subscription", "enabled": True,
-            "config": {"subscriber_user_id": "gifter-7"},
+            "config": {"subscriber_user_id": "700"},
         }, event))
 
 
@@ -12251,12 +12251,22 @@ class TwitchSubscriptionLifecycleWithoutTierTests(unittest.TestCase):
         )
         for index, (event_type, subscribed, ended, upgraded) in enumerate(cases):
             with self.subTest(event_type=event_type):
+                payload = {
+                    "broadcaster_user_id": "100",
+                    "broadcaster_user_login": "channel",
+                    "broadcaster_user_name": "Channel",
+                    "user_id": "300", "user_login": "viewer", "user_name": "Viewer",
+                }
+                if event_type == "channel.subscription.message":
+                    payload.update({
+                        "cumulative_months": 2, "duration_months": 1,
+                        "streak_months": 1, "message": {"text": ""},
+                    })
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type=event_type,
                     channel_id="100", account_id="100", actor_id="300",
                     occurred_at="2026-12-28T16:00:00Z",
-                    delivery_id=f"subscription-no-tier-{index}",
-                    data={"broadcaster_user_id": "100", "user_id": "300"},
+                    delivery_id=f"subscription-no-tier-{index}", data=payload,
                 )
                 matches = NativeActionTriggerRouter().route(
                     event, [action("subscription-no-tier", "channel.subscription")])
