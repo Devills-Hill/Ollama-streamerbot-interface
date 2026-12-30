@@ -1923,3 +1923,11 @@
 - Corrected only the fixture to use source channel `200`, target/channel/account `100`, and actor `200`. The production fail-closed raid identity contract is unchanged.
 - Test-only commit: `9ac3f94eadaa2fd253db5ac7de833d85e3cc2d96`.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun job `263703e9d40b736d77f72a28e7e1d35a` is running; no pass claim until its result is available.
+
+
+### OBS event-name surrogate regression uses an actual lone surrogate
+
+- Localcast full pytest on `9ac3f94eadaa2fd253db5ac7de833d85e3cc2d96`: **1,223 passed, 1 failed**. The failing `test_obs_event_property_filters_preserve_json_scalar_types` intended to reject a lone UTF-16 surrogate in an OBS event identifier, but the fixture used the literal six-character escape text `\\ud800`; that is valid ordinary text, not a surrogate code point, so the production identifier validator correctly accepted it.
+- Replaced that test value with `"bad" + chr(0xD800)`, ensuring the regression actually exercises the invalid Unicode scalar. Production validation is unchanged.
+- Test-only commit: `f271eac3547c2b911e644f147212fadd9e0ad606`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
