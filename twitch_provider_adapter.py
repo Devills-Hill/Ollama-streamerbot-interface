@@ -2937,24 +2937,47 @@ class NativeTwitchProviderAdapter:
                 broadcaster_subscription_client = TwitchEventSubSubscriptionClient(
                     self.client_id, self.broadcaster_oauth
                 )
-        # Re-evaluate the optional broadcaster grant on every start. The
-        # WebSocket worker is reused after disconnect, so its subscription
-        # client must not retain a grant that has since been revoked or changed.
+        # A Twitch WebSocket session can only contain subscriptions created
+        # by one Twitch user. Keep bot and broadcaster authorizations on
+        # independent sockets, while both callbacks feed the same runtime.
         self._broadcaster_subscription_client = broadcaster_subscription_client
         if self._websocket is None:
             self._websocket = TwitchEventSubWebSocketClient(
                 broadcaster_user_id=self.broadcaster_user_id,
                 bot_user_id=bot_user_id,
                 subscription_client=self._subscription_client,
-                broadcaster_subscription_client=broadcaster_subscription_client,
+                broadcaster_subscription_client=None,
                 on_event=self._receive_normalized_event,
                 on_status=self.on_status,
                 history_path=Path(self.data_dir) / "twitch_eventsub_connection_history.json",
+                defer_broadcaster_optional=broadcaster_subscription_client is not None,
             )
         elif self._websocket.bot_user_id != bot_user_id:
             raise RuntimeError("The authorized Twitch bot identity changed; rebuild the provider adapter.")
         else:
-            self._websocket.broadcaster_subscription_client = broadcaster_subscription_client
+            self._websocket.broadcaster_subscription_client = None
+            self._websocket.defer_broadcaster_optional = broadcaster_subscription_client is not None
+
+        if broadcaster_subscription_client is not None:
+            if self._broadcaster_websocket is None:
+                self._broadcaster_websocket = TwitchEventSubWebSocketClient(
+                    broadcaster_user_id=self.broadcaster_user_id,
+                    bot_user_id=self.broadcaster_user_id,
+                    subscription_client=broadcaster_subscription_client,
+                    broadcaster_subscription_client=broadcaster_subscription_client,
+                    on_event=self._receive_normalized_event,
+                    on_status=lambda *_args, **_kwargs: None,
+                    history_path=Path(self.data_dir) / "twitch_eventsub_broadcaster_connection_history.json",
+                    broadcaster_only=True,
+                )
+            else:
+                self._broadcaster_websocket.bot_user_id = self.broadcaster_user_id
+                self._broadcaster_websocket.subscription_client = broadcaster_subscription_client
+                self._broadcaster_websocket.broadcaster_subscription_client = broadcaster_subscription_client
+        elif self._broadcaster_websocket is not None:
+            if not self._broadcaster_websocket.stop():
+                raise RuntimeError("The Twitch broadcaster EventSub worker did not stop cleanly.")
+            self._broadcaster_websocket = None
         reporter = self._lifecycle_reporter
 
         def worker_status(state, detail=""):
@@ -2980,6 +3003,8 @@ class NativeTwitchProviderAdapter:
         # ProviderRegistry retry a failed disconnect without losing lifecycle
         # ownership or its reporting boundary.
         try:
+            if self._broadcaster_websocket is not None:
+                self._broadcaster_websocket.start()
             self._start_redemption_reconciliation()
         except BaseException as startup_error:
             # EventSub and redemption reconciliation form one provider
@@ -2988,6 +3013,11 @@ class NativeTwitchProviderAdapter:
             rollback_errors = []
             try:
                 self._stop_redemption_reconciliation()
+            except BaseException as rollback_error:
+                rollback_errors.append(rollback_error)
+            try:
+                if self._broadcaster_websocket is not None and not self._broadcaster_websocket.stop():
+                    rollback_errors.append(RuntimeError("Broadcaster EventSub worker did not stop cleanly."))
             except BaseException as rollback_error:
                 rollback_errors.append(rollback_error)
             try:
