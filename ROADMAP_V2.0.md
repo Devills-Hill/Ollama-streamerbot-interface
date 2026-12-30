@@ -1,4 +1,12 @@
 
+### Shoutout display-name deduplication fixture — December 30, 2026
+
+- Dell1 full-suite run `9732134999ad06d1615ce881a7a96ea9` on revision `d36bda06e9669b2a6942346e9e5ecd68a27fb8c0` reached **1,839 passed, 1 failed** at `TwitchShoutoutDisplayNameFilterTests.test_create_and_receive_display_names_match_case_insensitively`.
+- Both independent event directions reused the same EventSub delivery ID on one router. Corrected the helper to generate distinct create/receive delivery IDs so the second case is not correctly deduplicated as a replay.
+- Test commit: `f5d220466a59feb09edcc1b58be43eb8cf515fd5`.
+- Status: IMPLEMENTED — NOT VERIFIED pending CI.
+
+
 ### Shoutout display-name fixture envelope — December 30, 2026
 
 - Dell1 full-suite run `1937683797919863efbb20e2903cdc59` on revision `619e5535fa4c321e200a12db51281196c557c9fc` reached **1,839 passed, 1 failed** at `TwitchShoutoutDisplayNameFilterTests.test_create_and_receive_display_names_match_case_insensitively`.
