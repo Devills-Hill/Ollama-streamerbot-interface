@@ -2430,3 +2430,10 @@
 - Localcast job `eb1fc74a1c191027ba1409a76a6683bf` on revision `4cb4e9e25433115f0f0afa172e3e03da0c6a7661` failed after **1,329 passed, 1 failed** at `TwitchRewardRedemptionLifecycleActionVariableTests.test_redemption_status_exposes_boolean_and_terminal_aliases`. The unfulfilled case is an add event, while fulfilled/canceled are update events; the test routed all three through the update trigger type, so the valid add event correctly did not match.
 - Aligned each event with its corresponding trigger type. Also made the status-flag casefold check choose update for `Canceled` as well as lowercase `canceled`. Test-only commit: `813c81816fc6085a63fe36b5559bd26e3c4b9fbb`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Redemption lifecycle status assertion handles canonical case-insensitive status
+
+- Localcast job `9e06d92aed6d2542a4962109ef380fad` on revision `6531028b11cac42ab8bee0b3bd1ab39101e4e6a6` failed after **1,332 passed, 1 failed**. The test correctly routed `"Canceled"` as an update event but its assertion branch compared the original value to lowercase `"canceled"`, incorrectly expecting the add-only flag behavior.
+- Changed the assertion branch to compare `status.casefold()`; production behavior unchanged. Test-only commit: `e9bf63668c548e2a00c80483c6e47d661ad2414d`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
