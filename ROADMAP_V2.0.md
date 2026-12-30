@@ -2410,3 +2410,10 @@
 - Localcast job `ab2092d62010e551d5586337c118bc88` on revision `7d75ebcaff162ddcf2baff4cf113ea8e354871a6` failed after **1,327 passed, 1 failed**. Exact failure: `TwitchRewardRedemptionLifecycleActionVariableTests.test_redemption_input_metadata_distinguishes_empty_and_nonempty_input` expected length 13 for `"Dance please"`, which is 12 characters (5 + 1 + 6).
 - Corrected only the expected value to 12. Production behavior and payload remain unchanged. Test-only commit: `bcabf5a5a197f572d624571347586ceb6ff21d95`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Malformed redemption input is rejected before action-context projection
+
+- Localcast job `a4619f67ad3d4b84675515cfb2ddab7d` on revision `a777f5b8ea2924053950322ba241dc0da590c2e8` failed after **1,328 passed, 1 failed**. Exact failure: `TwitchRewardRedemptionLifecycleActionVariableTests.test_redemption_input_metadata_omitted_for_invalid_input_type` indexed an action context for a list-valued `user_input`, but the normalized redemption contract requires a string and the router correctly rejected the event entirely.
+- Updated the assertion to expect no routed action for malformed input rather than expecting a partial context. Test-only commit: `c5ab5888fc25182c6943fb5ffed2d24421fd0a45`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
