@@ -560,7 +560,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ValueError("Reward redemption event reward identity is invalid.")
         reward_id = reward.get("id")
         redemption_id = redemption.get("id")
-        status = redemption.get("status", "")
+        status = redemption.get("status")
+        if status is None:
+            status = (
+                "unfulfilled" if event_type == "channel.reward_redemption" else "unknown"
+            )
         # EventSub redemption status is a closed provider enum. Normalize the
         # casing used by legacy Streamer.bot events before persisting a marker.
         if type(status) is str:
@@ -5229,6 +5233,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "user_name": user.get("userName"),
                                 "user_input": redemption.get("user_input", ""),
                                 "redeemed_at": redemption.get("redeemed_at", ""),
+                                "status": (
+                                    redemption.get("status").casefold()
+                                    if isinstance(redemption.get("status"), str) else "unfulfilled"
+                                ),
                                 "reward": reward,
                             },
                         )
@@ -5282,7 +5290,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "user_name": user.get("userName"),
                                 "user_input": redemption.get("user_input", ""),
                                 "redeemed_at": redemption.get("redeemed_at", ""),
-                                "status": redemption.get("status"),
+                                "status": (
+                                    redemption.get("status").casefold()
+                                    if isinstance(redemption.get("status"), str) else "unknown"
+                                ),
                                 "reward": reward,
                             },
                         )
