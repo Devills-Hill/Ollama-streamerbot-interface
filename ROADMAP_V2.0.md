@@ -3095,3 +3095,12 @@
 - The Dockerfile still listed four removed modules (`command_redeem_catalog.py`, `command_redeem_dispatch.py`, `command_redeem_observer.py`, `command_redeem_subscriptions.py`). The current tree retains the active command/redeem service, runtime, queue, history, dedupe, migration and profile modules; the missing paths are not present in the repository tree.
 - Removed only those four stale COPY sources; retained the existing runtime module list. Production/deployment correction commit: `f30ee6e9d588a9b3644511b2dda5b6946559f8e1`.
 - Status: IMPLEMENTED — NOT VERIFIED pending focused deployment guard and current-head full pytest run.
+
+
+### Follow-up correction: Listen and React are truly independent
+
+- Removed the temporary pinned-on treatment for ChatMessage, StreamOnline and StreamOffline. Every native Twitch event now has its own independently editable Listen control; defaults remain all Listen on and all React off. React remains disabled in the editor when that event's Listen control is off.
+- Split the runtime gates: `_event_is_listened` controls whether event facts can be admitted to stream context; `_event_reaction_is_enabled` additionally requires the master reaction permission and that event's explicit React selection. A Listen-only event can therefore be processed for context without authorizing an AI/public reply.
+- Added regression coverage for Listen-only context admission and for rejecting context when Listen is off even if React is selected.
+- Renamed remaining browser-side backup globals and export schema identifiers to LocalCast names; removed stale external-host product aliases from the shipped browser runtime.
+- Current full-suite CI is being rerun against the latest develop revision. Live Twitch receipt and bot-account send are not claimed verified by CI.
