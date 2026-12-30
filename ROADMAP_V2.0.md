@@ -1,3 +1,11 @@
+### P0 Native EventSub identity and gift-batch routing hardening — December 30, 2026
+
+- Fixed gift-batch gifter filters to use Twitch's native `user_id/user_login/user_name` tuple when the normalized payload does not contain a separate gifter tuple. Added ID, login and display-name match/mismatch regressions.
+- Enforced normalized actor/account parity at the Native Action boundary for ad-break requesters, affected users in ban/unban events, reward redeemers, and unban-request subjects/moderators. Corrected unban-request resolution normalization to attribute the event to `moderator_user_id` (the prior `.update` suffix check never matched Twitch's `.resolve` event).
+- Corrected multiple regression fixtures to use complete Twitch payload envelopes and isolated independent filter assertions from per-router delivery deduplication. Added regression coverage for mismatched actor and broadcaster-account identities.
+- Verification: the latest Dell1 full-suite run is running as job `e8fb02a7d6361f0376630162ef12791f` against revision `39f97f63414ccc22b259ab2609838ac4a75b10ca`. Earlier revisions stopped on successive defects/fixture issues; no full-suite pass is claimed yet.
+- These are code-side changes only. Live EventSub delivery, Ollama processing and bot-account message delivery remain unverified in this run.
+
 # Native Twitch integration cleanup — December 30, 2026
 
 - Removed the retired external protocol/policy modules, the old desktop compatibility entrypoint, and the obsolete command catalog, command-event adapter, command observer and subscription planner. Native Twitch chat-command and reward-redemption dispatch remain.
