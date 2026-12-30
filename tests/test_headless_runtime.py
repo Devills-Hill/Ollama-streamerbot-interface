@@ -2152,6 +2152,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             queue=dispatch_queue,
         )
         event = {
+            "timestamp": "2026-12-30T12:00:00Z",
             "source": "Twitch", "type": "ChatMessage",
             "delivery_id": "eventsub-backpressure-command",
             "data": {
