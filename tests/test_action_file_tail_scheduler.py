@@ -98,7 +98,7 @@ class NativeActionFileTailSchedulerTests(unittest.TestCase):
                 self.assertTrue(state["discarding_oversize"])
 
                 replacement = root / "replacement.log"
-                replacement.write_bytes(b"fresh event\\n")
+                replacement.write_bytes(b"fresh event\n")
                 os.replace(replacement, target)
                 scheduler._tick()
 
