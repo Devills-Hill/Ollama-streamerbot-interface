@@ -1,3 +1,10 @@
+### Native Actions prompt cancellation during dashboard navigation — December 30, 2026
+
+- Traced the operator-dismissal path from the browser dialog to the waiting action worker. The normal response/cancel calls use the shared API helper, which attaches the dashboard bearer token. The `pagehide` fallback used `navigator.sendBeacon`, which cannot attach the required Authorization header; in token-authenticated dashboard mode its cancellation request could be rejected while the browser navigated away.
+- Replaced the unauthenticated beacon with a small `fetch(..., {keepalive: true})` request carrying the same bearer token and JSON content type. This preserves best-effort delivery after page teardown without changing prompt ownership, broker validation, or timeout semantics.
+- Frontend commit: `f31ba9cbd135da9d97212faadb9c40eb2cf31bd1`.
+- Status: IMPLEMENTED — NOT VERIFIED. Python broker/API tests exist, but no real browser navigation test is available in this repository harness; full pytest verification is queued separately.
+
 ### Provider-neutral custom event action routing — December 30, 2026
 
 - Full-suite job `dce6d88937ecab72da15bd5e3493edc6` on revision `4984053ef65ed01387d2976dd42d2b658fa1cd17` failed after **1,813 passed, 1 failed** at `CanonicalEventMetadataContextTests.test_non_twitch_event_also_gets_provider_neutral_metadata`.
