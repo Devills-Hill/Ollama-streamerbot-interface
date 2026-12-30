@@ -11173,14 +11173,15 @@ class TwitchCheerRaidPayloadRegressionTests(unittest.TestCase):
         self.assertTrue(matches_trigger(trigger, self._cheer({
             "user_id": None, "user_login": None, "user_name": None, "is_anonymous": True})))
 
-    def _raid(self, data=None, channel_id="100"):
-        payload = {"source_channel_id": "100", "source_channel_login": "source",
-            "source_channel_name": "Source", "target_channel_id": "200",
-            "target_channel_login": "target", "target_channel_name": "Target", "viewers": 50}
+    def _raid(self, data=None, channel_id="200"):
+        payload = {"from_broadcaster_user_id": "100", "from_broadcaster_user_login": "source",
+            "from_broadcaster_user_name": "Source", "to_broadcaster_user_id": "200",
+            "to_broadcaster_user_login": "target", "to_broadcaster_user_name": "Target", "viewers": 50}
         if data:
             payload.update(data)
-        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10981", provider="twitch", event_type="channel.raid",
-            channel_id=channel_id, data=payload)
+        return NormalizedEvent(platform="twitch", actor_id=payload.get("from_broadcaster_user_id"),
+            occurred_at=None, delivery_id="test-event-10981", provider="twitch", event_type="channel.raid",
+            channel_id=channel_id, account_id=payload.get("to_broadcaster_user_id"), data=payload)
 
     def test_raid_requires_distinct_source_and_target_ids(self):
         trigger = {"type": "channel.raid", "config": {}}
@@ -11193,7 +11194,8 @@ class TwitchCheerRaidPayloadRegressionTests(unittest.TestCase):
     def test_raid_accepts_valid_source_or_target_scoped_event(self):
         trigger = {"type": "channel.raid", "config": {}}
         self.assertTrue(matches_trigger(trigger, self._raid()))
-        self.assertTrue(matches_trigger(trigger, self._raid(channel_id="200")))
+        self.assertTrue(matches_trigger(trigger, self._raid(channel_id="100")))
+        self.assertFalse(matches_trigger(trigger, self._raid(channel_id="999")))
 
 
 class TwitchChannelUpdateScopeRegressionTests(unittest.TestCase):
