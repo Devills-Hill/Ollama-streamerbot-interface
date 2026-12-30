@@ -934,7 +934,32 @@ class NativeActionTriggerRouter:
                     return False
             if any(key in config for key in (
                     "gifter_user_id", "gifter_user_login", "gifter_user_name")):
-                if not _matches_twitch_identity_filter(
+                gift_batch = event.event_type in {
+                    "channel.subscription.gift",
+                    "channel.subscription.community_gift",
+                }
+                explicit_gifter_identity = any(
+                    key in event.data for key in (
+                        "gifter_user_id", "gifter_user_login", "gifter_user_name",
+                    )
+                )
+                if gift_batch and not explicit_gifter_identity:
+                    # Twitch's native gift-batch EventSub schema names the
+                    # gifter with user_id/user_login/user_name. These are not
+                    # recipient identities; map the gifter filter to them.
+                    gifter_filter = {
+                        actual: config[logical]
+                        for logical, actual in (
+                            ("gifter_user_id", "user_id"),
+                            ("gifter_user_login", "user_login"),
+                            ("gifter_user_name", "user_name"),
+                        )
+                        if logical in config
+                    }
+                    if not _matches_twitch_identity_filter(
+                            gifter_filter, event, "user_id", "user_login", "user_name"):
+                        return False
+                elif not _matches_twitch_identity_filter(
                         config, event, "gifter_user_id", "gifter_user_login",
                         "gifter_user_name"):
                     return False
