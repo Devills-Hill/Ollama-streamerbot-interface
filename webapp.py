@@ -2126,7 +2126,10 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "changed_keys", "reset_keys", "keys",
         "action_id_hash", "source_action_id_hash", "new_action_id_hash",
         "trigger_id_hash", "watcher_id_hash", "group_id_hash", "set_id_hash",
-        "viewer_id_hash",
+        "viewer_id_hash", "character_id_hash", "name_hash", "version_id_hash",
+        "profile_id_hash", "channel_id_hash", "reward_id_hash", "redemption_id_hash",
+        "path_hash", "checkpoint_hash", "application_backup_hash",
+        "safety_checkpoint_hash", "user_id_hash",
     }
     if (not isinstance(safe_metadata, dict) or len(safe_metadata) > 12
             or set(safe_metadata) - allowed_audit_metadata):
@@ -2145,7 +2148,10 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         elif key in {
                 "action_id_hash", "source_action_id_hash", "new_action_id_hash",
                 "trigger_id_hash", "watcher_id_hash", "group_id_hash",
-                "set_id_hash", "viewer_id_hash",
+                "set_id_hash", "viewer_id_hash", "character_id_hash", "name_hash",
+                "version_id_hash", "profile_id_hash", "channel_id_hash", "reward_id_hash",
+                "redemption_id_hash", "path_hash", "checkpoint_hash",
+                "application_backup_hash", "safety_checkpoint_hash", "user_id_hash",
         } and not re.fullmatch(r"(?:[0-9a-f]{16}|[0-9a-f]{64})", value):
             raise ValueError("Audit identity hash is invalid.")
         elif key.endswith("sha256") and not re.fullmatch(r"[0-9a-f]{64}", value):
@@ -2198,7 +2204,38 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
             os.close(fd)
 
 
+_AUDIT_RAW_IDENTIFIER_FIELDS = (
+    "action_id", "source_action_id", "new_action_id", "trigger_id", "watcher_id",
+    "group_id", "set_id", "viewer_id", "user_id", "channel_id", "reward_id",
+    "redemption_id", "character_id", "name", "version_id", "profile_id",
+    "path", "checkpoint", "application_backup", "safety_checkpoint",
+)
+
+
+def _sanitize_audit_metadata(metadata: Any) -> Any:
+    """Hash known identifiers before they reach either audit evidence store."""
+    if not isinstance(metadata, dict):
+        return metadata
+    safe = dict(metadata)
+    for key in _AUDIT_RAW_IDENTIFIER_FIELDS:
+        if key not in safe:
+            continue
+        value = safe.pop(key)
+        if type(value) is not str or not value or len(value) > 2048:
+            raise ValueError("Audit identity value is invalid.")
+        try:
+            digest = hashlib.sha256(value.encode("utf-8", errors="strict")).hexdigest()[:16]
+        except UnicodeEncodeError:
+            raise ValueError("Audit identity value is invalid.") from None
+        hash_key = f"{key}_hash"
+        if hash_key in safe:
+            raise ValueError("Audit metadata contains both raw and hashed identity.")
+        safe[hash_key] = digest
+    return safe
+
+
 def append_audit_event(event: str, metadata: dict | None = None) -> dict | None:
+    metadata = _sanitize_audit_metadata({} if metadata is None else metadata)
     recovery_receipt = None
     if event.startswith("native_action_invocation_"):
         transaction = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
