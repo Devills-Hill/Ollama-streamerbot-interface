@@ -1187,4 +1187,5 @@
 - Root cause: runtime regex validation rejected mixed .NET named-capture syntaxes even though both are independently translated to Python named groups and no safety requirement requires forbidding their combination.
 - Removed the unnecessary mixed-syntax rejection; the existing safe-subset checks, input/pattern bounds, group cap, and named-group translation remain.
 - Production change: `4455f0eb5d2e6c45a7fc8ff292a35a62dedba7fe`.
+- The follow-up Localcast run on `75fb8ec7f2c6d8addb6994df9cd29e9d586907c7` reached the capture assertions with **464 passed, 1 failed**; the regex action itself returned COMPLETED. The failure was a stale test API call (`ExecutionVariableScope.get`, which does not exist), not a regex runtime failure. Updated the regression to use the supported typed `lookup(...).value` API for all capture assertions. Test-only correction: `daaf8bc6abcf86d27f152e311ec05bc2a752c5a5`.
 - Status: IMPLEMENTED — NOT VERIFIED. Focused regex regressions and full-suite rerun pending.
