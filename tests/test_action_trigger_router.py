@@ -9192,47 +9192,89 @@ class TwitchRaidViewerBoundsRegressionTests(unittest.TestCase):
 class TwitchShoutoutViewerBoundsRegressionTests(unittest.TestCase):
     def test_shoutout_rejects_out_of_range_configured_minimum(self):
         trigger = {"type": "channel.shoutout", "config": {"minimum_viewers": 10_000_001}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.shoutout.create",
-            data={"viewer_count": 20_000_000})
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.shoutout.create",
+            channel_id="100", account_id="100", actor_id="300",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="shoutout-viewer-bound",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "to_broadcaster_user_id": "200", "to_broadcaster_user_login": "target",
+                "to_broadcaster_user_name": "Target",
+                "moderator_user_id": "300", "moderator_user_login": "moderator",
+                "moderator_user_name": "Moderator", "viewer_count": 20_000_000,
+                "started_at": "2026-12-27T12:00:00Z",
+            })
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_shoutout_rejects_out_of_range_event_viewer_count(self):
         trigger = {"type": "channel.shoutout", "config": {"minimum_viewers": 1}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.shoutout.create",
-            data={"viewer_count": 10_000_001})
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.shoutout.create",
+            channel_id="100", account_id="100", actor_id="300",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="shoutout-viewer-event",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "to_broadcaster_user_id": "200", "to_broadcaster_user_login": "target",
+                "to_broadcaster_user_name": "Target",
+                "moderator_user_id": "300", "moderator_user_login": "moderator",
+                "moderator_user_name": "Moderator", "viewer_count": 20_000_000,
+                "started_at": "2026-12-27T12:00:00Z",
+            })
         self.assertFalse(matches_trigger(trigger, event))
 
 
 class TwitchSharedChatParticipantBoundsRegressionTests(unittest.TestCase):
     def test_shared_chat_rejects_out_of_range_configured_minimum(self):
         trigger = {"type": "channel.shared_chat", "config": {"minimum_participants": 10_000_001}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
-            data={"participants": [{}]})
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.shared_chat.update",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="shared-chat-participant-bound",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "host_broadcaster_user_id": "100", "host_broadcaster_user_login": "streamer",
+                "host_broadcaster_user_name": "Streamer",
+                "participants": [{"broadcaster_user_id": "200",
+                    "broadcaster_user_login": "guest", "broadcaster_user_name": "Guest"}],
+                "started_at": "2026-12-27T12:00:00Z",
+            })
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_shared_chat_requires_participant_list_when_threshold_configured(self):
         trigger = {"type": "channel.shared_chat", "config": {"minimum_participants": 1}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
-            data={})
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.shared_chat.update",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="shared-chat-missing-participants",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "host_broadcaster_user_id": "100", "host_broadcaster_user_login": "streamer",
+                "host_broadcaster_user_name": "Streamer",
+                "participants": [],
+                "started_at": "2026-12-27T12:00:00Z",
+            })
         self.assertFalse(matches_trigger(trigger, event))
 
 
 class TwitchHypeTrainNumericBoundsRegressionTests(unittest.TestCase):
     def test_hype_train_rejects_oversized_event_total(self):
         trigger = {"type": "channel.hype_train", "config": {"minimum_total": 1}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+        event = hype_train_event(delivery_id="hype-total-bound",
             data={"total": 10_000_000_001})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_hype_train_rejects_oversized_configured_threshold(self):
         trigger = {"type": "channel.hype_train", "config": {"minimum_level": 10_000_000_001}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
-            data={"level": 1})
+        event = hype_train_event(delivery_id="hype-threshold-bound", data={"level": 1})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_hype_train_rejects_oversized_contribution_total(self):
         trigger = {"type": "channel.hype_train", "config": {"minimum_contribution_total": 1}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+        event = hype_train_event(delivery_id="hype-contribution-bound",
             data={"top_contributions": [{"user_id": "123", "type": "bits",
                 "total": 10_000_000_001}]})
         self.assertFalse(matches_trigger(trigger, event))
@@ -9241,22 +9283,24 @@ class TwitchHypeTrainNumericBoundsRegressionTests(unittest.TestCase):
 class TwitchPollNumericBoundsRegressionTests(unittest.TestCase):
     def test_poll_rejects_oversized_total_votes(self):
         trigger = {"type": "channel.poll", "config": {"minimum_votes": 1}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
-            data={"total_votes": 10_000_000_001})
+        event = poll_event(delivery_id="poll-total-votes-bound",
+            event_type="channel.poll.progress", data={"total_votes": 10_000_000_001})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_poll_rejects_oversized_choice_votes(self):
         trigger = {"type": "channel.poll", "config": {"minimum_choice_votes": 1}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
+        event = poll_event(delivery_id="poll-choice-votes-bound",
+            event_type="channel.poll.progress",
             data={"choices": [{"id": "choice", "title": "Option",
-                "votes": 10_000_000_001}]})
+                "votes": 10_000_000_001, "channel_points_votes": 0, "bits_votes": 0}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_poll_rejects_oversized_choice_collection(self):
         trigger = {"type": "channel.poll", "config": {"minimum_choice_votes": 0}}
-        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
-            data={"choices": [{"id": str(n), "title": "x", "votes": 0}
-                for n in range(101)]})
+        event = poll_event(delivery_id="poll-choice-collection-bound",
+            event_type="channel.poll.progress",
+            data={"choices": [{"id": str(n), "title": "x", "votes": 0,
+                "channel_points_votes": 0, "bits_votes": 0} for n in range(101)]})
         self.assertFalse(matches_trigger(trigger, event))
 
 
