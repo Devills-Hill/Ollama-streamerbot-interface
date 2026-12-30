@@ -1,3 +1,13 @@
+### P1 Commands/Redeems safe retry remains accepted when secondary audit persistence fails — December 30, 2026
+
+- Traced the safe-retry flow from dashboard button through the HTTP route to dispatch. The delivery was queued before `append_audit_event()`; if that secondary audit write raised, the route returned an HTTP 500 even though the retry had already been accepted. The UI could therefore mislead the operator into treating an accepted retry as failed.
+- Route now uses the established best-effort activity-audit helper and always returns HTTP 202 after a successful queue admission, with `audit_recorded` indicating the secondary audit result. Both dashboard retry surfaces show an explicit audit warning without misreporting delivery status.
+- Added a WSGI HTTP regression that injects audit storage failure and verifies HTTP 202, `accepted: true`, `audit_recorded: false`, and exactly one dispatch admission.
+- Production commit: `e8c4535b18ae7c139b3ecc2003ec938453c5daac`.
+- Test commit: `ae492d8f92a8c4bb3eea7602f1031d09998dc4c2`.
+- Dashboard feedback commit: `5f5599945650daf9f98e83e8fa878878cc70aa94`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Recovery audit corruption tests distinguish parser integrity errors from public degraded snapshots — December 30, 2026
 
 - Localcast full pytest on `b3cf639ef91cc03eee50b58dd54176d74a396232`: **853 passed, 1 failed**. The deep-nesting regression reached the new parser guard, but asserted that the public `snapshot()` method raises. The established API intentionally catches anchor-integrity errors and returns `status: unavailable` so health/reporting callers remain fail-safe. The symlink regression had the same stale expectation.
