@@ -3063,6 +3063,26 @@ class CommandRedeemEditorContractTests(unittest.TestCase):
 
 
 
+class TwitchRewardMutationAuditTests(unittest.TestCase):
+    def test_audit_failure_does_not_turn_confirmed_twitch_mutation_into_api_failure(self):
+        with patch.object(webapp, "append_audit_event", side_effect=OSError("disk unavailable")):
+            with self.assertLogs(webapp.LOG, level="ERROR"):
+                self.assertFalse(webapp._append_twitch_reward_audit_event("create", "reward-123"))
+
+    def test_successful_audit_records_exact_reward_mutation(self):
+        with patch.object(webapp, "append_audit_event") as append:
+            self.assertTrue(webapp._append_twitch_reward_audit_event("delete", "reward-456"))
+        append.assert_called_once_with("twitch_custom_reward_deleted", {"reward_id": "reward-456"})
+
+    def test_reward_api_returns_confirmed_result_and_audit_health_separately(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        route = source[source.index('if self.path == "/api/v1/commands-redeems/rewards":'):
+                        source.index('if self.path == "/api/v1/commands-redeems/redemptions":')]
+        self.assertIn('audit_recorded = _append_twitch_reward_audit_event(action, result["id"])', route)
+        self.assertIn('"audit_recorded": audit_recorded', route)
+        self.assertIn('self.send_json(200, {', route)
+
+
 class NativeTwitchEventSubRetryApiContractTests(unittest.TestCase):
     def test_overflow_recovery_route_maps_invalid_adapter_summary_to_service_unavailable(self):
         source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
