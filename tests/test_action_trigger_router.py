@@ -4657,15 +4657,22 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         gift = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscription.gift",
-            channel_id="100", account_id="100", actor_id="gifter-1",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at=None, delivery_id="gift-sub-delivery",
-            data={"user_id":"gifter-1","tier":"1000","is_gift":True},
+            data={"broadcaster_user_id":"100","broadcaster_user_login":"streamer",
+                  "broadcaster_user_name":"Streamer","user_id":"200",
+                  "user_login":"gifter","user_name":"Gifter","tier":"1000",
+                  "is_anonymous":False,"total":1,"cumulative_total":10},
         )
         resub = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscription.message",
-            channel_id="100", account_id="100", actor_id="user-1",
+            channel_id="100", account_id="100", actor_id="201",
             occurred_at=None, delivery_id="resub-message-delivery",
-            data={"user_id":"user-1","tier":"2000","is_gift":False},
+            data={"broadcaster_user_id":"100","broadcaster_user_login":"streamer",
+                  "broadcaster_user_name":"Streamer","user_id":"201",
+                  "user_login":"viewer","user_name":"Viewer","tier":"2000",
+                  "is_gift":False,"cumulative_months":3,"duration_months":3,
+                  "streak_months":3,"message":{"text":"Thanks for the support!"}},
         )
         gift_definition = [action("gift-only", "channel.subscription", config={
             "event_types":["channel.subscription.gift"],
