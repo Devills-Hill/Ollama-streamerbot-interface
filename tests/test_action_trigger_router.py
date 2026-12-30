@@ -7645,6 +7645,11 @@ class TwitchUnbanRequestActionVariableTests(unittest.TestCase):
                 matches = NativeActionTriggerRouter().route(
                     event, [action("unban-request", "channel.unban_request")])
                 self.assertEqual(len(matches), 1)
+                mismatched_actor = "200" if event_type.endswith("resolve") else "300"
+                self.assertEqual(NativeActionTriggerRouter().route(
+                    replace(event, actor_id=mismatched_actor,
+                            delivery_id=f"unban-request-wrong-actor-{index}"),
+                    [action("wrong-actor", "channel.unban_request")]), [])
                 args = matches[0][1].arguments
                 self.assertEqual(args["unbanRequestId"], f"request-{index}")
                 for key, value in expected.items():
