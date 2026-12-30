@@ -9753,12 +9753,23 @@ class TwitchHypeTrainContributionPayloadRegressionTests(unittest.TestCase):
                 for _ in range(1001)]}, channel_id="100")
         self.assertFalse(matches_trigger(trigger, event))
 
-    def test_hype_train_accepts_valid_anonymous_contribution(self):
+    def test_hype_train_accepts_twitch_anonymous_contributor_identity(self):
         trigger = {"type": "channel.hype_train", "config": {}}
         event = hype_train_event(delivery_id="hype-contribution-anonymous",
-            data={"top_contributions": [{"type": "bits", "total": 10, "user_id": None}]},
-            channel_id="100")
+            data={"top_contributions": [{
+                "type": "bits", "total": 10, "user_id": "123",
+                "user_login": "anonymous_cheer", "user_name": "Anonymous Cheer",
+            }]}, channel_id="100")
         self.assertTrue(matches_trigger(trigger, event))
+
+    def test_hype_train_rejects_null_anonymous_contributor_identity(self):
+        trigger = {"type": "channel.hype_train", "config": {}}
+        event = hype_train_event(delivery_id="hype-contribution-null-identity",
+            data={"top_contributions": [{
+                "type": "bits", "total": 10, "user_id": None,
+                "user_login": None, "user_name": None,
+            }]}, channel_id="100")
+        self.assertFalse(matches_trigger(trigger, event))
 
 
 class TwitchPollChoicePayloadRegressionTests(unittest.TestCase):
