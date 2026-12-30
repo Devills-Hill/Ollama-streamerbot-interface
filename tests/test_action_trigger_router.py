@@ -8752,8 +8752,12 @@ class TwitchChatSettingsDelayFilterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.chat_settings.update",
             channel_id="100", account_id="100", actor_id=None, occurred_at=None,
             delivery_id="chat-delay-filter",
-            data={"non_moderator_chat_delay": True,
-                  "non_moderator_chat_delay_duration_seconds": 6},
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+                "non_moderator_chat_delay": True,
+                "non_moderator_chat_delay_duration_seconds": 6,
+            },
         )
         router = NativeActionTriggerRouter()
         definition = [action("delay", "channel.chat_settings", config={
