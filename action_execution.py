@@ -3484,7 +3484,11 @@ class ActionExecutionEngine:
                                 if len(actual) > 4096 or len(expected) > 256:
                                     raise ValueError("Regex Match input exceeds its safety limit.")
                                 # Restrict constructs that can trigger unbounded backtracking.
-                                if re.search(r"\\[1-9]|\(\?[=!<]|\(\?>|\(\?\(", expected):
+                                angle_named_groups = re.findall(r"\(\?<([A-Za-z_][A-Za-z0-9_]*)>", expected)
+                                quote_named_groups = re.findall(r"\(\?'([A-Za-z_][A-Za-z0-9_]*)'", expected)
+                                if angle_named_groups and quote_named_groups:
+                                    raise ValueError("Regex Match cannot mix .NET named capture syntaxes.")
+                                if re.search(r"\\[1-9]|\(\?(?:[=!]|<[=!])|\(\?>|\(\?\(", expected):
                                     raise ValueError("Regex construct is outside the supported safe subset.")
                                 if re.search(r"\)(?:[*+?]|\{[0-9])", expected):
                                     raise ValueError("Quantified regex groups are not supported.")
