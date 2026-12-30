@@ -34,7 +34,8 @@ class NativeTwitchEventSubscriptionUITests(unittest.TestCase):
         self.assertIn('"Twitch":' + json.dumps(EVENTS, separators=(",", ":")), self.index)
 
     def test_legacy_external_host_defaults_migrate_to_native_inventory(self):
-        self.assertIn("LEGACY_STREAMERBOT_EVENTS", self.editor)
+        self.assertNotIn("STREAMERBOT", self.editor)
+        self.assertIn("LEGACY_EVENT_ALIASES", self.editor)
         self.assertIn("LEGACY_ALIASES", self.editor)
         self.assertIn("legacyFull", self.editor)
         self.assertIn("saveNames(\"stream-events-json\",NATIVE_TWITCH_EVENTS.slice())", self.editor)
