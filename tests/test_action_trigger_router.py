@@ -4489,14 +4489,25 @@ class AdBreakTriggerRoutingTests(unittest.TestCase):
     def test_ad_break_trigger_does_not_match_other_channels_or_event_families(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
-            channel_id="other-broadcaster", account_id="other-broadcaster", actor_id="requester-2",
-            occurred_at=None, delivery_id="other-ad-break",
-            data={"broadcaster_user_id":"other-broadcaster","duration_seconds":30,
-                  "started_at":"2026-12-24T12:00:00Z","is_automatic":False},
+            channel_id="300", account_id="300", actor_id="400",
+            occurred_at="2026-12-24T12:00:00Z", delivery_id="other-ad-break",
+            data={"broadcaster_user_id":"300","broadcaster_user_login":"otherstreamer",
+                  "broadcaster_user_name":"Other Streamer","duration_seconds":30,
+                  "started_at":"2026-12-24T12:00:00Z","is_automatic":False,
+                  "requester_user_id":"400","requester_user_login":"requester",
+                  "requester_user_name":"Requester"},
         )
         definition = [action("ad-break-action","channel.ad_break.begin",config={"channel_id":"100"})]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
-        follow = replace(event, event_type="channel.follow", delivery_id="follow-not-ad-break")
+        follow = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-24T12:00:00Z", delivery_id="follow-not-ad-break",
+            data={"broadcaster_user_id":"100","broadcaster_user_login":"streamer",
+                  "broadcaster_user_name":"Streamer","user_id":"200",
+                  "user_login":"viewer","user_name":"Viewer",
+                  "followed_at":"2026-12-24T12:00:00Z"},
+        )
         self.assertEqual(NativeActionTriggerRouter().route(follow, definition), [])
 
 
