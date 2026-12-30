@@ -3528,3 +3528,10 @@
 - The shared fixture omitted the normalized broadcaster `account_id`, redeemer `actor_id`, and required `redeemed_at` timestamp; the payload also lacked the canonical broadcaster login/display name. The production validator requires all these fields before testing the update status. Completed the shared fixture with canonical broadcaster/redeemer identities, account binding and RFC3339 redemption timestamp. Production matcher and assertions are unchanged.
 - Test-only commit: `3128df3e11e3c02d96c67f938a8f6f622bffb0c9`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Reward-redemption update regression root cause — December 30, 2026
+
+- Full-suite job `e88a62d75abfa4cc57fb17b6b5aaf7ca` on revision `08bbb0f5f0bca0ae8c9c2bb02477773207ca782c` again failed at `TwitchRewardRedemptionPayloadValidationRegressionTests.test_redemption_accepts_valid_update` (**1,784 passed, 1 failed**).
+- Inspection of the complete production matcher identified the actual mismatch: update notifications are valid only in terminal `fulfilled` or `canceled` states, but the positive update fixture and configured status were both `unfulfilled`. The previous fixture enrichment did not address this status contract. Updated the positive case to use `fulfilled`; negative cases and production validation remain unchanged.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
