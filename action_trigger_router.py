@@ -4850,6 +4850,18 @@ class NativeActionTriggerRouter:
                     target_valid = _is_twitch_user_id(target_id) and broadcaster_valid
                     moderator_id = event.data.get("moderator_user_id")
                     moderator_valid = _is_twitch_user_id(moderator_id) and broadcaster_valid
+                    source_id = event.data.get("from_broadcaster_user_id")
+                    source_login = event.data.get("from_broadcaster_user_login")
+                    source_name = event.data.get("from_broadcaster_user_name")
+                    source_valid = (
+                        _is_twitch_user_id(source_id) and broadcaster_valid
+                        and isinstance(source_login, str)
+                        and re.fullmatch(r"[A-Za-z0-9_]{1,25}", source_login, flags=re.ASCII)
+                        and isinstance(source_name, str) and source_name.strip()
+                        and len(source_name) <= 100
+                        and not any(ord(char) < 32 or ord(char) == 127
+                                    or 0xD800 <= ord(char) <= 0xDFFF for char in source_name)
+                    )
                     shoutout_fields = {
                         "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
                         "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
@@ -4860,6 +4872,9 @@ class NativeActionTriggerRouter:
                         "moderatorId": moderator_id if moderator_valid else None,
                         "moderatorName": event.data.get("moderator_user_name") if moderator_valid else None,
                         "moderatorLogin": event.data.get("moderator_user_login") if moderator_valid else None,
+                        "shoutoutSourceId": source_id if source_valid else None,
+                        "shoutoutSourceName": source_name if source_valid else None,
+                        "shoutoutSourceLogin": source_login if source_valid else None,
                     }
                     viewers = event.data.get("viewer_count")
                     if type(viewers) is int and 0 <= viewers <= 2_147_483_647:
@@ -4872,6 +4887,13 @@ class NativeActionTriggerRouter:
                             "userId": target_id,
                             "user": event.data.get("to_broadcaster_user_name"),
                             "userName": event.data.get("to_broadcaster_user_login"),
+                            "userType": "twitch",
+                        })
+                    elif event.event_type == "channel.shoutout.receive" and source_valid:
+                        shoutout_fields.update({
+                            "userId": source_id,
+                            "user": source_name,
+                            "userName": source_login,
                             "userType": "twitch",
                         })
                     action_arguments.update({
