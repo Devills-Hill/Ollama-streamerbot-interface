@@ -2531,3 +2531,10 @@
 - Localcast job `c0e5b638ae0fd8ab02ec6603ec6428ba` on revision `f00542bfca483ae3f031124377de9a1d5540ee5a` failed after **1,342 passed, 1 failed** at `TwitchNoticeIdentityIsolationTests.test_non_raid_notice_user_does_not_populate_raid_variables`. The test indexed `ExecutionArgumentStack` directly, but that object exposes a snapshot API rather than mapping subscription.
 - Updated both watch-streak and raid notice tests to call `.arguments.snapshot()` before key assertions. Production code unchanged. Test-only commit: `7d8f32bf29fdc77d18bdc73acf407daedbd58e8c`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Raid notice identity fixture uses Twitch's numeric user ID format
+
+- Localcast job `0bc3acb2dc67d2c6bcfd2c678faf64b1` on revision `23d5f4c8e1ac95948cd40d8709f6fcf35d77bc40` failed after **1,343 passed, 1 failed** at `TwitchNoticeIdentityIsolationTests.test_raid_notice_exposes_raid_identity`.
+- The test used `raider-2` as the raid actor and nested raid `user_id`. Twitch user IDs are numeric strings; the production router correctly withheld `raidUserId` for that malformed identity. Replaced the fixture and expected ID with numeric `300`. Test-only commit: `1bca3bf20e1566c8cb8744c3a32600ccebeae6ac`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
