@@ -2128,16 +2128,20 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "trigger_id_hash", "watcher_id_hash", "group_id_hash", "set_id_hash",
         "viewer_id_hash", "character_id_hash", "name_hash", "version_id_hash",
         "profile_id_hash", "channel_id_hash", "reward_id_hash", "redemption_id_hash",
-        "path_hash", "checkpoint_hash", "application_backup_hash",
-        "safety_checkpoint_hash", "user_id_hash", "restored_fingerprint",
+        "event_id_hash", "path_hash", "checkpoint_hash", "application_backup_hash",
+        "safety_checkpoint_hash", "user_id_hash", "archive_sha256", "restored_fingerprint",
         "cleared", "password_changed", "changed_settings", "changed_hardware",
         "character_profile_changed", "model_parameters_changed", "restart_required",
         "enabled", "confirmed", "state_current", "stale", "unordered",
+        "partial", "covers_current_identities", "retention_authorized", "references_confirmed",
         "interval_hours", "retention_count", "file_count", "size_bytes",
         "cpu_threads", "gpu_layers", "context_size", "version_count",
         "imported", "replaced", "skipped", "count", "set_count",
         "profile_count", "retention_limit", "removed", "disabled_count",
-        "pending", "recovered", "failed", "action_count", "migrations",
+        "pending", "recovered", "failed", "action_count", "checked",
+        "outside_recovery_window", "rewards_scanned", "pages_scanned", "retried",
+        "archive_records", "source_journal_revision", "current_journal_revision",
+        "records_removed", "revision", "entry_count", "imported_count", "card_count", "migrations",
         "reason", "backend_mode", "kind", "status",
     }
     if (not isinstance(safe_metadata, dict) or len(safe_metadata) > 12
@@ -2149,7 +2153,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "viewer_id_hash", "character_id_hash", "name_hash", "version_id_hash",
         "profile_id_hash", "channel_id_hash", "reward_id_hash", "redemption_id_hash",
         "path_hash", "checkpoint_hash", "application_backup_hash",
-        "safety_checkpoint_hash", "user_id_hash",
+        "safety_checkpoint_hash", "user_id_hash", "event_id_hash",
     }
     boolean_fields = {
         "cleared", "password_changed", "changed_settings", "changed_hardware",
@@ -2273,7 +2277,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
 _AUDIT_RAW_IDENTIFIER_FIELDS = (
     "action_id", "source_action_id", "new_action_id", "trigger_id", "watcher_id",
     "group_id", "set_id", "viewer_id", "user_id", "channel_id", "reward_id",
-    "redemption_id", "character_id", "name", "version_id", "profile_id",
+    "redemption_id", "event_id", "character_id", "name", "version_id", "profile_id",
     "path", "checkpoint", "application_backup", "safety_checkpoint",
 )
 
