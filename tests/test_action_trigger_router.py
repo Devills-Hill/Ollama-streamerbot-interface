@@ -11031,7 +11031,7 @@ class TwitchPollPredictionGoalPayloadScopeRegressionTests(unittest.TestCase):
         if data:
             payload.update(data)
         return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10849", provider="twitch", event_type=f"{trigger_type}.{suffix}",
-            channel_id=channel_id, data=payload)
+            channel_id=channel_id, account_id=channel_id, data=payload)
 
     def test_poll_rejects_broadcaster_channel_mismatch(self):
         trigger = {"type": "channel.poll", "config": {}}
