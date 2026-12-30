@@ -629,3 +629,9 @@
 
 ### Native startup rollback retained-provider fixture
 - The companion rollback regression, `test_native_startup_rollback_retains_provider_when_workers_remain_live`, had a separate local `Adapter` fake that also omitted `send_chat`. As with the preceding rollback test, the registry's runtime-checkable `ProviderAdapter` protocol correctly rejected the fake before the intended connection-failure/worker-retention assertions. Added an inert `send_chat` guard to this exact fixture. This is test-only; the production adapter contract and rollback behavior are unchanged.
+
+
+### Schema-less Twitch SuspiciousUserUpdate handling
+- The headless regression suite was treating synthetic `moderator_user`, `requestor_user`, `requester_user`, `actor` and flat moderator-ID fields as a documented actor contract for `Twitch.SuspiciousUserUpdate`. The current official Streamer.bot WebSocket event page explicitly has no payload schema; the existing event policy correctly says the payload must remain opaque and non-reactive.
+- Removed this event from native action-trigger normalization so guessed identities and fields cannot trigger user-configured actions. Replaced the synthetic actor-mapping assertions with a regression covering all those plausible shapes and asserting no native action dispatch. This is a fail-closed protocol correction, not an actor-priority workaround.
+- Status: IMPLEMENTED — AWAITING HOST TEST. No live event behavior is claimed.
