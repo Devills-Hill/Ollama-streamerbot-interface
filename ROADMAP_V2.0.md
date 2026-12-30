@@ -2995,3 +2995,11 @@
 - Root cause: the unban-request loop checked `key.endswith("_contains")` before its `_not_contains` branch. Since `message_not_contains` also ends with `_contains`, the positive contains predicate ran first and rejected the correct negative-filter match. Same defect affected `resolution_not_contains`.
 - Corrected the positive predicate to exclude keys ending in `_not_contains`; the negative predicate remains unchanged. This is a production matcher fix, not a fixture or assertion relaxation. Commit: `f012efd75c580e1e1306fcda49eccb5fa60e6421`.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
+
+
+### Twitch warning send/acknowledge regression supplies broadcaster scope
+
+- Localcast job `62c73da2ce541fc12750bb7c9bdc358a` on revision `f95354e4f136d7b8b2deab1208d4afb13c40ce54` passed the unban-request text-filter suite (the negative contains matcher fix advanced the run beyond it), then failed after **1,418 passed, 1 failed** at `TwitchWarningActionTriggerTests.test_warning_send_and_acknowledgement_filters`.
+- The synthetic warning-send event contained target user identity and reason but omitted the required `broadcaster_user_id`. The production warning matcher correctly requires broadcaster ID to equal normalized channel scope before evaluating event subtype, target and reason filters.
+- Added canonical broadcaster ID/login/display-name fields and retained the target user identity/reason under test. Test-only commit: `707d63b159c1e02d70c485e9d2d07f7b303e798b`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
