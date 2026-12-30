@@ -867,6 +867,81 @@ class DockerImagePackagingTests(unittest.TestCase):
                 self.assertIn(module, copied)
 
 
+class NativeActionInputPromptHTTPIntegrationTests(unittest.TestCase):
+    def test_dashboard_lists_prompt_and_http_response_reaches_waiting_action(self):
+        import time
+        from types import SimpleNamespace
+        from action_input_prompts import InputPromptBroker
+
+        broker = InputPromptBroker()
+        runtime = SimpleNamespace(
+            native_action_service=SimpleNamespace(input_prompt_broker=broker)
+        )
+        outcome = {}
+        cancellation = threading.Event()
+
+        def request_input():
+            outcome.update(broker.request(
+                prompt="What should I call this segment?",
+                input_type="text",
+                required=True,
+                timeout_seconds=6,
+                cancellation=cancellation,
+                execution_deadline=time.monotonic() + 6,
+            ))
+
+        worker = threading.Thread(target=request_input, daemon=True)
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "RUNTIME", runtime):
+            worker.start()
+            pending = None
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                captured, body = WaitressWSGIAdapterTests._request("/api/v1/actions/prompts")
+                self.assertTrue(captured["status"].startswith("200 "), body.decode())
+                payload = json.loads(body)
+                if payload["prompts"]:
+                    pending = payload["prompts"][0]
+                    break
+                time.sleep(0.01)
+
+            self.assertIsNotNone(pending, "waiting action prompt was not exposed to dashboard")
+            self.assertEqual(pending["prompt"], "What should I call this segment?")
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/prompts/respond",
+                method="POST",
+                headers={"Content-Type": "application/json"},
+                body=json.dumps({
+                    "prompt_id": pending["prompt_id"],
+                    "value": "Late Night Build",
+                }).encode(),
+            )
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            worker.join(timeout=2)
+
+        self.assertFalse(worker.is_alive(), "action worker did not receive dashboard response")
+        self.assertEqual(outcome, {"status": "answered", "value": "Late Night Build"})
+
+    def test_prompt_response_rejects_stale_prompt_with_conflict(self):
+        from types import SimpleNamespace
+        from action_input_prompts import InputPromptBroker
+
+        runtime = SimpleNamespace(
+            native_action_service=SimpleNamespace(input_prompt_broker=InputPromptBroker())
+        )
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "RUNTIME", runtime):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/prompts/respond",
+                method="POST",
+                headers={"Content-Type": "application/json"},
+                body=json.dumps({
+                    "prompt_id": "A" * 24,
+                    "value": "stale",
+                }).encode(),
+            )
+        self.assertTrue(captured["status"].startswith("409 "), body.decode())
+        self.assertIn("no longer pending", json.loads(body)["error"])
+
+
 class WaitressWSGIAdapterTests(unittest.TestCase):
     @staticmethod
     def _request(path, method="GET", headers=None, body=b""):
