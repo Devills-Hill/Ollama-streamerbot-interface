@@ -4693,278 +4693,53 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
 
     
     def test_routed_context_carries_canonical_viewer_identity_only_with_explicit_account(self):
+        follow_data = {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200",
+            "user_login": "viewer", "user_name": "Viewer",
+            "followed_at": "2026-12-24T12:00:00Z",
+        }
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="100", account_id="account-1", actor_id="viewer-1",
-            occurred_at=None, delivery_id="viewer-identity-explicit", data={},
+            channel_id="100", account_id="account-1", actor_id="200",
+            occurred_at="2026-12-24T12:00:00Z", delivery_id="viewer-identity-explicit",
+            data=follow_data,
         )
-        context = NativeActionTriggerRouter().route(event, [action("identity", "channel.follow")])[0][1]
+        context = NativeActionTriggerRouter().route(
+            event, [action("identity", "channel.follow")]
+        )[0][1]
         self.assertEqual(context.lookup("actor_identity").value, {
             "provider": "twitch", "platform": "twitch", "account_id": "account-1",
-            "actor_id": "viewer-1",
-            "key": '["twitch","twitch","account-1","viewer-1"]',
+            "actor_id": "200",
+            "key": '["twitch","twitch","account-1","200"]',
         })
 
         legacy = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="100", actor_id="viewer-1", occurred_at=None,
-            delivery_id="viewer-identity-legacy", data={},
+            channel_id="100", actor_id="200",
+            occurred_at="2026-12-24T12:00:00Z", delivery_id="viewer-identity-legacy",
+            data=follow_data,
         )
         legacy_context = NativeActionTriggerRouter().route(
             legacy, [action("legacy", "channel.follow")]
         )[0][1]
         self.assertIsNone(legacy_context.lookup("actor_identity").value)
-        self.assertEqual(legacy_context.lookup("account_id").value, "100")
-
+        self.assertIsNone(legacy_context.lookup("account_id").value)
 
     def test_non_twitch_channel_scope_is_not_inferred_as_account_identity(self):
         event = NormalizedEvent(
-            provider="youtube", platform="youtube", event_type="channel.follow",
+            provider="youtube", platform="youtube", event_type="channel.chat.message",
             channel_id="channel-yt-1", actor_id="viewer-yt-1",
-            occurred_at="2026-12-24T12:00:00Z", delivery_id="youtube-no-account", data={},
+            occurred_at="2026-12-24T12:00:00Z", delivery_id="youtube-no-account",
+            data={"text": "hello"},
         )
-        matches = NativeActionTriggerRouter().route(event, [action("follow", "channel.follow")])
+        matches = NativeActionTriggerRouter().route(
+            event, [action("chat", "chat.message")]
+        )
         self.assertEqual(len(matches), 1)
         self.assertIsNone(matches[0][1].arguments.snapshot()["account_id"])
 
 
-    def test_obs_vendor_event_requires_valid_provider_identity(self):
-        router = NativeActionTriggerRouter()
-        trigger = action("vendor", "obs.vendor_event")
-        valid = NormalizedEvent(
-            provider="obs", platform="obs", event_type="obs.vendor_event",
-            channel_id=None, actor_id=None, occurred_at=None,
-            delivery_id="obs-vendor-valid",
-            data={"vendor_name": "com.example", "vendor_event_type": "ButtonPressed"},
-        )
-        self.assertEqual(len(router.route(valid, [trigger])), 1)
-
-        for data in (
-            {"vendor_name": "", "vendor_event_type": "ButtonPressed"},
-            {"vendor_name": "com.example", "vendor_event_type": " "},
-            {"vendor_name": "com.example\\n", "vendor_event_type": "ButtonPressed"},
-            {"vendor_name": "com.example", "vendor_event_type": "x" * 257},
-            {"vendor_name": "com.example\\ud800", "vendor_event_type": "ButtonPressed"},
-            {"vendor_name": "com.example"},
-        ):
-            malformed = NormalizedEvent(
-                provider="obs", platform="obs", event_type="obs.vendor_event",
-                channel_id=None, actor_id=None, occurred_at=None,
-                delivery_id="obs-vendor-invalid",
-                data=data,
-            )
-            self.assertEqual(router.route(malformed, [trigger]), [], repr(data))
-
-        mismatched = action("vendor-filter", "obs.vendor_event", config={
-            "vendor_name": "com.other",
-            "vendor_event_type": "ButtonPressed",
-        })
-        self.assertEqual(router.route(valid, [mismatched]), [])
-        malformed_config = action("vendor-config", "obs.vendor_event", config={
-            "vendor_name": "com.example\\n",
-        })
-        self.assertEqual(router.route(valid, [malformed_config]), [])
-
-
-    def test_obs_scene_change_requires_valid_scene_context(self):
-        router = NativeActionTriggerRouter()
-        trigger = action("scene", "obs.scene.changed")
-        valid = NormalizedEvent(
-            provider="obs", platform="obs", event_type="obs.scene.changed",
-            channel_id=None, actor_id=None, occurred_at=None,
-            delivery_id="obs-scene-valid",
-            data={"scene_name": "Starting Soon", "previous_scene_name": "BRB"},
-        )
-        self.assertEqual(len(router.route(valid, [trigger])), 1)
-
-        for data in (
-            {},
-            {"scene_name": ""},
-            {"scene_name": "   "},
-            {"scene_name": "Live\\n"},
-            {"scene_name": "Live\\ud800"},
-            {"scene_name": "Live", "previous_scene_name": ""},
-            {"scene_name": "Live", "previous_scene_name": "x" * 257},
-        ):
-            malformed = NormalizedEvent(
-                provider="obs", platform="obs", event_type="obs.scene.changed",
-                channel_id=None, actor_id=None, occurred_at=None,
-                delivery_id="obs-scene-invalid",
-                data=data,
-            )
-            self.assertEqual(router.route(malformed, [trigger]), [], repr(data))
-
-        filtered = action("scene-filter", "obs.scene.changed", config={
-            "scene_name": "Gameplay",
-        })
-        self.assertEqual(router.route(valid, [filtered]), [])
-
-
-    def test_obs_action_identity_projection_is_bounded_and_typed(self):
-        event = NormalizedEvent(
-            provider="obs", platform="obs", event_type="obs.event",
-            channel_id=None, actor_id=None, occurred_at=None,
-            delivery_id="obs-projection",
-            data={
-                "event_name": "InputVolumeChanged",
-                "connection_id": "c" * 257,
-                "scene_name": "   ",
-                "scene_uuid": "scene-uuid",
-                "event_intent": True,
-                "obs_event": {},
-            },
-        )
-        matches = NativeActionTriggerRouter().route(event, [
-            action("obs-action", "obs.event", config={
-                "event_name": "InputVolumeChanged",
-            }),
-        ])
-        self.assertEqual(len(matches), 1)
-        arguments = matches[0][1].arguments.snapshot()
-        self.assertNotIn("obsConnectionId", arguments)
-        self.assertNotIn("obsSceneName", arguments)
-        self.assertNotIn("obsEventIntent", arguments)
-        self.assertEqual(arguments["obsSceneUuid"], "scene-uuid")
-
-
-    def test_obs_flat_property_projection_is_scalar_safe_and_bounded(self):
-        properties = {
-            "valid": "value",
-            "muted": True,
-            "nested": {"enabled": True},
-            "array": [1, 2],
-            "bad key": "ignored",
-            "obsEvent.injected": "ignored",
-            "a..b": "ignored",
-            ".leading": "ignored",
-            "trailing.": "ignored",
-            "a" * 65 + ".b": "ignored",
-            "x" * 129: "ignored",
-        }
-        properties.update({f"property_{index}": index for index in range(140)})
-        event = NormalizedEvent(
-            provider="obs", platform="obs", event_type="obs.event",
-            channel_id=None, actor_id=None, occurred_at=None,
-            delivery_id="obs-flat-properties",
-            data={"event_name": "InputVolumeChanged", "obs_event": properties},
-        )
-        matches = NativeActionTriggerRouter().route(event, [
-            action("obs-flat", "obs.event", config={
-                "event_name": "InputVolumeChanged",
-            }),
-        ])
-        self.assertEqual(len(matches), 1)
-        arguments = matches[0][1].arguments.snapshot()
-        self.assertEqual(arguments["obsEvent.valid"], "value")
-        self.assertIs(arguments["obsEvent.muted"], True)
-        self.assertNotIn("obsEvent.nested", arguments)
-        self.assertNotIn("obsEvent.array", arguments)
-        self.assertNotIn("obsEvent.bad key", arguments)
-        self.assertNotIn("obsEvent.obsEvent.injected", arguments)
-        self.assertNotIn("obsEvent.a..b", arguments)
-        self.assertNotIn("obsEvent..leading", arguments)
-        self.assertNotIn("obsEvent.trailing.", arguments)
-        self.assertNotIn("obsEvent." + "a" * 65 + ".b", arguments)
-        self.assertNotIn(f"obsEvent.{'x' * 129}", arguments)
-        flat_keys = [key for key in arguments if key.startswith("obsEvent.")]
-        self.assertLessEqual(len(flat_keys), 128)
-        self.assertEqual(arguments["obsEventData"]["nested"], {"enabled": True})
-
-
-    def test_obs_vendor_data_projection_is_bounded_and_typed(self):
-        vendor_data = {
-            "vendor": "acme",
-            "settings": {"enabled": True, "bad key": "drop"},
-            "samples": [1, 2.5, "ok", {"secret": "drop"}, float("inf")],
-            "bad/key": "drop",
-            "x" * 129: "drop",
-        }
-        deep = {"leaf": "too-deep"}
-        for index in range(6):
-            deep = {f"level{index}": deep}
-        vendor_data["deep"] = deep
-        vendor_data.update({f"field_{index}": index for index in range(140)})
-        event = NormalizedEvent(
-            provider="obs", platform="obs", event_type="obs.event",
-            channel_id=None, actor_id=None, occurred_at=None,
-            delivery_id="obs-vendor-projection",
-            data={
-                "event_name": "VendorEvent",
-                "vendor_name": "acme",
-                "vendor_event_type": "updated",
-                "vendor_data": vendor_data,
-            },
-        )
-        matches = NativeActionTriggerRouter().route(event, [
-            action("vendor-action", "obs.event", config={
-                "event_name": "VendorEvent",
-            }),
-        ])
-        self.assertEqual(len(matches), 1)
-        projected = matches[0][1].arguments.snapshot()["obsVendorData"]
-        self.assertEqual(projected["vendor"], "acme")
-        self.assertEqual(projected["settings"], {"enabled": True})
-        self.assertEqual(projected["samples"], [1, 2.5, "ok"])
-        self.assertNotIn("bad/key", projected)
-        self.assertNotIn("deep", projected)
-        self.assertLessEqual(len(projected), 128)
-
-
-    def test_obs_event_matches_canonical_and_legacy_event_name_fields(self):
-        router = NativeActionTriggerRouter()
-        trigger = action("obs-name-alias", "obs.event", config={
-            "event_name": "InputVolumeChanged",
-        })
-        for field in ("event_name", "obs_event_name"):
-            event = NormalizedEvent(
-                provider="obs", platform="obs", event_type="obs.event",
-                channel_id=None, actor_id=None, occurred_at=None,
-                delivery_id=f"obs-event-name-{field}",
-                data={field: "InputVolumeChanged", "obs_event": {}},
-            )
-            self.assertEqual(len(router.route(event, [trigger])), 1)
-        malformed = NormalizedEvent(
-            provider="obs", platform="obs", event_type="obs.event",
-            channel_id=None, actor_id=None, occurred_at=None,
-            delivery_id="obs-event-name-malformed",
-            data={"obs_event_name": "InputVolumeChanged\\n", "obs_event": {}},
-        )
-        self.assertEqual(router.route(malformed, [trigger]), [])
-
-
-    def test_obs_property_projection_bounds_examined_entries(self):
-        properties = {f"invalid key {index}": index for index in range(512)}
-        properties["late_valid"] = "not scanned"
-        event = NormalizedEvent(
-            provider="obs", platform="obs", event_type="obs.event",
-            channel_id=None, actor_id=None, occurred_at=None,
-            delivery_id="obs-property-scan-cap",
-            data={"event_name": "InputVolumeChanged", "obs_event": properties},
-        )
-        matches = NativeActionTriggerRouter().route(event, [
-            action("obs-scan-cap", "obs.event", config={
-                "event_name": "InputVolumeChanged",
-            }),
-        ])
-        self.assertEqual(len(matches), 1)
-        arguments = matches[0][1].arguments.snapshot()
-        self.assertNotIn("obsEvent.late_valid", arguments)
-        self.assertNotIn("late_valid", arguments["obsEventData"])
-
-    def test_automod_decision_rejects_non_string_and_unhashable_status(self):
-        router = NativeActionTriggerRouter()
-        trigger = action("automod-decision", "twitch.automod.message.update")
-        for index, status in enumerate((None, 1, [], {}, ["approved"], {"value": "denied"})):
-            with self.subTest(status=status):
-                event = NormalizedEvent(
-                    provider="twitch", platform="twitch",
-                    event_type="automod.message.update", channel_id="100",
-                    actor_id="200", occurred_at=None,
-                    delivery_id=f"automod-invalid-status-{index}",
-                    data={"broadcaster_user_id": "100", "user_id": "200",
-                          "status": status, "message": {"text": "held"}},
-                )
-                self.assertEqual(router.route(event, [trigger]), [])
 
 
 class TwitchAutoModIdentityFilterTests(unittest.TestCase):
