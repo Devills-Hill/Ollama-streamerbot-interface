@@ -1580,7 +1580,13 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             if isinstance(result, int) and result.bit_length() > 1048576:
                 return StepExecutionOutcome("Power result exceeds the supported size.")
             context.variables.set(name, result)
-        except (TypeError, ValueError, OverflowError, ZeroDivisionError):
+        except (TypeError, ValueError, OverflowError, ZeroDivisionError) as exc:
+            # Keep exception messages private: they can contain variable data.
+            # The exception class is sufficient to diagnose numeric/runtime
+            # incompatibilities without leaking execution-context contents.
+            logging.getLogger("native_actions.execution").warning(
+                "Variable power operation rejected (%s).", type(exc).__name__,
+            )
             return StepExecutionOutcome("Variable power operation is invalid.")
         return None
 
