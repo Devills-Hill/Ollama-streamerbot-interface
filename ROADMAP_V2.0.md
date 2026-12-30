@@ -1,3 +1,9 @@
+### P0 Delivery-retention regression supplies the provider account scope required for authoritative deduplication — December 30, 2026
+
+- Full-suite run on `6be7ff9bb958e4826d2b3496fd9774320df98b9d`: **1,264 passed, 1 failed**. The delivery-retention test's synthetic Twitch events omitted `account_id`. The provider contract deliberately refuses to synthesize account scope from channel ID, so `NormalizedEvent.deduplication_key` returned no authoritative key and repeated observations were admitted again.
+- Added the explicit Twitch account ID to the test event factory. This exercises the intended account-scoped LRU claim retention behavior without weakening production's cross-account isolation.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Unban EventSub fixture omits ban-only fields rather than sending null values — December 30, 2026
 
 - Full-suite run on `839cbcb15db4c887cec09ec461909445b2f7deb6`: **1,263 passed, 1 failed**. The failing case was the valid unban identity-filter assertion. Its fixture included `reason: null` and `is_permanent: null`; those are not unban fields, and the router correctly rejects a present `is_permanent` value unless it is a boolean.
