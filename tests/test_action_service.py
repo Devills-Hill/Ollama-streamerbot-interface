@@ -983,6 +983,7 @@ class NativeActionServiceTests(unittest.TestCase):
                     "total": 1,
                     "tier": "1000",
                     "is_anonymous": False,
+                    "is_gift": True,
                 },
             )
             replay_alias = NormalizedEvent(
