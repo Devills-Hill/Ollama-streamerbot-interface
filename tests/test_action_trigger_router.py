@@ -2597,12 +2597,16 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
     def test_raid_trigger_matches_source_and_viewer_range(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.raid",
-            channel_id="100", actor_id="raider-1", occurred_at="2026-12-23T12:40:00Z",
-            delivery_id="raid-filter-1", data={"from_broadcaster_user_id": "raider-1", "viewers": 42})
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-23T12:40:00Z", delivery_id="raid-filter-1",
+            data={"source_channel_id": "200", "source_channel_login": "raider",
+                  "source_channel_name": "Raider", "target_channel_id": "100",
+                  "target_channel_login": "channel", "target_channel_name": "Channel",
+                  "viewers": 42})
         matching = action("raid-match", "channel.raid", config={
-            "source_channel_id": "raider-1", "minimum_viewers": 10, "maximum_viewers": 50})
+            "source_channel_id": "200", "minimum_viewers": 10, "maximum_viewers": 50})
         self.assertEqual([item[0] for item in NativeActionTriggerRouter().route(event, [matching])], ["raid-match"])
-        for config in ({"source_channel_id": "other"}, {"minimum_viewers": 43},
+        for config in ({"source_channel_id": "201"}, {"minimum_viewers": 43},
                        {"maximum_viewers": 41}, {"unknown": True}):
             self.assertEqual(NativeActionTriggerRouter().route(event, [
                 action("raid-no-match", "channel.raid", config=config)]), [])
