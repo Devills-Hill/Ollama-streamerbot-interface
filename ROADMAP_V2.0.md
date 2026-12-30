@@ -2,7 +2,7 @@
 
 - Fail-fast CI exposed a schema/runtime mismatch: the editor validator rejected .NET named capture syntax `(?<name>...)` and `(?'name'...)` even though the runtime already translates those forms to Python named groups and exports captures as variables. The schema guard now permits each documented form while continuing to reject backreferences, lookarounds, atomic/conditional groups, quantified groups, and excessive capture counts.
 - Mixed angle/quote named-capture syntaxes in one pattern are explicitly rejected in both schema validation and execution, keeping the supported subset deterministic. Added no runtime capability beyond the existing capture-export contract.
-- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `python -m unittest tests.test_action_definitions.ConditionalRegexSchemaTests tests.test_action_execution.ActionExecutionTests.test_regex_match_supports_dotnet_named_capture_forms_and_exports_captures tests.test_action_execution.ActionExecutionTests.test_regex_match_rejects_unsafe_constructs_at_runtime`.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `python -m unittest tests.test_action_definitions.ConditionalRegexSchemaTests tests.test_action_execution.ConditionalRegexExecutionTests.test_regex_match_supports_dotnet_named_capture_forms_and_exports_captures tests.test_action_execution.ConditionalRegexExecutionTests.test_regex_match_rejects_unsafe_constructs_at_runtime`.
 
 ### P0 Regex validation now accepts safe .NET named captures while rejecting lookarounds — December 30, 2026
 
