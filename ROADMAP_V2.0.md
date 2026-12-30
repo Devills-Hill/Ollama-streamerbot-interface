@@ -1,3 +1,9 @@
+### P0 Fatal restore-temp cleanup test permits the cleanup directory sync — December 30, 2026
+
+- Full-suite run on `41bd98b8eed309f865d3cfb00c82a1eac45bfeed`: **649 passed, 1 failed**. The fatal temp-file fsync test patched every `os.fsync` call to raise `SystemExit`, including the subsequent directory fsync performed after the temporary file had been successfully unlinked. The implementation correctly reported cleanup durability uncertainty rather than pretending cleanup had fully completed.
+- Narrowed the injected fatal failure to the initial restore-temp file sync; the cleanup directory sync now calls the real fsync. This tests fatal initial-sync propagation while retaining the invariant that an unpublished temp file is removed.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Restore temporary cleanup preserves the initiating fatal sync error — December 30, 2026
 
 - Full Localcast pytest on `41bd98b8eed309f865d3cfb00c82a1eac45bfeed`: **649 passed, 1 failed**. `JournalValidatedRestoreTests.test_restore_temp_is_removed_when_fatal_initial_file_sync_fails` showed that after the initial temporary-file fsync raised `SystemExit`, cleanup unlinked the unpublished temp but then attempted a second directory fsync. The injected persistent fsync failure masked the original fatal exception with `JournalRestoreTemporaryCleanupError`.
