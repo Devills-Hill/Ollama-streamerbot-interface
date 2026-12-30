@@ -9420,37 +9420,55 @@ class TwitchSharedChatPayloadLimitRegressionTests(unittest.TestCase):
         self.assertFalse(matches_trigger(trigger, event))
 
 
+def stream_marker_event(*, description, position, delivery):
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type="channel.stream_marker",
+        channel_id="100", account_id="100", actor_id="100",
+        occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery,
+        data={"broadcaster_user_id": "100", "user_id": "100",
+              "user_login": "streamer", "user_name": "Streamer",
+              "id": "marker-1", "description": description,
+              "position_seconds": position, "created_at": "2026-12-27T12:00:00Z"},
+    )
+
+
 class TwitchStreamMarkerPayloadBoundsRegressionTests(unittest.TestCase):
     def test_stream_marker_rejects_oversized_description_without_filter(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9400", provider="twitch", event_type="channel.stream_marker",
-            data={"description": "x" * 501, "position_seconds": 10})
+        event = stream_marker_event(description="x" * 501, position=10, delivery="marker-description-bound")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_invalid_position_without_filter(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9406", provider="twitch", event_type="channel.stream_marker",
-            data={"position_seconds": 86401})
+        event = stream_marker_event(description="Chapter", position=86401, delivery="marker-position-bound")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_accepts_valid_unfiltered_payload(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9412", provider="twitch", event_type="channel.stream_marker",
-            data={"description": "Chapter", "position_seconds": 86400})
+        event = stream_marker_event(description="Chapter", position=86400, delivery="marker-valid")
         self.assertTrue(matches_trigger(trigger, event))
+
+
+def cheer_event(*, bits, message, delivery):
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type="channel.cheer",
+        channel_id="100", account_id="100", actor_id="200",
+        occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery,
+        data={"broadcaster_user_id": "100", "user_id": "200",
+              "user_login": "cheerer", "user_name": "Cheerer",
+              "is_anonymous": False, "bits": bits, "message": message},
+    )
 
 
 class TwitchCheerPayloadBoundsRegressionTests(unittest.TestCase):
     def test_cheer_rejects_oversized_bits_without_threshold_filter(self):
         trigger = {"type": "channel.cheer", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9420", provider="twitch", event_type="channel.cheer",
-            data={"bits": 10_000_001, "message": "cheer"})
+        event = cheer_event(bits=10_000_001, message="cheer", delivery="cheer-bits-bound")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_cheer_rejects_oversized_message_without_text_filter(self):
         trigger = {"type": "channel.cheer", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9426", provider="twitch", event_type="channel.cheer",
-            data={"bits": 10, "message": "x" * 5001})
+        event = cheer_event(bits=10, message="x" * 5001, delivery="cheer-message-bound")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_cheer_accepts_valid_unfiltered_payload(self):
@@ -9465,39 +9483,50 @@ class TwitchCheerPayloadBoundsRegressionTests(unittest.TestCase):
         self.assertTrue(matches_trigger(trigger, event))
 
 
+def ad_break_event(*, duration, automatic, delivery):
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
+        channel_id="100", account_id="100", actor_id=None,
+        occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery,
+        data={"broadcaster_user_id": "100", "duration_seconds": duration,
+              "is_automatic": automatic},
+    )
+
+
 class TwitchAdBreakPayloadBoundsRegressionTests(unittest.TestCase):
     def test_ad_break_rejects_invalid_duration_without_filter(self):
         trigger = {"type": "channel.ad_break.begin", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9445", provider="twitch", event_type="channel.ad_break.begin",
-            data={"duration_seconds": 86401, "is_automatic": False})
+        event = ad_break_event(duration=86401, automatic=False, delivery="ad-break-duration-bound")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_ad_break_rejects_non_boolean_automatic_flag_without_filter(self):
         trigger = {"type": "channel.ad_break.begin", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9451", provider="twitch", event_type="channel.ad_break.begin",
-            data={"duration_seconds": 30, "is_automatic": 1})
+        event = ad_break_event(duration=30, automatic=1, delivery="ad-break-automatic-type")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_ad_break_accepts_valid_unfiltered_payload(self):
         trigger = {"type": "channel.ad_break.begin", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9457", provider="twitch", event_type="channel.ad_break.begin",
-            data={"duration_seconds": 30, "is_automatic": True})
+        event = ad_break_event(duration=30, automatic=True, delivery="ad-break-valid")
         self.assertTrue(matches_trigger(trigger, event))
 
 
 class TwitchRewardRedemptionCostBoundsRegressionTests(unittest.TestCase):
     def test_redemption_rejects_oversized_reward_cost(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9465", provider="twitch", event_type="channel.reward_redemption",
-            data={"reward": {"id": "reward", "title": "Reward", "cost": 10_000_001},
-                "status": "unfulfilled"})
+        event = redemption_event(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="redemption-cost-bound",
+            data={"reward": {"cost": 10_000_001}})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_redemption_rejects_oversized_configured_cost(self):
         trigger = {"type": "channel.reward_redemption", "config": {"minimum_cost": 10_000_001}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9472", provider="twitch", event_type="channel.reward_redemption",
-            data={"reward": {"id": "reward", "title": "Reward", "cost": 10},
-                "status": "unfulfilled"})
+        event = redemption_event(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="redemption-config-cost-bound",
+            data={"reward": {"cost": 10}})
         self.assertFalse(matches_trigger(trigger, event))
 
 
