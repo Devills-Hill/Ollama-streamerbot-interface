@@ -1,9 +1,9 @@
-### P0 Native Twitch suspicious-user trigger validates provider classification filters — December 30, 2026
+### P0 Native Twitch suspicious-user trigger editor and schema now agree on classification filters — December 30, 2026
 
-- A full pytest run reached the suspicious-user trigger definition regression after 194 passing tests. The schema accepted arbitrary strings for the singular `classification` filter even though Twitch documents a finite set of user types. This allowed configurations that could never match a valid normalized EventSub payload.
-- Added strict validation for the documented values: `manually_added`, `ban_evader`, and `banned_in_shared_channel`. Existing `low_trust_status` validation remains separate.
-- Backend commit: `8417feb93d3d7619b42208477cb00e9a6ef9a317`.
-- Status: IMPLEMENTED — NOT VERIFIED. The exposing run failed at `TwitchModerationDefinitionTests.test_twitch_suspicious_user_trigger_validates_identity_and_classification_filters` after 194 passed. Re-run full pytest on the post-fix branch and verify router matching with native EventSub payloads before completion.
+- A full pytest run reached the suspicious-user trigger definition regression after 194 passing tests. The schema accepted arbitrary strings for singular `classification`, while Twitch documents a finite set of user types. The Actions editor also serialized three comma-separated classification filter fields (`classifications_any/all/none`) that the backend schema rejected outright. Its preview emitted a non-provider classification token.
+- Aligned the complete workflow: singular and list filters now accept only Twitch's documented values (`manually_added`, `ban_evader`, `banned_in_shared_channel`); list filters require 1–32 unique values; editor-side validation enforces the same contract; preview uses a real provider classification. Definition and editor source-contract regressions cover the behavior.
+- Commits: backend `8417feb93d3d7619b42208477cb00e9a6ef9a317`, schema/list support `cbd2ad5c760f4799115f3836fbf80c280ca2c774`, dashboard `6714c3a01cdba80ab4e6e2545b4f813764978bcf`, tests `9297706d6f3e3e493c09416e8623e2692fdf8c3f` and `65b617a8dd36cfab2d66dd9754d6ee9a7bee7e8a`.
+- Status: IMPLEMENTED — NOT VERIFIED. The exposing run failed at `TwitchModerationDefinitionTests.test_twitch_suspicious_user_trigger_validates_identity_and_classification_filters` after 194 passed. Re-run full pytest on the post-fix branch and verify saved configuration routes against native EventSub payloads before completion.
 
 ### P0 Twitch custom reward IDs now match the documented UUID wire format end to end — December 30, 2026
 
