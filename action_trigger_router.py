@@ -1296,8 +1296,9 @@ class NativeActionTriggerRouter:
                     return False
             else:
                 status = event.data.get("status")
-                if (any(key in event.data for key in ("held_at", "level", "category"))
-                        or not isinstance(status, str) or status not in {"approved", "denied"}):
+                if ("level" in event.data or "category" in event.data
+                        or not isinstance(status, str) or status not in {"approved", "denied"}
+                        or not _is_rfc3339_timestamp(event.data.get("held_at"))):
                     return False
             if "status" in config and event.data.get("status") != config["status"]:
                 return False
