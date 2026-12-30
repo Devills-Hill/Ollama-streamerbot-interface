@@ -1,3 +1,10 @@
+### P0 Corrupt-journal evidence rejection cleanup contract aligned in regression test — December 30, 2026
+
+- Full Localcast pytest on `96da90e5a68c50563307b6e2a1b92df6fcd2a520`: **585 passed, 1 failed**. The production cleanup now removes a newly created recovery directory after a failed copy; an older close-error regression still unconditionally called `iterdir()` on that directory.
+- Updated the assertion to accept the intended safe outcomes: directory absent, or an existing directory empty. It still verifies that no evidence file is left behind and that the original source is unchanged.
+- Test correction: `4aae66d17dbd6b2aa89e3183da0a8b52a17a30b1`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Failed corrupt-journal evidence preservation leaves no newly created empty recovery directory — December 30, 2026
 
 - Full Localcast pytest on `af5fa0ba96aaf2ba041de41673c7058b8f5b2155`: **584 passed, 1 failed**. `CorruptJournalEvidenceSourceStabilityTests.test_source_mode_change_during_copy_rejects_evidence` showed that a rejected source left behind an empty `journal-recovery` directory created before source validation.
