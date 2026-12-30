@@ -1,3 +1,10 @@
+### P0 Chat-notification participant filter regression uses valid Twitch user IDs — December 30, 2026
+
+- Localcast full pytest on `ddd6ff4715fad5f1e022713bdbe3f24075110dc2`: **1,192 passed, 1 failed**. The notice participant filter test used non-numeric Twitch IDs (`recipient-1`, `gifter-7`) for fields validated by the platform user-ID contract. The matcher correctly rejected the malformed values.
+- Replaced them with numeric Twitch IDs and aligned the positive/negative subscriber-versus-gifter assertions to those values. Production filter validation remains unchanged.
+- Test commit: `91f375e55b84689e4294dc748dba7baa3ac6feb1`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Chat-notification action-variable regression uses valid Twitch user IDs — December 30, 2026
 
 - Localcast full pytest on `a48ec0caa23ed07a56ae7ecb2858d0c3bf65a357`: **1,191 passed, 1 failed**. The notice-variable projection test used non-numeric identifiers (`recipient-42`, `gifter-7`) for Twitch user IDs. The production projection correctly validates Twitch user IDs as numeric platform identifiers, so it did not publish recipient/gifter identity from the malformed fixture.
