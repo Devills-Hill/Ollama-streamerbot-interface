@@ -1,3 +1,10 @@
+### P0 Native Action history snapshot honors configured retention below the default page size — December 30, 2026
+
+- Localcast full pytest on `3414536522570d4dcf4c1423bc8fd0af4ff46549`: **550 passed, 1 failed**. `ActionExecutionHistoryStoreTests.test_retention_is_bounded` configured retention to two records and then called `snapshot()`; the default limit of 100 was rejected as larger than the store's configured cap.
+- Root cause was an API-default mismatch: a valid low-retention store could append and retain records but its ordinary snapshot call was unusable. The default now resolves to `min(100, max_records)`; explicitly supplied limits remain strictly validated.
+- Production commit: `9d975febf8595af189bf27797e1ca2321b58bfff`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full-suite rerun pending.
+
 ### P1 User-global identity rejection test now supplies an actually incomplete identity — December 30, 2026
 
 - Localcast full pytest on `cf2d90bb9dd7105e4d5f85536ae939baaf318d7d`: **542 passed, 1 failed**. The first failing test was `GlobalVariableStoreTests.test_user_scope_fails_closed_without_stable_identity`. Inspection of `validate_user_identity` showed that the fixture's first identity contained all four required non-empty fields, so it was valid under the documented store contract; the test incorrectly expected rejection.
