@@ -2082,3 +2082,10 @@
 - Localcast full pytest on `19598325c8bc2f97c0fc23fb6125213344c4a572`: **1,250 passed, 1 failed**. The founder-badge role regression attempted to read `.id` from the first route result element. The production router contract returns `(action_id: str, ExecutionContext)` tuples, so the assertion raised `AttributeError` before checking the intended role-filter behavior.
 - Corrected the test to compare the returned action ID string directly. Production routing and role-filter behavior are unchanged.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending; this test correction alone does not establish Twitch chat integration completion.
+
+
+### Twitch follow routing rejects non-ASCII numeric identity fixtures
+
+- Localcast full pytest on `8a4c0861b818b9582e675746ec995972bc6819c2`: **1,252 passed, 1 failed**. The failing test expected a follow action to route despite full-width Unicode digits in both normalized channel/actor IDs and the EventSub broadcaster/user IDs.
+- The production `channel.follow` matcher explicitly requires ASCII decimal Twitch user IDs and matching broadcaster/channel scope before routing. This is the fail-closed provider contract; malformed identities must not trigger actions. Updated the regression to assert no route is produced. No production code changed.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
