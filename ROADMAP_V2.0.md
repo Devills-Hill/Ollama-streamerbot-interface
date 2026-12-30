@@ -1,3 +1,9 @@
+### P1 Commands & Redeems post-admission history preserves process-control exceptions — December 30, 2026
+
+- Rechecked the committed service regression `test_process_control_exception_from_history_write_is_not_swallowed` against production. The test explicitly expected `SystemExit` to propagate, but `NativeDispatchService._submit_locked()` caught `BaseException` around the optional history append and silently returned a successful admission result. This was a real test/implementation contract contradiction in a user-facing dispatch path.
+- Narrowed the history persistence handler to `Exception`. Ordinary history-store failures still latch degraded health without changing the already accepted queue admission; `KeyboardInterrupt`/`SystemExit` now propagate. Extended the regression to assert the event remains queued exactly once and history health is degraded after the interruption.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_command_redeem_service.NativeDispatchServiceTests.test_process_control_exception_from_history_write_is_not_swallowed`, followed by `python -m unittest tests.test_command_redeem_service` and the command/redeem runtime + queue integration suites. The environment has not executed these repository tests.
+
 ### P1 Commands & Redeems permission resolver nested-context isolation — December 30, 2026
 
 - Traced `DispatchGate.reserve()` and `DispatchGate.inspect()` authorization callbacks. Both passed `dict(context)`, which only copied the top-level mapping. A permission resolver could mutate nested role lists or user/source metadata in the original event context after authorization, changing the data subsequently passed to the dispatch handler. The existing top-level-only regression did not expose this aliasing.
