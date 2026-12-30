@@ -3061,3 +3061,11 @@
 - The synthetic delete event included target ID/login and message ID but omitted `broadcaster_user_id`, which the production matcher requires to equal channel scope before target identity and message ID filters can run.
 - Added canonical broadcaster ID/login/display name and target display name to the fixture. Test-only commit: `e14f57e8f32c969b87eaa3967ff7306960c8c046`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Twitch chat user-message moderation fixtures now carry broadcaster-scoped message identity
+
+- Localcast job `e33c1fc7f5ec822a0c93b91e77413c5d` on revision `abba1255e84ace2c8ef661c4930f09c3d5ae0b80` passed **1,431 tests** before failing at `TwitchChatMessageModerationTriggerTests.test_hold_and_update_filters`.
+- The failing hold/update fixtures lacked the broadcaster identity and message ID required by the production moderation matcher. The first fixture set was updated with broadcaster scope and message IDs; the adjacent identity-filter fixture also lacked broadcaster scope and a message ID, so that path was normalized as well.
+- Test-only commit for the identity-filter fixture: `157f95410ec3709522cf8316a3101f8ce35102c0`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
