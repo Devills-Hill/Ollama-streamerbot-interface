@@ -494,6 +494,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "event_types", "campaign_id", "currency", "minimum_amount", "maximum_amount", "user_id", "user_login", "user_name"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
+        elif trigger.get("type") == "custom.event":
+            allowed = common_keys | {"event_name"}
         elif trigger.get("type") == "channel.follow":
             allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "user_id", "user_login", "user_name"}
         elif trigger.get("type") in {"channel.ban", "channel.unban"}:
