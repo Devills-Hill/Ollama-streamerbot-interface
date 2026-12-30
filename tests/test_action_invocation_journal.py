@@ -118,7 +118,7 @@ class IdempotencyArchiveStatusMonotonicityTests(unittest.TestCase):
     def test_stale_local_snapshot_cannot_regress_terminal_archive_tombstone(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            active = root / "active.json"
+            active = root / "runtime" / "active.json"
             source = ActionInvocationJournal(active)
             source.record("monotonic-job", "action", "default", "pending",
                           idempotency_key="monotonic-key")
@@ -141,7 +141,7 @@ class IdempotencyArchiveStatusMonotonicityTests(unittest.TestCase):
     def test_conflicting_terminal_snapshot_fails_closed_without_replacing_archive(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            active = root / "active.json"
+            active = root / "runtime" / "active.json"
             source = ActionInvocationJournal(active)
             source.record("conflict-job", "action", "default", "pending",
                           idempotency_key="conflict-key")
@@ -172,7 +172,7 @@ class IdempotencyArchiveStatusMonotonicityTests(unittest.TestCase):
     def test_running_archive_tombstone_cannot_regress_to_pending(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            active = root / "active.json"
+            active = root / "runtime" / "active.json"
             source = ActionInvocationJournal(active)
             source.record("running-job", "action", "default", "pending",
                           idempotency_key="running-key")
