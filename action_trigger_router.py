@@ -98,7 +98,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.chat.message_delete": {"channel.chat.message_delete"},
     "channel.warning.send": {"channel.warning"},
     "channel.warning.acknowledge": {"channel.warning"},
-    "channel.stream_marker": {"channel.stream_marker"},
+    "channel.stream_marker": {"channel.stream_marker", "channel.stream.marker.create"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
     "channel.reward_redemption": {"channel.reward_redemption"},
