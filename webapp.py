@@ -2190,6 +2190,20 @@ def _append_reusable_set_audit_event(event: str, metadata: dict | None = None) -
         LOG.exception("Reusable sub-action mutation committed but its audit event could not be recorded.")
         return False
 
+def _append_twitch_reward_audit_event(action: str, reward_id: str) -> bool:
+    """Record a reward mutation without obscuring Twitch's already-confirmed result.
+
+    Twitch mutations cannot be rolled back if local audit storage fails. Returning
+    an HTTP error here would invite the dashboard to retry an operation that
+    already succeeded remotely.
+    """
+    try:
+        append_audit_event("twitch_custom_reward_" + action + "d", {"reward_id": reward_id})
+        return True
+    except Exception:
+        LOG.exception("Twitch reward mutation was confirmed but its audit event could not be recorded.")
+        return False
+
 
 def read_recent_audit_events(limit: int = 80) -> list[dict]:
     """Return bounded audit entries; expose only allowlisted recovery fingerprints."""
@@ -7546,10 +7560,11 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         adapter.delete_custom_reward(payload["reward_id"])
                         result = {"id": payload["reward_id"]}
-                    append_audit_event("twitch_custom_reward_" + action + "d", {
-                        "reward_id": result["id"],
+                    audit_recorded = _append_twitch_reward_audit_event(action, result["id"])
+                    self.send_json(200, {
+                        "saved": True, "deleted": action == "delete", "reward": result,
+                        "audit_recorded": audit_recorded,
                     })
-                    self.send_json(200, {"saved": True, "deleted": action == "delete", "reward": result})
                 except PermissionError:
                     self.send_json(403, {"error": "The broadcaster account lacks channel:manage:redemptions. Reconnect it to grant this scope."})
                 except (ConnectionError, OSError):
