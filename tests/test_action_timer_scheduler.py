@@ -161,6 +161,7 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
             def snapshot(self):
                 return {"actions": [action()]}
         scheduler = NativeActionTimerScheduler(Store(), lambda *args, **kwargs: "job")
+        scheduler._safety_check = lambda: True
         scheduler._jitter_for_interval = lambda interval: 1.25
         before = time.monotonic()
         scheduler._tick()
