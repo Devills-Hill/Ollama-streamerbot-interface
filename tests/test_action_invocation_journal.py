@@ -3092,6 +3092,9 @@ class JournalReadStreamClosePrecedenceTests(unittest.TestCase):
                 def read(self, *args, **kwargs):
                     return self.stream.read(*args, **kwargs)
 
+                def fileno(self):
+                    return self.stream.fileno()
+
                 def close(self):
                     close_attempts.append(True)
                     self.stream.close()
