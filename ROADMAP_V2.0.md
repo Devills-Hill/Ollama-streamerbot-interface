@@ -2693,3 +2693,11 @@
 - Localcast job `a1c49de6430292aeafb66c81312cdeb4` on revision `1889eff8ffe5572e135ea059ec90758bef16de49` failed after **1,359 passed, 1 failed** at `SubscriptionEventTypeFilterRoutingTests.test_subscription_subtype_filter_supports_gift_and_resub_message`.
 - Both fixtures omitted required broadcaster identity; the gift event additionally omitted `is_anonymous`, positive `total`, and valid numeric gifter ID; the resub message omitted valid subscriber identity, positive cumulative/duration months, and message object. Rebuilt both with the shared `subscription_event` envelope builder and valid Twitch fields. Test-only commit: `f4a458269fa8886a1bc22ba2f3174a882a68f325`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Subscription subtype filter fixtures use complete Twitch gift and resubscription envelopes
+
+- Localcast job `a1c49de6430292aeafb66c81312cdeb4` on revision `1889eff8ffe5572e135ea059ec90758bef16de49` failed after **1,359 passed, 1 failed** at `SubscriptionEventTypeFilterRoutingTests.test_subscription_subtype_filter_supports_gift_and_resub_message`.
+- The gift fixture used a descriptive `gifter-1` instead of a numeric Twitch user ID and omitted broadcaster identity, gifter login/display name, `is_anonymous`, and the required positive gift `total`. The resubscription fixture likewise omitted broadcaster identity, canonical user identity, positive month counters and the message object. The router correctly rejected the incomplete gift before evaluating `event_types`.
+- Rebuilt both events as valid Twitch normalized envelopes, preserving the intended positive subtype match and cross-subtype negative assertions. Test-only commit: `300bfce08f5d2e9021efc8874d8b9966d2bc9aaf`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
