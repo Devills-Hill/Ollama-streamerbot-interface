@@ -471,9 +471,25 @@ class ActionInvocationJournal:
             read_error = None
             try:
                 raw = stream.read(MAX_BYTES + 1)
-                after = os.fstat(stream.fileno())
                 if len(raw) > MAX_BYTES or len(raw) != info.st_size:
                     raise ValueError("Invocation journal changed or exceeded its size limit while being read.")
+                # Filesystems with coarse timestamp resolution can leave
+                # same-size in-place rewrites indistinguishable by mtime/ctime.
+                # Re-read the bounded bytes from the same pinned descriptor and
+                # compare content before accepting the snapshot.
+                verify_fd = stream.fileno()
+                os.lseek(verify_fd, 0, os.SEEK_SET)
+                verified_chunks = []
+                verified_size = 0
+                while verified_size <= MAX_BYTES:
+                    chunk = os.read(verify_fd, min(65536, MAX_BYTES + 1 - verified_size))
+                    if not chunk:
+                        break
+                    verified_chunks.append(chunk)
+                    verified_size += len(chunk)
+                if verified_size > MAX_BYTES or b"".join(verified_chunks) != raw:
+                    raise ValueError("Invocation journal changed while being read.")
+                after = os.fstat(verify_fd)
                 if (
                     after.st_dev != info.st_dev
                     or after.st_ino != info.st_ino
