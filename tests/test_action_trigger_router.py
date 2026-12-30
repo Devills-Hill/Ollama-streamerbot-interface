@@ -1474,17 +1474,20 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_routed_context_includes_account_id_for_membership_group_conditions(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="100", account_id="broadcaster-1", actor_id="viewer-1",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-23T12:00:00Z", delivery_id="delivery-membership-context",
-            data={},
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer",
+                  "followed_at": "2026-12-23T12:00:00Z"},
         )
         matches = NativeActionTriggerRouter().route(event, [
             action("membership", "channel.follow"),
         ])
         self.assertEqual(len(matches), 1)
         arguments = matches[0][1].arguments.snapshot()
-        self.assertEqual(arguments["account_id"], "broadcaster-1")
-        self.assertEqual(arguments["actor_id"], "viewer-1")
+        self.assertEqual(arguments["account_id"], "100")
+        self.assertEqual(arguments["actor_id"], "200")
 
     def test_twitch_channel_scope_supplies_account_identity_for_membership_conditions(self):
         event = NormalizedEvent(
