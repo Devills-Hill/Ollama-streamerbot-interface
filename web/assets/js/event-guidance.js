@@ -21,7 +21,7 @@ const eventDescriptions={
  SuperChat:"A viewer sends a YouTube Super Chat; thank the sender by name.",
  SuperSticker:"A viewer sends a YouTube Super Sticker; thank the sender by name."
 };
-function describeStreamerBotEvent(name){
+function describeNativeTwitchEvent(name){
  const eventName=String(name||"Unknown event");
  if(Object.prototype.hasOwnProperty.call(eventDescriptions,eventName))return eventDescriptions[eventName];
  const readable=eventName.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/([A-Z])([A-Z][a-z])/g,"$1 $2").toLowerCase();
