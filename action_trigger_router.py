@@ -4316,7 +4316,13 @@ class NativeActionTriggerRouter:
                         anonymous = event.data.get("is_anonymous")
                         if not isinstance(anonymous, bool):
                             continue
-                        gifter_id = event.data.get("gifter_user_id")
+                        # Twitch's native gift-batch EventSub schema uses
+                        # user_id/user_login/user_name for the gifter. Accept
+                        # the explicit normalized gifter tuple when present,
+                        # otherwise use that documented primary actor tuple.
+                        gifter_id = event.data.get("gifter_user_id", actor_id)
+                        gifter_login = event.data.get("gifter_user_login", actor_login)
+                        gifter_name = event.data.get("gifter_user_name", actor_name)
                         if anonymous:
                             if gifter_id is not None or event.actor_id is not None:
                                 continue
@@ -4327,21 +4333,21 @@ class NativeActionTriggerRouter:
                             not _is_twitch_user_id(gifter_id)
                             or event.actor_id != gifter_id
                             or not all(
-                                isinstance(event.data.get(key), str)
-                                and event.data[key].strip()
-                                and len(event.data[key]) <= 256
+                                isinstance(value, str)
+                                and value.strip()
+                                and len(value) <= 256
                                 and not any(
                                     ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
-                                    for ch in event.data[key]
+                                    for ch in value
                                 )
-                                for key in ("gifter_user_login", "gifter_user_name")
+                                for value in (gifter_login, gifter_name)
                             )
                         ):
                             continue
                         else:
                             actor_id = gifter_id
-                            actor_login = event.data.get("gifter_user_login")
-                            actor_name = event.data.get("gifter_user_name")
+                            actor_login = gifter_login
+                            actor_name = gifter_name
                         gifts = event.data.get("total")
                         if type(gifts) is not int or not 1 <= gifts <= 10_000_000:
                             continue
@@ -4459,6 +4465,12 @@ class NativeActionTriggerRouter:
                     gifter_id = event.data.get("gifter_user_id")
                     gifter_login = event.data.get("gifter_user_login")
                     gifter_name = event.data.get("gifter_user_name")
+                    if subscription_subtype in {
+                        "channel.subscription.gift", "channel.subscription.community_gift",
+                    }:
+                        gifter_id = gifter_id if gifter_id is not None else actor_id
+                        gifter_login = gifter_login if gifter_login is not None else actor_login
+                        gifter_name = gifter_name if gifter_name is not None else actor_name
                     gifter_is_anonymous = event.data.get("gifter_is_anonymous")
                     if subscription_subtype == "channel.subscription.gift_upgrade" and type(gifter_is_anonymous) is bool:
                         subscription_fields["anonymous"] = gifter_is_anonymous
