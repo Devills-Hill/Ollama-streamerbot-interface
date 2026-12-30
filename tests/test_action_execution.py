@@ -129,7 +129,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
 
         result = engine.execute(action([step("run", "mutate_stack")]), context=context)
 
-        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED, msg=f"result={result!r}; observed={observed!r}; stack={budget.action_stack!r}")
         self.assertEqual(result.error, "Nested execution budget was corrupted.")
         self.assertEqual(budget.action_stack, ["parent"])
         self.assertIs(budget.action_stack, context.metadata["_native_action_execution_budget"].action_stack)
