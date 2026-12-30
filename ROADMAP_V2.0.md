@@ -1,3 +1,10 @@
+### P1 Native Action file-tail rotation admission regression uses the typed execution-context API — December 30, 2026
+
+- Localcast on `b75da543bf67f15233623e62cc530f63ddbb0622`: **525 passed, 1 failed**. Runtime-state diagnostics proved rotation was detected, the replacement line was read, the safety check passed, and the trigger was still current. Queue admission raised `TypeError`.
+- Root cause was the test's submit callback indexing `ExecutionContext.arguments` as a dictionary. It is an `ExecutionArgumentStack`; callers must use `context.lookup("file_line").value`. Corrected the callback to use the typed API. This is a test-fixture contract correction; scheduler production behavior was not changed.
+- Test-only change: `fc59c9054dbbeaba4b70f908703c8077b51c986d`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full-suite rerun pending.
+
 ### P1 Native Action file-tail rotation fixture uses a real line terminator — December 30, 2026
 
 - The next Localcast run on `aa1ee4cdc9a93bd62a9356910c718ec2af3ee572` again reached the file-tail rotation regression: **525 passed, 1 failed**. The test now correctly appended the oversized record after watcher admission, but its replacement fixture encoded the two characters `\\n` instead of a newline, so no complete record could be submitted.
