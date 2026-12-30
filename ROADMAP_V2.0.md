@@ -3077,3 +3077,11 @@
 - Root cause: `channel.chat.message_moderation` validated optional `user_name` payload shape and allowed `user_name` in trigger configuration, but its final identity matcher call supplied only user ID and login. A mismatching configured display name was therefore ignored and the action routed.
 - Added `user_name` to `_matches_twitch_identity_filter`, matching the same user identity contract used by other Twitch moderation triggers. Production commit: `a16f4240ce172b5de8380821f9bcf25c77ed9021`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Native Twitch Raid reaction guidance now respects the raider-only EventSub contract
+
+- Localcast job `934d6fe7ac0aadf9cdb92d7e3e4b8ddf` on revision `a16f4240ce172b5de8380821f9bcf25c77ed9021` passed **1,449 tests** before failing at `StreamEventTests.test_native_twitch_raid_guidance_uses_raider_not_receiver`.
+- The new native Twitch regression supplied the documented `raider` object, but `event_reaction_guidance()` fell through to the older direction resolver that only understands legacy `fromBroadcaster`/`toBroadcaster` aliases. It returned direction-unknown instead of the native EventSub raider contract. The separate payload guidance already described the raider-only schema, but reaction guidance had not been migrated.
+- Added a Twitch `Raid`-specific branch that explicitly treats `data.raider` as the sending channel/user, keeps receiver identity unknown, and prohibits inferring raid direction/receiver from channel context. Existing legacy direction resolution remains for other event names. Production commit: `7913e9a42baa65491b02e42f9c7573b7518399cc`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
