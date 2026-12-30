@@ -1,3 +1,10 @@
+### P0 Dashboard audit accepts the bounded numeric metadata emitted by real workflows — December 30, 2026
+
+- A full Localcast pytest run reached `tests/test_action_audit_privacy.py::ActionAuditPrivacyTests::test_dashboard_workflow_audit_metadata_allowlist_matches_call_sites` and failed because the audit allowlist accepted several numeric fields emitted by current workflows but the value-type validator did not classify them as integers. The first failing call was the recovery metric `checked`; the same omission affected recovery counters, retry/archive counts, journal revisions, restored-record counts, entry/import counts and continuity card counts.
+- Added these already-allowlisted metadata keys to the bounded integer/count validation path. They now receive the existing strict integer-type check (booleans excluded) and safe non-negative range validation; arbitrary keys and unbounded values remain rejected.
+- This is a production audit-write defect: workflows could complete but then fail to append their audit event when metadata included one of these numeric values.
+- Status: IMPLEMENTED — NOT VERIFIED. The failing run on `5c732224e5ed4abbfc0eef0be348aafbb3a8913c` reported 4 passed and 1 failed before reaching the rest of the suite. Re-run the full Localcast pytest suite on the new commit and inspect any subsequent failure before changing status.
+
 ### P0 Dashboard audit metadata schema now covers the registered workflow call sites — December 30, 2026
 
 - Audited all 89 statically identifiable `append_audit_event()` call sites in `webapp.py` against the narrow event/metadata allowlists. Several real dashboard workflows would fail after completing their operation because their audit metadata keys were not registered: EventSub recovery counts, model/network settings, viewer-memory operations, invocation archive verification, file-watcher review, Commands/Redeems history and profile imports, and character-continuity saves.
