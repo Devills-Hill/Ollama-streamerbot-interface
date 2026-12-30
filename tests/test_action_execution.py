@@ -4922,9 +4922,10 @@ class FatalProgressObserverIsolationTests(unittest.TestCase):
         def fatal_progress(_update):
             raise SystemExit("observer failure must remain isolated")
 
+        context = ExecutionContext(metadata={"_native_action_progress": fatal_progress})
         result = ActionExecutionEngine(registry).execute(
             action([step("one", "test", {"value": "executed"})]),
-            progress_callback=fatal_progress,
+            context=context,
         )
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(calls, ["executed"])
