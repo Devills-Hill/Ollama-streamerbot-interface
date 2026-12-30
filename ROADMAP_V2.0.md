@@ -2574,3 +2574,10 @@
 - Localcast job `aab30d605b7e5a4364e518fd3a614d24` on revision `8ca34eecc5805be3df00200e2a48a86dc061066d` failed after **1,345 passed, 1 failed** at the account-scope test after switching it to a generic `custom.event` envelope.
 - Root cause found while tracing the route: `_matches()` had a `custom.event` event-name predicate, but its allowed-config-key table fell through to `common_keys` and rejected `event_name` before that predicate could run. Added `event_name` to the allowed keys for `custom.event`. Production commit: `2980d85c2e96d5f30ff9618d4574e15634ce67c4`.
 - The generic scope test now exercises an actual custom event with a matching event-name filter and verifies common filters. Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Custom Event triggers now accept common scope filters
+
+- Localcast job `aab30d605b7e5a4364e518fd3a614d24` on revision `8ca34eecc5805be3df00200e2a48a86dc061066d` failed after **1,346 passed, 1 failed** in `AccountScopedTriggerFilterRoutingTests.test_account_id_filter_matches_only_the_verified_event_account`. The test had been moved to a valid internal `custom.event` envelope, but the trigger config allowlist permitted only `event_name`; it rejected the common `account_id` filter before the common scope matcher could evaluate it.
+- Expanded the Custom Event allowlist to include `common_keys` alongside `event_name`. This makes platform/channel/account/actor scope filters available to custom events, consistent with the shared scope-filter contract. The existing account-specific, missing-account, and platform/channel/actor tests exercise the full route. Production commit: `a813227fd5a415a7dd8e347a3e587b0d5db2ce74`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
