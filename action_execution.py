@@ -3449,7 +3449,7 @@ class ActionExecutionEngine:
                                     ]
                                 else:
                                     actual = actual if isinstance(actual, str) else str(actual)
-                                if operator in {"one_of", "not_one_of"} and isinstance(expected, list):
+                                if operator in {"one_of", "not_one_of", "one_of_ignore_case", "not_one_of_ignore_case"} and isinstance(expected, list):
                                     expected = [item if isinstance(item, str) else str(item) for item in expected]
                                 else:
                                     expected = expected if isinstance(expected, str) else str(expected)
