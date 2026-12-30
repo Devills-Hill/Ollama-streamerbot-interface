@@ -4775,16 +4775,17 @@ class NativeActionService:
                         separators=(",", ":"),
                     ).encode("utf-8")
                     idempotency_key = hashlib.sha256(identity).hexdigest()
-                queue_timeout = (
-                    max(0.0, queue_deadline - time.monotonic())
-                    if queue_deadline is not None else None
-                )
+                queue_options = {}
+                if queue_deadline is not None:
+                    queue_options = {
+                        "queue_block": True,
+                        "queue_timeout": max(0.0, queue_deadline - time.monotonic()),
+                    }
                 job_id = self._submit_definition(
                     action, safety_check=safety_check, context=context,
                     idempotency_key=idempotency_key,
                     source_event_type=event.event_type,
-                    queue_block=queue_deadline is not None,
-                    queue_timeout=queue_timeout,
+                    **queue_options,
                 )
                 job_ids.append(job_id)
                 admitted = True
