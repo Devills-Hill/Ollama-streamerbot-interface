@@ -1,3 +1,11 @@
+### P0 Native Twitch reward management preserves confirmed provider mutations when local audit storage fails — December 30, 2026
+
+- Traced the dashboard's create/update/delete reward workflow from `commands-redeems.js` through `/api/v1/commands-redeems/rewards` to the native Twitch adapter and back to the frontend.
+- Found that Twitch could successfully create, update, or delete a reward, after which `append_audit_event()` could raise a local filesystem error. The route then returned an HTTP failure even though the remote mutation was already committed, leaving the operator with a misleading failure and encouraging an unsafe duplicate retry.
+- Added a best-effort post-mutation audit boundary. The API now returns the confirmed Twitch result with `audit_recorded: false` when local audit persistence fails, and logs the audit failure. Provider mutation failures retain their existing error handling; audit failure is not misrepresented as provider failure.
+- Added focused tests for successful audit recording, audit storage failure, and the route's separate provider-result/audit-health response.
+- Status: IMPLEMENTED — NOT VERIFIED. Required host command: `python -m unittest tests.test_webapp.TwitchRewardMutationAuditTests`, followed by `python -m unittest tests.test_webapp.NativeCommandRedeemWorkspaceIntegrationTests tests.test_webapp`. No test execution is claimed because this session has no repository checkout or Python test environment.
+
 ### P0 Native Action chat delivery preserves process-control exceptions — December 30, 2026
 
 - Traced native `chat.send` and `chat.reply` execution from the action executor to the injected provider sender. The executor intentionally converts ordinary transport exceptions to an `unknown` delivery outcome because Twitch may have accepted a public message before acknowledgement failed. However, the catch used `BaseException`, so `KeyboardInterrupt` and `SystemExit` were also swallowed and converted into an ordinary failed action, blocking operator interruption and orderly process shutdown.
