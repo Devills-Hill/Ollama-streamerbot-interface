@@ -1,3 +1,9 @@
+### P0 Native Action Get Object Path preserves the destination on a missing lookup — December 30, 2026
+
+- A full-suite run reached `NativeActionExecutionContractTests.test_core_json_get_path_missing_path_preserves_destination` after 277 passing tests. The executor overwrote the configured destination with an empty string when a JSON path was absent, contradicting the tested non-destructive lookup contract.
+- Changed Get Object Path to write the destination only when the path resolves. The result metadata still reports `found: false` and a null result value when missing, while preserving any prior destination value.
+- Status: IMPLEMENTED — NOT VERIFIED. Re-run the focused Native Action execution tests and full suite.
+
 ### P0 Reward redemption Add and Update events now reach Native Actions as well as Commands/Redeems — December 30, 2026
 
 - Traced the legacy/native runtime event handler and found two independent dispatch defects. A successful Commands/Redeems admission returned from `_handle_event()` before the later Native Action dispatch block, so a redemption matching a command/redeem profile could never trigger its Native Action. Separately, the Native Action path passed the raw nested `redemption` object, which omitted normalized broadcaster and redeemer identity fields required by the trigger router.
