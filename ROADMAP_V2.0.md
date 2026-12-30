@@ -2782,3 +2782,11 @@
 - The contribution display-name fixture had no broadcaster scope, train counters/progress/goal/start time, and used nonnumeric IDs such as `viewer-a`/`viewer-b`. The router correctly rejected the event before reaching the configured contribution display-name predicate. The adjacent contribution matcher and malformed-data tests had the same incomplete-envelope/identity problems and reused delivery identities for multiple route assertions.
 - Added `hype_train_event()` to produce complete broadcaster-scoped progress/end events, migrated all Hype Train trigger/contribution tests to numeric Twitch contributor IDs, and gave each independent route assertion a unique delivery identity. Invalid filter cases now use otherwise valid contributions, while the missing-contribution case retains a complete end-event envelope. Test-only commit: `a10f77593e700069dedbe4a97e2e6673cbad1d77`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Poll and prediction broadcaster identity tests use complete EventSub payloads and distinct deliveries
+
+- Localcast job `d515bb6c89a870b45a7c5ec7b66cd636` on revision `58100ef78db19d2ca69dcb9f69aeca41efb7cc0e` failed after **1,372 passed, 1 failed** at `TwitchPollPredictionBroadcasterIdentityTests.test_poll_broadcaster_identity_filters`.
+- The poll identity fixture omitted the required poll ID/title/status, start/end timestamps, voting configuration and choices. It also reused one router and delivery ID for multiple positive identity assertions, so subsequent matching routes would be deduplicated. The adjacent prediction identity fixture had the same repeated-delivery issue and lacked required prediction ID/title, start/lock timestamps and valid outcome records.
+- Added complete `poll_event()` and `prediction_event()` fixtures, including canonical broadcaster scope and all schema-required payload fields. Each positive/negative identity filter route now uses an isolated delivery ID and router; direct account/actor mismatch checks remain matcher-level assertions. Test-only commit: `9044e573216e4933680695d2b40d30764f5534e1`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
