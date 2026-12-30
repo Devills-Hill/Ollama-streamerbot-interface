@@ -9655,7 +9655,9 @@ class TwitchShoutoutPayloadValidationRegressionTests(unittest.TestCase):
     def test_shoutout_rejects_missing_viewer_count_without_filter(self):
         trigger = {"type": "channel.shoutout", "config": {}}
         event = self._event()
-        event.data.pop("viewer_count")
+        payload = dict(event.data)
+        payload.pop("viewer_count")
+        event = replace(event, data=payload)
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_shoutout_rejects_boolean_viewer_count_without_filter(self):
@@ -9917,7 +9919,9 @@ class TwitchAdBreakPayloadValidationRegressionTests(unittest.TestCase):
     def test_ad_break_requires_duration(self):
         trigger = {"type": "channel.ad_break.begin", "config": {}}
         event = self._event()
-        event.data.pop("duration_seconds")
+        payload = dict(event.data)
+        payload.pop("duration_seconds")
+        event = replace(event, data=payload)
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_ad_break_rejects_broadcaster_channel_mismatch(self):
@@ -10872,10 +10876,8 @@ class TwitchSubscriptionLifecyclePayloadValidationTests(unittest.TestCase):
     def test_subscription_allows_anonymous_gift_without_user_identity(self):
         trigger = {"type": "channel.subscription", "config": {}}
         event = self._event("channel.subscription.gift", {
-            "is_gift": True, "is_anonymous": True, "total": 3})
-        event.data.pop("user_id")
-        event.data.pop("user_login")
-        event.data.pop("user_name")
+            "is_gift": True, "is_anonymous": True, "total": 3,
+            "user_id": None, "user_login": None, "user_name": None})
         self.assertTrue(matches_trigger(trigger, event))
 
 
@@ -11611,7 +11613,9 @@ class TwitchFollowTimestampParityTests(unittest.TestCase):
         for timestamp in (None,"2026-12-27T00:00:00","2026-13-40T00:00:00Z"):
             event=self.make_event(timestamp)
             if timestamp is None:
-                event.data.pop("followed_at")
+                payload = dict(event.data)
+                payload.pop("followed_at")
+                event = replace(event, data=payload)
             self.assertEqual(router.route(event,[action("reject","channel.follow")]),[])
 
 
@@ -11729,7 +11733,9 @@ class TwitchShoutoutDisplayNameFilterTests(unittest.TestCase):
                 {"to_broadcaster_user_name":"x"*101}):
             self.assertEqual(router.route(event,[action("reject","channel.shoutout",config=config)]),[])
         missing=self.make_event()
-        missing.data.pop("to_broadcaster_user_name")
+        payload = dict(missing.data)
+        payload.pop("to_broadcaster_user_name")
+        missing = replace(missing, data=payload)
         self.assertEqual(router.route(missing,[action("reject","channel.shoutout",
             config={"to_broadcaster_user_name":"Target Channel"})]),[])
 
@@ -11766,12 +11772,14 @@ class TwitchCheerIdentityParityTests(unittest.TestCase):
 
     def test_rejects_missing_anonymity_flag_and_inconsistent_identity(self):
         router=NativeActionTriggerRouter()
-        for event in (self.make_event(is_anonymous=None),
+        missing_flag = self.make_event()
+        missing_payload = dict(missing_flag.data)
+        missing_payload.pop("is_anonymous")
+        missing_flag = replace(missing_flag, data=missing_payload)
+        for event in (missing_flag,
                 self.make_event(anonymous=True,user_id="200"),
                 self.make_event(anonymous=False,user_login=None),
                 self.make_event(anonymous=False,user_name=None)):
-            if event.data.get("is_anonymous") is None:
-                event.data.pop("is_anonymous")
             self.assertEqual(router.route(event,[action("reject","channel.cheer")]),[])
 
 
@@ -11788,8 +11796,10 @@ class TwitchCheerDisplayNameFilterTests(unittest.TestCase):
         for config in ({"user_name":"Other"},{"user_name":""},{"user_name":None},
                        {"user_name":"x"*101}):
             self.assertEqual(router.route(event,[action("reject","channel.cheer",config=config)]),[])
-        event.data.pop("user_name")
-        self.assertEqual(router.route(event,[action("missing","channel.cheer",
+        missing_payload = dict(event.data)
+        missing_payload.pop("user_name")
+        missing_event = replace(event, data=missing_payload)
+        self.assertEqual(router.route(missing_event,[action("missing","channel.cheer",
             config={"user_name":"Some Cheerer"})]),[])
 
 
