@@ -2058,8 +2058,10 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 raise ValueError("Reward redemption user_id must be a Twitch numeric ID.")
         if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
             raise ValueError("Reward redemption user_login must be a Twitch login.")
-        if "status" in config and config["status"] not in {"UNFULFILLED", "FULFILLED", "CANCELED"}:
-            raise ValueError("Reward redemption status is unsupported.")
+        if "status" in config:
+            config["status"] = config["status"].upper()
+            if config["status"] not in {"UNFULFILLED", "FULFILLED", "CANCELED"}:
+                raise ValueError("Reward redemption status is unsupported.")
         for key in ("minimum_cost", "maximum_cost"):
             if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 10_000_000):
                 raise ValueError(f"Reward redemption {key} must be an integer from 0 to 10000000.")
