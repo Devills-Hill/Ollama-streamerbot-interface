@@ -151,7 +151,7 @@ class BoundedDispatchQueue:
                     except Exception:
                         # Invalid scheduler identity must not wedge the queue;
                         # give this envelope a unique claim for this attempt.
-                        candidate_key = ("invalid-profile-key",)
+                        candidate_key = ("invalid-profile-key", id(candidate))
                     if candidate_key in self._active_profile_keys:
                         continue
                     del self._queue.queue[index]
