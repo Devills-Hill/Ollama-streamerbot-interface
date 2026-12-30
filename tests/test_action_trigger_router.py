@@ -1176,7 +1176,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("founder", "chat.message", config={"required_roles": ["founder"]}),
             action("not-viewer", "chat.message", config={"excluded_roles": ["viewer"]}),
         ])
-        self.assertEqual({match[0].id for match in matches}, {"subscriber", "founder", "not-viewer"})
+        self.assertEqual({match[0] for match in matches}, {"subscriber", "founder", "not-viewer"})
 
     def test_valid_unbadged_chatter_matches_viewer_role_filter(self):
         event = NormalizedEvent(
