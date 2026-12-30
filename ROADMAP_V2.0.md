@@ -3719,3 +3719,12 @@
 - Replaced the partial event with the existing `poll_event()` normalized-event helper and supplied two complete choices whose vote totals reconcile with `total_votes`. No production validation or assertions were relaxed.
 - Test fixture commit: `c5524e12e8eefc78c150fe54fa81196c2c075025`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Twitch prediction threshold fixtures — December 30, 2026
+
+- Full Localcast CI job `3c0f5a4e70cb2f271839ab80539d99c7` on revision `bb073789eadb09c13e54d62c5080bd157a902eb1` reached **1,822 passed, 1 failed**: `TwitchPredictionMaximumThresholdTests.test_aggregate_maximum_thresholds_and_reversed_ranges_fail_closed`.
+- Root cause: both prediction threshold tests manually constructed partial lifecycle events, omitted the required prediction ID/title/start/lock timestamps and outcome colors, and set an actor ID even though prediction lifecycle events are broadcaster-scoped. The matcher correctly rejected them before evaluating thresholds.
+- Replaced both partial fixtures in this class with the existing complete `prediction_event()` helper and retained the threshold values/assertions. No production validation was relaxed.
+- Test fixture commit: `e3199c189dc3f25395549e58c3d5aef775a4d234`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
