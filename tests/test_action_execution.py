@@ -4774,10 +4774,12 @@ class RandomGroupSkippedHistoryTests(unittest.TestCase):
             iterations = []
             def __iter__(self):
                 count = 0
-                for item in super().__iter__():
-                    count += 1
-                    yield item
-                self.iterations.append(count)
+                try:
+                    for item in super().__iter__():
+                        count += 1
+                        yield item
+                finally:
+                    self.iterations.append(count)
 
         class FirstChoice:
             def choices(self, population, *, weights, k):
@@ -4825,6 +4827,48 @@ class RandomGroupSkippedHistoryTests(unittest.TestCase):
         self.assertEqual(statuses["nested-step"], StepExecutionStatus.SKIPPED)
         self.assertEqual(statuses["nested-condition"], StepExecutionStatus.SKIPPED)
         self.assertEqual(statuses["deep-step"], StepExecutionStatus.SKIPPED)
+
+
+class SkippedBranchHistoryBudgetTests(unittest.TestCase):
+    class FirstChoice:
+        def choices(self, population, *, weights, k):
+            return [population[0]]
+
+    def test_random_group_reserves_history_for_selected_work_before_skips(self):
+        registry = SubActionExecutorRegistry()
+        registry.register("test", lambda config, context, cancel: None)
+        selected = step("selected-group", "group", {"random": False}, children=[
+            step(f"selected-{index}", "test") for index in range(10)
+        ])
+        unselected = [step(f"skipped-{index}", "test") for index in range(100)]
+        context = ExecutionContext(metadata={"_native_action_random": self.FirstChoice()})
+        result = ActionExecutionEngine(registry, max_steps=64).execute(
+            action([step("random-group", "group", {"random": True},
+                         children=[selected, *unselected])]),
+            context=context,
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertLessEqual(len(result.steps), 64)
+        self.assertTrue(any(record.step_id == "selected-9" for record in result.steps))
+
+    def test_condition_reserves_history_for_selected_work_before_skips(self):
+        registry = SubActionExecutorRegistry()
+        registry.register("test", lambda config, context, cancel: None)
+        selected = [step(f"selected-{index}", "test") for index in range(10)]
+        unselected = [step(f"skipped-{index}", "test") for index in range(100)]
+        result = ActionExecutionEngine(registry, max_steps=64).execute(
+            action([{
+                "id": "condition", "type": "condition", "enabled": True,
+                "config": {"source": "variable", "name": "flag",
+                           "operator": "equals", "value": True},
+                "children": selected,
+                "else_children": unselected,
+            }]),
+            context=ExecutionContext(variables={"flag": True}),
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertLessEqual(len(result.steps), 64)
+        self.assertTrue(any(record.step_id == "selected-9" for record in result.steps))
 
 
 class RandomGroupSelectionFailureTests(unittest.TestCase):
