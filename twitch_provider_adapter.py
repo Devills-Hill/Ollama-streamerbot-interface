@@ -1109,8 +1109,9 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         }
     if event.event_type == "channel.reward_redemption_update":
         update_status = event.data.get("status") if isinstance(event.data, dict) else None
-        if not isinstance(update_status, str) or update_status not in {"fulfilled", "canceled"}:
-            raise ValueError("Twitch redemption updates must carry a terminal status.")
+        if not isinstance(update_status, str) or update_status not in {
+                "unknown", "unfulfilled", "fulfilled", "canceled"}:
+            raise ValueError("Twitch redemption update status is unsupported.")
         mapped = normalized_twitch_event_to_runtime(NormalizedEvent(
             provider=event.provider, platform=event.platform,
             event_type="channel.reward_redemption", channel_id=event.channel_id,
@@ -1136,7 +1137,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 or any(ord(char) < 32 or ord(char) == 127
                        or 0xD800 <= ord(char) <= 0xDFFF for char in redemption_id)
                 or not isinstance(status, str)
-                or status not in {"unfulfilled", "fulfilled", "canceled"}
+                or status not in {"unknown", "unfulfilled", "fulfilled", "canceled"}
                 or not isinstance(user_input, str) or len(user_input) > 500):
             raise ValueError("Normalized Twitch reward redemption lifecycle data is invalid.")
         reward_id = reward.get("id")
