@@ -2709,6 +2709,25 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
 
             self.assertEqual([item.stopped for item in CapturingWorker.instances], [1, 1])
 
+            # A different moderator identity must never be mixed into the
+            # broadcaster-owned WebSocket session.
+            CapturingWorker.instances = []
+            other_moderator = FakeOAuth("other-moderator-2")
+            other_moderator.store.status.return_value = {
+                "connected": True, "user_id": "other-moderator-2",
+                "scopes": ["moderator:read:moderators", "moderator:manage:automod"],
+                "missing_required_scopes": [],
+            }
+            adapter = self.make_adapter(root, oauth=FakeOAuth("bot-2"))
+            adapter.broadcaster_oauth = broadcaster_oauth
+            adapter._moderation_oauth = other_moderator
+            adapter._start_redemption_reconciliation = lambda: None
+            adapter._stop_redemption_reconciliation = lambda: None
+            with patch("twitch_provider_adapter.TwitchEventSubWebSocketClient", CapturingWorker):
+                adapter.connect()
+                self.assertIsNone(CapturingWorker.instances[1].kwargs["moderator_subscription_client"])
+                adapter.disconnect()
+
     def test_connect_starts_eventsub_only_after_bot_scope_validation(self):
         with tempfile.TemporaryDirectory() as root:
             socket = FakeSocket()
