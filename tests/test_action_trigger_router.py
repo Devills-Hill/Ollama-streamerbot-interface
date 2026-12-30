@@ -2403,21 +2403,21 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.chat.notification", channel_id="100",
-            account_id="100", actor_id="gifter-7",
+            account_id="100", actor_id="7",
             occurred_at="2026-12-28T12:00:00Z", delivery_id="notice-action-vars",
             data={
                 "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
-                "broadcaster_user_name": "Channel", "chatter_user_id": "gifter-7",
+                "broadcaster_user_name": "Channel", "chatter_user_id": "7",
                 "chatter_user_login": "gifter", "chatter_user_name": "Gift Sender",
                 "chatter_is_anonymous": False, "notice_type": "sub_gift",
                 "system_message": "Gifted a subscription",
                 "notice_data": {
                     "sub_gift": {
                         "duration_months": 1, "gifter_is_anonymous": False,
-                        "sub_tier": "2000", "recipient_user_id": "recipient-42",
+                        "sub_tier": "2000", "recipient_user_id": "42",
                         "recipient_user_login": "recipient",
                         "recipient_user_name": "Recipient",
-                        "gifter_user_id": "gifter-7", "gifter_user_login": "gifter",
+                        "gifter_user_id": "7", "gifter_user_login": "gifter",
                         "gifter_user_name": "Gift Sender",
                     },
                 },
@@ -2430,10 +2430,10 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(args["subscriptionTier"], "2000")
         self.assertEqual(args["tier"], "tier 2")
         self.assertTrue(args["isGift"])
-        self.assertEqual(args["recipientId"], "recipient-42")
+        self.assertEqual(args["recipientId"], "42")
         self.assertEqual(args["recipientLogin"], "recipient")
         self.assertEqual(args["recipientName"], "Recipient")
-        self.assertEqual(args["gifterId"], "gifter-7")
+        self.assertEqual(args["gifterId"], "7")
         self.assertEqual(args["gifterName"], "gifter")
         self.assertEqual(args["gifter"], "Gift Sender")
 
