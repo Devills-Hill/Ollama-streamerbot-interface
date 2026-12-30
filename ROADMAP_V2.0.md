@@ -1,3 +1,12 @@
+### P0 Canonical Twitch stream-marker EventSub events reach Native Actions routing — December 30, 2026
+
+- Localcast job `f686bd56619e8fd3e4fa7936a06f75a4` tested revision `2d14f3b96c12c4381318e3d68001f783b132a498` and failed after **1,289 passed, 1 failed**. Exact failure: `TwitchStreamMarkerDescriptionFilterValidationTests.test_description_filter_matches_case_insensitively`.
+- Root cause was in production event dispatch classification, not the marker payload fixture or description comparison: `EVENT_TRIGGER_TYPES["channel.stream_marker"]` accepted only the legacy normalized name `channel.stream_marker`, while Twitch's canonical EventSub event is `channel.stream.marker.create`. The trigger matcher rejected the event before it reached the marker-specific description filter.
+- Updated the production mapping to accept both the legacy alias and canonical Twitch EventSub event name. Existing marker envelope validation and case-insensitive description matching remain unchanged.
+- Production commit: `e9c95ecb596af146528a06ad77cad019b167f769`.
+- Verification: full Localcast pytest rerun queued as job `fbaca004784d93c66f0bf83a7365e9ad`; result pending.
+- Status: IMPLEMENTED — NOT VERIFIED. End-to-end EventSub delivery through action execution remains unverified.
+
 ### P0 Subscription-end subtype filter tests use the complete Twitch EventSub envelope — December 30, 2026
 
 - Full-suite run on `872060329f69fe431b671a97c34e8494a0bb45b6`: **1,278 passed, 1 failed**. The positive subscription subtype-filter test used `channel.subscription.end` but omitted its required `ended_at` timestamp and canonical broadcaster/user login and display-name fields. The router correctly rejected the malformed EventSub payload before applying the configured subtype list.
