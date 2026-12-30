@@ -1579,6 +1579,7 @@ class TwitchEventSubTests(unittest.TestCase):
             ("reward_id", "not-numeric"),
             ("reward_id", "9" * 65),
             ("reward_title", "t" * 46),
+            ("user_name", "n" * 26),
         )
         for field, value in invalid_cases:
             invalid = json.loads(json.dumps(frame))
