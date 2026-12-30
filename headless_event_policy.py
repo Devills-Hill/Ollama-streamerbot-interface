@@ -15767,6 +15767,15 @@ def event_reaction_guidance(
         return "For this " + category + " gift event, thank the gift-giver (not the recipient) and use only supplied gift details."
     if any(x in name for x in ("subscription", "subscribe", "newsub", "subscribed", "sub")):
         return "For this " + category + " subscription event, thank or welcome the subscriber by name; do not assume paid, gifted, or renewed status."
+    if str(source or "").strip().casefold() == "twitch" and name == "raid":
+        return (
+            "A Twitch Raid event identifies data.raider as the channel/user sending the raid; "
+            "it is not the receiving broadcaster and must never be replaced by channel context "
+            "or another participant. The raider object may be null and its id/login/name may "
+            "independently be null; missing or malformed identity remains unknown. Use only "
+            "documented raider id/login/name/type, viewers, createdAt and shared-chat/test flags. "
+            "Do not infer the receiving broadcaster from this payload or from Action trigger variables."
+        )
     if "raid" in name:
         sender = _raid_identity(event_data, {"frombroadcaster", "frombroadcasterusername", "frombroadcasterdisplayname"})
         destination = _raid_identity(event_data, {"tobroadcaster", "tobroadcasterusername", "tobroadcasterdisplayname"})
