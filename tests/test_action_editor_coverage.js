@@ -591,3 +591,27 @@ test("Shared Chat trigger preview emits participant lists only for active sessio
     'config.host_broadcaster_user_id||"sample-host"',
   ]) assert.ok(dashboard.includes(fragment), `Missing Shared Chat preview behavior: ${fragment}`);
 });
+
+test("Native Shoutout trigger editor exposes directional identity and viewer filters", () => {
+  const start = dashboard.indexOf('}else if(trigger.type==="channel.shoutout"){');
+  const end = dashboard.indexOf('}else if(trigger.type==="channel.shared_chat"){', start);
+  const branch = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(branch, "", "Shoutout editor branch must exist");
+  for (const fragment of [
+    '"create"', '"receive"', '"from_broadcaster_user_id"', '"from_broadcaster_user_login"',
+    '"from_broadcaster_user_name"', '"to_broadcaster_user_id"', '"to_broadcaster_user_login"',
+    '"to_broadcaster_user_name"', '"moderator_user_id"', '"moderator_user_login"',
+    '"moderator_user_name"', '"minimum_viewers"', '"maximum_viewers"',
+    "Number.isSafeInteger(draft[key])", "Minimum viewers cannot exceed maximum viewers.",
+  ]) assert.ok(branch.includes(fragment), `Missing Shoutout editor contract: ${fragment}`);
+});
+
+test("Shoutout preview preserves create and receive event direction", () => {
+  for (const fragment of [
+    'eventType="channel.shoutout."+config.event_types[0]',
+    'if(eventType==="channel.shoutout.receive")data=',
+    'from_broadcaster_user_id:config.from_broadcaster_user_id',
+    'to_broadcaster_user_id:config.to_broadcaster_user_id',
+    'moderator_user_id:config.moderator_user_id',
+  ]) assert.ok(dashboard.includes(fragment), `Missing directional Shoutout preview: ${fragment}`);
+});
