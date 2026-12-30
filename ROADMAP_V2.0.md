@@ -2738,3 +2738,10 @@
 - The hold fixture included broadcaster and affected-user identity but omitted Twitch's required moderator identity tuple, message ID, and `held_at` timestamp. The production matcher correctly rejected the incomplete EventSub envelope before evaluating configured identity filters.
 - Added canonical numeric moderator identity, login/display name, UUID message ID, and RFC3339 held timestamp. Test-only commit: `5b2b9debe4722e3657b9dd23fbc52dd3164ee8a8`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Normalized AutoMod hold/update events now map to native Twitch Action triggers
+
+- Localcast job `7becbbc971184980ebb0c1b2561425f1` on revision `907987fd544d81f592319b2d73955bc457b826e8` failed after **1,361 passed, 1 failed** at `TwitchAutoModIdentityFilterTests.test_automod_hold_broadcaster_and_user_identity_filters`.
+- Root cause: `_matches()` had complete validation and filter logic for `twitch.automod.message.hold` and `.update`, and the router had native Twitch provider guards, but `EVENT_TRIGGER_TYPES` had no mapping from normalized `automod.message.hold` / `.update` event names to those trigger types. Added both normalized aliases to the event map. Production commit: `f2ab909aec9d3c8a1ae65cab1f56fe73dcfcc449`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite and EventSub adapter integration rerun.
