@@ -192,6 +192,29 @@ def prediction_event(*, delivery_id, data=None, channel_id="123",
 
 
 
+def goal_event(*, delivery_id, data=None, channel_id="123",
+               event_type="channel.goal.progress"):
+    """Build a complete broadcaster-scoped Twitch goal event."""
+    payload = {
+        "broadcaster_user_id": channel_id,
+        "broadcaster_user_login": "streamer",
+        "broadcaster_user_name": "Streamer",
+        "id": "goal-1", "type": "follower", "description": "New followers",
+        "current_amount": 75, "target_amount": 100,
+        "started_at": "2026-12-27T00:00:00Z",
+    }
+    if event_type == "channel.goal.end":
+        payload["ended_at"] = "2026-12-27T00:10:00Z"
+    payload.update(dict(data or {}))
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=channel_id, account_id=channel_id, actor_id=None,
+        occurred_at="2026-12-27T00:05:00Z", delivery_id=delivery_id,
+        data=payload,
+    )
+
+
+
 
 class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_every_native_eventsub_type_has_a_native_action_trigger_route(self):
@@ -5384,37 +5407,48 @@ class TwitchPredictionTriggerTests(unittest.TestCase):
 
 class TwitchGoalBroadcasterIdentityFilterTests(unittest.TestCase):
     def test_goal_broadcaster_identity_filters_and_payload_fixture(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.goal.progress", channel_id="123", actor_id=None,
-            occurred_at="2026-12-27T00:05:00Z", delivery_id="goal-broadcaster-identity",
-            data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer Display",
-                  "type": "follower", "current_amount": 75, "target_amount": 100})
-        router = NativeActionTriggerRouter()
-        for config in ({"broadcaster_user_id": "123"},
-                       {"broadcaster_user_login": "STREAMER"},
-                       {"broadcaster_user_name": "streamer display"}):
+        event = goal_event(
+            delivery_id="goal-broadcaster-identity",
+            data={"broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display"},
+        )
+        for index, config in enumerate((
+            {"broadcaster_user_id": "123"},
+            {"broadcaster_user_login": "STREAMER"},
+            {"broadcaster_user_name": "streamer display"},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("identity-match",
-                    "channel.goal", config=config)])), 1)
-        for config in ({"broadcaster_user_id": "124"},
-                       {"broadcaster_user_login": "other"},
-                       {"broadcaster_user_name": "Other"}):
+                case_event = replace(event, delivery_id=f"goal-identity-match-{index}")
+                self.assertEqual(len(NativeActionTriggerRouter().route(case_event, [
+                    action("identity-match", "channel.goal", config=config)
+                ])), 1)
+        for index, config in enumerate((
+            {"broadcaster_user_id": "124"},
+            {"broadcaster_user_login": "other"},
+            {"broadcaster_user_name": "Other"},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("identity-miss",
-                    "channel.goal", config=config)]), [])
+                case_event = replace(event, delivery_id=f"goal-identity-miss-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(case_event, [
+                    action("identity-miss", "channel.goal", config=config)
+                ]), [])
 
 
 class TwitchGoalTriggerTests(unittest.TestCase):
     def test_goal_progress_percentage_and_type_filters(self):
-        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.goal.progress",
-            channel_id="123",actor_id=None,occurred_at="2026-12-27T00:05:00Z",
-            delivery_id="goal-route",data={"broadcaster_user_id":"123","type":"follower","current_amount":75,"target_amount":100})
-        router=NativeActionTriggerRouter()
-        self.assertEqual(len(router.route(event,[action("goal","channel.goal",config={
-            "event_types":["progress"],"goal_type":"follower","minimum_progress_percent":70})])),1)
-        self.assertEqual(router.route(event, [action("null-types", "channel.goal", config={"event_types": None})]), [])
-        self.assertEqual(router.route(event,[action("goal-low","channel.goal",config={"minimum_progress_percent":80})]),[])
+        event = goal_event(delivery_id="goal-route")
+        matching = action("goal", "channel.goal", config={
+            "event_types": ["progress"], "goal_type": "follower",
+            "minimum_progress_percent": 70,
+        })
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [matching])), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="goal-null-types"),
+            [action("null-types", "channel.goal", config={"event_types": None})]), [])
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, delivery_id="goal-low-progress"),
+            [action("goal-low", "channel.goal",
+                    config={"minimum_progress_percent": 80})]), [])
 
 
 class TwitchChannelUpdateTriggerTests(unittest.TestCase):
