@@ -1820,13 +1820,13 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-            channel_id="123456", account_id="123456", actor_id="actor-1",
+            channel_id="123456", account_id="123456", actor_id="234567",
             occurred_at="2026-12-23T12:20:00Z", delivery_id="reward-variable-delivery",
             data={
                 "broadcaster_user_id": "123456",
                 "broadcaster_user_login": "channel_login",
                 "broadcaster_user_name": "Channel Display",
-                "user_id": "actor-1", "user_login": "viewer_login",
+                "user_id": "234567", "user_login": "viewer_login",
                 "user_name": "Viewer Display", "redemption_id": "redeem-1",
                 "status": "unfulfilled", "user_input": "hello",
                 "reward": {"id": "12345", "title": "VIP", "prompt": "Choose",
@@ -1855,9 +1855,9 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             "broadcastUser": "Channel Display", "broadcastUserName": "channel_login",
             "broadcastUserId": "123456", "broadcaster_user_name": "Channel Display",
             "broadcaster_user_login": "channel_login", "broadcaster_user_id": "123456",
-            "user": "Viewer Display", "userName": "viewer_login", "userId": "actor-1",
+            "user": "Viewer Display", "userName": "viewer_login", "userId": "234567",
             "user_name": "Viewer Display", "user_login": "viewer_login",
-            "user_id": "actor-1", "userType": "twitch",
+            "user_id": "234567", "userType": "twitch",
         }
         for key, value in expected.items():
             self.assertEqual(context.lookup(key).value, value)
