@@ -7389,7 +7389,7 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
                 event_type=event_type, channel_id="100", account_id="100",
                 actor_id="200", occurred_at="2026-12-27T12:00:00Z",
                 delivery_id=f"identity-{trigger_type}",
-                data={id_key: "200", login_key: "SomeUser"})
+                data={"broadcaster_user_id": "100", id_key: "200", login_key: "SomeUser"})
             router = NativeActionTriggerRouter()
             self.assertEqual(len(router.route(event, [action("match", trigger_type,
                 config={id_key: "200", login_key: "someuser"})])), 1)
