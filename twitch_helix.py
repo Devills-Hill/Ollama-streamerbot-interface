@@ -800,6 +800,56 @@ class TwitchHelixClient:
                           "current_amount": current, "target_amount": target, "created_at": created_at})
         return goals
 
+    def get_ad_schedule(self, broadcaster_id: str, access_token: str) -> dict[str, int]:
+        """Read the broadcaster's next scheduled ad using channel:read:ads."""
+        ids = self._values([broadcaster_id], "user ID")
+        if re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if (not isinstance(access_token, str) or not access_token.strip() or len(access_token) > 8192
+                or any(ord(char) < 33 or ord(char) > 126 for char in access_token)):
+            raise ValueError("A valid broadcaster access token is required.")
+        try:
+            response = self._session.get(
+                "https://api.twitch.tv/helix/channels/ads",
+                params=[("broadcaster_id", ids[0])],
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True,
+            )
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch ad schedule lookup could not reach the API.") from None
+        try:
+            status = response.status_code
+            if status == 401:
+                raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403:
+                raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:read:ads.")
+            if status == 429:
+                raise TwitchHelixRateLimitError("Twitch ad schedule lookup is rate limited.")
+            if status in (408, 425) or status >= 500:
+                raise TwitchHelixTransientError("Twitch ad schedule is temporarily unavailable.")
+            if status != 200:
+                raise TwitchHelixRequestError("Twitch ad schedule lookup was rejected.")
+            try:
+                payload = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError):
+                raise TwitchHelixRequestError("Twitch ad schedule response is invalid or oversized.") from None
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch ad schedule response was interrupted.") from None
+        finally:
+            response.close()
+        records = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
+            raise TwitchHelixRequestError("Twitch ad schedule response contains invalid data.")
+        item = records[0]
+        result = {}
+        for field in ("next_ad_at", "last_ad_at", "snooze_refresh_at", "duration",
+                      "preroll_free_time", "snooze_count"):
+            value = item.get(field, 0)
+            if type(value) is not int or value < 0 or value > 4_102_444_800:
+                raise TwitchHelixRequestError("Twitch ad schedule response contains invalid timing data.")
+            result[field] = value
+        return result
+
     def get_stream_schedule(self, broadcaster_id: str, access_token: str, cursor: str | None = None) -> dict[str, Any]:
         """Read a broadcaster schedule using channel:read:stream_schedule."""
         ids = self._values([broadcaster_id], "user ID")
