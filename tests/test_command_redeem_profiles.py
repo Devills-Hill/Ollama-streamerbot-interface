@@ -233,7 +233,13 @@ class CommandRedeemProfileTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as directory:
             store = EventRollStore(Path(directory) / "rolls.json")
-            for event_id in ("event\nforged", "event\x7f", "event\ud800", " event ", ""):
+            class TextSubclass(str):
+                pass
+
+            for event_id in (
+                "event\nforged", "event\x7f", "event\ud800", " event ", "",
+                "é" * 129, TextSubclass("event-subclass"),
+            ):
                 with self.subTest(event_id=repr(event_id)):
                     with self.assertRaisesRegex(ValueError, "provider event id"):
                         store.values_for_event(profile, event_id)
