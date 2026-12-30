@@ -854,7 +854,10 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                     else:
                         found = False
                         break
-            context.variables.set(variable_name, value if found else "")
+            # A missing path is a non-destructive lookup: preserve any
+            # existing destination value while reporting found=False below.
+            if found:
+                context.variables.set(variable_name, value)
         except (TypeError, ValueError, OverflowError):
             return StepExecutionOutcome("Object path lookup is invalid.")
         return StepExecutionOutcome(result={
