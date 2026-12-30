@@ -13,6 +13,7 @@ import secrets
 import stat
 import tempfile
 import threading
+import warnings
 from contextlib import contextmanager
 from decimal import Decimal
 from pathlib import Path
@@ -559,14 +560,23 @@ class ProfileStore:
             # support opening directories this way, although os.replace still
             # provides the atomic name replacement used by this store.
             if os.name == "posix":
-                directory_fd = os.open(
-                    self.path.parent,
-                    os.O_RDONLY | getattr(os, "O_DIRECTORY", 0),
-                )
                 try:
-                    os.fsync(directory_fd)
-                finally:
-                    os.close(directory_fd)
+                    directory_fd = os.open(
+                        self.path.parent,
+                        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0),
+                    )
+                    try:
+                        os.fsync(directory_fd)
+                    finally:
+                        os.close(directory_fd)
+                except OSError:
+                    # os.replace already committed the new profile document.
+                    # A directory sync failure makes crash durability uncertain,
+                    # but must not report the committed mutation as rolled back.
+                    warnings.warn(
+                        "command/redeem profiles were replaced but directory fsync failed; durability is uncertain",
+                        RuntimeWarning,
+                    )
         finally:
             try:
                 os.unlink(temporary)
