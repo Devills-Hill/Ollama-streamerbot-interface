@@ -4030,7 +4030,6 @@ class NativeActionTriggerRouter:
                 trigger.get("type") for trigger in matched_trigger_definitions
             })
             if event.event_type == "channel.subscription.gift":
-                print("SUBDEBUG matched", matched_trigger_types, "delivery", event.delivery_id)
             if matched_trigger_types:
                 action_arguments = {**arguments, "matched_trigger_types": matched_trigger_types}
                 if event.event_type == "global.variable.changed":
@@ -4435,7 +4434,6 @@ class NativeActionTriggerRouter:
                         candidate_subtype = event.data.get("event_type")
                         if isinstance(candidate_subtype, str):
                             subscription_subtype = candidate_subtype
-                    if event.event_type == "channel.subscription.gift": print("SUBDEBUG entered gift projection", event.account_id, event.channel_id, event.data)
                     broadcaster_id = event.data.get("broadcaster_user_id")
                     actor_id = event.data.get("user_id")
                     actor_login = event.data.get("user_login")
@@ -4456,7 +4454,6 @@ class NativeActionTriggerRouter:
                                        and not any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
                                                    for ch in event.data[key])
                                        for key in ("broadcaster_user_login", "broadcaster_user_name"))):
-                        if event.event_type == "channel.subscription.gift": print("SUBDEBUG rejected at gate 1")
                         continue
                     if subscription_subtype in {
                         "channel.subscribe", "channel.subscription.end",
@@ -4469,14 +4466,12 @@ class NativeActionTriggerRouter:
                                            and not any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
                                                        for ch in event.data[key])
                                            for key in ("user_login", "user_name"))):
-                            if event.event_type == "channel.subscription.gift": print("SUBDEBUG rejected at gate 2")
                             continue
                     elif subscription_subtype in {
                         "channel.subscription.gift", "channel.subscription.community_gift",
                     }:
                         anonymous = event.data.get("is_anonymous")
                         if not isinstance(anonymous, bool):
-                            if event.event_type == "channel.subscription.gift": print("SUBDEBUG rejected at gate 3")
                             continue
                         # Twitch's native gift-batch EventSub schema uses
                         # user_id/user_login/user_name for the gifter. Accept
@@ -4487,7 +4482,6 @@ class NativeActionTriggerRouter:
                         gifter_name = event.data.get("gifter_user_name", actor_name)
                         if anonymous:
                             if gifter_id is not None or event.actor_id is not None:
-                                if event.event_type == "channel.subscription.gift": print("SUBDEBUG rejected at gate 4")
                                 continue
                             actor_id = None
                             actor_login = None
@@ -4506,7 +4500,6 @@ class NativeActionTriggerRouter:
                                 for value in (gifter_login, gifter_name)
                             )
                         ):
-                            if event.event_type == "channel.subscription.gift": print("SUBDEBUG rejected at gate 5")
                             continue
                         else:
                             actor_id = gifter_id
@@ -4514,16 +4507,13 @@ class NativeActionTriggerRouter:
                             actor_name = gifter_name
                         gifts = event.data.get("total")
                         if type(gifts) is not int or not 1 <= gifts <= 10_000_000:
-                            if event.event_type == "channel.subscription.gift": print("SUBDEBUG rejected at gate 6")
                             continue
                         cumulative = event.data.get("cumulative_total")
                         if (cumulative is not None and
                                 (type(cumulative) is not int or cumulative < gifts or cumulative > 10_000_000)):
-                            if event.event_type == "channel.subscription.gift": print("SUBDEBUG rejected at gate 7")
                             continue
                     for optional_flag in ("is_free_trial", "is_prime", "gifter_is_sub_tenure"):
                         if optional_flag in event.data and event.data[optional_flag] is not None and not isinstance(event.data[optional_flag], bool):
-                            if event.event_type == "channel.subscription.gift": print("SUBDEBUG rejected at gate 8")
                             continue
                     gifter_identity_fields = ("gifter_user_id", "gifter_user_login", "gifter_user_name")
                     gifter_identity_values = tuple(event.data.get(key) for key in gifter_identity_fields)
@@ -4533,15 +4523,12 @@ class NativeActionTriggerRouter:
                                            and not any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
                                                        for ch in value)
                                            for value in gifter_identity_values[1:])):
-                            if event.event_type == "channel.subscription.gift": print("SUBDEBUG rejected at gate 9")
                             continue
                     if event.data.get("gifter_is_sub_tenure") is True and not all(
                             value is not None for value in gifter_identity_values):
-                        if event.event_type == "channel.subscription.gift": print("SUBDEBUG rejected at gate 10")
                         continue
                     if subscription_subtype in {"channel.subscribe", "channel.subscription.end"}:
                         if not isinstance(event.data.get("is_gift"), bool):
-                            if event.event_type == "channel.subscription.gift": print("SUBDEBUG rejected at gate 11")
                             continue
                     elif subscription_subtype == "channel.subscription.message":
                         cumulative = event.data.get("cumulative_months")
@@ -4555,7 +4542,6 @@ class NativeActionTriggerRouter:
                                 or not isinstance(message, Mapping)
                                 or not isinstance(message.get("text"), str)
                                 or len(message["text"]) > 5000):
-                            if event.event_type == "channel.subscription.gift": print("SUBDEBUG rejected at gate 12")
                             continue
                     actor_valid = _is_twitch_user_id(actor_id)
                     anonymous_community_gift = (
@@ -4736,7 +4722,6 @@ class NativeActionTriggerRouter:
                                 safe_emotes = []
                                 for emote in emotes:
                                     if not isinstance(emote, Mapping):
-                                        if event.event_type == "channel.subscription.gift": print("SUBDEBUG rejected at gate 13")
                                         continue
                                     emote_id = emote.get("id")
                                     start = emote.get("begin")
