@@ -3582,9 +3582,9 @@ class TwitchHypeTrainEventCounterValidationTests(unittest.TestCase):
             for value in invalid_values:
                 event = NormalizedEvent(provider="twitch", platform="twitch",
                     event_type="channel.hype_train.progress", channel_id="100",
-                    account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                    account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
                     delivery_id=f"hype-train-{field}-{repr(value)}",
-                    data={field: value})
+                    data={"broadcaster_user_id": "100", field: value})
                 with self.subTest(field=field, value=repr(value)):
                     self.assertEqual(router.route(event, [action("reject",
                         "channel.hype_train")]), [])
@@ -3593,8 +3593,8 @@ class TwitchHypeTrainEventCounterValidationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.hype_train.begin", channel_id="100",
-            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
-            delivery_id="hype-train-optional-counters", data={})
+            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="hype-train-optional-counters", data={"broadcaster_user_id": "100"})
         self.assertEqual(len(router.route(event, [action("match",
             "channel.hype_train")])), 1)
 
@@ -3612,9 +3612,9 @@ class TwitchHypeTrainContributionPayloadValidationTests(unittest.TestCase):
         for index, contribution in enumerate(invalid_records):
             event = NormalizedEvent(provider="twitch", platform="twitch",
                 event_type="channel.hype_train.progress", channel_id="100",
-                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
                 delivery_id=f"hype-train-malformed-record-{index}",
-                data={"top_contributions": [contribution]})
+                data={"broadcaster_user_id": "100", "top_contributions": [contribution]})
             with self.subTest(contribution=contribution):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.hype_train", config={"contribution_user_id": "200"})]), [])
@@ -3623,9 +3623,9 @@ class TwitchHypeTrainContributionPayloadValidationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.hype_train.progress", channel_id="100",
-            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id="hype-train-valid-record",
-            data={"top_contributions": [
+            data={"broadcaster_user_id": "100", "top_contributions": [
                 {"user_id": "200", "type": "bits", "total": 10}]})
         self.assertEqual(len(router.route(event, [action("match",
             "channel.hype_train", config={"contribution_user_id": "200"})])), 1)
@@ -3637,9 +3637,9 @@ class TwitchHypeTrainMalformedTypeSafetyTests(unittest.TestCase):
         for malformed_type in ([], {}, None, 42):
             event = NormalizedEvent(provider="twitch", platform="twitch",
                 event_type="channel.hype_train.progress", channel_id="100",
-                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
                 delivery_id="hype-train-unhashable-type-" + str(type(malformed_type).__name__),
-                data={"top_contributions": [
+                data={"broadcaster_user_id": "100", "top_contributions": [
                     {"user_id": "200", "type": malformed_type, "total": 10}]})
             with self.subTest(contribution_type=repr(malformed_type)):
                 self.assertEqual(router.route(event, [action("reject",
