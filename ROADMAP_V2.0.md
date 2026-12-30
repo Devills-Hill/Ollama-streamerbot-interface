@@ -1,3 +1,11 @@
+### P0 Native chat-command viewer identity filters are now accepted and enforced end to end — December 30, 2026
+
+- Fail-fast CI exposed a schema mismatch: `action_definitions.py` validated `user_id`, `user_login`, and `user_name` in the chat-message trigger but omitted them from the chat-command allowlist, despite the validation test and trigger-router contract expecting those filters.
+- Added bounded viewer identity fields to chat-command definitions. Twitch user IDs must be decimal IDs; logins are normalized case-insensitively and must follow Twitch login syntax; display names are bounded.
+- Updated `NativeActionTriggerRouter` to accept those fields, validate them again at runtime, and apply the existing Twitch identity matcher so a chat command only fires for the configured viewer and the normalized payload actor must match the envelope actor.
+- Existing regression `test_chat_command_filters_exact_viewer_identity` exercises matching and mismatching IDs, logins, and display names; definition tests cover accepted and malformed viewer filters.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `python -m unittest tests.test_action_definitions.ActionDefinitionTests.test_chat_command_aliases_roles_arguments_and_viewer_identity_are_validated tests.test_action_trigger_router.NativeActionTriggerRouterTests.test_chat_command_filters_exact_viewer_identity`, followed by `python -m unittest tests.test_action_definitions tests.test_action_trigger_router`. CI job `8ef156c8132dc76e63644968eb16afee` tested the preceding revision.
+
 ### P0 Dashboard audit allowlist now covers action identities and registered operation events — December 30, 2026
 
 - The first fail-fast CI traceback exposed a concrete dashboard defect: `_append_audit_event_locked()` rejected the privacy-safe `action_id_hash` field even though manual action execution and definition save/duplicate/delete routes emitted it. The event allowlist also omitted many operation names that the dashboard itself calls, including native action definitions, queue policy changes, file watchers, reusable sub-action sets, and Commands/Redeems workflows.
