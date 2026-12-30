@@ -2971,7 +2971,9 @@ class TwitchSuspiciousUserIdentityNormalizationTests(unittest.TestCase):
             event_type="channel.suspicious_user.update", channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="suspicious-user-identity",
-            data={"user_id": "200", "user_login": "SuspiciousViewer",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "SuspiciousViewer", "user_name": "Suspicious Viewer",
                   "low_trust_status": "restricted"})
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event, [action("match",
