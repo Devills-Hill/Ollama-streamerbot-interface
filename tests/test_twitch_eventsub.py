@@ -4700,6 +4700,14 @@ class TwitchEventSubReconnectReconciliationTests(unittest.TestCase):
         self.assertEqual(len(bot_calls), 5)
         self.assertEqual(len(broadcaster_calls), 5)
         self.assertEqual(client._session_id, "handoff-session")
+        self.assertEqual(client._required_chat_spec["transport"]["session_id"], "handoff-session")
+        self.assertTrue(client._session_ready)
+        for _client, specs in client._optional_subscription_specs.values():
+            self.assertTrue(specs)
+            self.assertTrue(all(
+                spec["transport"]["session_id"] == "handoff-session"
+                for spec in specs
+            ))
 
 
 class TwitchEventSubRecoverySessionFenceTests(unittest.TestCase):
