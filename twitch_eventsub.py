@@ -6403,9 +6403,25 @@ class TwitchEventSubWebSocketClient:
                     "transport": {"method": "websocket", "session_id": session_id}}],
                 expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
             )
-        moderator_client = (
-            self.moderator_subscription_client or self.broadcaster_subscription_client
-        )
+        def subscription_client_for_scope(required_scope):
+            # A broadcaster and a separately authorized moderator may represent
+            # the same Twitch user but have different granted scopes. Select the
+            # token that actually carries this subscription's required scope.
+            for candidate in (
+                    self.moderator_subscription_client,
+                    self.broadcaster_subscription_client):
+                if candidate is None:
+                    continue
+                try:
+                    token_provider = getattr(candidate, "token_provider", None)
+                    store = getattr(token_provider, "store", None)
+                    status = store.status() if callable(getattr(store, "status", None)) else {}
+                    scopes = status.get("scopes") if isinstance(status, dict) else None
+                    if isinstance(scopes, list) and required_scope in scopes:
+                        return candidate
+                except BaseException:
+                    continue
+            return self.moderator_subscription_client or self.broadcaster_subscription_client
         if self.broadcaster_subscription_client is not None:
             reward_spec = {
                 "type": REWARD_REDEMPTION_TYPE, "version": "1",
@@ -6525,8 +6541,8 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
-                "shield_mode", getattr(moderator_client, "subscribe_shield_mode", None),
-                result, reconciliation_client=moderator_client,
+                "shield_mode", getattr(subscription_client_for_scope("moderator:read:shield_mode"), "subscribe_shield_mode", None),
+                result, reconciliation_client=subscription_client_for_scope("moderator:read:shield_mode"),
                 desired_specs=[{"type": kind, "version": SHIELD_MODE_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id,
                                   "moderator_user_id": self.broadcaster_user_id},
@@ -6543,8 +6559,8 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
-                "automod_messages", getattr(moderator_client, "subscribe_automod_messages", None),
-                result, reconciliation_client=moderator_client,
+                "automod_messages", getattr(subscription_client_for_scope("moderator:manage:automod"), "subscribe_automod_messages", None),
+                result, reconciliation_client=subscription_client_for_scope("moderator:manage:automod"),
                 desired_specs=[build_automod_message_subscription(
                     event_type=kind, broadcaster_user_id=self.broadcaster_user_id,
                     moderator_user_id=self.broadcaster_user_id, session_id=session_id,
@@ -6555,8 +6571,8 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
-                "warnings", getattr(moderator_client, "subscribe_warnings", None),
-                result, reconciliation_client=moderator_client,
+                "warnings", getattr(subscription_client_for_scope("moderator:read:warnings"), "subscribe_warnings", None),
+                result, reconciliation_client=subscription_client_for_scope("moderator:read:warnings"),
                 desired_specs=[{"type": kind, "version": WARNING_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id, "moderator_user_id": self.broadcaster_user_id},
                     "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(WARNING_EVENT_TYPES)],
@@ -6565,8 +6581,8 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
-                "unban_requests", getattr(moderator_client, "subscribe_unban_requests", None),
-                result, reconciliation_client=moderator_client,
+                "unban_requests", getattr(subscription_client_for_scope("moderator:read:unban_requests"), "subscribe_unban_requests", None),
+                result, reconciliation_client=subscription_client_for_scope("moderator:read:unban_requests"),
                 desired_specs=[{"type": kind, "version": UNBAN_REQUEST_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id, "moderator_user_id": self.broadcaster_user_id},
                     "transport": {"method": "websocket", "session_id": session_id}}
@@ -6576,8 +6592,8 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
-                "suspicious_users", getattr(moderator_client, "subscribe_suspicious_users", None),
-                result, reconciliation_client=moderator_client,
+                "suspicious_users", getattr(subscription_client_for_scope("moderator:read:suspicious_users"), "subscribe_suspicious_users", None),
+                result, reconciliation_client=subscription_client_for_scope("moderator:read:suspicious_users"),
                 desired_specs=[{"type": kind, "version": SUSPICIOUS_USER_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id, "moderator_user_id": self.broadcaster_user_id},
                     "transport": {"method": "websocket", "session_id": session_id}}
@@ -6587,8 +6603,8 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
-                "moderator_roles", getattr(moderator_client, "subscribe_moderator_roles", None),
-                result, reconciliation_client=moderator_client,
+                "moderator_roles", getattr(subscription_client_for_scope("moderation:read"), "subscribe_moderator_roles", None),
+                result, reconciliation_client=subscription_client_for_scope("moderation:read"),
                 desired_specs=[{"type": kind, "version": MODERATOR_ROLE_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id},
                     "transport": {"method": "websocket", "session_id": session_id}}
@@ -6611,8 +6627,8 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
-                "shoutouts", getattr(moderator_client, "subscribe_shoutouts", None),
-                result, reconciliation_client=moderator_client,
+                "shoutouts", getattr(subscription_client_for_scope("moderator:read:shoutouts"), "subscribe_shoutouts", None),
+                result, reconciliation_client=subscription_client_for_scope("moderator:read:shoutouts"),
                 desired_specs=[{"type": kind, "version": SHOUTOUT_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id,
                                   "moderator_user_id": self.broadcaster_user_id},
