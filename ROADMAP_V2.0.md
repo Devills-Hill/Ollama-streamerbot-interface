@@ -1,3 +1,9 @@
+### P1 Membership group store rejects unencodable Unicode before persistence — December 30, 2026
+
+- Traced membership-group writes from `create_group()` and `add_member()` through `_value()` into `_save()`. The validator normalized text and rejected control characters but allowed lone UTF-16 surrogate code points. `_save()` writes JSON with `ensure_ascii=False` through a UTF-8 text stream, so these accepted values later raised `UnicodeEncodeError` during persistence rather than being rejected as invalid input. Persisted JSON containing an escaped lone surrogate also passed JSON decoding and was not rejected by `_load()`'s `_value()` validation.
+- `_value()` now verifies UTF-8 encodability and normalizes `UnicodeEncodeError` into the field's existing `ValueError` validation contract. Added regressions for a lone-surrogate group name, member display name, and persisted group name; write-path tests assert the member was not partially added.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_membership_groups.MembershipGroupTests.test_unencodable_unicode_is_rejected_before_membership_persistence tests.test_membership_groups.MembershipGroupTests.test_persisted_unencodable_group_name_is_rejected`, followed by `python -m unittest tests.test_membership_groups`.
+
 ### P0 Native Twitch addressed-reply queue freezes mutable settings snapshot — December 30, 2026
 
 - Traced addressed chat reply admission through `_queue_reply()` into `_reply_worker_loop()` and `_generate_and_send()`. The queue stored the exact dictionary returned by `settings_provider()`. If that provider exposed a shared mutable settings object, dashboard edits or another in-process writer after queue admission could rewrite the already-admitted reply's prompt, chat-output permission and other generation settings before the worker consumed it. This violated the queue's intended point-in-time admission snapshot.
