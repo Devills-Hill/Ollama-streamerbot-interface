@@ -9264,7 +9264,7 @@ class TwitchHypeTrainNumericBoundsRegressionTests(unittest.TestCase):
     def test_hype_train_rejects_oversized_event_total(self):
         trigger = {"type": "channel.hype_train", "config": {"minimum_total": 1}}
         event = hype_train_event(delivery_id="hype-total-bound",
-            data={"total": 10_000_000_001})
+            data={"total": 10**15 + 1})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_hype_train_rejects_oversized_configured_threshold(self):
@@ -9276,7 +9276,7 @@ class TwitchHypeTrainNumericBoundsRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.hype_train", "config": {"minimum_contribution_total": 1}}
         event = hype_train_event(delivery_id="hype-contribution-bound",
             data={"top_contributions": [{"user_id": "123", "type": "bits",
-                "total": 10_000_000_001}]})
+                "total": 10**15 + 1}]})
         self.assertFalse(matches_trigger(trigger, event))
 
 
