@@ -7879,8 +7879,9 @@ class TwitchSubscriptionUpgradeStateTests(unittest.TestCase):
                     channel_id="100", account_id="100", actor_id="300",
                     occurred_at="2026-12-28T12:00:00Z",
                     delivery_id=f"upgrade-state-{index}",
-                    data={"broadcaster_user_id": "100", "user_id": "300",
-                          "tier": "1000"},
+                    data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                          "broadcaster_user_name": "Channel", "user_id": "300",
+                          "user_login": "viewer", "user_name": "Viewer", "tier": "1000"},
                 )
                 matches = NativeActionTriggerRouter().route(
                     event, [action("subscription-upgrade-state", "channel.subscription")])
