@@ -3497,3 +3497,11 @@
 - Updated only the fixture envelope to use the payload requester as `actor_id` and channel ID as `account_id`. Negative assertions and production validation are unchanged.
 - Fixture correction commit: `e44b4466fe7f4d415015adabaa8f88f716982573`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Incoming raid normalized identity fixture correction — December 30, 2026
+
+- Full Localcast CI job `d96c5c49490e181e0c4d9c31f5308690` on revision `b9a7419a17947f0866fab06d01c880c8d9cfce09` reached **1,777 passed, 1 failed** at `TwitchCheerRaidPayloadRegressionTests.test_raid_accepts_valid_source_or_target_scoped_event`.
+- Root cause: the raid test helper used legacy source/target field names and left normalized `actor_id` and `account_id` unset. The production matcher correctly requires canonical `from_broadcaster_user_id` / `to_broadcaster_user_id`, source actor identity, target account identity, and a channel ID matching the target broadcaster. The fixture now supplies those normalized identities and separately verifies both source- and target-channel deliveries; a third-channel delivery remains rejected.
+- Test-only correction commit: `2f65be24ab61386ebec6cc40b3094d8e3b6156d3`. Production validation and assertions were not weakened.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
