@@ -2071,6 +2071,9 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                              ("user_input_starts_with", 500), ("user_input_ends_with", 500)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("reward_id", "redemption_id"):
+            if key in config and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", config[key], flags=re.ASCII):
+                raise ValueError(f"Reward redemption {key} must be a bounded Twitch identifier.")
         for key in ("user_id",):
             if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
                 raise ValueError("Reward redemption user_id must be a Twitch numeric ID.")
