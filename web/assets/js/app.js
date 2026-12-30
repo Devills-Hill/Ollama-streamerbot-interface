@@ -456,7 +456,6 @@ function renderLlamaStatus(llama){
 }
 async function refresh(){try{const data=await api("/api/v1/health");renderLlamaStatus(data.llama);await refreshRuntime()}catch(e){$("notice").textContent=e.message}}
 function renderModelDownload(download){return window.LocalCastModelManager.renderDownload(download)}
-function renderEventCategoryVisibility(){return window.LocalCastEventSubscriptions.renderCategoryVisibility()}
 function renderEventSubscriptions(){return window.LocalCastEventSubscriptions.renderSubscriptions()}
 let networkAllowlistBaseline=null,networkAllowlistSaveBusy=false,networkAllowlistRefreshBusy=false,networkAllowlistConfirmingRefresh=false,networkAllowlistSaveError="";
 function readNetworkAllowlistEditor(){return $("network-allowlist").value.split("\n").map(item=>item.trim()).filter(Boolean)}
