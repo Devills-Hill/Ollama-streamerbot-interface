@@ -1,3 +1,9 @@
+### P0 Follow-trigger identity regression uses a complete Twitch EventSub envelope — December 30, 2026
+
+- Full-suite run on `0519c23c8888ef1ce917701309ff8f7690228670`: **1,213 passed, 1 failed**. The follow identity-filter fixture used a non-numeric actor ID and omitted broadcaster/user login, display-name, and `followed_at` fields. The production matcher correctly requires the documented follow event identity envelope.
+- Updated the positive fixture to bind channel/account/broadcaster identity, use matching numeric actor/user IDs, provide valid login/display-name values and an RFC3339 `followed_at`. The mismatch assertion now uses a different numeric Twitch ID.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Explicit gift-subtype regression supplies metadata required by action-context projection — December 30, 2026
 
 - Localcast full pytest on `5df0fb0c45c6cd8b5aefb9334e825d94220b1fe9`: **1,211 passed, 1 failed**. The matcher accepted the explicit `channel.subscription.gift` subtype, but route context projection correctly withheld the action because the fixture omitted EventSub gift fields required to publish gift variables: `is_anonymous` and `total`. This was a fixture gap after matching, not subtype precedence failure.
