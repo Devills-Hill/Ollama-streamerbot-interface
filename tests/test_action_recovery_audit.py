@@ -272,14 +272,14 @@ class RecoveryAuditAnchorStoreTests(unittest.TestCase):
         self.assertEqual(target.read_text(), "{}")
 
     def test_deeply_nested_anchor_json_is_reported_as_integrity_error(self):
-        self.anchor_path.write_bytes(b'["' + b'[' * 2000 + b'0' + b']' * 2000 + b'"]')
+        self.anchor_path.write_bytes(b'[' * 2000 + b'0' + b']' * 2000)
         self.anchor_path.chmod(0o600)
         with self.assertRaises(audit.RecoveryAuditIntegrityError):
             self.anchor.snapshot()
 
     def test_deeply_nested_checkpoint_history_json_is_reported_as_integrity_error(self):
         history_path = self.anchor.history_path
-        history_path.write_bytes(b'["' + b'[' * 2000 + b'0' + b']' * 2000 + b'"]\\n')
+        history_path.write_bytes(b'[' * 2000 + b'0' + b']' * 2000 + b'\\n')
         history_path.chmod(0o600)
         with self.assertRaises(audit.RecoveryAuditIntegrityError):
             self.anchor.export_history()
