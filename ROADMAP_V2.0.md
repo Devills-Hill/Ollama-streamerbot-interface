@@ -3400,3 +3400,11 @@
 - Root cause was test-only: `NormalizedEvent` is a frozen dataclass, but the test attempted to mutate `event.actor_id` twice. The regression now uses `dataclasses.replace` to construct mismatched and matching immutable events, preserving the intended negative and positive assertions. Production routing was not changed.
 - Test correction commit: e3e285a2e75bc58abb1d5f5f876ccec93d423fdd.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Chat-settings event-type regression fixture corrected — December 30, 2026
+
+- Full Localcast CI job `64bb35481c5d17d9c76b840e5ddb63be` on revision `76c8e7d8cfef472323f9f6533a8a6bee92b0b91f` reached 1,729 passed before stopping at `TwitchChatSettingsPayloadValidationRegressionTests.test_chat_settings_rejects_wrong_event_type`.
+- Root cause was another test-only mutation of frozen `NormalizedEvent.event_type`. The test now uses `dataclasses.replace` to create the deliberately unsupported event type. Production validation is unchanged.
+- Test correction commit: bc3d772f9b1158ad8a507521afc0b69cf61ec41b.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
