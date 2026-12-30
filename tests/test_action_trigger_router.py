@@ -12064,8 +12064,10 @@ class TwitchFollowTimestampParityTests(unittest.TestCase):
                 "user_login":"follower","user_name":"Follower","followed_at":followed_at})
 
     def test_accepts_rfc3339_offset_and_utc_follow_timestamps(self):
-        router=NativeActionTriggerRouter()
         for timestamp in ("2026-12-27T00:00:00+02:00","2026-12-26T22:00:00Z"):
+            # Each independent timestamp case needs its own delivery ledger;
+            # production correctly suppresses repeated delivery IDs.
+            router=NativeActionTriggerRouter()
             event=self.make_event(timestamp)
             self.assertEqual(len(router.route(event,[action("match","channel.follow")])),1)
 
