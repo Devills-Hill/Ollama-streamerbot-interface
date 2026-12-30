@@ -3028,3 +3028,14 @@
 - Added canonical broadcaster and target identity to the chat-clear fixture in commit `e4dd858478cfcd560feb048a93f16fb78c658a18`.
 - Later CI attempts were pinned to intermediate commits during the parallel retirement of legacy Streamer.bot modules and stopped during test collection because stale tests imported modules removed by that in-progress cleanup (`streamerbot_diagnostics`, `streamerbot_protocol`, `streamerbot_request_policy`). The current branch tree has removed those legacy test paths; a fresh current-head full run is needed before promoting the chat-clear change.
 - Status: IMPLEMENTED — NOT VERIFIED pending a current-head full-suite run.
+
+
+### Native Twitch event controls replace the retired external-host catalogue
+
+- Replaced the external automation-host event editor with a static LocalCast native Twitch inventory covering the normalized event types emitted by the current Twitch provider adapter. Each row has independent **Listen** and **React** controls; the full inventory defaults to Listen enabled and React disabled.
+- `ChatMessage`, `StreamOnline` and `StreamOffline` remain pinned on because the existing settings contract requires them for normal chatbot operation. React remains a separate opt-in, subject to the master event-reaction and outbound-chat permissions.
+- The Listen setting is LocalCast's saved event-reaction/context eligibility gate. It is not an API-level EventSub subscribe/unsubscribe control: native EventSub transport subscriptions and their health/recovery remain owned by the Twitch provider runtime.
+- Added migration from the retired 30-entry event list and original three-event starter list, including aliases for prior reaction selections. Aligned dashboard, runtime and settings defaults to the native inventory.
+- Replaced the stale `streamerbot_protocol.NormalizedEvent` test fixture with the current provider-neutral `NormalizedEvent` contract, and updated stream-context helpers to consume its `provider` and `occurred_at` fields.
+- CI on revision `a8d8ecbaabd510522a59ca2c5cf1b4337e97fb4f` stopped at collection because `tests/test_stream_events.py` still imported the removed `streamerbot_protocol` module. The fixture and stream-context contract were corrected in `dc4f1289f24fe12628299dfc7e0e7caed1cfd897`; current-head CI is pending.
+- Status: IMPLEMENTED — NOT VERIFIED pending current-head regression run and live Twitch acceptance.
