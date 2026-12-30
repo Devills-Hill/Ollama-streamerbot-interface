@@ -2096,12 +2096,23 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.command_redeem_profile_store.snapshot = Mock(
             return_value={"profiles": [profile]},
         )
-        submit = Mock(side_effect=[(False, "queue_full"), (True, "queued")])
-        capacity_wait = Mock(return_value=True)
+        dispatch_queue = SimpleNamespace(size=0, capacity=1)
+        def submit_once_full_then_admit(*args, **kwargs):
+            if submit.call_count == 0:
+                dispatch_queue.size = 1  # Simulate another producer winning the slot.
+                return False, "queue_full"
+            dispatch_queue.size = 1
+            return True, "queued"
+        submit = Mock(side_effect=submit_once_full_then_admit)
+        def free_capacity(*, timeout):
+            dispatch_queue.size = 0
+            return True
+        capacity_wait = Mock(side_effect=free_capacity)
         runtime.command_redeem_dispatch = SimpleNamespace(
             submit_normalized_twitch_event=submit,
             worker_count=1,
             wait_for_capacity=capacity_wait,
+            queue=dispatch_queue,
         )
         event = {
             "source": "Twitch", "type": "ChatMessage",
