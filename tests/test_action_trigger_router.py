@@ -6977,33 +6977,33 @@ class TwitchRaidSourceLoginFilterTests(unittest.TestCase):
 class TwitchDisplayNameCommunityTriggerTests(unittest.TestCase):
     def test_guest_star_guest_name_filter_is_case_insensitive_and_required(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.guest_star_guest.update", channel_id="100", account_id="100",
+            event_type="channel.guest_star_guest.update", channel_id="123456789", account_id="123456789",
             actor_id=None, occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-name",
-            data={"broadcaster_user_id": "100", "session_id": "session-1",
-                  "guest_user_id": "200", "guest_user_name": "Guest Display"})
+            data={"broadcaster_user_id": "123456789", "session_id": "session-1",
+                  "guest_user_id": "234567890", "guest_user_name": "Guest Display"})
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event, [action("match", "channel.guest_star",
             config={"guest_user_name": "guest display"})])), 1)
         self.assertEqual(router.route(event, [action("miss", "channel.guest_star",
             config={"guest_user_name": "Other"})]), [])
         missing = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type=event.event_type, channel_id="100", account_id="100",
+            event_type=event.event_type, channel_id="123456789", account_id="123456789",
             actor_id=None, occurred_at=event.occurred_at, delivery_id="guest-name-missing",
-            data={"broadcaster_user_id": "100", "session_id": "session-1",
-                  "guest_user_id": "200"})
+            data={"broadcaster_user_id": "123456789", "session_id": "session-1",
+                  "guest_user_id": "234567890"})
         self.assertEqual(router.route(missing, [action("required", "channel.guest_star",
             config={"guest_user_name": "Guest Display"})]), [])
 
     def test_shared_chat_host_and_participant_display_name_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.shared_chat.begin", channel_id="100", account_id="100",
+            event_type="channel.shared_chat.begin", channel_id="123456789", account_id="123456789",
             actor_id=None, occurred_at="2026-12-27T12:00:00Z", delivery_id="shared-name",
-            data={"broadcaster_user_id": "100", "host_broadcaster_user_id": "200",
+            data={"broadcaster_user_id": "123456789", "host_broadcaster_user_id": "234567890",
                   "host_broadcaster_user_login": "host",
                   "host_broadcaster_user_name": "Host Display",
-                  "participants": [{"broadcaster_user_id": "200",
+                  "participants": [{"broadcaster_user_id": "234567890",
                       "broadcaster_user_login": "host", "broadcaster_user_name": "Host Display"},
-                      {"broadcaster_user_id": "300", "broadcaster_user_login": "guest",
+                      {"broadcaster_user_id": "345678901", "broadcaster_user_login": "guest",
                        "broadcaster_user_name": "Guest Display"}]})
         router = NativeActionTriggerRouter()
         for config in ({"host_broadcaster_user_name": "host display"},
@@ -7020,20 +7020,20 @@ class TwitchSharedChatParticipantFilterTests(unittest.TestCase):
         self.router = NativeActionTriggerRouter()
         self.event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.shared_chat.begin",
-            channel_id="100", account_id="100", actor_id="100",
+            channel_id="123456789", account_id="123456789", actor_id=None,
             occurred_at="2026-12-27T12:00:00Z", delivery_id="shared-chat-participants",
-            data={"host_broadcaster_user_id": "host", "host_broadcaster_user_login": "hostlogin",
-                  "participants": [{"broadcaster_user_id": "host", "broadcaster_user_login": "hostlogin"},
-                                  {"broadcaster_user_id": "guest", "broadcaster_user_login": "guestlogin"}]},
+            data={"host_broadcaster_user_id": "234567890", "host_broadcaster_user_login": "hostlogin",
+                  "participants": [{"broadcaster_user_id": "234567890", "broadcaster_user_login": "hostlogin"},
+                                  {"broadcaster_user_id": "345678901", "broadcaster_user_login": "guestlogin"}]},
         )
 
     def test_shared_chat_filters_match_host_and_participant(self):
         self.assertEqual(len(self.router.route(self.event, [
-            action("guest", "channel.shared_chat", config={"host_broadcaster_user_login": "hostlogin", "participant_user_id": "guest", "participant_user_login": "guestlogin"}),
+            action("345678901", "channel.shared_chat", config={"host_broadcaster_user_login": "hostlogin", "participant_user_id": "345678901", "participant_user_login": "guestlogin"}),
         ])), 1)
 
     def test_shared_chat_filters_reject_nonmatching_or_missing_participant(self):
-        for config in ({"participant_user_id": "other"}, {"participant_user_login": "missing"}, {"host_broadcaster_user_login": "other"}):
+        for config in ({"participant_user_id": "456789012"}, {"participant_user_login": "missing"}, {"host_broadcaster_user_login": "456789012"}):
             with self.subTest(config=config):
                 self.assertEqual(self.router.route(self.event, [action("no-match", "channel.shared_chat", config=config)]), [])
 
