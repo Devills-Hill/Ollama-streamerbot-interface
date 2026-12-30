@@ -5412,7 +5412,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         provider="twitch", platform="twitch",
                         event_type="channel.reward_redemption",
                         channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("account_id") if isinstance(data["meta"].get("account_id"), str) else None,
-                        actor_id=redemption.get("user_id") if isinstance(redemption.get("user_id"), str) else None,
+                        actor_id=user.get("userId") if isinstance(user.get("userId"), str) else None,
                         occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                         delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
                         data={
