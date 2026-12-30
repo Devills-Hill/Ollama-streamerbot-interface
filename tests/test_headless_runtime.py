@@ -6605,6 +6605,29 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
 
+class ProviderEventIntakeProcessControlTests(unittest.TestCase):
+    def test_event_snapshot_validation_does_not_swallow_process_control(self):
+        from pathlib import Path
+        import headless_runtime
+
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="event-intake-control-")),
+        )
+        try:
+            for control_exception in (KeyboardInterrupt, SystemExit):
+                with self.subTest(exception=control_exception.__name__):
+                    with patch(
+                        "headless_runtime._validate_provider_event_tree",
+                        side_effect=control_exception("stop requested"),
+                    ):
+                        with self.assertRaises(control_exception):
+                            runtime._queue_event({"type": "Follow"})
+        finally:
+            runtime.native_action_service.shutdown()
+
+
 class NativeOfflineActionSafetyTests(unittest.TestCase):
     def test_offline_safety_requires_confirmed_offline_and_all_global_interlocks(self):
         runtime = HeadlessChatbotRuntime(
