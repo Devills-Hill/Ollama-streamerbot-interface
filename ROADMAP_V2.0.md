@@ -1,3 +1,9 @@
+### P1 User-scoped global executor test uses the canonical ViewerIdentity key — December 30, 2026
+
+- The next full Localcast run on `187ed9af67e0d9c54f031c229b8982a2bb0ff49b` advanced to **530 passed, 1 failed**. The first fixture correction supplied the required runtime safety callback; the subsequent failure exposed that the manually assembled `actor_identity` still used a colon-delimited key rather than the canonical JSON account-scoped key emitted by `ViewerIdentity.key`.
+- Updated the test fixture to use the exact canonical key shape `["twitch","twitch","broadcaster-a","viewer-1"]`, while retaining the complete provider/platform/account/actor identity and explicit safety grant.
+- Status: IMPLEMENTED — NOT VERIFIED. Full-suite verification pending.
+
 ### P1 Persistent global-write executor test supplies the required immutable viewer identity — December 30, 2026
 
 - Localcast on `15849f0c0615219fd1f0aa209f320ca7ef996212`: **530 passed, 1 failed**. The first failure was `GlobalVariableStoreTests.test_action_service_executors_share_store_and_write_execution_variables`. The previous fixture correction added the runtime safety grant, but the context still supplied only compatibility fields (`platform/account_id/actor_id`) and omitted the required immutable `actor_identity` object.
