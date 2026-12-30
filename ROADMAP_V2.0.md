@@ -2940,3 +2940,11 @@
 - The positive `classifications_any` test included `unknown`, which is not one of Twitch's supported suspicious-user classifications (`manually_added`, `ban_evader`, `banned_in_shared_channel`). The matcher correctly rejects unsupported configured classification values. The test also reused a single delivery ID/router for every case, so later assertions were deduplicated.
 - Replaced `unknown` with supported-but-absent `ban_evader` for the negative intersection cases, and gave each positive, negative, ban-evasion and malformed-filter assertion its own event delivery/router. Test-only commit: `59cf521808b67ee54defeaf8e700ddd4d30e0ad3`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Suspicious-user ban-evasion evaluation filter is now admitted by trigger configuration validation
+
+- Localcast job `b169c2c14424a69381fd5f0435cc1c6a` on revision `509fbffb941db0630868378380a9b578ac360839` passed the suspicious-user classification set assertions, then failed after **1,408 passed, 1 failed** at the positive `ban_evasion_evaluation="unknown"` route assertion.
+- Root cause was a production allowlist omission: the suspicious-user matcher implemented and validated `ban_evasion_evaluation` later in its predicate, but the earlier allowed-config key set omitted it, rejecting every trigger that configured this supported filter before its predicate could execute.
+- Added `ban_evasion_evaluation` to the `channel.suspicious_user` config allowlist; invalid values still fail the existing matcher validation. Production commit: `faa04685f2621dc6dd586fdc51e925e22018069f`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
