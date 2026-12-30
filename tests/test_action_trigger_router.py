@@ -11644,7 +11644,7 @@ class CanonicalEventMetadataContextTests(unittest.TestCase):
             "type": "global.variable.changed", "enabled": True, "config": {},
         }
         for field, value in (
-            ("name", ""), ("name", "  "), ("name", "bad\\nname"),
+            ("name", ""), ("name", "  "), ("name", "bad\nname"),
             ("name", "x" * 257), ("name", 42),
             ("scope", "channel"), ("scope", None), ("scope", ["global"]),
             ("operation", "cleared"), ("operation", None), ("operation", ["updated"]),
