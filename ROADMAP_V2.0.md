@@ -2924,3 +2924,11 @@
 - The role fixtures used nonnumeric IDs such as `moderator-1` for Twitch moderator/user/actor identity. `_is_twitch_user_id()` correctly rejects these values before evaluating role lifecycle filters. The adjacent VIP and Shield Mode fixtures repeated the same invalid identity pattern.
 - Replaced moderator and VIP fixture identities with numeric Twitch IDs consistently across events, actor envelopes and configured filters. Test-only commit: `c81f6d1cd1fc133911d67d5b220d36fae89c3fd7`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Suspicious-user broadcaster/user identity tests isolate each normalized delivery
+
+- Localcast job `48d5147831ad182cef1d973659464550` on revision `8c467b98d1db68b313726918fb8df70dc2a89932` passed the moderator/VIP role identity cases, then failed after **1,407 passed, 1 failed** at `TwitchSuspiciousUserBroadcasterAndDisplayNameFilterTests.test_broadcaster_and_suspicious_user_display_name_filters`.
+- The test reused one router and one delivery ID across six positive and six negative identity assertions. Since the router deduplicates delivery IDs after successful admission, later assertions did not independently exercise their configured identity predicates. The event also represented the message as a plain string while Twitch's suspicious-user message contract exposes structured text.
+- Rebuilt the event with a structured message payload, complete broadcaster/suspicious-user identities and one delivery ID/router per assertion. Added a direct matcher assertion before route integration so a future mismatch can be localized to matching versus action admission. Test-only commit: `7dc79101b899b1ebdbe82ec732c74025f7600adc`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
