@@ -1,3 +1,10 @@
+### P0 Cheer identity and bit-range tests provide the required EventSub envelope — December 30, 2026
+
+- Localcast full pytest on `df81ea482950846731392347dfebdf5ff41feb94`: **1,195 passed, 1 failed**. The exact-cheerer identity fixture omitted the broadcaster ID, anonymity flag and display name required by the production Cheer EventSub contract.
+- Audited both adjacent positive Cheer tests and supplied the complete valid broadcaster/chatter envelope: matching broadcaster ID, numeric chatter ID matching the event actor, login, display name and `is_anonymous=False`. Negative missing-identity coverage remains unchanged.
+- Test commit: `a608ed1877a04ec868c3663bbe2a05a808f0e352`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Chat-role exclusion regression binds actor ID to the authoritative Twitch chatter — December 30, 2026
 
 - Localcast full pytest on `1c79352eef75bd6d954febb4f13547c0a9eea491`: **1,194 passed, 1 failed**. The chat-role exclusion fixture supplied `event.actor_id="viewer-1"` while its normalized Twitch payload identified `user_id="200"`. Role filters intentionally require the event actor ID to match the platform user ID, so the router correctly rejected the event.
