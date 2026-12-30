@@ -9734,42 +9734,48 @@ class TwitchStreamLifecyclePayloadRegressionTests(unittest.TestCase):
 class TwitchHypeTrainContributionPayloadRegressionTests(unittest.TestCase):
     def test_hype_train_rejects_oversized_contribution_total_without_filter(self):
         trigger = {"type": "channel.hype_train", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9664", provider="twitch", event_type="channel.hype_train.progress",
+        event = hype_train_event(delivery_id="hype-contribution-oversized",
             data={"top_contributions": [{"type": "bits", "total": 10_000_000_001,
-                "user_id": "123"}]})
+                "user_id": "123"}]}, channel_id="100")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_hype_train_rejects_unknown_contribution_type_without_filter(self):
         trigger = {"type": "channel.hype_train", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9671", provider="twitch", event_type="channel.hype_train.progress",
-            data={"top_contributions": [{"type": "mystery", "total": 10, "user_id": "123"}]})
+        event = hype_train_event(delivery_id="hype-contribution-unknown-type",
+            data={"top_contributions": [{"type": "mystery", "total": 10, "user_id": "123"}]},
+            channel_id="100")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_hype_train_rejects_oversized_contribution_collection(self):
         trigger = {"type": "channel.hype_train", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9677", provider="twitch", event_type="channel.hype_train.progress",
+        event = hype_train_event(delivery_id="hype-contribution-collection-bound",
             data={"top_contributions": [{"type": "bits", "total": 1, "user_id": "123"}
-                for _ in range(1001)]})
+                for _ in range(1001)]}, channel_id="100")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_hype_train_accepts_valid_anonymous_contribution(self):
         trigger = {"type": "channel.hype_train", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9684", provider="twitch", event_type="channel.hype_train.progress",
-            data={"top_contributions": [{"type": "bits", "total": 10, "user_id": None}]})
+        event = hype_train_event(delivery_id="hype-contribution-anonymous",
+            data={"top_contributions": [{"type": "bits", "total": 10, "user_id": None}]},
+            channel_id="100")
         self.assertTrue(matches_trigger(trigger, event))
 
 
 class TwitchPollChoicePayloadRegressionTests(unittest.TestCase):
     def test_poll_rejects_oversized_choice_title_without_filter(self):
         trigger = {"type": "channel.poll", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9692", provider="twitch", event_type="channel.poll.progress",
-            data={"choices": [{"id": "choice-1", "title": "x" * 101, "votes": 1}]})
+        event = poll_event(delivery_id="poll-choice-title-bound",
+            event_type="channel.poll.progress", channel_id="100",
+            data={"choices": [{"id": "choice-1", "title": "x" * 101, "votes": 1,
+                "channel_points_votes": 0, "bits_votes": 0}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_poll_rejects_control_character_in_choice_id(self):
         trigger = {"type": "channel.poll", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9698", provider="twitch", event_type="channel.poll.progress",
-            data={"choices": [{"id": "bad\nid", "title": "Choice", "votes": 1}]})
+        event = poll_event(delivery_id="poll-choice-id-control",
+            event_type="channel.poll.progress", channel_id="100",
+            data={"choices": [{"id": "bad\nid", "title": "Choice", "votes": 1,
+                "channel_points_votes": 0, "bits_votes": 0}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_poll_accepts_valid_unfiltered_choice(self):
