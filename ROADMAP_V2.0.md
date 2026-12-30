@@ -2588,3 +2588,10 @@
 - Localcast job `32a829995446b8efbb0de932ebd5d84e` on revision `1075b5535eeac18385b993ad1dcc96564b9bbf19` failed after **1,345 passed, 1 failed** at the positive account filter route assertion, even after `custom.event` accepted `event_name`.
 - Added a direct `_matches()` assertion with the complete normalized event and trigger definition in the failure message before the route assertion. This isolates saved-trigger validation/matching from downstream action-context creation. Diagnostic test commit: `5d3486da8269e999e310945f3e94d7a85acaab62`.
 - Status: IMPLEMENTED — NOT VERIFIED pending diagnostic rerun; do not make further speculative edits until matcher result is known.
+
+
+### Common scope filter diagnostic identifies individual failing predicate
+
+- Localcast job `2eda85f0ae15cae34ccb34a87e4acb0c` on revision `11733e51877bbced10fa418720effcf12c97bcfc` passed the direct account matcher assertion and the account route, but failed in the separate platform/channel/actor filter test after **1,346 passed, 1 failed**.
+- Added a direct matcher assertion inside the per-key subTest to identify whether `platform`, `channel_id`, or `actor_id` is the rejecting predicate before investigating route execution. Diagnostic-only commit: `15779b7f6c4883b87e74306d835be7a6755cf95a`.
+- Status: IMPLEMENTED — NOT VERIFIED pending diagnostic rerun.
