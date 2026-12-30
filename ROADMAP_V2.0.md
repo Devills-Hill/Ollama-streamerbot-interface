@@ -53,8 +53,10 @@
 
 - Cross-checked the custom Channel Points redemption Add and Update EventSub payloads against Twitch's official reference. Twitch documents four possible status values: `unknown`, `unfulfilled`, `fulfilled`, and `canceled`. A new redemption can already be `fulfilled` when the reward skips the request queue; the previous normalizer rejected every Add event except `unfulfilled`, and rejected `unknown` on both event types. citeturn498573view0
 - The EventSub normalizer now accepts all four documented statuses so valid notifications are acknowledged instead of retried as malformed. The Native Action router applies lifecycle-specific policy: Add events trigger only for `unfulfilled` or `fulfilled`; Update events trigger only for `fulfilled` or `canceled`. Unknown/non-terminal states remain ingested and observable but cannot execute an action.
-- The audit metadata status validator now accepts `UNKNOWN` as a documented state. Added EventSub normalization coverage for all four values and router regressions for fulfilled Add, canceled Add suppression, and terminal-only Update actions.
-- Status: IMPLEMENTED — NOT VERIFIED. Run the focused EventSub normalization and redemption router tests, then continue fail-fast full-suite execution.
+- The durable redemption status store, Twitch provider callback validator, normalized runtime mapper, and Commands/Redeems status-sync service now accept all four documented states. Add events in `unknown` or `canceled` state are acknowledged and recorded but do not queue command/redeem responses; Add events in `fulfilled` state remain actionable for skip-queue rewards. Update events in `unknown` or `unfulfilled` state update the durable status snapshot without dispatching Native Actions.
+- Legacy Streamer.bot redemption events that omit a status are normalized to `unfulfilled` for Add and `unknown` for Update, avoiding accidental loss of the legacy command/redeem path.
+- The audit metadata status validator now accepts `UNKNOWN` as a documented state. Added EventSub normalization, durable status-store, runtime mapper, command/redeem service, and router regressions for all four values and lifecycle-specific side effects.
+- Status: IMPLEMENTED — NOT VERIFIED. Run the focused EventSub, provider adapter, status-store, runtime, Commands/Redeems and router tests, then continue fail-fast full-suite execution.
 
 ### P0 Safe regex schema and runtime now agree on .NET named capture forms — December 30, 2026
 
