@@ -1,3 +1,11 @@
+### P0 Native Twitch charity campaign lookup is now configurable in Actions — December 30, 2026
+
+- Audited every registered Native Action sub-action type against the dashboard editor. `twitch.charity.campaign.get` was the one registered backend executor with no dashboard editor. The service already resolves the active campaign for an explicit or connected broadcaster and publishes the campaign object plus individual fields into execution-local variables; the Actions UI did not expose the configuration, leaving this supported read operation inaccessible without editing raw JSON.
+- Added a dedicated editor for optional numeric broadcaster ID and output variable prefix, including client-side validation and clear permission/output behavior.
+- Added server-side action-definition validation: only the supported configuration keys are accepted, broadcaster ID must be 1–32 decimal digits, and output variable prefix is bounded. The default matches the executor's existing `twitchCharityCampaign` output.
+- Added dashboard source-contract and backend definition-validation regressions.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js`, `node --check web/assets/js/app.js`, `python -m unittest tests.test_action_definitions.TwitchCharityCampaignSubactionValidationTests`; then `python -m unittest tests.test_action_definitions`. Tests were not executed in this session. Browser save/reload and a live charity campaign lookup into the configured output variables remain outstanding.
+
 ### P0 Twitch custom reward titles are bounded to the documented 45 characters across ingress and trigger matching — December 30, 2026
 
 - Cross-checked the reward-redemption EventSub and Helix contracts. Twitch's Create/Update Custom Rewards API limits reward titles to 45 characters; the action-definition schema, EventSub normalizer, and Native Action trigger matcher now enforce the same bound. The trigger matcher also rejects overlong configured title filters rather than accepting values the provider cannot produce.
