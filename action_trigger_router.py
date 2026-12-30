@@ -2096,7 +2096,7 @@ class NativeActionTriggerRouter:
                 return False
             supported_types = {"manually_added", "ban_evader", "banned_in_shared_channel"}
             if "types" in event.data and (
-                    not isinstance(event.data["types"], list) or not event.data["types"]
+                    not isinstance(event.data["types"], list)
                     or len(event.data["types"]) > len(supported_types)
                     or any(not isinstance(item, str) or item not in supported_types
                            for item in event.data["types"])
