@@ -4026,7 +4026,7 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                 for key in ("redemptionUnfulfilled", "redemptionFulfilled",
                             "redemptionCanceled"):
                     self.assertEqual(args[key], key == expected)
-                if status == "canceled":
+                if status.casefold() == "canceled":
                     self.assertTrue(args["redemptionStatusUpdated"])
                 else:
                     self.assertNotIn("redemptionStatusUpdated", args)
