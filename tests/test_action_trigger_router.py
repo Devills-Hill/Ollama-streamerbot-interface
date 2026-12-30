@@ -7296,7 +7296,7 @@ class TwitchBanLoginCaseInsensitiveTests(unittest.TestCase):
                 provider="twitch", platform="twitch", event_type=event_type,
                 channel_id="100", account_id="100", actor_id="300",
                 occurred_at="2026-12-27T12:00:00Z", delivery_id=f"{event_type}-login-case",
-                data={"user_id": "200", "user_login": "SomeViewer",
+                data={"broadcaster_user_id": "100", "user_id": "200", "user_login": "SomeViewer",
                       "moderator_user_id": "300", "moderator_user_login": "ModName",
                       **({"reason": "Rule violation", "is_permanent": True}
                          if event_type == "channel.ban" else {})},
@@ -7311,7 +7311,7 @@ class TwitchBanLoginCaseInsensitiveTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.ban",
             channel_id="100", account_id="100", actor_id="300",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="ban-login-invalid",
-            data={"user_id": "200", "user_login": "viewer",
+            data={"broadcaster_user_id": "100", "user_id": "200", "user_login": "viewer",
                   "moderator_user_id": "300", "moderator_user_login": "moderator",
                   "reason": "Rule violation", "is_permanent": True},
         )
