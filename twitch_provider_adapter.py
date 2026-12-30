@@ -4248,7 +4248,7 @@ class NativeTwitchProviderAdapter:
         item = records[0]
         confirmed_id, title, cost = item.get("id"), item.get("title"), item.get("cost")
         if (item.get("broadcaster_id") != self.broadcaster_user_id
-                or not isinstance(confirmed_id, str) or not confirmed_id or len(confirmed_id) > 256
+                or not _valid_twitch_reward_id(confirmed_id)
                 or (reward_id is not None and confirmed_id != reward_id)
                 or not isinstance(title, str) or not title.strip()
                 or isinstance(cost, bool) or not isinstance(cost, int) or cost < 1):
@@ -4385,7 +4385,7 @@ class NativeTwitchProviderAdapter:
                     raise ConnectionError("Twitch reward discovery returned a malformed record.")
                 reward_id, title, cost = item.get("id"), item.get("title"), item.get("cost")
                 if (item.get("broadcaster_id") != self.broadcaster_user_id
-                        or not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
+                        or not _valid_twitch_reward_id(reward_id)
                         or reward_id in seen or not isinstance(title, str) or not title.strip()
                         or len(title) > 256 or isinstance(cost, bool) or not isinstance(cost, int)
                         or cost < 1):
