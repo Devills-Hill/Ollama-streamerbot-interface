@@ -1578,11 +1578,14 @@ class TwitchEventSubTests(unittest.TestCase):
             ("id", "r" * 65),
             ("reward_id", "not-numeric"),
             ("reward_id", "9" * 65),
+            ("reward_title", "t" * 46),
         )
         for field, value in invalid_cases:
             invalid = json.loads(json.dumps(frame))
             if field == "reward_id":
                 invalid["payload"]["event"]["reward"]["id"] = value
+            elif field == "reward_title":
+                invalid["payload"]["event"]["reward"]["title"] = value
             else:
                 invalid["payload"]["event"][field] = value
             with self.subTest(field=field, value_length=len(value)), self.assertRaises(TwitchEventSubError):
