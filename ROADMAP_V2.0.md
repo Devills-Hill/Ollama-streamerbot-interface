@@ -1,3 +1,11 @@
+### Canonical stream-marker EventSub mapping corrected — December 30, 2026
+
+- Full suite on revision `0217a5a1dfd1974501a5a3ecf2f807024867069e` failed at `tests/test_action_trigger_router.py::NativeActionTriggerRouterTests::test_eventsub_routes_are_twitch_native_except_shared_chat_triggers`: **1 failed, 1,206 passed** (pytest stopped at first failure).
+- Root cause: the canonical EventSub name had been added as a *trigger type value* inside the legacy mapping, rather than as an EventSub event-name key mapping to the normalized trigger type. This incorrectly made the raw EventSub name look like a trigger and caused the native-provider-guard audit to fail. The matcher also still accepted only the legacy normalized event name.
+- Corrected both sides: `channel.stream.marker.create` now maps to `channel.stream_marker`, and the matcher accepts both canonical and legacy event names. Legacy map entries no longer contain the raw EventSub name as a trigger type.
+- Commit: `d6bbc5ef60f2ecf531a093399d6fcff15c5e44d1`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Charity donation currency filter fixtures use the normalized Twitch donation envelope — December 30, 2026
 
 - Full-suite run on `49f7fc56ae7445fe44b5b4488e2a89a19a89f8d1`: **1,292 passed, 1 failed**. The valid-currency test's direct `NormalizedEvent` omitted required normalized donation fields: donation `id`, `created_at`, and `amount.decimal_places`. The Twitch adapter requires and emits all three; the incomplete fixture did not represent a deliverable EventSub notification.
