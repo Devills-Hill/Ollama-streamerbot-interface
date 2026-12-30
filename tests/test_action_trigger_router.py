@@ -3391,10 +3391,11 @@ class TwitchCharityCurrencyFilterValidationTests(unittest.TestCase):
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="charity-currency-validation",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer", "campaign_id": "campaign-1",
-                  "charity_name": "Example Charity", "user_id": "200",
-                  "user_login": "donor", "user_name": "Donor",
-                  "amount": {"value": 500, "currency": "USD"}})
+                  "broadcaster_user_name": "Streamer", "id": "donation-1",
+                  "campaign_id": "campaign-1", "charity_name": "Example Charity",
+                  "user_id": "200", "user_login": "donor", "user_name": "Donor",
+                  "amount": {"value": 500, "decimal_places": 2, "currency": "USD"},
+                  "created_at": "2026-12-27T12:00:00Z"})
         for invalid in ("", "usd", "US", "USDD", "U$D", "ＵＳＤ", None, 42):
             with self.subTest(currency=repr(invalid)):
                 self.assertEqual(router.route(event, [action("reject",
@@ -3407,10 +3408,11 @@ class TwitchCharityCurrencyFilterValidationTests(unittest.TestCase):
             account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="charity-currency-valid",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer", "campaign_id": "campaign-1",
-                  "charity_name": "Example Charity", "user_id": "200",
-                  "user_login": "donor", "user_name": "Donor",
-                  "amount": {"value": 500, "currency": "USD"}})
+                  "broadcaster_user_name": "Streamer", "id": "donation-1",
+                  "campaign_id": "campaign-1", "charity_name": "Example Charity",
+                  "user_id": "200", "user_login": "donor", "user_name": "Donor",
+                  "amount": {"value": 500, "decimal_places": 2, "currency": "USD"},
+                  "created_at": "2026-12-27T12:00:00Z"})
         self.assertEqual(len(router.route(event, [action("match",
             "channel.charity", config={"currency": "USD"})])), 1)
 
