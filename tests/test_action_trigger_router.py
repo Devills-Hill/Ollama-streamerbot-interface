@@ -8135,6 +8135,8 @@ class TwitchChatNotificationActionVariableTests(unittest.TestCase):
                 delivery_id=f"sub-gift-chatter-{anonymous}",
                 data={
                     "broadcaster_user_id": "100",
+                    "broadcaster_user_login": "channel",
+                    "broadcaster_user_name": "Channel",
                     "chatter_is_anonymous": anonymous,
                     "chatter_user_id": None if anonymous else "200",
                     "chatter_user_login": None if anonymous else "gifter",
