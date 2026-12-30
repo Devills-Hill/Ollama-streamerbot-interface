@@ -2630,3 +2630,10 @@
 - Localcast job `aa608742cb48a0e0df7360440d62d5e1` on revision `91dba18eec9a6cbf55eaf4b5933eb43910446422` failed after **1,347 passed, 1 failed**. Exact failure: `AdBreakTriggerRoutingTests.test_ad_break_trigger_does_not_match_other_channels_or_event_families` omitted required `actor_id` from its `NormalizedEvent` constructor. The positive ad-break fixture also used nonnumeric broadcaster/requester IDs, contrary to the production Twitch identity contract.
 - Both ad-break fixtures now use numeric broadcaster/requester IDs, matching channel/account scope, valid broadcaster/requester login/display names, timestamps and duration. The positive filter values and negative other-channel scenario remain intact. Test-only commit: `f4960ad847b34b564f913e3336cfc99ea22927a8`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Ad-break cross-family negative test reuses a complete event envelope
+
+- Localcast job `08d1c720b070445c8078e713e67b2845` on revision `e772cab9a825494cd2bdb96785d3da9b64f3c46b` failed after **1,347 passed, 1 failed** because the ad-break test called nonexistent `self.event()` when constructing its negative `channel.follow` event.
+- Replaced that call with `dataclasses.replace(event, event_type="channel.follow", delivery_id=...)`, preserving the complete existing normalized event while changing only the event family and deduplication identity. Test-only commit: `194d4289c714a5982c28ecad39e018a3506cad23`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
