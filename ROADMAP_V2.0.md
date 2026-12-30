@@ -3112,3 +3112,9 @@
 - `channel.follow` v2 requires `moderator:read:followers` and the authorizing user ID to match `moderator_user_id`; when authorization is from the broadcaster, Twitch explicitly requires the broadcaster ID in that condition. Updated the EventSub session to use the verified broadcaster subscription client/ID when available, with bot-as-moderator fallback. Added a focused test.
 - `channel.raid` v1 accepts exactly one of `from_broadcaster_user_id` or `to_broadcaster_user_id`. LocalCast subscribes to the configured target broadcaster (incoming raids), validates that target, and retains both source and destination identities for correct direction guidance. The UI's single Raid entry therefore means incoming raids, not outgoing raid-start notifications.
 - `stream_events_json` is a per-event LocalCast processing/context gate, not a transport subscription list. It now applies on the next event and no longer triggers an unnecessary native runtime restart. Actual EventSub transport subscription health remains reported by the Twitch provider runtime.
+
+
+### Native subscription action routing correction
+
+- Fixed the EventSub event-to-action-trigger routing table: native `channel.subscribe`, `channel.subscription.gift`, `channel.subscription.message` and `channel.subscription.end` notifications now map to the `channel.subscription` Native Action trigger. The previous table accepted only the non-native generic `channel.subscription` envelope, so real Twitch subscription events could be received but would never match the action. Added regression coverage for all native lifecycle subtypes and a delivery-ID replay across distinct subtypes.
+- Full CI is being rerun against the latest develop revision after this correction; do not treat earlier failed runs against stale revisions as verification of the fix.
