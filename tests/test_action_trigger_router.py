@@ -6215,10 +6215,14 @@ class TwitchUnbanRequestActionTriggerTests(unittest.TestCase):
         )
         for index, (key, value) in enumerate(create_matches):
             with self.subTest(key=key):
-                self.assertEqual(len(NativeActionTriggerRouter().route(
-                    self._event(f"unban-create-match-{index}"), [action(
-                        "create-filter", "channel.unban_request",
-                        config={"event_types": ["create"], key: value})])), 1)
+                event = self._event(f"unban-create-match-{index}")
+                definition = [action(
+                    "create-filter", "channel.unban_request",
+                    config={"event_types": ["create"], key: value})]
+                trigger = definition[0]["triggers"][0]
+                self.assertTrue(NativeActionTriggerRouter._matches(trigger, event),
+                                msg=f"direct matcher rejected {key}={value!r}")
+                self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         create_misses = (
             ("message_contains", "harassment"),
             ("message_not_contains", "UNBAN"),
