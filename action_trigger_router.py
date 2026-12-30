@@ -1296,6 +1296,7 @@ class NativeActionTriggerRouter:
                 # moderation event routable when an upstream payload contains a
                 # malformed optional value; context projection below omits it.
                 if ("level" in event.data or "category" in event.data
+                        or (isinstance(status, str) and status not in {"approved", "denied"})
                         or not _is_rfc3339_timestamp(event.data.get("held_at"))):
                     return False
             if "status" in config and event.data.get("status") != config["status"]:
