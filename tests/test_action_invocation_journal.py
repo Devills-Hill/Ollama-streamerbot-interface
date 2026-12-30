@@ -664,6 +664,7 @@ class ActionInvocationJournalTests(unittest.TestCase):
             journal = ActionInvocationJournal(Path(directory) / "journal.json", max_records=2)
             journal.record("active", "action-a", "default", "pending")
             journal.record("finished", "action-b", "default", "pending")
+            journal.record("finished", "action-b", "default", "running")
             journal.record("finished", "action-b", "default", "completed")
             journal.record("new", "action-c", "default", "pending")
             records = journal.snapshot()["records"]
