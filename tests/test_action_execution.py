@@ -2460,7 +2460,8 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             }),
         ]), context=ExecutionContext(variables={"payload": {"a~2b": "must-not-match"}}))
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
-        self.assertIn("valid segments", result.error)
+        self.assertEqual(result.error, "Sub-action execution failed.")
+        self.assertFalse(context.lookup("selected").found)
     def test_core_json_get_path_validates_config_and_honors_cancellation(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
