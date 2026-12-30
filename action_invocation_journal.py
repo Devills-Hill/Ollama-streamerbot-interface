@@ -1984,8 +1984,13 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
     quarantine = source.parent / "journal-recovery"
     directory_fd = None
     destination_name = None
+    created_quarantine = False
     try:
-        quarantine.mkdir(mode=0o700, parents=True, exist_ok=True)
+        try:
+            quarantine.mkdir(mode=0o700, parents=False, exist_ok=False)
+            created_quarantine = True
+        except FileExistsError:
+            pass
         directory_flags = (
             os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
         )
@@ -2091,6 +2096,12 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
             except OSError:
                 pass
             directory_fd = None
+        if created_quarantine and destination_name is None:
+            try:
+                quarantine.rmdir()
+            except OSError:
+                # A concurrent writer or unrelated file now owns the directory.
+                pass
         # Return only a bounded category; never leak paths, file contents or OS details.
         category = "source_unsafe" if isinstance(exc, ValueError) else "preservation_failed"
         return {"status": "not_preserved", "category": category, "source_unchanged": True}
