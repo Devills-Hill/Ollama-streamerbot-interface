@@ -1054,17 +1054,20 @@ class NativeActionExecutionContractTests(unittest.TestCase):
     def test_core_variable_minimum_and_maximum_select_numeric_bounds(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
-        context = ExecutionContext(variables={"score": 17, "low": -5, "fraction": 2.75})
+        context = ExecutionContext(variables={
+            "score": 17, "low": -5, "fraction_min": 2.75, "fraction_max": 2.75,
+        })
         result = ActionExecutionEngine(registry).execute(action([
             step("minimum", "core.variables.minimum", {"name": "score", "amount": 12}),
             step("maximum", "core.variables.maximum", {"name": "low", "amount": 0}),
-            step("minimum-fraction", "core.variables.minimum", {"name": "fraction", "amount": 2.5}),
-            step("maximum-fraction", "core.variables.maximum", {"name": "fraction", "amount": 3.5}),
+            step("minimum-fraction", "core.variables.minimum", {"name": "fraction_min", "amount": 2.5}),
+            step("maximum-fraction", "core.variables.maximum", {"name": "fraction_max", "amount": 3.5}),
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(context.variables.lookup("score").value, 12)
         self.assertEqual(context.variables.lookup("low").value, 0)
-        self.assertEqual(context.variables.lookup("fraction").value, 2.5)
+        self.assertEqual(context.variables.lookup("fraction_min").value, 2.5)
+        self.assertEqual(context.variables.lookup("fraction_max").value, 3.5)
 
     def test_core_variable_minimum_and_maximum_reject_invalid_operands(self):
         registry = SubActionExecutorRegistry()
