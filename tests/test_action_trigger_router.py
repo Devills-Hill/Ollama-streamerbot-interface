@@ -2230,9 +2230,9 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_numeric_range_filters_fail_closed_on_invalid_bounds(self):
         raid_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.raid",
-            channel_id="100", actor_id="raider-1",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-23T12:40:00Z", delivery_id="invalid-raid-range",
-            data={"from_broadcaster_user_id": "raider-1", "viewers": 42},
+            data={"source_channel_id": "200", "target_channel_id": "100", "viewers": 42},
         )
         for config in (
             {"minimum_viewers": "10"},
