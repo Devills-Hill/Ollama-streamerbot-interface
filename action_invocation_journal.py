@@ -6,6 +6,7 @@ occurred before the crash became observable.
 """
 from __future__ import annotations
 
+import errno
 import hashlib
 import hmac
 import json
@@ -452,6 +453,10 @@ class ActionInvocationJournal:
             fd = os.open(self.path, flags)
         except FileNotFoundError:
             return self._empty()
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ValueError("Unsafe invocation journal file.") from exc
+            raise
         raw_fd_error = None
         try:
             info = os.fstat(fd)
