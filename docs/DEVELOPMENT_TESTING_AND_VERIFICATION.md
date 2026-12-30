@@ -2,7 +2,7 @@
 
 This guide is the operating procedure for making changes to **LocalCast AI** and proving that each change works. It covers the developer workflow, local tests, Docker deployment, model/inference checks, native Twitch OAuth/EventSub/chat, Native Actions, Commands & Redeems, data safety and recovery.
 
-The project is developed on the `develop` branch. The supported application is the Docker/browser dashboard with llama.cpp inference and the application's native Twitch integration, Native Actions, and Commands & Redeems. External Streamer.bot runtime/client integrations, the former Tkinter desktop interface and installer have been retired. `streamerbot_ai.py` is a retired-entrypoint notice only. The supported runtime is `webapp.py` plus `headless_runtime.py`; production modules must not import the retired module.
+The project is developed on the `develop` branch. The supported application is the Docker/browser dashboard with llama.cpp inference and the application's native Twitch integration, Native Actions, and Commands & Redeems. External event-provider runtime/client integrations, the former Tkinter desktop interface and installer have been removed. The supported runtime is `webapp.py` plus `headless_runtime.py`.
 
 > **Project rules**
 >
@@ -36,7 +36,7 @@ The project is developed on the `develop` branch. The supported application is t
 | Docker deployment | Build, startup, GPU selection, model recovery and persistent volumes | `Dockerfile`, `docker-compose.yml`, `docker-up.sh`, `docker-deploy.sh` |
 | Native Twitch runtime | Registers the native provider, queues normalized events and applies final outbound safety interlocks | `headless_runtime.py` |
 
-Read the relevant code and tests before editing. `streamerbot_ai.py` is not a compatibility runtime: it is a notice-only retired entrypoint, and production code must not import it. Runtime changes belong in the supported browser/headless modules and their dedicated policy/domain helpers. A dashboard control is not complete just because its HTML exists: it must load the setting, validate it, save it, affect runtime behaviour, and survive a reload.
+Read the relevant code and tests before editing. No legacy desktop or external event-provider compatibility runtime is shipped. Runtime changes belong in the supported browser/headless modules and their dedicated policy/domain helpers. A dashboard control is not complete just because its HTML exists: it must load the setting, validate it, save it, affect runtime behaviour, and survive a reload.
 
 ### Known runtime topology
 
@@ -44,7 +44,7 @@ The current setup described by the project is:
 
 - Linux host: Docker Engine, dashboard container and llama.cpp container.
 - Dashboard: normally `http://127.0.0.1:8000` on the Linux host.
-- Twitch is accessed directly by the native provider from the backend container; no external Streamer.bot process or Windows command bridge is part of the supported runtime.
+- Twitch is accessed directly by the native provider from the backend container; no external event-provider process or Windows command bridge is part of the supported runtime.
 - Inference GPU: RTX 2070 SUPER, 8 GB VRAM.
 - Quadro P4000: reserved for transcoding, not llama.cpp.
 
@@ -205,7 +205,8 @@ python -m unittest discover -s tests -p 'test_viewer_conversation_memory.py' -v
 python -m unittest discover -s tests -p 'test_webapp.py' -v
 python -m unittest discover -s tests -p 'test_headless_runtime.py' -v
 python -m unittest discover -s tests -p 'test_character_continuity.py' -v
-python -m unittest discover -s tests -p 'test_streamerbot_connection.py' -v
+python -m unittest discover -s tests -p 'test_00_no_external_runtime_integrations.py' -v
+python -m unittest discover -s tests -p 'test_00_stream_events.py' -v
 python -m unittest discover -s tests -p 'test_model_manager.py' -v
 ```
 
