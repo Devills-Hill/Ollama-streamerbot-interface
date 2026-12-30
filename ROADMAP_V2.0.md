@@ -1,3 +1,10 @@
+### P0 Core llama.cpp inference rejects arbitrarily large integer timeouts without conversion overflow — December 30, 2026
+
+- Traced timeout validation in `llama_chat_completion()`. The previous finite-value check called `math.isfinite(timeout)` for both integers and floats. Python converts integers to float for this operation, so a sufficiently large integer raised `OverflowError` before the intended bounded-timeout `ValueError` contract could run.
+- Removed the unnecessary float conversion. The existing numeric type check and inclusive 1–600 range comparison reject oversized integers, NaN and infinities without network access; booleans remain explicitly rejected.
+- Added an oversized-integer regression (`10 ** 10000`) to `test_completion_rejects_invalid_timeouts_before_network_request`.
+- Status: IMPLEMENTED — NOT VERIFIED. Required host command: `python -m unittest tests.test_llama_runtime.LlamaRuntimeTests.test_completion_rejects_invalid_timeouts_before_network_request`, followed by `python -m unittest tests.test_llama_runtime` and the relevant headless-runtime inference tests. Tests were not executable in this session because no repository working tree or Python project environment is mounted.
+
 ### P0 Core llama.cpp inference validates timeout contract before network access — December 30, 2026
 
 - Traced runtime inference from `HeadlessChatbotRuntime._llama_inference()` into `llama_chat_completion()` and the shared runtime settings contract. The settings validator constrains `request_timeout` to 1–600 seconds, but the lower-level inference client accepted arbitrary values and passed them directly to Requests. Direct callers and future call paths could therefore pass booleans, strings, negative values, NaN, infinity, or unbounded values, causing late transport exceptions or invalid socket timeouts instead of a deterministic configuration error.
