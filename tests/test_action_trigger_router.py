@@ -2893,8 +2893,7 @@ class DeliveryClaimRetentionTests(unittest.TestCase):
             occurred_at="2026-12-27T12:01:00Z", delivery_id="unban-filter-1",
             data={"broadcaster_user_id": "100", "user_id": "200",
                   "user_login": "viewer", "moderator_user_id": "300",
-                  "moderator_user_login": "mod", "reason": None,
-                  "is_permanent": None},
+                  "moderator_user_login": "mod"},
         )
         self.assertEqual(len(router.route(unban, [
             action("unban-match", "channel.unban", config={
