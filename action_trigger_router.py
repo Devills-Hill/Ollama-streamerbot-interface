@@ -5059,11 +5059,24 @@ class NativeActionTriggerRouter:
                         recipient_id = recipient.get("userId", notice_payload.get("recipient_user_id"))
                         recipient_login = recipient.get("userLogin", notice_payload.get("recipient_user_login"))
                         recipient_name = recipient.get("userName", notice_payload.get("recipient_user_name"))
-                        if _is_twitch_user_id(recipient_id) and broadcaster_valid:
+                        recipient_identity_valid = (
+                            _is_twitch_user_id(recipient_id)
+                            and isinstance(recipient_login, str)
+                            and re.fullmatch(r"[A-Za-z0-9_]{1,25}", recipient_login, flags=re.ASCII)
+                            and isinstance(recipient_name, str)
+                            and recipient_name.strip() and len(recipient_name) <= 100
+                            and not any(ord(char) < 32 or ord(char) == 127
+                                        or 0xD800 <= ord(char) <= 0xDFFF
+                                        for char in recipient_name)
+                            and broadcaster_valid
+                        )
+                        # Recipient identity is an atomic Twitch tuple. Never
+                        # publish an ID while dropping an invalid login/name.
+                        if recipient_identity_valid:
                             notice_fields.update({
                                 "recipientId": recipient_id,
-                                "recipientName": recipient_name if isinstance(recipient_name, str) and 0 < len(recipient_name) <= 100 else None,
-                                "recipientLogin": recipient_login if isinstance(recipient_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", recipient_login, flags=re.ASCII) else None,
+                                "recipientName": recipient_name,
+                                "recipientLogin": recipient_login,
                             })
                         gifter = notice_payload.get("gifter")
                         if not isinstance(gifter, Mapping):
