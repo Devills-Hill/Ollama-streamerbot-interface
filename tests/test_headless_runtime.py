@@ -5001,6 +5001,62 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(sum(results), 1)
         self.assertEqual(runtime.reply_queue.qsize(), 1)
 
+    def test_reply_queue_waits_for_capacity_without_dropping_admitted_chat(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "max_pending_replies": 1, "chat_output_enabled": True, "offline_mode": True,
+        }
+        runtime.reply_worker = SimpleNamespace(is_alive=lambda: True)
+        runtime.reply_queue.put_nowait(
+            ("Existing", "pending", {}, runtime.session_generation, "viewer-0", None),
+        )
+
+        def free_capacity():
+            time.sleep(0.05)
+            item = runtime.reply_queue.get_nowait()
+            runtime.reply_queue.task_done()
+            self.assertEqual(item[0], "Existing")
+
+        releaser = threading.Thread(target=free_capacity)
+        releaser.start()
+        try:
+            self.assertTrue(runtime._queue_reply(
+                "Viewer", "hello", {}, runtime.session_generation, "viewer-1",
+            ))
+            releaser.join(timeout=1)
+            self.assertFalse(releaser.is_alive())
+            self.assertEqual(runtime.reply_queue.qsize(), 1)
+            queued = runtime.reply_queue.get_nowait()
+            self.assertEqual(queued[0:2], ("Viewer", "hello"))
+            runtime.reply_queue.task_done()
+        finally:
+            runtime.native_action_service.shutdown()
+
+    def test_reply_queue_backpressure_is_interruptible_by_stop_request(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "max_pending_replies": 1, "chat_output_enabled": True, "offline_mode": True,
+        }
+        runtime.reply_worker = SimpleNamespace(is_alive=lambda: True)
+        runtime.reply_queue.put_nowait(
+            ("Existing", "pending", {}, runtime.session_generation, "viewer-0", None),
+        )
+        stopper = threading.Thread(target=lambda: (
+            time.sleep(0.05), runtime._stop_requested.set(),
+        ))
+        stopper.start()
+        try:
+            self.assertFalse(runtime._queue_reply(
+                "Viewer", "hello", {}, runtime.session_generation, "viewer-1",
+            ))
+            stopper.join(timeout=1)
+            self.assertFalse(stopper.is_alive())
+            self.assertEqual(runtime.reply_queue.qsize(), 1)
+        finally:
+            runtime.reply_queue.get_nowait()
+            runtime.reply_queue.task_done()
+            runtime.native_action_service.shutdown()
+
     def test_reply_queue_freezes_nested_settings_at_admission(self):
         runtime = self.make_runtime()
         settings = {
