@@ -3387,7 +3387,7 @@ class TwitchGoalPayloadCompletenessTests(unittest.TestCase):
             event = self._event()
             event.data.pop(field)
             with self.subTest(field=field):
-                self.assertFalse(matches_trigger(trigger, event))
+                self.assertFalse(NativeActionTriggerRouter()._matches(trigger, event))
         self.assertTrue(matches_trigger(trigger, self._event()))
         self.assertFalse(matches_trigger(trigger, self._event(started_at="not-a-timestamp")))
         self.assertFalse(matches_trigger(trigger, self._event(started_at=None)))
