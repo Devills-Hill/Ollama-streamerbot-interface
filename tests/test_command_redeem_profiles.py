@@ -58,7 +58,7 @@ class CommandRedeemProfileTests(unittest.TestCase):
         })
         self.assertEqual(legacy["identity_scope"], "legacy_unscoped")
         retired = validate_profile({
-            "id": "streamerbot:command:provider-42", "kind": "command",
+            "id": "legacy:command:provider-42", "kind": "command",
             "display_name": "!hello",
         })
         self.assertEqual(retired["identity_provider"], "legacy")
