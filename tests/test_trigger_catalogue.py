@@ -134,3 +134,26 @@ class NativeSubscriptionCatalogueEventTypeTests(unittest.TestCase):
         self.assertNotIn("channel.subscription.community_gift", event_types)
         self.assertNotIn("channel.subscription.gift_upgrade", event_types)
         self.assertNotIn("channel.subscription.prime_upgrade", event_types)
+
+class AutoModTriggerCatalogueContractTests(unittest.TestCase):
+    def test_automod_catalogue_filters_match_hold_and_update_router_contracts(self):
+        items = {item["type"]: item for item in get_trigger_catalogue()}
+        hold = items["twitch.automod.message.hold"]
+        update = items["twitch.automod.message.update"]
+        hold_fields = {field["key"] for field in hold["fields"]}
+        update_fields = {field["key"] for field in update["fields"]}
+        shared = {
+            "broadcaster_user_id", "broadcaster_user_login", "user_id",
+            "user_login", "user_name", "message_contains", "message_equals",
+            "message_starts_with", "message_ends_with", "message_not_contains",
+        }
+        self.assertTrue(shared.issubset(hold_fields))
+        self.assertTrue(shared.issubset(update_fields))
+        self.assertTrue({"category", "level"}.issubset(hold_fields))
+        self.assertNotIn("status", hold_fields)
+        self.assertEqual(update_fields & {"status", "category", "level"}, {"status"})
+        update_paths = {path for path, _label in update["template_fields"]}
+        self.assertIn("event.message", update_paths)
+        self.assertIn("event.status", update_paths)
+        self.assertNotIn("event.category", update_paths)
+        self.assertNotIn("event.level", update_paths)
