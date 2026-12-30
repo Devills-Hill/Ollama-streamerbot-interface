@@ -10970,8 +10970,8 @@ class TwitchLifecycleTriggerTimestampContractTests(unittest.TestCase):
                 "started_at": "2026-12-27T12:00:00Z", "title": "Community goal",
                 "status": "ACTIVE", "ends_at": "2026-12-27T12:05:00Z",
                 "locks_at": "2026-12-27T12:05:00Z",
-                "bits_voting": {"is_enabled": false, "amount_per_vote": 0},
-                "channel_points_voting": {"is_enabled": false, "amount_per_vote": 0},
+                "bits_voting": {"is_enabled": False, "amount_per_vote": 0},
+                "channel_points_voting": {"is_enabled": False, "amount_per_vote": 0},
                 "total_votes": 0,
                 "choices": [
                     {"id": "choice-1", "title": "Yes", "votes": 0},
