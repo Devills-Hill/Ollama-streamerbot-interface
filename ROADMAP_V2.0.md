@@ -1,3 +1,10 @@
+### P0 Native Action chat delivery preserves process-control exceptions — December 30, 2026
+
+- Traced native `chat.send` and `chat.reply` execution from the action executor to the injected provider sender. The executor intentionally converts ordinary transport exceptions to an `unknown` delivery outcome because Twitch may have accepted a public message before acknowledgement failed. However, the catch used `BaseException`, so `KeyboardInterrupt` and `SystemExit` were also swallowed and converted into an ordinary failed action, blocking operator interruption and orderly process shutdown.
+- Narrowed the boundary to `Exception`. Ordinary transport failures still produce the existing non-retryable unknown outcome; process-control exceptions now propagate to the worker/runtime lifecycle.
+- Added `NativeActionServiceTests.test_chat_send_preserves_process_control_exceptions` for both `KeyboardInterrupt` and `SystemExit`.
+- Status: IMPLEMENTED — NOT VERIFIED. Required host command: `python -m unittest tests.test_action_service.NativeActionServiceTests.test_chat_send_preserves_process_control_exceptions`, then `python -m unittest tests.test_action_service`. No test execution is claimed because this session has no repository checkout/Python test environment.
+
 ### P1 Sub-counter persistence rejects excessively nested JSON with a domain error — December 30, 2026
 
 - Traced the application-owned sub-counter read path from the action/API store into `SubCounterStore._read()`. The file is size-bounded, but a small JSON document can still exceed Python's decoder recursion limit. The previous direct `json.loads()` call leaked `RecursionError` instead of returning the store's documented invalid-data failure, unlike the membership-group store's bounded malformed-state handling.
