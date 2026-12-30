@@ -1,3 +1,10 @@
+### P0 Router fixture account scope is explicit only in delivery-deduplication cases — December 30, 2026
+
+- Localcast full pytest on `180ff05a2ed52097bab79ba5e5cf93894ed5e822`: **1,205 passed, 1 failed**. The actor-context regression explicitly supplies an account ID and correctly receives a derived actor identity; the shared helper had also been changed to inject an account ID into every test event, changing unrelated identity semantics.
+- Reverted the shared helper to account-neutral defaults and added an explicit optional `account_id` parameter. Only the delivery-identity/deduplication tests now supply the account scope required by `ProviderDeliveryIdentity`. The explicit actor-context test retains its authoritative identity assertions.
+- Test commit: `94d49d83f715b16b1d32093384c91db516ff55ea`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Router actor-identity context regression checks canonical identity and null preservation separately — December 30, 2026
 
 - Full-suite run on `180ff05a2ed52097bab79ba5e5cf93894ed5e822`: **1,205 passed, 1 failed**. The actor-context test expected `actor_identity` to be null for both a present canonical actor and a missing actor. The provider-neutral contract correctly derives a `ViewerIdentity` when both account and actor IDs exist; only the missing-actor case should remain null.
