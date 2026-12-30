@@ -6832,14 +6832,14 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
         self.router = NativeActionTriggerRouter()
         self.event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.subscribe", channel_id="100",
-            account_id="100", actor_id="200",
+            event_type="channel.subscribe", channel_id="123456789",
+            account_id="123456789", actor_id="234567890",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="subscription-identity",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer", "user_id": "200", "user_login": "subscriber", "user_name": "Subscriber", "tier": "1000", "is_gift": False},
+            data={"broadcaster_user_id": "123456789", "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer", "user_id": "234567890", "user_login": "subscriber", "user_name": "Subscriber", "tier": "1000", "is_gift": False},
         )
 
     def test_subscription_broadcaster_identity_filters(self):
-        for config in ({"broadcaster_user_id": "100"},
+        for config in ({"broadcaster_user_id": "123456789"},
                        {"broadcaster_user_login": "STREAMER"},
                        {"broadcaster_user_name": "streamer"}):
             with self.subTest(config=config):
@@ -6848,7 +6848,7 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
                 self.assertEqual(len(NativeActionTriggerRouter().route(self.event, [
                     action("broadcaster", "channel.subscription", config=config),
                 ])), 1)
-        for config in ({"broadcaster_user_id": "101"},
+        for config in ({"broadcaster_user_id": "123456788"},
                        {"broadcaster_user_login": "other"},
                        {"broadcaster_user_name": "Other"}):
             with self.subTest(config=config):
@@ -6858,22 +6858,22 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
 
     def test_subscription_identity_filters_match(self):
         self.assertEqual(len(self.router.route(self.event, [
-            action("subscriber", "channel.subscription", config={"user_id": "200", "user_login": "subscriber"}),
+            action("subscriber", "channel.subscription", config={"user_id": "234567890", "user_login": "subscriber"}),
         ])), 1)
 
     def test_subscription_identity_filters_reject_mismatch(self):
-        for config in ({"user_id": "201"}, {"user_login": "gifter"}):
+        for config in ({"user_id": "234567891"}, {"user_login": "gifter"}):
             with self.subTest(config=config):
                 self.assertEqual(self.router.route(self.event, [action("wrong-user", "channel.subscription", config=config)]), [])
 
     def test_subscription_identity_filters_fail_closed_for_anonymous_or_malformed_identity(self):
         anonymous = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscription.gift",
-            channel_id="100", account_id="100", actor_id=None,
+            channel_id="123456789", account_id="123456789", actor_id=None,
             occurred_at="2026-12-27T12:00:00Z", delivery_id="anonymous-gift",
             data={"is_gift": True, "tier": "1000"},
         )
-        self.assertEqual(self.router.route(anonymous, [action("identified-only", "channel.subscription", config={"user_id": "200"})]), [])
+        self.assertEqual(self.router.route(anonymous, [action("identified-only", "channel.subscription", config={"user_id": "234567890"})]), [])
         for config in ({"user_id": None}, {"user_login": []}, {"user_login": ""}):
             with self.subTest(config=config):
                 self.assertEqual(self.router.route(self.event, [action("malformed", "channel.subscription", config=config)]), [])
@@ -6881,9 +6881,9 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
     def test_subscription_display_name_filter_matches_case_insensitively(self):
         named_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscription.message",
-            channel_id="100", account_id="100", actor_id="200",
+            channel_id="123456789", account_id="123456789", actor_id="234567890",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="subscription-display-name",
-            data={**self.event.data, "broadcaster_user_id": "100", "user_name": "Subscriber"},
+            data={**self.event.data, "broadcaster_user_id": "123456789", "user_name": "Subscriber"},
         )
         self.assertEqual(len(self.router.route(named_event, [
             action("subscriber-name", "channel.subscription", config={"user_name": "sUBSCRIBER"}),
@@ -6892,9 +6892,9 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
     def test_subscription_display_name_filter_rejects_mismatch_or_missing_name(self):
         named_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscription.message",
-            channel_id="100", account_id="100", actor_id="200",
+            channel_id="123456789", account_id="123456789", actor_id="234567890",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="subscription-display-name-reject",
-            data={**self.event.data, "broadcaster_user_id": "100", "user_name": "Subscriber"},
+            data={**self.event.data, "broadcaster_user_id": "123456789", "user_name": "Subscriber"},
         )
         for config in ({"user_name": "other"}, {"user_name": ""},
                        {"user_name": "x" * 101}, {"user_name": None}):
