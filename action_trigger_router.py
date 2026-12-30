@@ -5114,6 +5114,7 @@ class NativeActionTriggerRouter:
                             and not any(ord(char) < 32 or ord(char) == 127
                                         or 0xD800 <= ord(char) <= 0xDFFF
                                         for char in gifter_name)
+                            and (notice_type not in chatter_gifts or event.actor_id == gifter_id)
                             and broadcaster_valid
                         )
                         if gifter_identity_valid:
