@@ -1533,9 +1533,16 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 arguments = matches[0][1].arguments.snapshot()
                 self.assertEqual(arguments["actor_id"], actor_id)
                 self.assertEqual(arguments["event"]["actor_id"], actor_id)
-                self.assertIsNone(arguments["actor_identity"])
-                self.assertIsNone(arguments["event"]["actor_identity"])
-                self.assertIsNone(arguments["event_meta"]["actor_identity"])
+                if actor_id is None:
+                    self.assertIsNone(arguments["actor_identity"])
+                    self.assertIsNone(arguments["event"]["actor_identity"])
+                    self.assertIsNone(arguments["event_meta"]["actor_identity"])
+                else:
+                    identity = arguments["actor_identity"]
+                    self.assertEqual(identity["actor_id"], actor_id)
+                    self.assertEqual(identity["account_id"], "100")
+                    self.assertEqual(arguments["event"]["actor_identity"], identity)
+                    self.assertEqual(arguments["event_meta"]["actor_identity"], identity)
 
     def test_explicit_account_identity_is_available_to_action_context(self):
         event = NormalizedEvent(
