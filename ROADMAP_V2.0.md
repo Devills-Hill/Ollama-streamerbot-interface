@@ -1,3 +1,10 @@
+### P0 Native Twitch AutoMod trigger definitions now validate event-specific filters — December 30, 2026
+
+- Closed the remaining API/backend gap in the AutoMod editor workflow. Trigger definition validation previously fell through to the generic config return for both AutoMod trigger types, so unsupported fields, malformed Twitch identities, invalid levels and hold/update-inappropriate filters could be saved and only fail later at runtime.
+- Added explicit schema validation for both event types. Broadcaster/viewer IDs must be decimal Twitch IDs; logins must follow Twitch syntax; message predicates and display names are bounded; hold-only category/level and update-only approved/denied status are enforced as separate schemas.
+- Added definition-level positive and negative regressions for both variants.
+- Status: IMPLEMENTED — NOT VERIFIED. Required command: `python -m unittest tests.test_action_definitions.AutoModTriggerDefinitionValidationTests`, followed by `python -m unittest tests.test_action_definitions`. Tests were not executed in this session.
+
 ### P0 Native Twitch AutoMod trigger catalogue now matches editor and router filter contracts — December 30, 2026
 
 - Continued the AutoMod workflow trace from the new Actions editor into the machine-readable trigger catalogue. The catalogue omitted broadcaster/viewer identity and most message predicates that the router already enforces. It also advertised category/level filters and template fields for decision-update events even though normalized update payloads intentionally omit hold-only category/level data.
