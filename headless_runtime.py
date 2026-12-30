@@ -4731,6 +4731,32 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             )
         return job_ids
 
+    def _submit_native_dispatch_with_backpressure(
+        self, event: NormalizedEvent, profiles: list[dict[str, Any]], *,
+        generation: int, **options: Any,
+    ) -> tuple[bool, str]:
+        """Keep an admitted provider event until bounded Commands/Redeems capacity opens.
+
+        The EventSub callback has already admitted this event to the runtime queue.
+        A second bounded queue must therefore apply backpressure here rather than
+        dropping a valid command/redeem when its dispatch queue is temporarily full.
+        """
+        while True:
+            with self._lock:
+                if generation != self.session_generation or self.stop_event.is_set():
+                    return False, "runtime_stopping"
+                accepted, reason = self.command_redeem_dispatch.submit_normalized_twitch_event(
+                    event, profiles, runtime_generation=generation, **options,
+                )
+            if accepted or reason != "queue_full":
+                return accepted, reason
+            # A full queue with no live consumer cannot make progress. Surface
+            # that terminal state instead of spinning forever; otherwise wait
+            # for a worker dequeue and retry the same verified delivery ID.
+            if self.command_redeem_dispatch.worker_count <= 0:
+                return False, "dispatch_workers_unavailable"
+            self.command_redeem_dispatch.wait_for_capacity(timeout=0.25)
+
     def _handle_event(self, event: dict[str, Any], generation: int) -> None:
         source = str(event.get("source") or "")
         event_type = str(event.get("type") or "")
@@ -5069,11 +5095,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "roles": user.get("roles", []),
                             },
                         )
-                        accepted, reason = self.command_redeem_dispatch.submit_normalized_twitch_event(
-                            normalized, profiles,
-                            command_prefix=command_prefix,
-                            runtime_generation=generation,
-                        )
+                    accepted, reason = self._submit_native_dispatch_with_backpressure(
+                        normalized, profiles, generation=generation,
+                        command_prefix=command_prefix,
+                    )
                     if accepted:
                         self._log("Native Twitch command admitted to the command/redeem queue.")
                         return
@@ -5137,9 +5162,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "reward": reward,
                             },
                         )
-                        accepted, reason = self.command_redeem_dispatch.submit_normalized_twitch_event(
-                            normalized, profiles, runtime_generation=generation,
-                        )
+                    accepted, reason = self._submit_native_dispatch_with_backpressure(
+                        normalized, profiles, generation=generation,
+                    )
                     if accepted:
                         self._log("Native Twitch reward redemption admitted to the command/redeem queue.")
                         return
