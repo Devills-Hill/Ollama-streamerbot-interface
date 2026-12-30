@@ -600,15 +600,15 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         gifted_recipient = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscribe",
-            channel_id="100", account_id="100", actor_id="1",
+            channel_id="1234567890", account_id="1234567890", actor_id="123456789",
             occurred_at="2026-12-28T12:00:00Z", delivery_id="dedicated-gift-recipient",
-            data={"broadcaster_user_id": "100", "user_id": "1",
+            data={"broadcaster_user_id": "1234567890", "user_id": "123456789",
                   "user_login": "recipient", "user_name": "Recipient",
                   "tier": "1000", "is_gift": True},
         )
         gift_subscription = {
             "type": "channel.subscription.gift_subscription", "enabled": True,
-            "config": {"recipient_user_id": "1", "tier": "1000"},
+            "config": {"recipient_user_id": "123456789", "tier": "1000"},
         }
         self.assertTrue(router._matches(gift_subscription, gifted_recipient))
         for event_types in (["channel.subscription.gift"], "channel.subscribe", []):
@@ -618,13 +618,13 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                     "config": {"event_types": event_types},
                 }, gifted_recipient))
         self.assertFalse(router._matches({
-            **gift_subscription, "config": {"recipient_user_id": "999"},
+            **gift_subscription, "config": {"recipient_user_id": "999999999"},
         }, gifted_recipient))
         self_paid = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscribe",
-            channel_id="100", account_id="100", actor_id="1",
+            channel_id="1234567890", account_id="1234567890", actor_id="123456789",
             occurred_at="2026-12-28T12:00:00Z", delivery_id="dedicated-self-paid",
-            data={"broadcaster_user_id": "100", "user_id": "1",
+            data={"broadcaster_user_id": "1234567890", "user_id": "123456789",
                   "user_login": "recipient", "user_name": "Recipient",
                   "tier": "1000", "is_gift": False},
         )
@@ -632,9 +632,9 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
         gift_bomb_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscription.gift",
-            channel_id="100", account_id="100", actor_id="7",
+            channel_id="1234567890", account_id="1234567890", actor_id="7",
             occurred_at="2026-12-28T12:01:00Z", delivery_id="dedicated-gift-bomb",
-            data={"broadcaster_user_id": "100", "user_id": "7",
+            data={"broadcaster_user_id": "1234567890", "user_id": "7",
                   "user_login": "gifter", "user_name": "Gift Sender",
                   "tier": "2000", "is_gift": True, "total": 5},
         )
@@ -654,9 +654,9 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         }, gift_bomb_event))
         single_gift = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscription.gift",
-            channel_id="100", account_id="100", actor_id="7",
+            channel_id="1234567890", account_id="1234567890", actor_id="7",
             occurred_at="2026-12-28T12:02:00Z", delivery_id="dedicated-single-gift",
-            data={"broadcaster_user_id": "100", "user_id": "7",
+            data={"broadcaster_user_id": "1234567890", "user_id": "7",
                   "user_login": "gifter", "user_name": "Gift Sender",
                   "tier": "2000", "is_gift": True, "total": 1},
         )
