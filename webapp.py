@@ -2143,6 +2143,26 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
     if (not isinstance(safe_metadata, dict) or len(safe_metadata) > 12
             or set(safe_metadata) - allowed_audit_metadata):
         raise ValueError("Audit metadata must be a small allowlisted object.")
+    hash_fields = {
+        "action_id_hash", "source_action_id_hash", "new_action_id_hash",
+        "trigger_id_hash", "watcher_id_hash", "group_id_hash", "set_id_hash",
+        "viewer_id_hash", "character_id_hash", "name_hash", "version_id_hash",
+        "profile_id_hash", "channel_id_hash", "reward_id_hash", "redemption_id_hash",
+        "path_hash", "checkpoint_hash", "application_backup_hash",
+        "safety_checkpoint_hash", "user_id_hash",
+    }
+    boolean_fields = {
+        "cleared", "password_changed", "changed_settings", "changed_hardware",
+        "character_profile_changed", "model_parameters_changed", "restart_required",
+        "enabled", "confirmed", "state_current", "stale", "unordered",
+    }
+    count_fields = {
+        "interval_hours", "retention_count", "file_count", "size_bytes",
+        "cpu_threads", "gpu_layers", "context_size", "version_count",
+        "imported", "replaced", "skipped", "count", "set_count",
+        "profile_count", "retention_limit", "removed", "disabled_count",
+        "pending", "recovered", "failed", "action_count",
+    }
     for key, value in safe_metadata.items():
         if key in {"changed_keys", "reset_keys", "keys"}:
             if (not isinstance(value, list) or len(value) > 12
@@ -2152,61 +2172,60 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         elif key == "replayed":
             if value is not False:
                 raise ValueError("Audit replay marker must be false.")
-        elif not isinstance(value, str) or not 1 <= len(value) <= 160:
+        elif key in hash_fields:
+            if type(value) is not str or not re.fullmatch(r"(?:[0-9a-f]{16}|[0-9a-f]{64})", value):
+                raise ValueError("Audit identity hash is invalid.")
+        elif key in {"restored_fingerprint", "preview_id"} or key.endswith("sha256"):
+            if type(value) is not str or not re.fullmatch(r"[0-9a-f]{64}", value):
+                raise ValueError("Audit digest or fingerprint is invalid.")
+        elif key in boolean_fields:
+            if type(value) is not bool:
+                raise ValueError("Audit boolean metadata is invalid.")
+        elif key in count_fields:
+            if type(value) is not int:
+                raise ValueError("Audit count metadata is invalid.")
+            if key == "gpu_layers":
+                valid = -1 <= value <= 256
+            elif key == "size_bytes":
+                valid = 0 <= value <= 10**15
+            elif key == "interval_hours":
+                valid = 1 <= value <= 8760
+            elif key == "retention_count":
+                valid = 1 <= value <= 10000
+            elif key == "retention_limit":
+                valid = 1 <= value <= 100000
+            elif key == "cpu_threads":
+                valid = 0 <= value <= 1024
+            elif key == "context_size":
+                valid = 0 <= value <= 1_000_000
+            else:
+                valid = 0 <= value <= 10**9
+            if not valid:
+                raise ValueError("Audit count metadata is outside its safe range.")
+        elif key == "migrations":
+            if (not isinstance(value, list) or len(value) > 20
+                    or any(not isinstance(item, str)
+                           or not re.fullmatch(r"[a-z0-9_.-]{1,64}", item, flags=re.ASCII)
+                           for item in value)):
+                raise ValueError("Audit migration metadata is invalid.")
+        elif key == "reason":
+            if type(value) is not str or not re.fullmatch(r"[a-z0-9_]{1,64}", value, flags=re.ASCII):
+                raise ValueError("Audit reason metadata is invalid.")
+        elif key == "backend_mode":
+            if type(value) is not str or not re.fullmatch(r"[a-z0-9_-]{1,32}", value, flags=re.ASCII):
+                raise ValueError("Audit backend metadata is invalid.")
+        elif key == "kind":
+            if type(value) is not str or value not in {"command", "redeem"}:
+                raise ValueError("Audit command/redeem kind is invalid.")
+        elif key == "status":
+            if type(value) is not str or value not in {"UNFULFILLED", "FULFILLED", "CANCELED"}:
+                raise ValueError("Audit redemption status is invalid.")
+        elif key.endswith("filename"):
+            if (type(value) is not str or Path(value).name != value
+                    or not re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", value)):
+                raise ValueError("Audit filename is invalid.")
+        elif type(value) is not str or not 1 <= len(value) <= 160:
             raise ValueError("Audit metadata value is invalid.")
-        elif key in {
-                "action_id_hash", "source_action_id_hash", "new_action_id_hash",
-                "trigger_id_hash", "watcher_id_hash", "group_id_hash",
-                "set_id_hash", "viewer_id_hash", "character_id_hash", "name_hash",
-                "version_id_hash", "profile_id_hash", "channel_id_hash", "reward_id_hash",
-                "redemption_id_hash", "path_hash", "checkpoint_hash",
-                "application_backup_hash", "safety_checkpoint_hash", "user_id_hash",
-        } and not re.fullmatch(r"(?:[0-9a-f]{16}|[0-9a-f]{64})", value):
-            raise ValueError("Audit identity hash is invalid.")
-        elif key in {
-                "restored_fingerprint",
-        } and (not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)):
-            raise ValueError("Audit fingerprint is invalid.")
-        elif key.endswith("sha256") and not re.fullmatch(r"[0-9a-f]{64}", value):
-            raise ValueError("Audit digest is invalid.")
-        elif key in {
-                "cleared", "password_changed", "changed_settings", "changed_hardware",
-                "character_profile_changed", "model_parameters_changed", "restart_required",
-                "enabled", "confirmed", "state_current", "stale", "unordered",
-        } and type(value) is not bool:
-            raise ValueError("Audit boolean metadata is invalid.")
-        elif key in {
-                "interval_hours", "retention_count", "file_count", "size_bytes",
-                "cpu_threads", "gpu_layers", "context_size", "version_count",
-                "imported", "replaced", "skipped", "count", "set_count",
-                "profile_count", "retention_limit", "removed", "disabled_count",
-                "pending", "recovered", "failed", "action_count",
-        } and (
-                type(value) is not int
-                or (key == "gpu_layers" and not -1 <= value <= 256)
-                or (key == "size_bytes" and not 0 <= value <= 10**15)
-                or (key not in {"gpu_layers", "size_bytes"} and not 0 <= value <= 10**9)
-        ):
-            raise ValueError("Audit count metadata is invalid.")
-        elif key == "migrations" and (
-                not isinstance(value, list) or len(value) > 20
-                or any(not isinstance(item, str)
-                       or not re.fullmatch(r"[a-z0-9_.-]{1,64}", item, flags=re.ASCII)
-                       for item in value)
-        ):
-            raise ValueError("Audit migration metadata is invalid.")
-        elif key == "reason" and not re.fullmatch(r"[a-z0-9_]{1,64}", value, flags=re.ASCII):
-            raise ValueError("Audit reason metadata is invalid.")
-        elif key == "backend_mode" and not re.fullmatch(r"[a-z0-9_-]{1,32}", value, flags=re.ASCII):
-            raise ValueError("Audit backend metadata is invalid.")
-        elif key == "kind" and value not in {"command", "redeem"}:
-            raise ValueError("Audit command/redeem kind is invalid.")
-        elif key == "status" and value not in {"UNFULFILLED", "FULFILLED", "CANCELED"}:
-            raise ValueError("Audit redemption status is invalid.")
-        elif key == "preview_id" and not re.fullmatch(r"[0-9a-f]{64}", value):
-            raise ValueError("Audit preview identifier is invalid.")
-        elif key.endswith("filename") and (Path(value).name != value or not re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", value)):
-            raise ValueError("Audit filename is invalid.")
     record = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "event": event,
