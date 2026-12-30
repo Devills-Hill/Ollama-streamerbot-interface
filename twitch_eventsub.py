@@ -3588,7 +3588,8 @@ class TwitchEventSubWebSocketClient:
                  subscription_client: TwitchEventSubSubscriptionClient,
                  on_event, broadcaster_subscription_client=None,
                  on_status=None, websocket_factory=None,
-                 clock=None, sleeper=None, history_path=None):
+                 clock=None, sleeper=None, history_path=None,
+                 broadcaster_only=False, defer_broadcaster_optional=False):
         import time
         if not callable(on_event):
             raise ValueError("An event callback is required.")
@@ -3596,6 +3597,8 @@ class TwitchEventSubWebSocketClient:
         self.bot_user_id = bot_user_id
         self.subscription_client = subscription_client
         self.broadcaster_subscription_client = broadcaster_subscription_client
+        self.broadcaster_only = broadcaster_only is True
+        self.defer_broadcaster_optional = defer_broadcaster_optional is True
         self.broadcaster_subscriptions_status = "not_configured"
         self.broadcaster_subscriptions_error = ""
         self.optional_subscription_status = {}
@@ -6215,59 +6218,63 @@ class TwitchEventSubWebSocketClient:
                 "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
             )
             self.broadcaster_subscriptions_error = ""
-        # Chat is the required transport subscription. Optional event families
-        # are isolated so one missing scope/unsupported type cannot prevent
-        # unrelated subscriptions from being attempted on this session.
-        self._set_state(
-            "subscribing",
-            "Confirming the required Twitch channel.chat.message subscription.",
-            expected_session_id=session_id,
-            expected_session_generation=session_generation,
-            allow_unready_session=True,
-        )
-        reconcile = getattr(self.subscription_client, "reconcile_subscriptions", None)
-        if callable(reconcile):
-            desired_chat = build_chat_message_subscription(
-                broadcaster_user_id=self.broadcaster_user_id,
-                bot_user_id=self.bot_user_id, session_id=session_id,
+        if not self.broadcaster_only:
+            # Chat is the required transport subscription. Optional event families
+            # are isolated so one missing scope/unsupported type cannot prevent
+            # unrelated subscriptions from being attempted on this session.
+            self._set_state(
+                "subscribing",
+                "Confirming the required Twitch channel.chat.message subscription.",
+                expected_session_id=session_id,
+                expected_session_generation=session_generation,
+                allow_unready_session=True,
             )
-            with self._status_lock:
-                if (self._session_id != session_id
-                        or self._session_generation != session_generation
-                        or self._stop.is_set()):
+            reconcile = getattr(self.subscription_client, "reconcile_subscriptions", None)
+            if callable(reconcile):
+                desired_chat = build_chat_message_subscription(
+                    broadcaster_user_id=self.broadcaster_user_id,
+                    bot_user_id=self.bot_user_id, session_id=session_id,
+                )
+                with self._status_lock:
+                    if (self._session_id != session_id
+                            or self._session_generation != session_generation
+                            or self._stop.is_set()):
+                        return {}
+                    self._required_chat_spec = copy.deepcopy(desired_chat)
+                if isinstance(self.subscription_client, TwitchEventSubSubscriptionClient):
+                    reconciliation = reconcile(
+                        [desired_chat], session_id=session_id, should_stop=self._stop.is_set,
+                    )
+                else:
+                    reconciliation = reconcile([desired_chat], session_id=session_id)
+                if not self._session_matches(session_id, session_generation):
                     return {}
-                self._required_chat_spec = copy.deepcopy(desired_chat)
-            if isinstance(self.subscription_client, TwitchEventSubSubscriptionClient):
-                reconciliation = reconcile(
-                    [desired_chat], session_id=session_id, should_stop=self._stop.is_set,
-                )
+                if reconciliation.get("missing"):
+                    raise TwitchEventSubError(
+                        "The required Twitch chat subscription remains missing after reconciliation."
+                    )
+                confirmed = reconciliation.get("matched") or reconciliation.get("created")
+                if not isinstance(confirmed, list) or len(confirmed) != 1:
+                    raise TwitchEventSubError(
+                        "The required Twitch chat subscription was not confirmed."
+                    )
+                result = {
+                    "subscription_id": confirmed[0]["subscription_id"],
+                    "status": "enabled", "session_id": session_id,
+                    "type": CHAT_MESSAGE_TYPE,
+                }
             else:
-                reconciliation = reconcile([desired_chat], session_id=session_id)
+                # Keep protocol test doubles and older injected adapters compatible;
+                # the production subscription client always uses reconciliation.
+                result = self.subscription_client.subscribe_chat_messages(
+                    broadcaster_user_id=self.broadcaster_user_id,
+                    bot_user_id=self.bot_user_id, session_id=session_id,
+                )
             if not self._session_matches(session_id, session_generation):
-                return {}
-            if reconciliation.get("missing"):
-                raise TwitchEventSubError(
-                    "The required Twitch chat subscription remains missing after reconciliation."
-                )
-            confirmed = reconciliation.get("matched") or reconciliation.get("created")
-            if not isinstance(confirmed, list) or len(confirmed) != 1:
-                raise TwitchEventSubError(
-                    "The required Twitch chat subscription was not confirmed."
-                )
-            result = {
-                "subscription_id": confirmed[0]["subscription_id"],
-                "status": "enabled", "session_id": session_id,
-                "type": CHAT_MESSAGE_TYPE,
-            }
+                return result
         else:
-            # Keep protocol test doubles and older injected adapters compatible;
-            # the production subscription client always uses reconciliation.
-            result = self.subscription_client.subscribe_chat_messages(
-                broadcaster_user_id=self.broadcaster_user_id,
-                bot_user_id=self.bot_user_id, session_id=session_id,
-            )
-        if not self._session_matches(session_id, session_generation):
-            return result
+            result = {"status": "enabled", "session_id": session_id,
+                      "transport": "broadcaster_only"}
         resolved_at = round(time.time(), 3)
         required_revocation_resolved = False
         with self._status_lock:
@@ -6294,101 +6301,104 @@ class TwitchEventSubWebSocketClient:
             expected_session_generation=session_generation,
             allow_unready_session=True,
         )
-        self._subscribe_optional(
-            "chat_notifications", None, result,
-            reconciliation_client=self.subscription_client,
-            desired_specs=[build_chat_notification_subscription(
-                broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id, session_id=session_id,
-            )], broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id,
-            session_id=session_id, expected_session_generation=session_generation,
-        )
-        if not self._session_matches(session_id, session_generation):
-            return result
-        common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
-        self._subscribe_optional(
-            "stream_lifecycle",
-            getattr(self.subscription_client, "subscribe_stream_lifecycle", None),
-            result, reconciliation_client=self.subscription_client,
-            desired_specs=[
-                build_stream_lifecycle_subscription(
-                    event_type=event_type, broadcaster_user_id=self.broadcaster_user_id,
+        if not self.broadcaster_only:
+            self._subscribe_optional(
+                "chat_notifications", None, result,
+                reconciliation_client=self.subscription_client,
+                desired_specs=[build_chat_notification_subscription(
+                    broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id, session_id=session_id,
+                )], broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id,
+                session_id=session_id, expected_session_generation=session_generation,
+            )
+            if not self._session_matches(session_id, session_generation):
+                return result
+            common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
+            self._subscribe_optional(
+                "stream_lifecycle",
+                getattr(self.subscription_client, "subscribe_stream_lifecycle", None),
+                result, reconciliation_client=self.subscription_client,
+                desired_specs=[
+                    build_stream_lifecycle_subscription(
+                        event_type=event_type, broadcaster_user_id=self.broadcaster_user_id,
+                        session_id=session_id,
+                    )
+                    for event_type in (STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE)
+                ], expected_session_generation=session_generation, **common,
+            )
+            if not self._session_matches(session_id, session_generation):
+                return result
+        if not self.defer_broadcaster_optional:
+            # EventSub v2 requires moderator_user_id to match the user access
+            # token that authorizes the subscription. Prefer the already-verified
+            # broadcaster grant (the broadcaster is a moderator of their own
+            # channel); use the bot token only when no broadcaster subscription
+            # client is available and the bot itself has moderator authorization.
+            broadcaster_follow_client = self.broadcaster_subscription_client
+            if (broadcaster_follow_client is not None
+                    and callable(getattr(broadcaster_follow_client, "subscribe_follows", None))):
+                follow_client = broadcaster_follow_client
+                follow_moderator_user_id = self.broadcaster_user_id
+            else:
+                follow_client = self.subscription_client
+                follow_moderator_user_id = self.bot_user_id
+            self._subscribe_optional(
+                "follows", getattr(follow_client, "subscribe_follows", None),
+                result, reconciliation_client=follow_client,
+                desired_specs=[build_follow_subscription(
+                    broadcaster_user_id=self.broadcaster_user_id,
+                    moderator_user_id=follow_moderator_user_id,
                     session_id=session_id,
-                )
-                for event_type in (STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE)
-            ], expected_session_generation=session_generation, **common,
-        )
-        if not self._session_matches(session_id, session_generation):
-            return result
-        # EventSub v2 requires moderator_user_id to match the user access
-        # token that authorizes the subscription. Prefer the already-verified
-        # broadcaster grant (the broadcaster is a moderator of their own
-        # channel); use the bot token only when no broadcaster subscription
-        # client is available and the bot itself has moderator authorization.
-        broadcaster_follow_client = self.broadcaster_subscription_client
-        if (broadcaster_follow_client is not None
-                and callable(getattr(broadcaster_follow_client, "subscribe_follows", None))):
-            follow_client = broadcaster_follow_client
-            follow_moderator_user_id = self.broadcaster_user_id
-        else:
-            follow_client = self.subscription_client
-            follow_moderator_user_id = self.bot_user_id
-        self._subscribe_optional(
-            "follows", getattr(follow_client, "subscribe_follows", None),
-            result, reconciliation_client=follow_client,
-            desired_specs=[build_follow_subscription(
-                broadcaster_user_id=self.broadcaster_user_id,
-                moderator_user_id=follow_moderator_user_id,
-                session_id=session_id,
-            )], moderator_user_id=follow_moderator_user_id,
-            expected_session_generation=session_generation, **common,
-        )
-        if not self._session_matches(session_id, session_generation):
-            return result
-        self._subscribe_optional(
-            "raids", getattr(self.subscription_client, "subscribe_raids", None),
-            result, reconciliation_client=self.subscription_client,
-            desired_specs=[build_raid_subscription(
-                broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
-            )], expected_session_generation=session_generation, **common,
-        )
-        if not self._session_matches(session_id, session_generation):
-            return result
-        # Chat-scoped subscriptions identify the reading user in their condition.
-        # They must be created with that same user's token (the bot grant), not
-        # the broadcaster token used for broadcaster-owned event families.
-        self._subscribe_optional(
-            "chat_message_delete", getattr(self.subscription_client, "subscribe_chat_message_delete", None),
-            result, reconciliation_client=self.subscription_client,
-            desired_specs=[{"type": CHAT_MESSAGE_DELETE_TYPE, "version": CHAT_MESSAGE_DELETE_VERSION,
-                "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
-                "transport": {"method": "websocket", "session_id": session_id}}],
-            expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
-        )
-        self._subscribe_optional(
-            "chat_message_moderation", getattr(self.subscription_client, "subscribe_chat_message_moderation", None),
-            result, reconciliation_client=self.subscription_client,
-            desired_specs=[build_chat_message_moderation_subscription(event_type=kind,
-                broadcaster_user_id=self.broadcaster_user_id, user_id=self.bot_user_id, session_id=session_id)
-                for kind in sorted(CHAT_MESSAGE_MODERATION_EVENT_TYPES)],
-            expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
-        )
-        self._subscribe_optional(
-            "chat_clears", getattr(self.subscription_client, "subscribe_chat_clear", None),
-            result, reconciliation_client=self.subscription_client,
-            desired_specs=[{"type": kind, "version": CHAT_CLEAR_EVENT_VERSION,
-                "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
-                "transport": {"method": "websocket", "session_id": session_id}}
-                for kind in sorted(CHAT_CLEAR_EVENT_TYPES)],
-            expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
-        )
-        self._subscribe_optional(
-            "chat_settings", getattr(self.subscription_client, "subscribe_chat_settings_update", None),
-            result, reconciliation_client=self.subscription_client,
-            desired_specs=[{"type": CHAT_SETTINGS_UPDATE_TYPE, "version": CHAT_SETTINGS_UPDATE_VERSION,
-                "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
-                "transport": {"method": "websocket", "session_id": session_id}}],
-            expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
-        )
+                )], moderator_user_id=follow_moderator_user_id,
+                expected_session_generation=session_generation, **common,
+            )
+            if not self._session_matches(session_id, session_generation):
+                return result
+            self._subscribe_optional(
+                "raids", getattr(self.subscription_client, "subscribe_raids", None),
+                result, reconciliation_client=self.subscription_client,
+                desired_specs=[build_raid_subscription(
+                    broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
+                )], expected_session_generation=session_generation, **common,
+            )
+            if not self._session_matches(session_id, session_generation):
+                return result
+        if not self.broadcaster_only:
+            # Chat-scoped subscriptions identify the reading user in their condition.
+            # They must be created with that same user's token (the bot grant), not
+            # the broadcaster token used for broadcaster-owned event families.
+            self._subscribe_optional(
+                "chat_message_delete", getattr(self.subscription_client, "subscribe_chat_message_delete", None),
+                result, reconciliation_client=self.subscription_client,
+                desired_specs=[{"type": CHAT_MESSAGE_DELETE_TYPE, "version": CHAT_MESSAGE_DELETE_VERSION,
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id}}],
+                expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
+            )
+            self._subscribe_optional(
+                "chat_message_moderation", getattr(self.subscription_client, "subscribe_chat_message_moderation", None),
+                result, reconciliation_client=self.subscription_client,
+                desired_specs=[build_chat_message_moderation_subscription(event_type=kind,
+                    broadcaster_user_id=self.broadcaster_user_id, user_id=self.bot_user_id, session_id=session_id)
+                    for kind in sorted(CHAT_MESSAGE_MODERATION_EVENT_TYPES)],
+                expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
+            )
+            self._subscribe_optional(
+                "chat_clears", getattr(self.subscription_client, "subscribe_chat_clear", None),
+                result, reconciliation_client=self.subscription_client,
+                desired_specs=[{"type": kind, "version": CHAT_CLEAR_EVENT_VERSION,
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id}}
+                    for kind in sorted(CHAT_CLEAR_EVENT_TYPES)],
+                expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
+            )
+            self._subscribe_optional(
+                "chat_settings", getattr(self.subscription_client, "subscribe_chat_settings_update", None),
+                result, reconciliation_client=self.subscription_client,
+                desired_specs=[{"type": CHAT_SETTINGS_UPDATE_TYPE, "version": CHAT_SETTINGS_UPDATE_VERSION,
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id}}],
+                expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
+            )
         if self.broadcaster_subscription_client is not None:
             reward_spec = {
                 "type": REWARD_REDEMPTION_TYPE, "version": "1",
