@@ -836,6 +836,26 @@ class TwitchRedemptionReconcileIdentityRegressionTests(unittest.TestCase):
 
 
 class TwitchRedemptionDeliveryIdentityTests(unittest.TestCase):
+    def test_creation_and_update_validation_accept_all_documented_statuses(self):
+        statuses = ("unknown", "unfulfilled", "fulfilled", "canceled")
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            for index, status in enumerate(statuses):
+                with self.subTest(status=status):
+                    TwitchRedemptionStatusStore.validate_creation(
+                        broadcaster_id="123", redemption_id=f"redeem-{index}",
+                        reward_id="456", status=status, delivery_id=f"create-{index}",
+                    )
+                    TwitchRedemptionStatusStore.validate_update(
+                        broadcaster_id="123", redemption_id=f"redeem-{index}",
+                        reward_id="456", status=status, delivery_id=f"update-{index}",
+                    )
+                    self.assertEqual(store.record_creation(
+                        broadcaster_id="123", redemption_id=f"redeem-{index}",
+                        reward_id="456", status=status, delivery_id=f"create-{index}",
+                    ), "recorded")
+                    self.assertEqual(store.get("123", f"redeem-{index}")["status"], status)
+
     def test_update_validation_rejects_noncanonical_delivery_ids(self):
         for delivery_id in ("delivery id", "delivery\\nforged", "évent-id", "x" * 257):
             with self.subTest(delivery_id=delivery_id):
