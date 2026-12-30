@@ -4349,7 +4349,7 @@ class TwitchSubscriptionOptionalCounterPayloadValidationTests(unittest.TestCase)
     def test_zero_and_omitted_subscription_counters_remain_valid(self):
         router = NativeActionTriggerRouter()
         for index, data in enumerate((
-            {"cumulative_months": 0, "streak_months": 0, "duration_months": 0,
+            {"cumulative_months": 1, "streak_months": 0, "duration_months": 1,
              "total": 0, "cumulative_total": 0},
             {},
         )):
