@@ -6880,7 +6880,7 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
 
     def test_subscription_display_name_filter_matches_case_insensitively(self):
         named_event = NormalizedEvent(
-            provider="twitch", platform="twitch", event_type="channel.subscription.message",
+            provider="twitch", platform="twitch", event_type="channel.subscribe",
             channel_id="123456789", account_id="123456789", actor_id="234567890",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="subscription-display-name",
             data={**self.event.data, "broadcaster_user_id": "123456789", "user_name": "Subscriber"},
@@ -6891,7 +6891,7 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
 
     def test_subscription_display_name_filter_rejects_mismatch_or_missing_name(self):
         named_event = NormalizedEvent(
-            provider="twitch", platform="twitch", event_type="channel.subscription.message",
+            provider="twitch", platform="twitch", event_type="channel.subscribe",
             channel_id="123456789", account_id="123456789", actor_id="234567890",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="subscription-display-name-reject",
             data={**self.event.data, "broadcaster_user_id": "123456789", "user_name": "Subscriber"},
