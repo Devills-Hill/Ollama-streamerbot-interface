@@ -762,8 +762,9 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         if kind in {"twitch.moderation.blocked_term.add", "twitch.moderation.blocked_term.remove"}:
             field = "term" if kind.endswith(".add") else "term_id"
             value = _bounded_text(config.get(field), "Twitch blocked term" if field == "term" else "Twitch blocked-term ID", 500)
-            if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
-                raise ValueError("Twitch blocked-term values must not contain control characters.")
+            if (any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
+                    or re.search(r"\\[nrt]", value, flags=re.IGNORECASE)):
+                raise ValueError("Twitch blocked-term values must not contain control characters or escaped control sequences.")
             if set(config) != {field}:
                 raise ValueError("Twitch blocked-term actions accept only their required value.")
             config[field] = value
@@ -2024,6 +2025,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             if (not isinstance(labels, list) or not labels or len(labels) > 50
                     or any(not isinstance(item, str) or not item or len(item) > 64
                            or any(ord(char) < 32 or ord(char) == 127 for char in item)
+                           or re.search(r"\\[nrt]", item, flags=re.IGNORECASE)
                            for item in labels)
                     or len(set(labels)) != len(labels)):
                 raise ValueError("Channel update content_labels must be a unique non-empty list of bounded labels.")
