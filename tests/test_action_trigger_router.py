@@ -8313,8 +8313,8 @@ class TwitchShoutoutActionVariableTests(unittest.TestCase):
             data={
                 "broadcaster_user_id": "200", "broadcaster_user_login": "target",
                 "broadcaster_user_name": "Target",
-                "moderator_user_id": "900", "moderator_user_login": "mod",
-                "moderator_user_name": "Moderator",
+                "from_broadcaster_user_id": "100", "from_broadcaster_user_login": "source",
+                "from_broadcaster_user_name": "Source", "viewer_count": 42,
                 "started_at": "2026-12-27T11:59:00Z",
             },
         )
