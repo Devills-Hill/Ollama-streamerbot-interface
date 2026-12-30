@@ -3488,3 +3488,12 @@
 - Replaced the abbreviated positive fixtures with complete normalized poll and prediction payloads. Negative scope and unknown-event assertions are unchanged; production code is unchanged.
 - Fixture correction commit: `4f87423e2fdef6e49871a978e7d6d89927b81059`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Ad-break fixture normalized identity alignment — December 30, 2026
+
+- Full Localcast CI job `2b7b06d3db427ea356681edcac27135a` on revision `67eb28fa6a76d1e8c8ce52b0ab51558270a51b71` reached **1,767 passed, 1 failed** at `TwitchStreamMarkerAdBreakScopeRegressionTests.test_ad_break_accepts_valid_scoped_event`.
+- Root cause: the fixture included a requester ID in the EventSub payload but omitted its normalized actor identity, and omitted the explicit broadcaster `account_id`. The production matcher correctly requires requester ID/actor ID and broadcaster channel/account identity to agree.
+- Updated only the fixture envelope to use the payload requester as `actor_id` and channel ID as `account_id`. Negative assertions and production validation are unchanged.
+- Fixture correction commit: `e44b4466fe7f4d415015adabaa8f88f716982573`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
