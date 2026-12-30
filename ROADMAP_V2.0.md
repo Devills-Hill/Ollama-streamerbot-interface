@@ -2444,3 +2444,10 @@
 - Localcast job `9e06d92aed6d2542a4962109ef380fad` on revision `6531028b11cac42ab8bee0b3bd1ab39101e4e6a6` failed after **1,332 passed, 1 failed** in `TwitchRewardRedemptionLifecycleActionVariableTests.test_status_flags_are_exclusive_and_case_insensitive`. The fixture correctly used an update event for `Canceled`, but the assertion compared the raw string to lowercase `"canceled"`, incorrectly expecting no `redemptionStatusUpdated` flag.
 - The current `develop` test now checks `status.casefold() == "canceled"`, matching the event contract. This is a test assertion correction only; no production behavior change. It is included in the follow-up revision after `6531028`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite run on the current head.
+
+
+### Redemption status alias test indentation corrected after compile-time failure
+
+- Localcast job `3d3ab63cd438f24c256876bf5e2d4cef` on revision `575167516cefcf01b02cd1c9477ab984b06e7e67` stopped during collection with `IndentationError` at `tests/test_action_trigger_router.py:4049`. The trigger-type adjustment had over-indented the event construction under its `subTest` block.
+- Corrected indentation only; no test behavior changed. Test-only commit: `b7db5754293ca5c904ed28acaa0ce3201df7193c`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
