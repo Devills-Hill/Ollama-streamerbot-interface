@@ -6659,7 +6659,14 @@ class TwitchEventSubWebSocketClient:
 
     def _publish_broadcaster_subscription_health(self, session_id, session_generation):
         """Publish aggregate health only while the originating session owns it."""
-        families = BROADCASTER_EVENTSUB_HEALTH_FAMILIES
+        bot_owned_families = {
+            "chat_notifications", "stream_lifecycle", "chat_clears",
+            "chat_message_delete", "chat_message_moderation", "chat_settings",
+        }
+        families = tuple(
+            family for family in BROADCASTER_EVENTSUB_HEALTH_FAMILIES
+            if not self.broadcaster_only or family not in bot_owned_families
+        )
         with self._status_lock:
             if (session_id != self._session_id
                     or session_generation != self._session_generation
