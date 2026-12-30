@@ -1,3 +1,10 @@
+### P0 Same-size journal mutation regression makes metadata change deterministic — December 30, 2026
+
+- Localcast full pytest on `ae34c44d35a5030d8699e1d50457354fd097396e`: **705 passed, 1 failed**. `JournalBoundedReadRaceTests.test_same_size_content_change_during_read_is_rejected` rewrote the journal with equal-length bytes, but relied on the filesystem clock advancing during the test. The reader's metadata guard therefore did not observe a changed timestamp on this run.
+- Updated the test to set a deterministic future `mtime_ns` after the same-size rewrite. This tests the intended metadata-change guard without depending on filesystem timestamp granularity. No production code changed.
+- Test commit: `a45d53cdeb988279b436b201b722037d2c22f042`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Recovery audit JSON nesting scanner preserves bracket characters in string values — December 30, 2026
 
 - Added a regression proving that 2,000 opening-bracket characters inside a JSON string do not count as structural nesting. This guards against a naive byte-level scan rejecting legitimate string content.
