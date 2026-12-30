@@ -10743,7 +10743,7 @@ class TwitchHypeTrainPayloadScopeRegressionTests(unittest.TestCase):
             "top_contributions": [{"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "type": "bits", "total": 500}]}
         if data:
             payload.update(data)
-        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10586", provider="twitch", event_type="channel.hype_train.progress",
+        return NormalizedEvent(platform="twitch", actor_id=None, account_id="100", occurred_at=None, delivery_id="test-event-10586", provider="twitch", event_type="channel.hype_train.progress",
             channel_id=channel_id, data=payload)
 
     def test_hype_train_rejects_broadcaster_channel_mismatch(self):
