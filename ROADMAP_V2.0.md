@@ -1,3 +1,11 @@
+### Twitch raid display-name matcher test delivery isolation — December 30, 2026
+
+- Full-suite job `1518c12b8dfd22d0c5a5527430a57fff` on revision `20df2d56a089db819f03ac24d31d114de54c55a3` failed at `TwitchRaidChannelDisplayNameFilterTests.test_source_and_target_display_names_match_case_insensitively` after **1,829 passed**.
+- Root cause was test-level delivery deduplication, not the raid matcher: all independent positive cases reused the same `delivery_id` while the router intentionally suppresses duplicate EventSub deliveries. Negative cases also reused one ID, so later assertions could pass by deduplication rather than exercising their filter.
+- Assigned unique delivery IDs to every independent positive and negative case. Production matcher and deduplication behavior remain unchanged.
+- Test commit: `b668f2997fd05d537f34c35db7f4d19ab2b5f463`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite execution.
+
 ### Twitch goal threshold fixture completeness — December 30, 2026
 
 - Full Localcast CI job `8b42eed5dfc1ed524b598ca74350b77d` on revision `56aa783c3459f1823470fb7d9b754ca4d31d3535` reached **1,824 passed, 1 failed** at `TwitchGoalMaximumThresholdTests.test_amount_range_is_inclusive_and_rejects_outside`.
