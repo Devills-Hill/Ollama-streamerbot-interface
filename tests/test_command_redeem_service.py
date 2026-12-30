@@ -381,6 +381,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
                   "user_id": "23456", "user_login": "viewer",
                   "user_name": "Viewer@example.com", "user_input": "blue",
                   "redeemed_at": "2026-12-28T10:00:00Z",
+                  "status": "unfulfilled",
                   "reward": {"id": "42000", "title": "Hydrate", "cost": 100}},
         )
         self.assertEqual(service.submit_normalized_twitch_event(event, [profile]), (True, "queued"))
@@ -426,6 +427,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
             data={"broadcaster_user_id": "12345", "redemption_id": "redemption-profile-subclass",
                   "user_id": "23456", "user_login": "viewer", "user_name": "Viewer",
                   "user_input": "", "redeemed_at": "2026-12-28T10:00:00Z",
+                  "status": "unfulfilled",
                   "reward": {"id": "42000", "title": "Hydrate", "cost": 100}},
         )
         self.assertEqual(service.submit_normalized_twitch_event(
@@ -442,6 +444,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
             data={"broadcaster_user_id": "12345", "redemption_id": "redemption-private-title",
                   "user_id": "23456", "user_login": "viewer", "user_name": "Viewer",
                   "user_input": "", "redeemed_at": "2026-12-28T10:00:00Z",
+                  "status": "unfulfilled",
                   "reward": {"id": "42000", "title": "Hydrate viewer@example.com", "cost": 100}},
         )
         self.assertEqual(service.submit_normalized_twitch_event(event, [profile]), (True, "queued"))
@@ -1398,6 +1401,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
                   "user_id": "23456", "user_login": "viewer",
                   "user_name": "Viewer", "user_input": "",
                   "redeemed_at": "2026-12-28T10:00:00Z",
+                  "status": "unfulfilled",
                   "reward": {"id": "42000", "title": "Hydrate", "cost": 100}},
         )
         self.assertEqual(reward_service.submit_normalized_twitch_event(
