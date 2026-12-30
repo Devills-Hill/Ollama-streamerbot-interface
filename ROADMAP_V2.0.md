@@ -1,3 +1,10 @@
+### P0 Chat-command role filter regression supplies authoritative Twitch identity — December 30, 2026
+
+- Localcast full pytest on `bc77ca735171fd93533c815b946f612fa3d4ccac`: **1,178 passed, 1 failed**. The VIP role test supplied only a role badge and a non-platform actor label; it omitted the Twitch `user_id` and `broadcaster_user_id` fields required by the production role authorization guard.
+- Corrected the event to use a numeric Twitch actor ID matching `event.actor_id`, plus the channel-matching broadcaster ID. This tests that a valid authoritative VIP badge matches, while the moderator-negative case remains unchanged. Production authorization remains fail-closed.
+- Test commit: `ebff61d4221c695d4e5114ea2cee25392c571cc0`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Chat-command projection test asserts trigger identity rather than action identity — December 30, 2026
 
 - Localcast full pytest on `82139fc1e8fec6a5e9ed30f23e72782db39a2112`: **1,174 passed, 1 failed**. The failing test expected `commandTriggerIds` to contain the action ID (`track-action`), but the projection intentionally contains the matched trigger definition ID (`trigger-1`). The shared test helper explicitly assigns that trigger ID.
