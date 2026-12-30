@@ -1174,8 +1174,8 @@ async function exportProfileBackup(){
       ||snapshot.profile_count!==snapshot.profiles.length||snapshot.profiles.length>500)
    throw new Error("The server returned an invalid profile backup.");
   const safeProfiles=snapshot.profiles.map(profile=>({...profile,enabled:false}));
-  const digest=await StreamerbotProfileBackup.digestProfiles(safeProfiles);
-  const payload={format:"streamerbot-ai.commands-redeems",schema_version:2,
+  const digest=await LocalcastProfileBackup.digestProfiles(safeProfiles);
+  const payload={format:"localcast-ai.commands-redeems",schema_version:2,
    exported_at:new Date().toISOString(),integrity:{algorithm:"SHA-256",scope:"canonical-profiles-json",digest},profiles:safeProfiles};
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
   const url=URL.createObjectURL(blob),link=document.createElement("a");
@@ -1190,7 +1190,7 @@ async function importProfileBackup(file){
  if(file.size>2*1024*1024){status("Profile backup exceeds the 2 MB import limit.");return;}
  let payload;
  try{payload=JSON.parse(await file.text());}catch(_){status("Import failed: the selected file is not valid JSON.");return;}
- if(!payload||payload.format!=="streamerbot-ai.commands-redeems"
+ if(!payload||payload.format!=="localcast-ai.commands-redeems"
      ||![1,2].includes(payload.schema_version)||!Array.isArray(payload.profiles)||payload.profiles.length>500){
   status("Import failed: unsupported backup format or profile count (maximum 500).");return;
  }
@@ -1202,7 +1202,7 @@ async function importProfileBackup(file){
    status("Import failed: the backup integrity record is missing or malformed.");return;
   }
   try{
-   if(!await StreamerbotProfileBackup.verifyProfiles(drafts,payload.integrity)){
+   if(!await LocalcastProfileBackup.verifyProfiles(drafts,payload.integrity)){
     status("Import failed: the backup checksum does not match. The file may be damaged or modified.");return;
    }
   }catch(_error){status("Import failed: this browser cannot verify SHA-256 backups.");return;}
