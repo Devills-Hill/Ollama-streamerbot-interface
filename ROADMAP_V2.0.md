@@ -1,3 +1,10 @@
+### P0 Suspicious-user status updates attribute the normalized actor to the moderator — December 30, 2026
+
+- Code review against Twitch's `channel.suspicious_user.update` EventSub schema found a production identity bug: the event includes both the affected `user_id` and the acting `moderator_user_id`, but normalization assigned `actor_id` to the affected user for both update and message events.
+- Corrected actor attribution: status-update events now use `moderator_user_id`; suspicious-user message events continue to use the message author `user_id`. The existing EventSub regression explicitly asserts both paths. This keeps normalized actor identity aligned with who performed the action, not who was affected.
+- Reference: Twitch Channel Moderation EventSub, Channel Suspicious User Update and Message schemas. citeturn428783search0
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Suspicious-user lifecycle tests distinguish Update from Message EventSub schemas — December 30, 2026
 
 - Full-suite run on `1ba33616e05119e00d7eb56d468893069f1cb87d`: **1,268 passed, 1 failed**. The failing empty-collection test used `channel.suspicious_user.update` while supplying message-only fields (`shared_ban_channel_ids`, `types`) and an empty `types` array. Twitch documents those fields on `channel.suspicious_user.message`, where `types` contains at least one supported value. The update event instead carries moderator identity and a low-trust status.
