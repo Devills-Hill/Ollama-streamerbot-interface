@@ -5238,6 +5238,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     if accepted:
                         self._log("Native Twitch reward redemption admitted to the command/redeem queue.")
                         return
+                    elif reason == "non_actionable_status_ignored":
+                        self._log(
+                            "Native Twitch reward redemption was acknowledged with a non-actionable "
+                            "status; no command/redeem response was queued."
+                        )
                     elif reason not in {"unmatched_or_ambiguous"}:
                         self._record_output_diagnostic(
                             "command_redeem", "twitch", "rejected", "dispatch_admission_failed",
