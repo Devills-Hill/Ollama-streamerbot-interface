@@ -3744,3 +3744,11 @@
 - Replaced both partial fixtures in this class with the existing complete `prediction_event()` helper and retained the threshold values/assertions. No production validation was relaxed.
 - Test fixture commit: `e3199c189dc3f25395549e58c3d5aef775a4d234`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Twitch ban moderator display-name filter fixture identity — December 30, 2026
+
+- Localcast CI job `6aa05f64832359ec2579b49fbe4639de` on revision `d27210efd66edacb405595c2927850ca60d6f2f3` stopped after **1,830 passed, 1 failed** at `TwitchModeratorDisplayNameParityTests.test_ban_trigger_can_filter_moderator_display_name`.
+- The synthetic ban event set normalized `actor_id="300"` (the moderator) while the ban matcher contract requires the normalized actor to equal payload `user_id="200"` (the banned target). The production matcher rejected the event before reaching the moderator display-name filter. Changed only this fixture's actor identity to `200`; the moderator remains `moderator_user_id="300"` and the display-name filter assertion is unchanged.
+- Test-only commit: `ae1cc721a8200ec5f135698a0e94e6ee56f9fe72`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
