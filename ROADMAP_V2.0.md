@@ -1,3 +1,9 @@
+### P0 Native Action Switch skipped records reserve the selected-branch history slot — December 30, 2026
+
+- The fail-fast suite reached `SwitchSkippedBranchBudgetTests.test_unselected_switch_branches_share_one_traversal_budget` after 509 passing tests. Once the test fixture correctly measured the bounded second traversal, it exposed a real off-by-one in the action-history budget: `record_skipped` could consume all 64 records before the selected branch's own completion record was appended, yielding 65.
+- Added an explicit reserved-record count to skipped-branch recording. Switch now reserves one history slot when a branch is selected, so skipped records plus the selected branch record never exceed the configured `max_steps` history bound. The traversal visit budget remains independently bounded.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused Switch history-budget and full-suite tests are pending.
+
 ### P0 Native Action Switch skipped-branch budget regression measures partial iterator traversal — December 30, 2026
 
 - The fail-fast suite reached `SwitchSkippedBranchBudgetTests.test_unselected_switch_branches_share_one_traversal_budget` after 509 passing tests. The production interpreter performs the expected bounded second traversal, but the test's `CountingBranches.__iter__` appended its count only after exhausting the entire 5,001-branch iterator. The production budget deliberately stops after the bounded visit count, so the second iterator never reached the fixture's append statement and the test falsely reported only one traversal.
