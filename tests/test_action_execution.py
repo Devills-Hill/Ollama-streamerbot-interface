@@ -2930,7 +2930,11 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             step("capture", "test.capture"),
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
-        self.assertEqual(context.variables.snapshot(include_parent=False), {})
+        self.assertEqual(context.variables.snapshot(include_parent=False), {
+            "last_result": {"operation": "clear", "removed": 2},
+            "step.clear.result": {"operation": "clear", "removed": 2},
+        })
+        self.assertEqual(context.lookup("temporary").found, False)
         self.assertEqual(context.lookup("shared").value, "parent")
         self.assertEqual(parent.lookup("shared").value, "parent")
         self.assertEqual(observed, [{"operation": "clear", "removed": 2}])
