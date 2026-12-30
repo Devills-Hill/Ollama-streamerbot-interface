@@ -737,7 +737,7 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
     if (not _safe_eventsub_text(reward_id, maximum=64)
             or not reward_id.isascii() or not reward_id.isdigit()
             or not _safe_eventsub_text(redemption_id, maximum=64)
-            or not _safe_eventsub_text(title, maximum=256)
+            or not _safe_eventsub_text(title, maximum=45)
             or not _safe_eventsub_text(prompt, maximum=1000, allow_empty=True)
             or isinstance(cost, bool) or not isinstance(cost, int) or not 1 <= cost <= 10000000):
         raise TwitchEventSubError("EventSub reward definition is invalid.")
