@@ -1630,14 +1630,15 @@ class NativeActionExecutionContractTests(unittest.TestCase):
     def test_core_json_array_flatten_rejects_invalid_depth(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": [[1]]})
         result = ActionExecutionEngine(registry).execute(action([
             step("flatten", "core.json.array-flatten", {
                 "source_name": "items", "target_name": "flat", "depth": True,
             }),
-        ]), context=ExecutionContext(variables={"items": [[1]]}))
+        ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(result.error, "Sub-action execution failed.")
-        self.assertFalse(ExecutionContext().lookup("flat").found)
+        self.assertFalse(context.lookup("flat").found)
     def test_core_json_array_slice_copies_end_exclusive_range(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
