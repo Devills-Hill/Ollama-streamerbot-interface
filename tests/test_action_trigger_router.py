@@ -6902,7 +6902,15 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
                 self.assertEqual(self.router.route(named_event, [
                     action("subscriber-name-reject", "channel.subscription", config=config),
                 ]), [])
-        self.assertEqual(self.router.route(self.event, [
+        missing_name_data = dict(self.event.data)
+        missing_name_data.pop("user_name")
+        missing_name_event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscribe",
+            channel_id="123456789", account_id="123456789", actor_id="234567890",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="subscription-missing-display-name",
+            data=missing_name_data,
+        )
+        self.assertEqual(self.router.route(missing_name_event, [
             action("missing-name", "channel.subscription", config={"user_name": "Subscriber"}),
         ]), [])
 
