@@ -11751,7 +11751,15 @@ class NativeShoutoutViewerRangeTests(unittest.TestCase):
             account_id="123", actor_id="123",
             occurred_at="2026-12-27T00:00:00Z",
             delivery_id="shoutout-viewer-range",
-            data={"viewer_count": 50, "to_broadcaster_user_id": "456"},
+            data={
+                "broadcaster_user_id": "123", "broadcaster_user_login": "broadcaster",
+                "broadcaster_user_name": "Broadcaster",
+                "moderator_user_id": "789", "moderator_user_login": "moderator",
+                "moderator_user_name": "Moderator",
+                "to_broadcaster_user_id": "456", "to_broadcaster_user_login": "target",
+                "to_broadcaster_user_name": "Target",
+                "started_at": "2026-12-27T00:00:00Z", "viewer_count": 50,
+            },
         )
         self.assertEqual(len(router.route(event, [action(
             "inclusive", "channel.shoutout",
@@ -11770,7 +11778,15 @@ class NativeShoutoutViewerRangeTests(unittest.TestCase):
             account_id="123", actor_id="123",
             occurred_at="2026-12-27T00:00:00Z",
             delivery_id="shoutout-viewer-range-invalid",
-            data={"viewer_count": 50, "to_broadcaster_user_id": "456"},
+            data={
+                "broadcaster_user_id": "123", "broadcaster_user_login": "broadcaster",
+                "broadcaster_user_name": "Broadcaster",
+                "moderator_user_id": "789", "moderator_user_login": "moderator",
+                "moderator_user_name": "Moderator",
+                "to_broadcaster_user_id": "456", "to_broadcaster_user_login": "target",
+                "to_broadcaster_user_name": "Target",
+                "started_at": "2026-12-27T00:00:00Z", "viewer_count": 50,
+            },
         )
         for config in (
             {"maximum_viewers": -1},
