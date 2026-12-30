@@ -1,3 +1,9 @@
+### P0 Router contract tests respect normalized-event Unicode and Twitch follow validation boundaries — December 30, 2026
+
+- Full-suite run on `63228a1b23718864577652e605181cf97fa6027b`: **1,223 passed, 1 failed**. The OBS malformed-name test attempted to construct a `NormalizedEvent` containing a lone surrogate, but the provider contract rejects that payload during construction before the router can inspect it. The adjacent membership-context test used descriptive/non-platform Twitch IDs and omitted the required follow event envelope.
+- The OBS test now supplies a valid event and exercises malformed configured identifiers at the router boundary. The membership test now uses a complete valid follow envelope with numeric broadcaster/actor IDs, login/display-name fields and timestamp, while still verifying that account/actor values reach the action context.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Subscription gift/tier regressions exercise filters with valid EventSub identities — December 30, 2026
 
 - Audited the adjacent subscription filter tests after the numeric-range failure. The gift-boolean, explicit subtype, and tier-null cases were using incomplete provider envelopes or descriptive actor IDs, so they could fail before reaching the configuration condition under test.
