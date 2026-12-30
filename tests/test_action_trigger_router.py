@@ -9342,35 +9342,40 @@ class TwitchGoalAmountBoundsRegressionTests(unittest.TestCase):
 
 
 class TwitchCharityPayloadBoundsRegressionTests(unittest.TestCase):
+    def _event(self, amount):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.charity_campaign.donate",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="charity-amount-bound",
+            data={"broadcaster_user_id": "100", "campaign_id": "campaign-1",
+                  "user_id": "200", "user_login": "donor", "user_name": "Donor",
+                  "amount": amount},
+        )
+
     def test_charity_accepts_eventsub_maximum_amount_without_filter(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9347", provider="twitch", event_type="channel.charity.donate",
-            data={"amount": {"value": 10**15, "decimal_places": 4, "currency": "USD"}})
+        event = self._event({"value": 10**15, "decimal_places": 4, "currency": "USD"})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_charity_rejects_amount_above_eventsub_maximum(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9353", provider="twitch", event_type="channel.charity.donate",
-            data={"amount": {"value": 10**15 + 1, "currency": "USD"}})
+        event = self._event({"value": 10**15 + 1, "currency": "USD"})
         self.assertFalse(matches_trigger(trigger, event))
 
 
     def test_charity_rejects_oversized_amount_without_amount_filter(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9360", provider="twitch", event_type="channel.charity.donate",
-            data={"amount": {"value": 10**15 + 1, "currency": "USD"}})
+        event = self._event({"value": 10**15 + 1, "currency": "USD"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_charity_rejects_malformed_currency_without_currency_filter(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9366", provider="twitch", event_type="channel.charity.donate",
-            data={"amount": {"value": 10, "currency": "usd"}})
+        event = self._event({"value": 10, "currency": "usd"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_charity_accepts_valid_amount_without_amount_filter(self):
         trigger = {"type": "channel.charity", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9372", provider="twitch", event_type="channel.charity.donate",
-            data={"amount": {"value": 10, "currency": "USD"}})
+        event = self._event({"value": 10, "currency": "USD"})
         self.assertTrue(matches_trigger(trigger, event))
 
 
