@@ -2,6 +2,7 @@
 
 - The fail-fast suite reached `NativeActionFlowControlTests.test_while_rechecks_runtime_authorization_each_iteration` after 501 passing tests. The test revoked authorization on check three, but the interpreter correctly checks at the outer While step, at each loop iteration, and again at each child-step boundary. Revoking on check three therefore prevented the first child from running, contrary to the test's intended one-iteration-then-revoke scenario.
 - Reworked the regression to revoke authorization after the first child action has actually run, rather than relying on a brittle hard-coded number of internal safety-check invocations. The next authorization boundary must cancel before another child side effect. No production authorization fence was weakened or removed.
+- Localcast on `4eea7e9ed1f15f7f485a3fccb098952f2472d291` ran **501 passed, 1 failed**; the revised side-effect-based test did not execute because its diagnostic f-string was syntactically malformed (collection stopped with `SyntaxError` at `tests/test_action_execution.py:4588`). Corrected that assertion without changing the production authorization checks in `547dfa32965057e5e4fd660780ba7162a5544321`.
 - Status: IMPLEMENTED — NOT VERIFIED. Focused While/control-flow tests and the full suite are pending.
 
 ### P0 Native Action flow-stop steps now terminate through the interpreter-owned path — December 30, 2026
