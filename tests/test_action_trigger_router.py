@@ -91,7 +91,10 @@ def automod_event(*, event_type="automod.message.hold", delivery_id="automod-eve
         payload.update({"category": "SPAM", "level": 1,
                         "held_at": "2026-12-27T12:00:00Z"})
     else:
-        payload["status"] = "approved"
+        payload.update({
+            "status": "approved",
+            "held_at": "2026-12-27T12:00:00Z",
+        })
     payload.update(dict(data or {}))
     return NormalizedEvent(
         provider=provider, platform=platform, event_type=event_type,
