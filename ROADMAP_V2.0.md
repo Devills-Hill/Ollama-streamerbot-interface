@@ -2256,3 +2256,11 @@
 - The previous generic subscription regression and the stream lifecycle / matched-trigger context tests now passed in this run. The stream lifecycle and context fixtures were brought into line with the current normalized-event contract; the ban reason-filter cases now use distinct action IDs so delivery deduplication cannot mask later filter assertions.
 - Remaining exact failure: `tests/test_action_trigger_router.py::DeliveryClaimRetentionTests::test_ban_and_unban_triggers_filter_moderation_identity_and_ban_details`, line 2872. The failing assertion is in the positive reason-filter loop. Production matching behavior has not yet been isolated for this case; no production matcher change is claimed.
 - Status: BLOCKED — WITH EVIDENCE for this router test batch. Continue by isolating the exact reason-filter variant and its route result before changing production code.
+
+
+### Twitch goal-type filter fixtures now satisfy the normalized goal contract
+
+- Localcast job `9eef0f95585dfacfd848a7429ef1f2f1` on revision `a625e8deff09796a477669e4336e04ff24c47603` failed fast after **1,295 passed, 1 failed**. Exact failure: `TwitchGoalTypeFilterValidationTests.test_goal_type_filter_matches_valid_value`.
+- Both goal-type test events were incomplete: they omitted the broadcaster ID and mandatory goal fields, and incorrectly supplied an actor ID. The production goal matcher correctly rejected them before evaluating goal-type configuration.
+- Test-only correction commit: `f460ea52e2030654c42104e397920187214109c3`; both positive and negative filter fixtures now use complete broadcaster-scoped normalized goal events.
+- Full Localcast rerun job `4c9a6ca995f4200dfde596a443afce79` queued against the updated `develop` branch. Status: IMPLEMENTED — NOT VERIFIED pending run result.
