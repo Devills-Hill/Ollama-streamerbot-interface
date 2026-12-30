@@ -4003,12 +4003,10 @@ class NativeActionTriggerRouter:
                 event.channel_id if event.provider == "twitch" else None
             ),
         })
-        # Optional identity metadata is omitted when the normalized event does
-        # not carry it. This keeps the context contract distinct from explicit
-        # null actor_id while preventing empty placeholders from leaking into
-        # templates and downstream action consumers.
-        if actor_identity_context is not None:
-            event_meta["actor_identity"] = actor_identity_context
+        # actor_identity is part of the canonical metadata envelope. Preserve
+        # an explicit null when the normalized event has no authoritative actor
+        # identity, matching the top-level and event payload contracts.
+        event_meta["actor_identity"] = actor_identity_context
         if any(key in event.data for key in (
             "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name"
         )):
