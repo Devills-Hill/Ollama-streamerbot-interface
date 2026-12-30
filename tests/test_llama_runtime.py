@@ -189,6 +189,27 @@ class LlamaRuntimeTests(unittest.TestCase):
                         str(Path(directory) / "report.json"), {},
                     )
 
+    @patch("llama_runtime.requests.post")
+    def test_completion_rejects_invalid_timeouts_before_network_request(self, post):
+        for timeout in (True, False, 0, -1, 601, float("nan"), float("inf"), "5", None):
+            with self.subTest(timeout=timeout), self.assertRaisesRegex(ValueError, "timeout"):
+                llama_chat_completion(
+                    "http://127.0.0.1:8081/v1", "nr5-model",
+                    [{"role": "user", "content": "Hello"}], {}, timeout,
+                )
+        post.assert_not_called()
+
+    @patch("llama_runtime.requests.post")
+    def test_completion_accepts_finite_fractional_timeout_within_runtime_bounds(self, post):
+        response = Mock()
+        response.json.return_value = {"choices": [{"message": {"content": "Ready"}}]}
+        post.return_value = response
+        llama_chat_completion(
+            "http://127.0.0.1:8081/v1", "nr5-model",
+            [{"role": "user", "content": "Hello"}], {}, 1.5,
+        )
+        self.assertEqual(post.call_args.kwargs["timeout"], 1.5)
+
     def test_completion_rejects_remote_inference_endpoint(self):
         with self.assertRaises(ValueError):
             llama_chat_completion(
