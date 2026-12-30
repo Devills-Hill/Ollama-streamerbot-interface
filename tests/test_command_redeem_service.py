@@ -2975,6 +2975,10 @@ class NativeDispatchServiceTests(unittest.TestCase):
         service = NativeDispatchService(history_store=FatalHistory())
         with self.assertRaises(SystemExit):
             service.submit("fatal-history", valid_profile(), {"kind": "command"})
+        # The queue admission happened before optional history persistence;
+        # propagating shutdown must not undo or duplicate that accepted event.
+        self.assertEqual(service.queue.size, 1)
+        self.assertEqual(service.diagnostics_snapshot()["history_status"], "degraded")
 
 
     def test_diagnostic_record_ignores_malformed_profile_identity(self):
