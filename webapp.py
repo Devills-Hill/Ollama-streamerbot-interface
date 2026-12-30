@@ -2073,6 +2073,41 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "twitch_moderation_oauth_initiated", "twitch_moderation_oauth_connected",
         "twitch_moderation_oauth_denied", "twitch_moderation_oauth_disconnected",
         "twitch_oauth_callback_failed", "twitch_credentials_updated",
+        "backup_schedule_updated", "obs_credentials_updated", "setup_offline_event_preview",
+        "sub_counter_baseline_set", "sub_counter_imported", "sub_counter_incremented", "sub_counter_reset",
+        "inference_hardware_applied", "inference_hardware_apply_unconfirmed", "model_partial_removed",
+        "twitch_eventsub_overflow_redemptions_recovered", "twitch_eventsub_pending_deliveries_retried",
+        "twitch_eventsub_required_chat_retry_scheduled",
+        "native_manual_trigger_denied", "native_manual_trigger_queued",
+        "native_action_execution_denied", "native_action_execution_queued",
+        "native_action_definition_saved", "native_action_definition_duplicated",
+        "native_action_definition_deleted", "native_action_definitions_saved",
+        "native_action_group_imported", "native_action_history_cleared",
+        "native_action_idempotency_archive_bootstrapped", "native_action_idempotency_archive_verified",
+        "native_action_interrupted_invocations_acknowledged", "native_action_pending_cancelled",
+        "native_action_store_restored", "native_action_queue_paused", "native_action_queue_resumed",
+        "native_action_queue_policy_reset", "native_action_queue_policy_apply_saved",
+        "native_action_queue_policy_adopt_live", "native_action_queue_policy_reconciled",
+        "native_action_queue_policy_updated",
+        "native_action_invocation_candidate_durability_uncertain",
+        "native_action_invocation_candidate_temp_cleanup_failed",
+        "native_action_invocation_outbox_restored",
+        "native_action_invocation_recovery_anchor_restored",
+        "native_action_invocation_recovery_checkpoint_anchor_pin_requested",
+        "native_file_watcher_reference_repaired", "native_file_watcher_saved",
+        "native_file_watcher_deleted", "native_file_watcher_unknown_outcome_reviewed",
+        "native_file_watchers_legacy_imported",
+        "native_reusable_subaction_sets_restored", "native_reusable_subaction_sets_imported",
+        "native_reusable_subaction_set_saved", "native_reusable_subaction_set_deleted",
+        "membership_group_create", "membership_group_rename", "membership_group_delete", "membership_group_clear",
+        "twitch_custom_reward_created", "twitch_custom_reward_updated", "twitch_custom_reward_deleted",
+        "twitch_reward_redemption_delivery_recovery_retried",
+        "twitch_reward_redemption_recovery_checked", "twitch_reward_redemption_status_updated",
+        "commands_redeems_legacy_migration_applied", "commands_redeems_legacy_migration_rolled_back",
+        "command_redeem_history_retention_changed", "command_redeem_history_deleted",
+        "command_redeem_profile_saved", "command_redeem_profiles_imported",
+        "command_redeem_profiles_disabled_all", "command_redeem_safe_retry_queued",
+        "command_redeem_profile_state_changed", "command_redeem_profile_deleted",
         "native_action_invocation_repair_candidate_created",
         "native_action_invocation_verified_backup_candidate_created",
         "native_action_invocation_evidence_checksum_mismatch",
@@ -2089,6 +2124,9 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "backup_filename", "backup_sha256", "candidate_filename",
         "candidate_sha256", "outcome", "error_category", "replayed",
         "changed_keys", "reset_keys", "keys",
+        "action_id_hash", "source_action_id_hash", "new_action_id_hash",
+        "trigger_id_hash", "watcher_id_hash", "group_id_hash", "set_id_hash",
+        "viewer_id_hash",
     }
     if (not isinstance(safe_metadata, dict) or len(safe_metadata) > 12
             or set(safe_metadata) - allowed_audit_metadata):
@@ -2104,6 +2142,12 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
                 raise ValueError("Audit replay marker must be false.")
         elif not isinstance(value, str) or not 1 <= len(value) <= 160:
             raise ValueError("Audit metadata value is invalid.")
+        elif key in {
+                "action_id_hash", "source_action_id_hash", "new_action_id_hash",
+                "trigger_id_hash", "watcher_id_hash", "group_id_hash",
+                "set_id_hash", "viewer_id_hash",
+        } and not re.fullmatch(r"(?:[0-9a-f]{16}|[0-9a-f]{64})", value):
+            raise ValueError("Audit identity hash is invalid.")
         elif key.endswith("sha256") and not re.fullmatch(r"[0-9a-f]{64}", value):
             raise ValueError("Audit digest is invalid.")
         elif key == "preview_id" and not re.fullmatch(r"[0-9a-f]{64}", value):
