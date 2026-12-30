@@ -349,7 +349,7 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
         def safety():
             nonlocal calls
             calls += 1
-            if calls == 2:
+            if calls == 1:
                 store.definition["enabled"] = False
             return True
         scheduler = NativeActionTimerScheduler(
@@ -373,7 +373,7 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
         def safety():
             nonlocal calls
             calls += 1
-            if calls == 2:
+            if calls == 1:
                 store.definition["triggers"][0]["config"]["interval_seconds"] = 60
             return True
         scheduler = NativeActionTimerScheduler(
