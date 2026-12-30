@@ -1894,8 +1894,8 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Exponent must be numeric.")
         if isinstance(exponent, float) and not math.isfinite(exponent):
             return StepExecutionOutcome("Exponent must be finite.")
-        if abs(exponent) > 10000:
-            return StepExecutionOutcome("Exponent magnitude exceeds 10,000.")
+        if abs(exponent) > 1024:
+            return StepExecutionOutcome("Exponent magnitude exceeds 1,024.")
         try:
             current = context.variables.lookup(name)
             if not current.found:
