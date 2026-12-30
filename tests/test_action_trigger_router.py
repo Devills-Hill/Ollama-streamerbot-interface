@@ -8896,11 +8896,11 @@ class TwitchModerationLifecycleContextTests(unittest.TestCase):
     def test_chat_delete_clear_and_warning_events_expose_lifecycle_flags(self):
         router = NativeActionTriggerRouter()
         cases = [
-            ("channel.chat.message_delete", "twitch.chat.message_delete", "messageDeleted"),
-            ("channel.chat.clear", "twitch.chat.clear", "chatCleared"),
-            ("channel.chat.clear_user_messages", "twitch.chat.clear_user_messages", "userMessagesCleared"),
-            ("channel.warning.send", "twitch.warning.send", "warningSent"),
-            ("channel.warning.acknowledge", "twitch.warning.acknowledge", "warningAcknowledged"),
+            ("channel.chat.message_delete", "channel.chat.message_delete", "messageDeleted"),
+            ("channel.chat.clear", "channel.chat.clear", "chatCleared"),
+            ("channel.chat.clear_user_messages", "channel.chat.clear", "userMessagesCleared"),
+            ("channel.warning.send", "channel.warning", "warningSent"),
+            ("channel.warning.acknowledge", "channel.warning", "warningAcknowledged"),
         ]
         for event_type, trigger_type, flag in cases:
             with self.subTest(event_type=event_type):
