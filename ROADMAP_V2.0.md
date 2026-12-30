@@ -1,3 +1,9 @@
+### P0 Gift lifecycle filter test binds canonical broadcaster and gifter identities — December 30, 2026
+
+- Full-suite run on `530db1e264385467640bbaf6a10781695c7f67f5`: **1,243 passed, 1 failed**. The gift lifecycle filter test constructed four synthetic subscription subtypes with no broadcaster identity, non-numeric actor/user IDs and no gift-batch metadata for gift/community-gift events. The matcher correctly rejected them before checking `is_gift` and tier filters.
+- Rebuilt each variant with matching broadcaster/channel/account identity, canonical numeric actor/user identity, valid login/display-name values and gift anonymity/count metadata where applicable. The lifecycle classification assertions remain unchanged.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Subscription subscriber/gifter filter regressions use canonical identity and required subtype fields — December 30, 2026
 
 - Full-suite run on `eb8285f505062a5cd0f0ec2b62b1812db32fb334`: **1,241 passed, 1 failed**. The subscriber/gifter role test used descriptive non-numeric actor IDs, omitted broadcaster login/display-name and gift-batch fields, and represented a resubscription without its required months/message data. The matcher correctly rejected the malformed provider events.
