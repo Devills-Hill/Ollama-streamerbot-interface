@@ -2651,3 +2651,10 @@
 - Localcast job `6e248b702297588a4104fcd9aa41029c` on revision `a9dce4a91d2cfb987674d5f8036e92e65b6071f7` failed after **1,357 passed, 1 failed** at `SubscriptionEventTypeFilterRoutingTests.test_non_twitch_channel_scope_is_not_inferred_as_account_identity`.
 - The test used `channel.follow` for a YouTube event even though follow is Twitch-native and correctly rejects non-Twitch providers. The adjacent explicit/legacy Twitch identity tests also had incomplete follow envelopes and asserted the old, incorrect channel-ID fallback for missing account IDs. Rebuilt explicit and legacy cases with valid Twitch follow payloads and numeric identities; legacy now correctly expects `account_id=None`. Changed the non-Twitch case to a provider-neutral chat-message event, preserving the assertion that channel scope is not an account identity. Test-only commit: `5ac17392df18b075037d1147b1969ddfbace0136`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Channel-follow Native Action trigger remains provider-neutral
+
+- Localcast job `6e248b702297588a4104fcd9aa41029c` on revision `a9dce4a91d2cfb987674d5f8036e92e65b6071f7` failed after **1,357 passed, 1 failed** at `SubscriptionEventTypeFilterRoutingTests.test_non_twitch_channel_scope_is_not_inferred_as_account_identity`.
+- Root cause: `channel.follow` was included in the Twitch-only trigger set and its matcher unconditionally required Twitch broadcaster/user IDs, logins, and follow timestamp. This contradicted the existing provider-neutral follow contract (the test explicitly verifies a YouTube follow event routes without inferring account identity). Removed `channel.follow` from the Twitch-only set and scoped the Twitch EventSub payload validation to Twitch events only; other providers use their normalized `channel.follow` envelope. Production commit: `4170dd97f11fdcd35442996b3f28a147489d3ca8`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite and provider-adapter integration rerun.
