@@ -15,7 +15,7 @@ from typing import Any
 
 MAX_REDEMPTIONS = 5000
 MAX_DELIVERIES = 10000
-_STATUSES = {"unfulfilled", "fulfilled", "canceled"}
+_STATUSES = {"unknown", "unfulfilled", "fulfilled", "canceled"}
 
 
 def _unique_json_object(pairs):
@@ -595,8 +595,8 @@ class TwitchRedemptionStatusStore:
         if not cls._redemption_identity(redemption_id):
             raise ValueError("A canonical Twitch redemption identity is required.")
         if (not cls._numeric_identity(broadcaster_id) or not cls._reward_identity(reward_id)
-                or type(status) is not str or status != "unfulfilled"):
-            raise ValueError("Twitch redemption creation state must be unfulfilled.")
+                or type(status) is not str or status not in _STATUSES):
+            raise ValueError("Twitch redemption creation status is unsupported.")
         if not cls._valid_timestamp(created_at):
             raise ValueError("Redemption creation timestamp is invalid.")
 
@@ -614,8 +614,8 @@ class TwitchRedemptionStatusStore:
             raise ValueError("A canonical Twitch redemption identity is required.")
         if not cls._numeric_identity(broadcaster_id) or not cls._reward_identity(reward_id):
             raise ValueError("Twitch account and reward IDs must be numeric.")
-        if type(status) is not str or status not in _STATUSES - {"unfulfilled"}:
-            raise ValueError("A terminal redemption status is required.")
+        if type(status) is not str or status not in _STATUSES:
+            raise ValueError("A documented redemption status is required.")
         if not cls._valid_timestamp(updated_at):
             raise ValueError("Redemption update timestamp is invalid.")
 
