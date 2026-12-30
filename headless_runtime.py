@@ -152,7 +152,6 @@ from action_queue import QueueFullError, QueueSchedulerError
 from membership_groups import MembershipGroupStore
 from sub_counter import SubCounterStore
 from action_global_variables import GlobalVariableStore
-from command_redeem_subscriptions import plan_native_command_subscriptions
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, merge_explicit_viewer_facts, read_viewer_memory_file, save_viewer_memory_file
 from viewer_conversation_memory import append_viewer_message, format_viewer_conversation_context
 from channel_conversation_memory import append_channel_message, clear_channel_digest, format_channel_context
