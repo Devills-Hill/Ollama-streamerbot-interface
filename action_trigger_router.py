@@ -461,7 +461,8 @@ class NativeActionTriggerRouter:
                 "event_types", "low_trust_status", "user_id", "user_login", "user_name",
                 "message_contains", "message_not_contains", "message_equals",
                 "message_starts_with", "message_ends_with", "classification",
-                "classifications_any", "classifications_all", "classifications_none"}
+                "classifications_any", "classifications_all", "classifications_none",
+                "ban_evasion_evaluation"}
         elif trigger.get("type") == "channel.shield_mode":
             allowed = common_keys | {"event_types", "moderator_user_id", "moderator_user_login", "moderator_user_name"}
         elif trigger.get("type") in {"channel.moderator", "channel.vip"}:
