@@ -72,7 +72,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.charity_campaign.stop": {"channel.charity"},
     "channel.charity_campaign.donate": {"channel.charity"},
     "channel.update": {"channel.update"},
-    "channel.stream_marker": {"channel.stream_marker"},
+    "channel.stream_marker": {"channel.stream_marker", "channel.stream.marker.create"},
     "channel.shoutout.create": {"channel.shoutout"},
     "channel.shoutout.receive": {"channel.shoutout"},
     "channel.guest_star_session.begin": {"channel.guest_star"},
