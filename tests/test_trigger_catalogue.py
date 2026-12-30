@@ -116,3 +116,21 @@ class TriggerTemplateFieldContractTests(unittest.TestCase):
         self.assertNotEqual(clean["template_fields"][0][0], "event.corrupted")
         self.assertTrue(clean["template_fields"][0][0].startswith("event."))
 
+
+class NativeSubscriptionCatalogueEventTypeTests(unittest.TestCase):
+    def test_subscription_catalogue_lists_only_native_normalized_event_variants(self):
+        items = {item["type"]: item for item in get_trigger_catalogue()}
+        subscription = items["channel.subscription"]
+        event_types = next(
+            field["choices"] for field in subscription["fields"]
+            if field["key"] == "event_types"
+        )
+        self.assertEqual(event_types, [
+            "channel.subscribe",
+            "channel.subscription.gift",
+            "channel.subscription.message",
+            "channel.subscription.end",
+        ])
+        self.assertNotIn("channel.subscription.community_gift", event_types)
+        self.assertNotIn("channel.subscription.gift_upgrade", event_types)
+        self.assertNotIn("channel.subscription.prime_upgrade", event_types)
