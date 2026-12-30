@@ -1,3 +1,9 @@
+### P0 Native Twitch chat sender metrics preserve process-control exceptions — December 30, 2026
+
+- Traced `TwitchChatSender.send_chat()` after Helix has returned a confirmed send. Metrics persistence was wrapped in `except BaseException` to ensure a metrics adapter could not change the provider result. That also swallowed `KeyboardInterrupt` and `SystemExit`, preventing process shutdown/interruption during post-send metrics I/O.
+- Narrowed the catch to `Exception`: ordinary metrics failures still cannot overwrite the already confirmed send result, while process-control exceptions propagate. Updated the existing fatal-fsync regression to cover both `KeyboardInterrupt` and `SystemExit` and assert the HTTP send was already made exactly once (no retry).
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_twitch_chat_sender.TwitchChatSenderTests.test_fatal_metrics_fsync_failure_propagates_after_confirmed_chat_send`, followed by `python -m unittest tests.test_twitch_chat_sender`. The confirmed provider send remains authoritative; no live Twitch test is claimed.
+
 ### P0 Native Twitch provider event intake preserves process-control exceptions — December 30, 2026
 
 - Traced provider callback intake through `HeadlessChatbotRuntime._queue_event()`. The JSON snapshot validation boundary caught `BaseException`, so `KeyboardInterrupt` and `SystemExit` were treated as malformed provider events, logged, and silently converted into ordinary dropped-event results. This prevented orderly process interruption from propagating when event intake was running on the controlling thread.
