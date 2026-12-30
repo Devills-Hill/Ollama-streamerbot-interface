@@ -2089,7 +2089,7 @@ class NativeTwitchProviderAdapter:
         self._recover_pending_redemption_deliveries()
         return self.redemption_delivery_recovery_health()
 
-    def _receive_normalized_event(self, event: NormalizedEvent) -> None:
+    def _receive_normalized_event(self, event: NormalizedEvent) -> bool | None:
         """Admit verified events and recover persistence without duplicate enqueue."""
         if (not isinstance(event, NormalizedEvent)
                 or event.provider != self.PROVIDER_KEY
@@ -2140,11 +2140,16 @@ class NativeTwitchProviderAdapter:
                 self._pending_redemption_deliveries[event.delivery_id] = event
                 try:
                     admitted = self.on_event(event)
-                    if admitted is False:
-                        raise RuntimeError("Twitch runtime rejected event admission.")
                 except BaseException:
                     self._pending_redemption_deliveries.pop(event.delivery_id, None)
                     raise
+                if admitted is False:
+                    # This is an explicit no-admission result, not an ambiguous
+                    # callback failure. Release the reservation and let EventSub
+                    # retain the delivery for a bounded retry when queue capacity
+                    # becomes available.
+                    self._pending_redemption_deliveries.pop(event.delivery_id, None)
+                    return False
                 self._persist_redemption_delivery(event)
                 self._pending_redemption_deliveries.pop(event.delivery_id, None)
                 return
@@ -2153,9 +2158,10 @@ class NativeTwitchProviderAdapter:
             # redemption deliveries. This prevents a concurrent lifecycle or
             # chat callback from overtaking a redemption callback while its
             # durable admission journal is being committed.
-            admitted = self.on_event(event)
-            if admitted is False:
-                raise RuntimeError("Twitch runtime rejected event admission.")
+            # Preserve the transport's explicit no-admission signal. Raising
+            # here would make EventSub classify a known queue rejection as an
+            # ambiguous callback failure and permanently deduplicate the event.
+            return self.on_event(event)
 
     @property
     def is_connected(self) -> bool:
