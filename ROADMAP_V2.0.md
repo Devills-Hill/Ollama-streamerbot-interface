@@ -3557,3 +3557,12 @@
 - The positive guest-update fixture had the same missing normalized broadcaster `account_id` as the preceding settings fixture. Production requires both channel and account scope to match the broadcaster; the guest remains the actor (`actor_id=guest_user_id`). Added the missing account identity without changing production validation or weakening assertions.
 - Test-only commit: `de7d7f9649fc57b591482ebae37c31da63f17618`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### AutoMod malformed optional status routing correction — December 30, 2026
+
+- Full Localcast CI job `63119cdba04bf623c18dbe539f084a1a` on revision `bbd986a0c3cd28ff0be797e23909f35477a2bb1f` stopped at **1,806 passed, 1 failed** in `NativeAutoModActionContextValidationTests.test_malformed_automod_status_is_omitted_from_action_context`.
+- Root cause: the trigger matcher treated optional AutoMod update `status` as a mandatory routing prerequisite, preventing the existing action-context sanitizer from omitting malformed optional values. The test event also omitted the required RFC3339 `held_at` timestamp.
+- Changed production routing to preserve structural validation and required timestamp validation while allowing optional status to reach the existing allowlisted context projection. The regression fixture now includes a valid held timestamp and retains malformed list/object status cases. Configured status filters still fail closed when the event value does not match.
+- Production commit: `9e37dde420492eaae20cdc408146bf8aef7e32e2`; regression fixture commit: `050103bf818d48711e693dd6ef0f5dc391cbb1d8`.
+- Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite execution.
