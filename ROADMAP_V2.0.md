@@ -1,3 +1,10 @@
+### P0 Recovery audit corruption tests distinguish parser integrity errors from public degraded snapshots — December 30, 2026
+
+- Localcast full pytest on `b3cf639ef91cc03eee50b58dd54176d74a396232`: **853 passed, 1 failed**. The deep-nesting regression reached the new parser guard, but asserted that the public `snapshot()` method raises. The established API intentionally catches anchor-integrity errors and returns `status: unavailable` so health/reporting callers remain fail-safe. The symlink regression had the same stale expectation.
+- Updated both tests to assert `_read_locked()` raises `RecoveryAuditIntegrityError` at the parser/security boundary, and that the public snapshot reports `unavailable`. The symlink test still verifies the target is not modified.
+- Test commit: `110e3ac8432d7265de6109b45a75d705f32173eb`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Same-size journal mutation regression makes metadata change deterministic — December 30, 2026
 
 - Localcast full pytest on `ae34c44d35a5030d8699e1d50457354fd097396e`: **705 passed, 1 failed**. `JournalBoundedReadRaceTests.test_same_size_content_change_during_read_is_rejected` rewrote the journal with equal-length bytes, but relied on the filesystem clock advancing during the test. The reader's metadata guard therefore did not observe a changed timestamp on this run.
