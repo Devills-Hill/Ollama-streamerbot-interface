@@ -2844,3 +2844,11 @@
 - The channel-update identity test reused one router and delivery ID for three independent positive identity filters, so the intended delivery deduplicator suppressed the later valid routes. Neighboring metadata/content-label tests also reused deliveries, and malformed-label tests omitted otherwise-required broadcaster scope, allowing earlier schema rejection to mask the target predicate.
 - Added `channel_update_event()` with broadcaster identity, category, language, title and label defaults; migrated metadata, identity, all-required-label and malformed-label tests. Each independent route now has a unique delivery identity and fresh router, while malformed-label cases vary only the targeted field. Test-only commit: `9c25857fd268f308e6cd6b3d87a4899ce5e3411c`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Charity campaign broadcaster identity fixture now matches the Twitch start contract
+
+- Localcast job `11eaf69eb77574d32b4d88826e8f3a18` on revision `4765a516b3b5a6f4fc53b0f882b654a02d8f17db` passed the previously failing goal broadcaster identity test (including the direct matcher assertion) and then failed after **1,388 passed, 1 failed** at `TwitchCharityBroadcasterIdentityFilterTests.test_charity_campaign_broadcaster_identity_filters`.
+- Root cause was a malformed start-event test fixture: the matcher requires a campaign identifier and `target_amount` for `channel.charity_campaign.start`; the fixture supplied neither and instead supplied `current_amount`. It also omitted explicit normalized `account_id` and reused one delivery ID through a single router, which would mask later positive identity assertions via deduplication.
+- Rebuilt the fixture with `id` and `campaign_id`, a valid USD `target_amount`, explicit `account_id` and isolated delivery IDs/routers for each positive and negative broadcaster identity case. Test-only commit: `eb04d1043e5cebf703436493d8e4a182477ec337`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
