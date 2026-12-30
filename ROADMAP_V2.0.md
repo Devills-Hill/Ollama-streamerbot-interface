@@ -3566,3 +3566,5 @@
 - Changed production routing to preserve structural validation and required timestamp validation while allowing optional status to reach the existing allowlisted context projection. The regression fixture now includes a valid held timestamp and retains malformed list/object status cases. Configured status filters still fail closed when the event value does not match.
 - Production commit: `9e37dde420492eaae20cdc408146bf8aef7e32e2`; regression fixture commit: `050103bf818d48711e693dd6ef0f5dc391cbb1d8`.
 - Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite execution.
+
+- Follow-up trace: the first production edit removed the later payload-shape status requirement but a duplicate earlier update-specific status gate remained. Full matcher-path inspection identified and removed that second gate; configured status filters still compare exact values and fail closed. Follow-up production commit: `33fc9e9d28dc590ed088e05536ad8625ad555832`.
