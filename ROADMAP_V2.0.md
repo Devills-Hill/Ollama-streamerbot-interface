@@ -3247,3 +3247,11 @@
 - Earlier failures in this run were likewise corrected against production contracts: shoutout.receive lacked source broadcaster identity/viewer_count; malformed raid viewer counts were expected to route despite fail-closed validation; and ban actor_id incorrectly identified the moderator rather than the affected user.
 - New full CI job 7de8b64b6f70d74d48cc02b0c9c44645 queued against develop after these corrections. The EventSub/provider-adapter test modules have not yet been reached because the runner stops at the first failure.
 - Status remains IMPLEMENTED — NOT VERIFIED. Do not deploy this architecture as verified until the focused EventSub/provider tests and full suite pass, then confirm both sessions and live subscription delivery against Twitch.
+
+
+### Membership action-context integration defect found during verification — December 30, 2026
+
+- CI job 55819c807d74bbbb22327b38649f26d8 reached 1,539 passed before failing `TwitchModeratorVipMembershipContextTests.test_moderator_and_vip_lifecycle_variables` because `userId` was omitted from action arguments.
+- Root cause was production code, not the fixture: `normalize_moderator_role_notification` sets `NormalizedEvent.actor_id` to the affected `user_id`, and the trigger matcher already requires that identity match, but the action-context projection incorrectly required `event.actor_id is None`. Changed the projection to require `event.actor_id == user_id`, aligning the output boundary with the normalizer and matcher.
+- Commit: ae29848bf0683d79ad73a95dc907f685079fe149.
+- New full CI job 0276fc21e6b188a8a7a79ae632b28a0d is running against that commit. The previous action-router fixture mismatches have been corrected against normalizer contracts; verification still pending.
