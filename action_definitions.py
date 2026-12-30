@@ -1399,10 +1399,6 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 if operator == "regex_match":
                     if not isinstance(comparison, str) or not comparison or len(comparison) > 256:
                         raise ValueError("Regex Match requires a non-empty pattern of at most 256 characters.")
-                    angle_named_groups = re.findall(r"\(\?<([A-Za-z_][A-Za-z0-9_]*)>", comparison)
-                    quote_named_groups = re.findall(r"\(\?'([A-Za-z_][A-Za-z0-9_]*)'", comparison)
-                    if angle_named_groups and quote_named_groups:
-                        raise ValueError("Regex Match cannot mix .NET named capture syntaxes.")
                     if re.search(r"\\[1-9]|\(\?(?:[=!]|<[=!])|\(\?>|\(\?\(", comparison):
                         raise ValueError("Regex construct is outside the supported safe subset.")
                     if re.search(r"\)(?:[*+?]|\{[0-9])", comparison):
