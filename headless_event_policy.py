@@ -15768,13 +15768,36 @@ def event_reaction_guidance(
     if any(x in name for x in ("subscription", "subscribe", "newsub", "subscribed", "sub")):
         return "For this " + category + " subscription event, thank or welcome the subscriber by name; do not assume paid, gifted, or renewed status."
     if str(source or "").strip().casefold() == "twitch" and name == "raid":
+        # Twitch's channel.raid EventSub v1 schema carries from_broadcaster_* and
+        # to_broadcaster_* fields. The provider adapter preserves those roles as
+        # data.from_broadcaster and data.to_broadcaster; there is no data.raider.
+        sender = _raid_identity(
+            event_data, {"frombroadcaster", "frombroadcasterusername", "frombroadcasterdisplayname"}
+        )
+        destination = _raid_identity(
+            event_data, {"tobroadcaster", "tobroadcasterusername", "tobroadcasterdisplayname"}
+        )
+        owner = str(channel_login or "").strip().lstrip("@").casefold()
+        sender_login = sender.casefold()
+        destination_login = destination.casefold()
+        if sender_login and destination_login and owner and sender_login == owner and destination_login != owner:
+            return (
+                "This is an OUTGOING raid: this channel is sending its community to "
+                + destination
+                + ". Describe the channel as sending a raid; do NOT welcome an incoming raid, "
+                "do NOT say this channel was raided, and do NOT thank the destination as a raider. "
+                "Use only supplied viewer count."
+            )
+        if sender_login and destination_login and owner and destination_login == owner and sender_login != owner:
+            return (
+                "This is an INCOMING raid from " + sender + " to this channel. Welcome the incoming "
+                "community and thank the raider; do NOT describe this channel as sending a raid. "
+                "Use only supplied viewer count."
+            )
         return (
-            "A Twitch Raid event identifies data.raider as the channel/user sending the raid; "
-            "it is not the receiving broadcaster and must never be replaced by channel context "
-            "or another participant. The raider object may be null and its id/login/name may "
-            "independently be null; missing or malformed identity remains unknown. Use only "
-            "documented raider id/login/name/type, viewers, createdAt and shared-chat/test flags. "
-            "Do not infer the receiving broadcaster from this payload or from Action trigger variables."
+            "Raid direction is UNKNOWN from the supplied Twitch EventSub from/to broadcaster fields. "
+            "Do NOT assume this channel was raided or that it sent a raid. Describe only neutral raid "
+            "activity supported by supplied details; do not invent a raider, destination, or direction."
         )
     if "raid" in name:
         sender = _raid_identity(event_data, {"frombroadcaster", "frombroadcasterusername", "frombroadcasterdisplayname"})
