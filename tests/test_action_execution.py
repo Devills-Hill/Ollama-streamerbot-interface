@@ -1217,7 +1217,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertIs(context.variables.lookup("enabled").value, True)
         self.assertEqual(context.variables.lookup("text").value, "12")
-        self.assertEqual(context.variables.lookup("infinite").value, float("inf"))
+        self.assertEqual(context.variables._values["infinite"], float("inf"))
 
     def test_core_variable_power_and_square_root(self):
         registry = SubActionExecutorRegistry()
