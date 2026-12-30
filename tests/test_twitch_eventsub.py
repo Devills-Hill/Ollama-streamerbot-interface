@@ -1573,6 +1573,14 @@ class TwitchEventSubTests(unittest.TestCase):
         }
         event = normalize_reward_redemption_notification(frame, broadcaster_user_id="channel-1")
         self.assertEqual(len(event.data["user_input"]), 500)
+        uuid_reward = json.loads(json.dumps(frame))
+        uuid_reward["payload"]["event"]["reward"]["id"] = "92af127c-7326-4483-a52b-b0da0be61c01"
+        self.assertEqual(
+            normalize_reward_redemption_notification(
+                uuid_reward, broadcaster_user_id="channel-1",
+            ).data["reward"]["id"],
+            "92af127c-7326-4483-a52b-b0da0be61c01",
+        )
         for status in ("fulfilled", "canceled", "unknown"):
             documented = json.loads(json.dumps(frame))
             documented["payload"]["event"]["status"] = status
@@ -1583,7 +1591,7 @@ class TwitchEventSubTests(unittest.TestCase):
         invalid_cases = (
             ("user_input", "x" * 501),
             ("id", "r" * 65),
-            ("reward_id", "not-numeric"),
+            ("reward_id", "bad id"),
             ("reward_id", "9" * 65),
             ("reward_title", "t" * 46),
             ("user_name", "n" * 26),
