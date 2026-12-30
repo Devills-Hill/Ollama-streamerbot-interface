@@ -1,3 +1,10 @@
+### P0 Follow identity-filter regression supplies the required Twitch EventSub envelope — December 30, 2026
+
+- Localcast full pytest on `0519c23c8888ef1ce917701309ff8f7690228670`: **1,213 passed, 1 failed**. The follow identity-filter fixture used a descriptive actor ID and supplied only `user_id`; production follow validation requires matching numeric broadcaster/channel scope, account binding, valid broadcaster/user login and display name, and a valid `followed_at` timestamp.
+- Replaced the fixture with a complete broadcaster/chatter envelope and changed the actor-filter assertion to the canonical numeric actor ID. Production follow validation remains unchanged.
+- Test commit: `0fab10f6896c3189c48ae3530be991481c594054`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Follow-trigger identity regression uses a complete Twitch EventSub envelope — December 30, 2026
 
 - Full-suite run on `0519c23c8888ef1ce917701309ff8f7690228670`: **1,213 passed, 1 failed**. The follow identity-filter fixture used a non-numeric actor ID and omitted broadcaster/user login, display-name, and `followed_at` fields. The production matcher correctly requires the documented follow event identity envelope.
