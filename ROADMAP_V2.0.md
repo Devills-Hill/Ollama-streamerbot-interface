@@ -1,3 +1,9 @@
+### P0 Native Action execution error test distinguishes logs from returned diagnostics — December 30, 2026
+
+- Full-suite run on `b58f95f9791b88a6efef383ac8c62faa880bcdd6`: **965 passed, 1 failed**. The production boundary logs only the exception class for diagnostics while returning the fixed sanitized public error `Action execution failed unexpectedly.`; the regression incorrectly expected the exception class in the returned result.
+- Corrected the assertion to verify the sanitized result, while retaining checks that the warning contains `RuntimeError` but never the sensitive exception message.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Core sub-action reference catalogue accepts documented key path depths — December 30, 2026
 
 - Full-suite run on `c86356e73c24338f9bb1b406cd49ec94df25c7ae`: **873 passed, 1 failed**. The loader's key regex required exactly two path components after `core/`, but the actual 82-entry documentation index contains both the top-level `core/delay` key and deeper `core/points/admin/...` keys.
