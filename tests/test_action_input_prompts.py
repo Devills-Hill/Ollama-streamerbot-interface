@@ -9,7 +9,7 @@ from pathlib import Path
 from action_input_prompts import InputPromptBroker
 from action_definitions import ActionDefinitionStore, validate_action_definition
 from action_history import ActionExecutionHistoryStore
-from action_execution import ExecutionContext
+from action_execution import ExecutionContext, StepExecutionOutcome
 from action_service import NativeActionService
 
 
@@ -171,7 +171,9 @@ class GetInputDefinitionAndServiceTests(unittest.TestCase):
                 broker.respond(prompt["prompt_id"], "LocalCast")
                 worker.join(1)
                 self.assertFalse(worker.is_alive())
-                self.assertIsNone(outcomes[0])
+                self.assertIsInstance(outcomes[0], StepExecutionOutcome)
+                self.assertTrue(outcomes[0].has_result)
+                self.assertEqual(outcomes[0].result, {"answered": True, "inputType": "text", "value": "LocalCast"})
                 self.assertEqual(context.variables.lookup("operatorName").value, "LocalCast")
                 self.assertIs(context.variables.lookup("inputSuccess").value, True)
             finally:
