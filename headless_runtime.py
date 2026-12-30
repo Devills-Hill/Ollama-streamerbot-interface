@@ -1,6 +1,7 @@
 """Headless Twitch chatbot orchestration for the Docker deployment."""
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import hashlib
@@ -1804,6 +1805,25 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "chat",
             )
             self._log("Addressed chat reply blocked before queue admission: settings refresh returned invalid data.")
+            return False
+        try:
+            # Settings providers may return a shared mutable object. Freeze the
+            # authorization/prompt snapshot at admission so later dashboard edits
+            # cannot silently rewrite work that is already queued.
+            current_settings = copy.deepcopy(current_settings)
+        except Exception as exc:
+            self._record_output_diagnostic(
+                "chat", "twitch", "permanent_failure", "authorization_blocked",
+            )
+            self._record_usage(record_delivery_failure)
+            self._record_activity(
+                "An addressed reply was blocked because current settings could not be snapshotted.",
+                "chat",
+            )
+            self._log(
+                "Addressed chat reply blocked before queue admission: settings snapshot failed "
+                f"({type(exc).__name__})."
+            )
             return False
         limit = self._bounded_int_setting(current_settings, "max_pending_replies", 25, 1, 1000)
         # Offline Test Mode simulates delivery, but the shared chat-output
