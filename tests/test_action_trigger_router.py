@@ -6761,6 +6761,9 @@ class TwitchPollPredictionEventTypeValidationTests(unittest.TestCase):
                 with self.subTest(trigger=trigger_type, filters=malformed):
                     trigger = action("malformed-types", trigger_type,
                         config={"event_types": malformed})
+                    self.assertFalse(NativeActionTriggerRouter._matches(
+                        trigger["triggers"][0], event
+                    ))
                     self.assertEqual(NativeActionTriggerRouter().route(event, [trigger]), [])
             valid = action("valid-types", trigger_type,
                 config={"event_types": [event_type.rsplit(".", 1)[-1]]})
