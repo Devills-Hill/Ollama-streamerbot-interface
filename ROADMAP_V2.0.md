@@ -2637,3 +2637,10 @@
 - Localcast job `08d1c720b070445c8078e713e67b2845` on revision `e772cab9a825494cd2bdb96785d3da9b64f3c46b` failed after **1,347 passed, 1 failed** because the ad-break test called nonexistent `self.event()` when constructing its negative `channel.follow` event.
 - Replaced that call with `dataclasses.replace(event, event_type="channel.follow", delivery_id=...)`, preserving the complete existing normalized event while changing only the event family and deduplication identity. Test-only commit: `194d4289c714a5982c28ecad39e018a3506cad23`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Ad-break cross-channel and cross-family negatives use valid events
+
+- Localcast job `08d1c720b070445c8078e713e67b2845` on revision `e772cab9a825494cd2bdb96785d3da9b64f3c46b` failed after **1,347 passed, 1 failed** because the negative ad-break test called `self.event()`, a helper belonging to another test class. The next revision used `replace(event, event_type="channel.follow")`, but the other-channel event still used nonnumeric Twitch IDs and omitted requester/broadcaster identity, making that negative assertion pass for unrelated validation failures.
+- Replaced both negative fixtures with complete valid Twitch events: another broadcaster/requester pair with numeric IDs and full identity, plus a valid follow event for the cross-family case. The configured channel mismatch is now the sole reason the ad-break negative event is rejected. Test-only commit: `fda9f7f3286c8a576fcd2ac6d5fcb53a36f8c09b`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
