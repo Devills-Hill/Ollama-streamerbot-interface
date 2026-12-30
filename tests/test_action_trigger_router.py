@@ -10093,65 +10093,67 @@ class TwitchPollPredictionConsistencyRegressionTests(unittest.TestCase):
 
 
 class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
+    def _event(self, data=None, delivery="stream-marker-identity", event_type="channel.stream.marker.create"):
+        payload = {
+            "broadcaster_user_id": "123", "user_id": "123",
+            "user_login": "streamer", "user_name": "Streamer",
+            "id": "marker-1", "description": "Moment",
+            "created_at": "2026-12-27T12:00:00Z",
+            "position_seconds": 1, "url": "https://www.twitch.tv/videos/123",
+        }
+        if data:
+            payload.update(data)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="123", account_id="123", actor_id="123",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery, data=payload,
+        )
+
     def test_stream_marker_rejects_malformed_marker_id(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9947", provider="twitch", event_type="channel.stream_marker",
-            data={"id": "bad\nid", "position_seconds": 10})
+        event = self._event({"id": "bad\nid", "position_seconds": 10}, "marker-bad-id", "channel.stream_marker")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_malformed_user_id(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9953", provider="twitch", event_type="channel.stream_marker",
-            data={"user_id": "not numeric", "position_seconds": 10})
+        event = self._event({"user_id": "not numeric", "position_seconds": 10}, "marker-bad-user", "channel.stream_marker")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_invalid_timestamp(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9959", provider="twitch", event_type="channel.stream_marker",
-            data={"created_at": "yesterday", "position_seconds": 10})
+        event = self._event({"created_at": "yesterday", "position_seconds": 10}, "marker-bad-time", "channel.stream_marker")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_accepts_valid_optional_identity(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9965", provider="twitch", event_type="channel.stream_marker",
-            data={"id": "marker-1", "created_at": "2026-12-27T12:00:00Z",
-                "user_id": "123", "user_login": "streamer", "user_name": "Streamer",
-                "position_seconds": 10, "description": "Moment"})
+        event = self._event({"user_id": "123", "user_login": "streamer",
+            "user_name": "Streamer", "position_seconds": 10, "description": "Moment"},
+            "marker-valid-optional-identity", "channel.stream_marker")
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_stream_marker_accepts_eventsub_maximum_position(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9973", provider="twitch", event_type="channel.stream_marker",
-            data={"position_seconds": 2**31 - 1})
+        event = self._event({"position_seconds": 2**31 - 1}, "marker-max-position", "channel.stream_marker")
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_position_above_eventsub_maximum(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9979", provider="twitch", event_type="channel.stream_marker",
-            data={"position_seconds": 2**31})
+        event = self._event({"position_seconds": 2**31}, "marker-over-position", "channel.stream_marker")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_description_above_eventsub_limit(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9985", provider="twitch", event_type="channel.stream.marker.create",
-            channel_id="123", data={"broadcaster_user_id": "123",
-                "description": "x" * 141, "position_seconds": 1})
+        event = self._event({"description": "x" * 141, "position_seconds": 1}, "marker-description-bound")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_control_character_in_description(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9992", provider="twitch", event_type="channel.stream.marker.create",
-            channel_id="123", data={"broadcaster_user_id": "123",
-                "description": "moment\nmarker", "position_seconds": 1})
+        event = self._event({"description": "moment\nmarker", "position_seconds": 1}, "marker-description-control")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_accepts_valid_https_url(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9999", provider="twitch", event_type="channel.stream.marker.create",
-            channel_id="123", data={"broadcaster_user_id": "123",
-                "id": "marker-1", "description": "Moment",
-                "created_at": "2026-12-27T12:00:00Z", "position_seconds": 1,
-                "url": "https://www.twitch.tv/videos/123"})
+        event = self._event({"url": "https://www.twitch.tv/videos/123"}, "marker-valid-url")
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_stream_marker_rejects_unsafe_urls(self):
@@ -10164,38 +10166,25 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
             "https://example.com:invalid/marker",
         ):
             with self.subTest(url=url):
-                event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10016", provider="twitch", event_type="channel.stream.marker.create",
-                    channel_id="123", data={"broadcaster_user_id": "123",
-                        "id": "marker-1", "description": "Moment",
-                        "created_at": "2026-12-27T12:00:00Z",
-                        "position_seconds": 1, "url": url})
+                event = self._event({"url": url}, "marker-unsafe-url")
                 self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_filter_accepts_eventsub_maximum_position(self):
         trigger = {"type": "channel.stream_marker",
             "config": {"maximum_position_seconds": 2**31 - 1}}
-        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10026", provider="twitch", event_type="channel.stream.marker.create",
-            channel_id="123", data={"broadcaster_user_id": "123",
-                "id": "marker-1", "description": "Moment",
-                "created_at": "2026-12-27T12:00:00Z",
-                "position_seconds": 2**31 - 1})
+        event = self._event({"position_seconds": 2**31 - 1}, "marker-filter-max")
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_stream_marker_filter_rejects_above_eventsub_maximum(self):
         trigger = {"type": "channel.stream_marker",
             "config": {"minimum_position_seconds": 2**31}}
-        event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-10036", provider="twitch", event_type="channel.stream.marker.create",
-            channel_id="123", data={"broadcaster_user_id": "123",
-                "id": "marker-1", "description": "Moment",
-                "created_at": "2026-12-27T12:00:00Z",
-                "position_seconds": 2**31})
+        event = self._event({"position_seconds": 2**31}, "marker-filter-over")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_marker_accepts_rfc3339_timezone_offset(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-10045", provider="twitch", event_type="channel.stream_marker",
-            data={"id": "marker-1", "created_at": "2026-12-27T13:00:00+01:00",
-                "position_seconds": 10})
+        event = self._event({"created_at": "2026-12-27T13:00:00+01:00",
+            "position_seconds": 10}, "marker-rfc3339-offset", "channel.stream_marker")
         self.assertTrue(matches_trigger(trigger, event))
 
 
