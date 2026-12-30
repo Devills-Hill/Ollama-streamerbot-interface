@@ -2158,6 +2158,9 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             raise ValueError("Suspicious-user user_login must be a Twitch login.")
         if "low_trust_status" in config and config["low_trust_status"] not in {"active_monitoring", "restricted", "no_treatment"}:
             raise ValueError("Suspicious-user low_trust_status is unsupported.")
+        if "classification" in config and config["classification"] not in {
+                "manually_added", "ban_evader", "banned_in_shared_channel"}:
+            raise ValueError("Suspicious-user classification is unsupported.")
         return config
     if trigger_type in {"channel.moderator", "channel.vip"}:
         allowed = common | {"event_types", "user_id", "user_login"}
