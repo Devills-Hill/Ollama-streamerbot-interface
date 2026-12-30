@@ -1,11 +1,11 @@
-"""Privacy-safe Streamer.bot event awareness tests."""
+"""Privacy-safe normalized event awareness tests."""
 
 import math
 import unittest
 from datetime import datetime, timezone
 
 from stream_context import classify_stream_event, event_context_summary
-from streamerbot_protocol import NormalizedEvent
+from provider_contracts import NormalizedEvent
 
 
 def event(source, event_type, data=None):
@@ -20,7 +20,7 @@ def event(source, event_type, data=None):
 
 
 class StreamEventClassificationTests(unittest.TestCase):
-    def test_classifies_common_streamerbot_event_families(self):
+    def test_classifies_common_provider_event_families(self):
         cases = (
             ("Twitch", "Follow", "community"),
             ("Twitch", "GiftSub", "community"),
