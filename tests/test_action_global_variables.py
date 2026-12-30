@@ -120,7 +120,12 @@ class GlobalVariableStoreTests(unittest.TestCase):
         try:
             context = ExecutionContext(
                 arguments={
-                    "platform": "twitch", "account_id": "broadcaster-a", "actor_id": "viewer-1"
+                    "platform": "twitch", "account_id": "broadcaster-a", "actor_id": "viewer-1",
+                    "actor_identity": {
+                        "provider": "twitch", "platform": "twitch",
+                        "account_id": "broadcaster-a", "actor_id": "viewer-1",
+                        "key": "twitch:twitch:broadcaster-a:viewer-1",
+                    },
                 },
                 metadata={"_native_action_safety_check": lambda: True},
             )
