@@ -1,3 +1,10 @@
+### P0 Native Action Switch now completes its own dispatch path — December 30, 2026
+
+- The fail-fast suite reached the malformed Switch-branch regression after 398 passing tests. Switch branch validation and selection ran, but the interpreter then fell through to the generic executor lookup because the Switch control-flow branch did not record its result and continue. Since `logic.switch` is interpreter-owned rather than a registered sub-action executor, every Switch action incorrectly ended as unsupported.
+- Added the missing terminal handling: record the Switch step outcome, emit bounded progress state, return failures, and continue the sequence after successful selection. Invalid branch types now fail with the intended validation error; valid Switch branches no longer fall through to executor lookup.
+- Backend commit: `c8403af25db32a939f7aefbcfd19eaad466814d7`.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused Switch/control-flow tests and the full suite are pending.
+
 ### P0 Native Action execution rejects mutation of the protected nested action stack — December 30, 2026
 
 - The fail-fast suite reached `NativeActionExecutionContractTests.test_engine_restores_nested_action_stack_after_executor_mutation` after 400 passing tests. The engine restored the caller's stack in `finally`, but only validated that the mutated stack remained structurally valid. An executor could replace the active frame with another valid action ID and the invocation would incorrectly report success.
