@@ -1,3 +1,10 @@
+### P0 Native Action skipped-branch history is recorded after selected work — December 30, 2026
+
+- A follow-up audit found the same history-budget ordering risk in Switch, weighted Random groups and Conditions: skipped-branch records were appended before selected children executed, so selected work could push the final history beyond `max_steps`.
+- Reordered these interpreter paths to execute selected work first, then append skipped-branch records using the remaining record/visit budget while reserving the enclosing control-step record. Removed the condition-specific duplicate traversal helper in favor of the shared bounded recorder.
+- Added regression coverage for Random-group and Condition actions with 10 selected child steps plus 100 unselected branches under a 64-record limit. The comment-only Random-group iterator fixture now records partial traversal on close, matching the bounded traversal contract.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused Switch/Random/Condition history-budget tests and full-suite verification are pending.
+
 ### P0 Native Action Switch history budget also reserves the enclosing Switch record — December 30, 2026
 
 - The post-fix run on `f0e8543bdab21ebc7bd3c999b9a847360e350303` still reported 65 records for a 64-step history cap. The first reservation correction accounted for the selected branch completion record but missed the enclosing Switch step, which is appended after branch traversal.
