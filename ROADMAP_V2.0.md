@@ -1,3 +1,11 @@
+
+### Follow timestamp parity test isolation — December 30, 2026
+
+- Dell1 full-suite run `0e41fde848788a44d5aa8022b53bc3e9` at revision `2e958295f9e76436b808dfd4f06861ab847540ed` reached **1,832 passed, 1 failed** at `TwitchFollowTimestampParityTests.test_accepts_rfc3339_offset_and_utc_follow_timestamps`.
+- Both timestamp variants reused one delivery ID against the same router. The router correctly deduplicates a previously admitted delivery, so the second independent fixture was suppressed. Gave each timestamp case a fresh router; timestamp parsing and production deduplication remain unchanged.
+- Test commit: `fcdaa0a54b901679507cfb2c2d3a9ab8e6ef2ae7`.
+- Status: IMPLEMENTED — NOT VERIFIED pending CI.
+
 ### Twitch raid display-name matcher test delivery isolation — December 30, 2026
 
 - Full-suite job `1518c12b8dfd22d0c5a5527430a57fff` on revision `20df2d56a089db819f03ac24d31d114de54c55a3` failed at `TwitchRaidChannelDisplayNameFilterTests.test_source_and_target_display_names_match_case_insensitively` after **1,829 passed**.
