@@ -3045,3 +3045,11 @@
 - Current-head Localcast job `cbe6c0e9026b0a4c42a9a53b033041a6` on revision `dc4f1289f24fe12628299dfc7e0e7caed1cfd897` stopped during collection: `tests/test_desktop_entrypoint_retired.py` imported `streamerbot_ai`, but the legacy launcher shim had already been removed as part of the documented retirement cleanup.
 - The test only asserted behavior of the removed shim (`Chatbot`/`Settings`/`NormalizedEvent` absent and legacy `main()` exits with migration guidance). With the shim intentionally deleted, that compatibility contract is no longer an executable product surface. Removed the orphan test rather than reintroducing retired code. Commit: `67a855370c5760090a275f728059eeee0bdffe07`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Native chat-clear target display-name filter now reaches the identity matcher
+
+- Localcast job `b1d362f1554255b7f5955dc73c67f32a` on revision `b4ce918bd9dbfd92c960365b7121bbeac12c8534` passed **1,422 tests** before failing at `TwitchChatTargetDisplayNameFilterTests.test_clear_user_messages_target_display_name_filter`.
+- Root cause was a production omission in `channel.chat.clear`: the matcher validated the target display name's shape and the trigger config allowlist admitted `target_user_name`, but the final `_matches_twitch_identity_filter` call passed only target ID and login. A mismatching configured display name was therefore silently ignored and the action routed.
+- Added `target_user_name` to the identity matcher call, aligning chat-clear with the already-supported chat-message-delete target identity filter. Production commit: `f8635f7b8f227e02aba007c41f34c1bdfb24f353`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
