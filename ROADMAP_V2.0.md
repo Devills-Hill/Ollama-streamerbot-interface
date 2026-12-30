@@ -1,3 +1,10 @@
+### P0 Native Twitch chat-settings preview now exercises configured settings — December 30, 2026
+
+- Traced the chat-settings editor filters into the preview fixture. The editor allowed operators to select exact booleans and duration values, but every preview hard-coded settings to disabled/null. Consequently, a saved trigger filtering for enabled follower mode, slow mode, or non-moderator delay was previewed with contradictory values.
+- Fixture now uses configured boolean and duration filters, with valid disabled/null defaults for unconstrained values. Includes the native non-moderator chat-delay fields.
+- Added a source-contract regression covering representative booleans and all duration fields.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js` and `node --check web/assets/js/app.js`; integration command: `python -m unittest tests.test_action_trigger_router tests.test_twitch_eventsub`. Tests were not executed; browser preview and provider delivery remain outstanding.
+
 ### P0 Native Twitch chat message moderation preview distinguishes hold from decision update — December 30, 2026
 
 - Traced the Actions editor's two supported variants against `normalize_chat_message_moderation_notification()`. The editor exposed both `channel.chat.user_message_hold` and `channel.chat.user_message_update`, but preview generation always emitted the hold event. The update normalizer requires a valid decision status, which the hold fixture did not contain.
