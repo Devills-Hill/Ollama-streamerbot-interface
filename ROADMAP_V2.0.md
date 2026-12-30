@@ -1,3 +1,10 @@
+### P0 Journal growth-race regression asserts the metadata-change rejection actually raised — December 30, 2026
+
+- Full Localcast pytest on `e89118dd9a8cb264826e9d277ecc2341c251f13f`: **703 passed, 1 failed**. After the private-mode fixture correction, the growth-race test reached the intended production guard. It appends bytes after the initial read, so the reader detects the file's changed metadata and correctly raises `Invocation journal changed while being read.` The test still expected the older size-mismatch message, although the original bytes read remain at the initial size.
+- Updated the assertion to match the stronger metadata-change rejection. No production code or security checks changed.
+- Test commit: `d65c017cdbddabb7207bb08856fd6e0c99add947`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Bounded journal read race fixtures honor the hardened reader's private-file precondition — December 30, 2026
 
 - Audited the remaining `JournalBoundedReadRaceTests` fixtures after the raw-descriptor run exposed another 0644 fixture. The three tests exercise read-time growth, same-size mutation and bounded reads; each must reach the intended read behavior rather than fail at the earlier permission gate.
