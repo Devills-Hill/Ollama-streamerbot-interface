@@ -7453,7 +7453,7 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
     def test_shared_chat_host_and_participant_logins_match_case_insensitively(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.shared_chat.update", channel_id="123456789",
-            account_id="123456789", actor_id="123456789", occurred_at="2026-12-27T12:00:00Z",
+            account_id="123456789", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
             delivery_id="shared-chat-identity",
             data={"host_broadcaster_user_id": "123456789",
                   "host_broadcaster_user_login": "HostChannel",
