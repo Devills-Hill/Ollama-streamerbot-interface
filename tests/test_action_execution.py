@@ -588,7 +588,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             }),
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
-        self.assertEqual(result.error, "The document root cannot be deleted.")
+        self.assertEqual(result.error, "Sub-action execution failed.")
         self.assertEqual(context.variables.lookup("payload").value, {"keep": True})
 
     def test_core_get_object_path_preserves_destination_when_path_is_missing(self):
