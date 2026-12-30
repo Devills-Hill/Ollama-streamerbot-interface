@@ -1,3 +1,9 @@
+### P0 Native Action While authorization regression accounts for both execution fences — December 30, 2026
+
+- The fail-fast suite reached `NativeActionFlowControlTests.test_while_rechecks_runtime_authorization_each_iteration` after 501 passing tests. The test revoked authorization on check three, but the interpreter correctly checks at the outer While step, at each loop iteration, and again at each child-step boundary. Revoking on check three therefore prevented the first child from running, contrary to the test's intended one-iteration-then-revoke scenario.
+- Updated the regression threshold to revoke on check four: outer step and first iteration are authorized, the first child step is authorized and runs, and the next iteration is denied before another child executes. No production authorization fence was weakened or removed.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused While/control-flow tests and the full suite are pending.
+
 ### P0 Native Action flow-stop steps now terminate through the interpreter-owned path — December 30, 2026
 
 - The fail-fast suite reached `NativeActionFlowControlTests.test_core_break_stops_action_and_records_remaining_steps_as_skipped` after 482 passing tests. `flow.stop` and `logic.break` set the stop flag correctly but were omitted from the interpreter's terminal control-step recording/continue branch, so they fell through to the generic executor registry and returned UNSUPPORTED.
