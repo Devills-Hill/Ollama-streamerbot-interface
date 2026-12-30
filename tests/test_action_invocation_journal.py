@@ -3213,6 +3213,8 @@ class JournalBoundedReadRaceTests(unittest.TestCase):
             path = Path(directory) / "invocations.json"
             journal = ActionInvocationJournal(path)
             path.write_text('{"schema_version":1,"revision":0,"records":[]}', encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
             real_fdopen = os.fdopen
 
             class GrowingStream:
@@ -3242,6 +3244,8 @@ class JournalBoundedReadRaceTests(unittest.TestCase):
             journal = ActionInvocationJournal(path)
             original = b'{"schema_version":1,"revision":0,"records":[]}'
             path.write_bytes(original)
+            if os.name == "posix":
+                path.chmod(0o600)
             real_fdopen = os.fdopen
 
             class RewritingStream:
@@ -3273,6 +3277,8 @@ class JournalBoundedReadRaceTests(unittest.TestCase):
             path = Path(directory) / "invocations.json"
             journal = ActionInvocationJournal(path)
             path.write_text('{"schema_version":1,"revision":0,"records":[]}', encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
             real_fdopen = os.fdopen
             requested = []
 
