@@ -4087,12 +4087,9 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                   "reward": {"id": "12345", "title": "Reward",
                              "prompt": "Request", "cost": 250}},
         )
-        args = NativeActionTriggerRouter().route(
+        self.assertEqual(NativeActionTriggerRouter().route(
             event, [action("redemption-input-invalid", "channel.reward_redemption")]
-        )[0][1].arguments.snapshot()
-        self.assertNotIn("redemptionHasUserInput", args)
-        self.assertNotIn("redemptionInputIsEmpty", args)
-        self.assertNotIn("redemptionUserInputLength", args)
+        ), [])
 
     def test_redemption_cost_is_exposed_through_all_compatibility_aliases(self):
         event = redemption_event(
