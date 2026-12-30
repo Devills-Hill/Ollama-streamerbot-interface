@@ -1,3 +1,10 @@
+### P0 Get Input dashboard cancellation is exercised through the real HTTP route — December 30, 2026
+
+- Existing WSGI integration coverage already verified that the dashboard can list a waiting prompt and submit a response that unblocks the actual broker request. It also covered stale response rejection.
+- Added the missing cancellation leg: a blocked action worker creates a prompt, the dashboard lists it, the HTTP cancel endpoint receives its prompt ID, and the worker returns `dismissed` without waiting for timeout. This verifies HTTP routing, broker state transition and worker release together.
+- Test commit: `6df4230cb4df8c7df6204e759d2db14cecfc3d1b`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite run on `d45a63ce1a2c64e32127d2928230ddf05bcc0add` is in progress and predates this new cancellation regression; a subsequent run is required.
+
 ### P0 Native Action execution error test distinguishes logs from returned diagnostics — December 30, 2026
 
 - Full-suite run on `b58f95f9791b88a6efef383ac8c62faa880bcdd6`: **965 passed, 1 failed**. The production boundary logs only the exception class for diagnostics while returning the fixed sanitized public error `Action execution failed unexpectedly.`; the regression incorrectly expected the exception class in the returned result.
