@@ -1881,10 +1881,10 @@ class NativeActionService:
                 return StepExecutionOutcome("Runtime safety interlocks no longer permit chat output.")
             try:
                 delivery = self.chat_sender(outbound, final_safety_check)
-            except BaseException as exc:
+            except Exception as exc:
                 # The provider may have accepted the message before its
                 # transport failed. Report an ambiguous outcome, not a
-                # retryable failure, and keep fatal exceptions out of workers.
+                # retryable failure. Process-control exceptions must propagate.
                 return StepExecutionOutcome(
                     "Chat delivery outcome is unknown "
                     f"({type(exc).__name__}); do not retry automatically."
