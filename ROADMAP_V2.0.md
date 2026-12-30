@@ -2331,3 +2331,10 @@
 - Both invalid-tier and positive tier tests now share a complete broadcaster/redeemer identity envelope. Positive cases use the supported `channel.subscription.message` subtype with `is_gift=False`; the legacy no-tier case omits subtype metadata entirely. Invalid tier values remain the only malformed field in their test.
 - Test-only commit: `f9cee77ef6d96f3e999208cdb99c4e3657f94351`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Subscription tier fixture diagnostic isolates matcher rejection
+
+- Localcast job `0eef0f0ff01dc763af7c2dd2cc0c2eef` on revision `37e1b686322022b2b45a7e33716efec5e0dab1e6` failed after **1,317 passed, 1 failed** at `TwitchSubscriptionEventTierValidationTests.test_supported_event_tiers_and_omitted_legacy_tier_remain_valid`, despite adding broadcaster and redeemer identity fields.
+- Added a direct `NativeActionTriggerRouter._matches` assertion with the exact event data in its failure message before the route assertion. This isolates matcher contract rejection from queue/context creation and will identify which subcase/payload is still invalid. Diagnostic-only test commit: `1a32dd6eb09372e5812d6108f66e484ac3783eda`.
+- Status: IMPLEMENTED — NOT VERIFIED; next full run is diagnostic.
