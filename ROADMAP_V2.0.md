@@ -1,3 +1,11 @@
+### P0 Native Twitch subscription trigger editor exposes all normalized EventSub variants — December 30, 2026
+
+- Traced subscription trigger configuration from the Actions editor through `channel.subscription` matching in `action_trigger_router.py` and the normalized EventSub event map.
+- Found that the editor's event-type selector exposed only new subscriptions, gift subscriptions, resubscription messages and subscription ends. The backend and trigger catalogue already supported community gift batches, gift upgrades and Prime upgrades, but an operator could not select those three event types when narrowing a subscription trigger. This made a valid native Twitch filter impossible to configure through the UI.
+- Added all three missing normalized event values to the selector and increased its visible size to show all seven supported choices. Existing `readConfig()` continues to persist the selected exact event names; no backend behavior or matching semantics were changed.
+- Added a dashboard contract regression asserting all seven event types are selectable and visible.
+- Status: IMPLEMENTED — NOT VERIFIED. Required command: `node --test tests/test_action_editor_coverage.js`. Then run the focused trigger routing suite: `python -m unittest tests.test_action_trigger_router`. Browser verification should create a subscription trigger, select each of the three newly exposed variants, save, reload, and confirm the selections persist. Tests were not executed in this session.
+
 ### P0 Native Twitch reward management preserves confirmed provider mutations when local audit storage fails — December 30, 2026
 
 - Traced the dashboard's create/update/delete reward workflow from `commands-redeems.js` through `/api/v1/commands-redeems/rewards` to the native Twitch adapter and back to the frontend.
