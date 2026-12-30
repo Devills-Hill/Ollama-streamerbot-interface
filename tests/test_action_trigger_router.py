@@ -7748,12 +7748,12 @@ class TwitchCommunityGiftActionVariableTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.subscription.community_gift", channel_id="100",
-            account_id="100", actor_id="300",
+            account_id="100", actor_id=None,
             occurred_at="2026-12-28T12:00:00Z", delivery_id="community-gift-vars-1",
             data={
                 "broadcaster_user_id": "100", "broadcaster_user_name": "Channel",
-                "broadcaster_user_login": "channel", "user_id": "300",
-                "user_name": "Gifter", "user_login": "gifter",
+                "broadcaster_user_login": "channel", "user_id": None,
+                "user_name": None, "user_login": None,
                 "tier": "1000", "is_anonymous": True,
                 "total": 7, "cumulative_total": 42,
             },
@@ -7783,7 +7783,8 @@ class TwitchCommunityGiftActionVariableTests(unittest.TestCase):
             account_id="100", actor_id="300",
             occurred_at="2026-12-28T12:00:00Z", delivery_id="community-gift-named-1",
             data={
-                "broadcaster_user_id": "100", "user_id": "300",
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "300",
                 "user_name": "Gifter", "user_login": "gifter",
                 "tier": "1000", "is_anonymous": False,
                 "total": 3, "cumulative_total": 12,
@@ -7807,18 +7808,16 @@ class TwitchCommunityGiftActionVariableTests(unittest.TestCase):
             account_id="100", actor_id="300",
             occurred_at="2026-12-28T12:00:00Z", delivery_id="community-gift-invalid-1",
             data={
-                "broadcaster_user_id": "100", "user_id": "300",
-                "tier": "1000", "is_anonymous": "false",
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "300",
+                "user_name": "Gifter", "user_login": "gifter",
+                "tier": "1000", "is_anonymous": False,
                 "total": True, "cumulative_total": -1,
             },
         )
         matches = NativeActionTriggerRouter().route(
             event, [action("community-gift", "channel.subscription")])
-        self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments.snapshot()
-        self.assertNotIn("anonymous", args)
-        self.assertNotIn("totalGifts", args)
-        self.assertNotIn("totalSubsGifted", args)
+        self.assertEqual(matches, [])
 
 
 class TwitchSubscriptionUpgradeActionVariableTests(unittest.TestCase):
@@ -7839,9 +7838,12 @@ class TwitchSubscriptionUpgradeActionVariableTests(unittest.TestCase):
                     channel_id="100", account_id="100", actor_id="300",
                     occurred_at="2026-12-28T12:00:00Z",
                     delivery_id=f"sub-upgrade-vars-{index}",
-                    data={"broadcaster_user_id": "100", "user_id": "300",
-                          "user_name": "Viewer", "user_login": "viewer",
-                          "tier": "1000"},
+                    data={"broadcaster_user_id": "100",
+                          "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel",
+                          "user_id": "300", "user_name": "Viewer", "user_login": "viewer",
+                          "tier": "1000",
+                          **({"is_anonymous": False, "total": 1, "cumulative_total": 1}
+                             if event_type == "channel.subscription.community_gift" else {})},
                 )
                 matches = NativeActionTriggerRouter().route(
                     event, [action("subscription", "channel.subscription")])
