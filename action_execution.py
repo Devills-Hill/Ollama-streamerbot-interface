@@ -2911,7 +2911,10 @@ class ActionExecutionEngine:
                         action.get("subactions", []), context, cancellation, budget.deadline,
                         budget.counter, records, depth=len(parent_stack),
                     )
-                    if not self._valid_execution_budget(budget):
+                    expected_stack = [*parent_stack, action_id]
+                    if (not self._valid_execution_budget(budget)
+                            or budget.action_stack is not stack_ref
+                            or stack_ref != expected_stack):
                         status, error = ActionExecutionStatus.FAILED, "Nested execution budget was corrupted."
                     result = ActionExecutionResult(
                         action_id, status, started, time.monotonic(), tuple(records), error,
