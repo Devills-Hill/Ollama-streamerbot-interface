@@ -666,7 +666,13 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             config["variable_name"] = variable_name
 
         if kind in {"twitch.chat.pin", "twitch.chat.pin_duration.update", "twitch.chat.unpin"}:
-            message_id = _bounded_text(config.get("message_id"), "Twitch pinned chat message ID", 256)
+            raw_message_id = config.get("message_id")
+            if (not isinstance(raw_message_id, str) or not raw_message_id
+                    or len(raw_message_id) > 256
+                    or any(ord(ch) < 33 or ord(ch) == 127
+                           or 0xD800 <= ord(ch) <= 0xDFFF for ch in raw_message_id)):
+                raise ValueError("Twitch pinned chat message ID must not contain whitespace or control characters.")
+            message_id = _bounded_text(raw_message_id, "Twitch pinned chat message ID", 256)
             variable_name = _bounded_text(config.get("variable_name", "twitchPinnedMessage"), "Twitch pinned-message output variable", 64)
             if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", variable_name) is None:
                 raise ValueError("Twitch pinned-message output variable must be a valid variable name.")
