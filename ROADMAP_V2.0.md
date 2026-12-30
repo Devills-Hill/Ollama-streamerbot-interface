@@ -1,3 +1,9 @@
+### P0 Raid-trigger identity regression uses canonical source and target broadcaster identities — December 30, 2026
+
+- Audited the next adjacent router fixture against the production raid contract after the follow fixture failure. The old raid test used a descriptive source ID, omitted the target/source login and display-name envelope, and did not bind the actor to the source broadcaster or account/channel to the target broadcaster.
+- Updated the positive fixture to use distinct numeric source/target IDs, matching event actor/channel/account identity, valid login/display-name fields and the viewer count. The negative source-ID case now uses a different numeric ID.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Malformed chat badges omit the role variable instead of publishing null — December 30, 2026
 
 - Localcast full pytest on `22eee3daecb42d8d0a17f6b3cbe547e7573cbbad`: **1,218 passed, 1 failed**. The malformed/missing badge test expected a `role` key with a null value, but the action-context contract deliberately omits role information when badge evidence is missing or malformed. Only a valid bounded empty badge list establishes the ordinary viewer role.
