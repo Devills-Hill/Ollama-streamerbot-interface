@@ -5834,27 +5834,40 @@ class NativeShoutoutTriggerTests(unittest.TestCase):
 
 
     def test_shoutout_create_moderator_identity_filters(self):
-        router = NativeActionTriggerRouter()
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.shoutout.create", channel_id="123", account_id="123",
-            actor_id="moderator-1", occurred_at="2026-12-27T00:00:00Z",
-            delivery_id="shoutout-moderator",
-            data={"viewer_count": 8, "to_broadcaster_user_id": "456",
-                  "to_broadcaster_user_login": "targetchannel",
-                  "moderator_user_id": "moderator-1",
-                  "moderator_user_login": "modlogin"})
+        def event_for(delivery_id):
+            return NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.shoutout.create",
+                channel_id="123", account_id="123", actor_id="789",
+                occurred_at="2026-12-27T00:00:00Z", delivery_id=delivery_id,
+                data={
+                    "broadcaster_user_id": "123",
+                    "broadcaster_user_login": "streamer",
+                    "broadcaster_user_name": "Streamer",
+                    "viewer_count": 8,
+                    "to_broadcaster_user_id": "456",
+                    "to_broadcaster_user_login": "targetchannel",
+                    "to_broadcaster_user_name": "Target Channel",
+                    "moderator_user_id": "789",
+                    "moderator_user_login": "modlogin",
+                    "moderator_user_name": "Mod Display",
+                    "started_at": "2026-12-27T00:00:00Z",
+                },
+            )
+        event = event_for("shoutout-moderator-match")
         matching = action("moderator", "channel.shoutout", config={
-            "moderator_user_id": "moderator-1", "moderator_user_login": "modlogin"})
-        self.assertEqual(len(router.route(event, [matching])), 1)
+            "moderator_user_id": "789", "moderator_user_login": "modlogin"})
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [matching])), 1)
         rejected = [
             action("wrong-moderator", "channel.shoutout",
-                config={"moderator_user_id": "moderator-2"}),
+                config={"moderator_user_id": "790"}),
             action("wrong-login", "channel.shoutout",
                 config={"moderator_user_login": "othermod"}),
             action("malformed", "channel.shoutout",
                 config={"moderator_user_login": None}),
         ]
-        self.assertEqual(router.route(event, rejected), [])
+        rejected_event = event_for("shoutout-moderator-rejected")
+        self.assertEqual(NativeActionTriggerRouter().route(rejected_event, rejected), [])
 
 
 class NativeSharedChatTriggerTests(unittest.TestCase):
