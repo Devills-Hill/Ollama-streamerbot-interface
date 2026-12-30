@@ -82,6 +82,39 @@ class StreamEventTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(classify_stream_event(event(source, name)), expected)
 
+    def test_native_twitch_outgoing_raid_uses_normalized_broadcaster_pair(self):
+        guidance = event_reaction_guidance(
+            "Twitch", "Raid",
+            {
+                "from_broadcaster": {"userName": "Devills_Hill"},
+                "to_broadcaster": {"userName": "MarineMammalRescue"},
+                "viewers": 17,
+            },
+            "Devills_Hill",
+        )
+        self.assertIn("OUTGOING raid", guidance)
+        self.assertIn("MarineMammalRescue", guidance)
+        self.assertIn("do NOT welcome an incoming raid", guidance)
+
+    def test_native_twitch_incoming_raid_uses_normalized_broadcaster_pair(self):
+        guidance = event_reaction_guidance(
+            "Twitch", "Raid",
+            {
+                "from_broadcaster": {"userName": "MarineMammalRescue"},
+                "to_broadcaster": {"userName": "Devills_Hill"},
+                "viewers": 17,
+            },
+            "Devills_Hill",
+        )
+        self.assertIn("INCOMING raid", guidance)
+        self.assertIn("MarineMammalRescue", guidance)
+        self.assertIn("do NOT describe this channel as sending a raid", guidance)
+
+    def test_native_twitch_raid_with_unknown_direction_stays_neutral(self):
+        guidance = event_reaction_guidance("Twitch", "Raid", {"viewers": 17}, "Devills_Hill")
+        self.assertIn("direction is UNKNOWN", guidance)
+        self.assertNotIn("welcome the incoming community", guidance)
+
     def test_summary_excludes_free_text_and_raw_payload(self):
         summary = event_context_summary(event(
             "Twitch", "Follow",
