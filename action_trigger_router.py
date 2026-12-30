@@ -411,7 +411,7 @@ class NativeActionTriggerRouter:
                 "positional_argument_defaults", "user_id", "user_login", "user_name",
             }
         elif trigger.get("type") == "custom.event":
-            allowed = {"event_name"}
+            allowed = common_keys | {"event_name"}
         elif trigger.get("type") == "sub_counter.rollover":
             allowed = common_keys | {"minimum_crossings", "maximum_crossings", "minimum_rollover_count"}
         elif trigger.get("type") in {"global.variable.changed", "global.variable.created",
