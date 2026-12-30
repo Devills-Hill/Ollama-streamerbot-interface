@@ -15841,6 +15841,10 @@ def event_reaction_guidance(
         return "For this " + category + " start event, give the room a concise in-character welcome."
     if any(x in name for x in ("streamoffline", "streamstopped", "streamingstopped", "livestop")):
         return "For this " + category + " stop event, give the room a brief warm sign-off."
+    if str(source or "").strip().casefold() == "twitch" and name == "adbreakupcoming":
+        return "A scheduled Twitch ad break is expected in approximately five minutes. Give viewers a clear, calm heads-up; do not claim the break has started, and do not praise ads."
+    if str(source or "").strip().casefold() == "twitch" and name == "adbreakstarting":
+        return "The Twitch ad break has actually started. Keep any reaction brief and factual; do not claim it was announced in advance or praise ads."
     if any(x in name for x in ("adbreak", "commercial", "adstarted")):
         return "For this " + category + " ad event, at most make a brief dry aside; do not praise ads or pressure viewers."
     if any(x in name for x in ("scene", "recording", "sourcevisibility", "obs")):
