@@ -1903,3 +1903,11 @@
 - The production constructor correctly rejects archives inside the active runtime data directory. Moved this fixture's active journal into a sibling `runtime/` directory, preserving the external archive under `external/`. No production validation was relaxed.
 - Test-only commit: `a75ff7c6660a205ea2c5fd5ff5899a5c880c1626`.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
+
+
+### Native Actions raid numeric-range regression fixture contract
+
+- Localcast full pytest on `81e04cf02d6a29c274a2427983d3a8a2a236c1ab`: **1,222 passed, 1 failed**. The failing `test_numeric_range_filters_fail_closed_on_invalid_bounds` built a raid event using the obsolete `from_broadcaster_user_id` shape and a non-numeric actor ID, omitting the normalized source/target identities and destination account binding required by the production raid matcher.
+- Corrected only the fixture to use source channel `200`, target/channel/account `100`, and actor `200`. The production fail-closed raid identity contract is unchanged.
+- Test-only commit: `9ac3f94eadaa2fd253db5ac7de833d85e3cc2d96`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun job `263703e9d40b736d77f72a28e7e1d35a` is running; no pass claim until its result is available.
