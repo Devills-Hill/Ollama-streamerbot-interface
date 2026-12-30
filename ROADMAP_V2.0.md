@@ -1,3 +1,10 @@
+### P0 Native Twitch chat-notification trigger preview uses the configured notice filters — December 30, 2026
+
+- Traced the Actions editor's synthetic preview path for `channel.chat.notification`. The editor persisted exact notice types, anonymity, tier, gift/upgrade state and subscriber/gifter identities, but the preview fixture always emitted `notice_type: "announcement"` and omitted the configured notice metadata. A subscription trigger configured for `sub`, gift, upgrade or participant filters could therefore report NO MATCH against its own generated preview, making the test workflow misleading.
+- Updated the synthetic EventSub fixture to derive its notice type and supported filter fields from the saved editor configuration, including anonymous notices and subscriber/gifter identity. The preview remains synthetic and does not enqueue or execute an action.
+- Added a regression to `tests/test_action_editor_coverage.js` asserting that all supported chat-notification filter values feed the preview fixture.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `node --test tests/test_action_editor_coverage.js` and `node --check web/assets/js/app.js`; then browser-verify at least a subscription notice, anonymous notice and paid/Prime upgrade filter. No tests or browser checks were executed in this session.
+
 ### P0 Native Twitch Cheer trigger is configurable in the Actions dashboard — December 30, 2026
 
 - Audited the normalized Twitch trigger catalogue against the Actions trigger editor. The router already matched `channel.cheer` and supported broadcaster/cheerer identity, message substring and inclusive minimum/maximum bit filters, but the dashboard had no Cheer-specific configuration branch. Operators could add a Cheer trigger but could not configure the filters the backend supports.
