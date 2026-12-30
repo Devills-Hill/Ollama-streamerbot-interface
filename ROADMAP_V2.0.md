@@ -1,3 +1,9 @@
+### P0 Native Twitch chat identity filters enforce actor/payload consistency at the trigger boundary — December 30, 2026
+
+- Full-suite run on `56c0e4af2280d0ba4ee8163725b43701129127d2`: **1,275 passed, 1 failed**. The actor-mismatch regression still admitted a Twitch chat action when the configured identity matched payload data but the normalized actor differed. Although the shared identity helper contains an actor check, the trigger now enforces this security invariant explicitly before applying user ID/login/display-name filters.
+- Added a direct guard in the `chat.message` matcher: when any chatter identity filter is configured, both the payload user ID and normalized actor ID must be canonical Twitch IDs and must match exactly. The existing helper continues to validate each configured identity field.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Chat moderation identity fixtures use the target-user actor supplied by EventSub normalizers — December 30, 2026
 
 - Full-suite run on `b1184d5fefd00f3f45612b5b31742ba63b983b76`: **1,273 passed, 1 failed**. The chat message deletion fixture attributed `actor_id` to an invented moderator ID even though the normalized contract intentionally attributes the affected target user; the corresponding clear-user-messages normalizer does the same. Full-chat-clear events have no target actor.
