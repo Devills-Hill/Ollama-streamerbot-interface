@@ -3275,3 +3275,11 @@
 - CI job 75de64214c98f71a579e8e92894123fe reached 1,545 passed before stopping at an AutoMod action-router test whose fixture omitted the required broadcaster/moderator/user/message envelope and expected an unsupported status value. Twitch documents only approved/denied for AutoMod message updates; the fixture now covers valid approved/denied payloads and asserts invalid status is rejected. Correction commit: 38ae3488cb9d2044d05689c12ee3a49141ebd9e5.
 - A fresh CI run was requested after the moderator routing changes but the runner connection timed out; verification is still pending.
 - Status remains IMPLEMENTED — NOT VERIFIED. Do not mark the EventSub workflow complete until CI reaches the new EventSub/provider-adapter tests and live Twitch verifies the separate bot/broadcaster sessions and moderator-scoped subscriptions.
+
+
+### AutoMod update held timestamp was incorrectly rejected by action routing — December 30, 2026
+
+- CI job 6f14391fa3057762e6877c6dc712cc77 reached 1,547 passed before failing `TwitchAutoModDecisionContextTests.test_automod_events_publish_message_decision_and_hold_timestamp`: `automodHeldAt` was missing for the update event.
+- Root cause was a production contract mismatch. Twitch's AutoMod Message Update EventSub payload includes `held_at`, but the action trigger matcher rejected any update containing `held_at`. The matcher now requires a valid RFC3339 `held_at` for both hold and update events, while continuing to reject hold-only `level` and `category` fields on updates and rejecting unsupported status values.
+- Added/updated tests for valid update timestamps and fail-closed invalid payloads. Production commit 9486dcf50dc420a7fbeed1e0f5ea89d93db9f95e; test commit 1b3e1c6db61401b23d67dffd2b465a6fe262254e.
+- New full CI job d33b56aa5d44f95f6da314f2bb75e883 queued against develop; verification pending.
