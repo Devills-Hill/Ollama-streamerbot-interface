@@ -7979,6 +7979,87 @@ class NativeOutboundEffectSerializationTests(unittest.TestCase):
 
 
 class NativeRewardRedemptionReconciliationTests(unittest.TestCase):
+    def test_reward_add_is_dispatched_to_commands_and_native_actions_with_normalized_identity(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"offline_mode": False},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="reward-dual-dispatch-")),
+        )
+        dispatched = []
+        runtime.command_redeem_profile_store.snapshot = Mock(return_value={"profiles": []})
+        runtime._is_duplicate_event = Mock(return_value=False)
+        runtime.record_twitch_reward_redemption_event = Mock()
+        runtime._submit_native_dispatch_with_backpressure = Mock(return_value=(True, "queued"))
+        runtime._dispatch_native_action_event = Mock(side_effect=lambda normalized, **kwargs: dispatched.append(normalized))
+        event = {
+            "source": "Twitch", "type": "RewardRedemption",
+            "timestamp": "2026-12-29T10:00:00Z", "delivery_id": "reward-add-uuid-1",
+            "data": {
+                "meta": {"provider": "twitch", "channel_id": "12345", "account_id": "12345"},
+                "reward": {"id": "92af127c-7326-4483-a52b-b0da0be61c01", "title": "Hydrate", "cost": 100},
+                "redemption": {"id": "redemption-uuid-1", "status": "fulfilled",
+                               "user_input": "blue", "redeemed_at": "2026-12-29T09:59:00Z"},
+                "user": {"userId": "23456", "userLogin": "viewer", "userName": "Viewer"},
+            },
+        }
+        try:
+            runtime._handle_event(event, runtime.session_generation)
+            runtime._submit_native_dispatch_with_backpressure.assert_called_once()
+            self.assertEqual(len(dispatched), 1)
+            normalized = dispatched[0]
+            self.assertEqual(normalized.event_type, "channel.reward_redemption")
+            self.assertEqual(normalized.data["broadcaster_user_id"], "12345")
+            self.assertEqual(normalized.data["redemption_id"], "redemption-uuid-1")
+            self.assertEqual(normalized.data["user_id"], "23456")
+            self.assertEqual(normalized.data["user_login"], "viewer")
+            self.assertEqual(normalized.data["status"], "fulfilled")
+            self.assertEqual(normalized.data["reward"]["id"],
+                             "92af127c-7326-4483-a52b-b0da0be61c01")
+        finally:
+            runtime.native_action_service.shutdown()
+            runtime.command_redeem_dispatch.stop_workers(timeout=0)
+
+    def test_reward_update_is_dispatched_to_native_actions_with_normalized_identity(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"offline_mode": False},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="reward-update-dispatch-")),
+        )
+        dispatched = []
+        runtime._is_duplicate_event = Mock(return_value=False)
+        runtime.record_twitch_reward_redemption_event = Mock()
+        runtime.native_twitch_adapter = SimpleNamespace(_redemption_status_store=object())
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
+            return_value=(True, "status_synchronized"),
+        )
+        runtime._dispatch_native_action_event = Mock(side_effect=lambda normalized, **kwargs: dispatched.append(normalized))
+        event = {
+            "source": "Twitch", "type": "RewardRedemptionUpdate",
+            "timestamp": "2026-12-29T10:01:00Z", "delivery_id": "reward-update-uuid-1",
+            "data": {
+                "meta": {"provider": "twitch", "channel_id": "12345", "account_id": "12345"},
+                "reward": {"id": "92af127c-7326-4483-a52b-b0da0be61c01", "title": "Hydrate", "cost": 100},
+                "redemption": {"id": "redemption-uuid-1", "status": "canceled",
+                               "user_input": "blue", "redeemed_at": "2026-12-29T09:59:00Z"},
+                "user": {"userId": "23456", "userLogin": "viewer", "userName": "Viewer"},
+            },
+        }
+        try:
+            runtime._handle_event(event, runtime.session_generation)
+            runtime.command_redeem_dispatch.submit_normalized_twitch_event.assert_called_once()
+            self.assertEqual(len(dispatched), 1)
+            normalized = dispatched[0]
+            self.assertEqual(normalized.event_type, "channel.reward_redemption_update")
+            self.assertEqual(normalized.data["broadcaster_user_id"], "12345")
+            self.assertEqual(normalized.data["redemption_id"], "redemption-uuid-1")
+            self.assertEqual(normalized.data["user_id"], "23456")
+            self.assertEqual(normalized.data["status"], "canceled")
+            self.assertEqual(normalized.data["reward"]["id"],
+                             "92af127c-7326-4483-a52b-b0da0be61c01")
+        finally:
+            runtime.native_action_service.shutdown()
+            runtime.command_redeem_dispatch.stop_workers(timeout=0)
+
     def test_eventsub_redemption_updates_increment_sync_revision_without_user_data(self):
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: {"offline_mode": False},
