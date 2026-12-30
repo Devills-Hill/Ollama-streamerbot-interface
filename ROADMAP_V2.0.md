@@ -1,3 +1,10 @@
+### P0 Chat-command projection test asserts trigger identity rather than action identity — December 30, 2026
+
+- Localcast full pytest on `82139fc1e8fec6a5e9ed30f23e72782db39a2112`: **1,174 passed, 1 failed**. The failing test expected `commandTriggerIds` to contain the action ID (`track-action`), but the projection intentionally contains the matched trigger definition ID (`trigger-1`). The shared test helper explicitly assigns that trigger ID.
+- Corrected the assertion to the actual trigger identity contract. Production projection is unchanged.
+- Test commit: `b11159a4b16c0cf58ab01c383a704fbcca9072ab`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Chat command positional defaults test preserves supplied-index precedence — December 30, 2026
 
 - Full-suite run on `cfc726158f8e738b5feef1868bba69d1edf135b8`: **1,168 passed, 1 failed**. The test supplied positional argument `play` at index 0 while configuring defaults `[\"search\", \"Unknown\"]`, but expected `search` at index 1. Runtime behavior is intentionally index-based: the supplied value overrides the default at index 0, and the unsupplied index 1 retains `Unknown`.
