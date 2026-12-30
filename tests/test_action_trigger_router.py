@@ -3590,6 +3590,7 @@ class TwitchRewardRedemptionPayloadValidationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         invalid_rewards = (
             {"id": "", "title": "Reward", "cost": 1},
+            {"id": "bad id", "title": "Reward", "cost": 1},
             {"id": "12345", "title": "", "cost": 1},
             {"id": "12345", "title": "Reward", "cost": -1},
             {"id": "12345", "title": "Reward", "cost": True},
@@ -3619,6 +3620,14 @@ class TwitchRewardRedemptionPayloadValidationTests(unittest.TestCase):
                   "status": "UNFULFILLED"})
         self.assertEqual(len(router.route(event, [action("match",
             "channel.reward_redemption")])), 1)
+        uuid_event = replace(event, data={
+            "reward": {"id": "92af127c-7326-4483-a52b-b0da0be61c01",
+                       "title": "Reward", "cost": 0},
+            "status": "UNFULFILLED",
+        })
+        self.assertEqual(len(router.route(uuid_event, [action(
+            "uuid-match", "channel.reward_redemption",
+        )])), 1)
 
 
 class TwitchRewardRedemptionUpdateIdentityTests(unittest.TestCase):
