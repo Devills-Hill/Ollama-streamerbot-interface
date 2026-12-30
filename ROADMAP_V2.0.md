@@ -1197,3 +1197,11 @@
 - Extended the disabled-auto-type list-preservation path to `one_of_ignore_case` and `not_one_of_ignore_case`; the existing Unicode `casefold()` comparison remains unchanged.
 - Production change: `1e05a88654cf7493406c186f3136ce5a5683ef64`.
 - Status: IMPLEMENTED — NOT VERIFIED. Focused conditional-string regressions and full-suite rerun pending.
+
+
+### Native Actions Unicode casefold matcher visibility
+- Localcast full pytest on `f17c2ed922a0390d823cd39166321ccb6ede0fb4`: **472 passed, 1 failed**. The case-insensitive string operator regression raised a `NameError` when invoking `casefold_text_match`.
+- Root cause: the Unicode boundary-aware matcher was nested inside the core executor registry factory, so it was available to text sub-actions but not to the separate conditional execution engine.
+- Extracted the matcher as a module-level helper, retained the registry-local wrapper for existing text actions, and routed condition operators through the shared helper. Existing Unicode expansion-boundary behavior is preserved.
+- Production change: `81ec4811f0611dd74c8e760d097ae8d0e91cd250`.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused conditional-string tests and full-suite rerun pending.
