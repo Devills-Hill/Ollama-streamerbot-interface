@@ -2423,17 +2423,20 @@ class NativeActionTriggerRouter:
             broadcaster_id = event.data.get("broadcaster_user_id")
             session_id = event.data.get("session_id")
             settings_event = event.event_type == "channel.guest_star_settings.update"
-            # Guest Star guest-update actor attribution comes from
-            # moderator_user_id (nullable when the guest made the change),
-            # never from guest_user_id or host_user_id.
-            moderator_id = event.data.get("moderator_user_id") if (
-                event.event_type == "channel.guest_star_guest.update") else None
-            if (moderator_id is not None and not _is_twitch_user_id(moderator_id)):
-                return False
+            # The EventSub normalizer attributes guest-update events to
+            # the guest subject and session-end events to the host subject;
+            # moderator_user_id remains separate participant metadata.
+            expected_actor_id = (
+                event.data.get("guest_user_id")
+                if event.event_type == "channel.guest_star_guest.update"
+                else event.data.get("host_user_id")
+                if event.event_type == "channel.guest_star_session.end"
+                else None
+            )
             if (not _is_twitch_user_id(broadcaster_id)
                     or event.channel_id != broadcaster_id
                     or event.account_id != broadcaster_id
-                    or event.actor_id != moderator_id
+                    or event.actor_id != expected_actor_id
                     or (not settings_event and (
                         not isinstance(session_id, str) or not session_id or len(session_id) > 256))):
                 return False
