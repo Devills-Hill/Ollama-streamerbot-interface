@@ -3210,23 +3210,22 @@ class TwitchSuspiciousUserIdentityNormalizationTests(unittest.TestCase):
     def test_suspicious_user_identity_matches_case_insensitively_and_rejects_malformed_values(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.suspicious_user.update", channel_id="100",
-            account_id="100", actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="suspicious-user-identity",
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
                   "broadcaster_user_name": "Channel", "moderator_user_id": "300",
                   "moderator_user_login": "mod", "moderator_user_name": "Moderator",
                   "user_id": "200", "user_login": "SuspiciousViewer",
                   "user_name": "Suspicious Viewer", "low_trust_status": "restricted"})
-        router = NativeActionTriggerRouter()
-        self.assertEqual(len(router.route(event, [action("match",
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match",
             "channel.suspicious_user", config={"user_id": "200",
             "user_login": "suspiciousviewer"})])), 1)
-        self.assertEqual(router.route(event, [action("null-types", "channel.suspicious_user", config={"event_types": None})]), [])
+        self.assertEqual(NativeActionTriggerRouter().route(event, [action("null-types", "channel.suspicious_user", config={"event_types": None})]), [])
         for config in ({"user_id": "２00"}, {"user_id": "200x"},
                        {"user_login": "invalid login"}, {"user_login": "x" * 26},
                        {"user_login": "another"}):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("reject",
+                self.assertEqual(NativeActionTriggerRouter().route(event, [action("reject",
                     "channel.suspicious_user", config=config)]), [])
 
 
@@ -3237,7 +3236,7 @@ class TwitchSuspiciousUserLifecycleActionContextTests(unittest.TestCase):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch",
                     event_type="channel.suspicious_user.update",
-                    channel_id="100", account_id="100", actor_id="300",
+                    channel_id="100", account_id="100", actor_id="200",
                     occurred_at=None, delivery_id="suspicious-state-" + status,
                     data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
                           "broadcaster_user_name": "Channel", "moderator_user_id": "300",
