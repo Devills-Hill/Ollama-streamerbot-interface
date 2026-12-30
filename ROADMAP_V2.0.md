@@ -2560,3 +2560,10 @@
 - Root cause: `_matches()` allowed and validated common `platform`, `channel_id`, `account_id`, and `actor_id` keys but never compared them to the normalized event. These saved trigger settings therefore had no effect. Added exact comparisons for all four fields; `account_id` uses only the explicit `event.account_id` and does not fall back to `channel_id`. Added focused positive/negative coverage for platform, channel and actor scope; the existing account tests cover explicit account match and missing-account fail-closed behavior.
 - Commits: production `0d246b64dcf420efb7dcc494a2b65b5c40fc6486`; tests `5b5205b45cd34e4f5686333db396e47c6c067200`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite and native EventSub route integration rerun.
+
+
+### Common scope filter tests isolate generic events from Twitch EventSub schema
+
+- Localcast job `43c14fae4b7de75874113c7ce606b9d7` on revision `141a80700d00905b1f1392261fc015d85faf7d87` failed after **1,346 passed, 1 failed** in the new platform/channel/actor scope test. The fixture used a Twitch `channel.follow` event with arbitrary nonnumeric channel/account IDs and an empty payload, so the existing Twitch EventSub schema correctly rejected it before common-scope filtering.
+- Reworked the account/platform/channel/actor scope tests to use a valid generic `custom.event` envelope with a declared event name. This keeps the test focused on the common filters without weakening native Twitch event validation. Test-only commit: `c2ded5247da4733510ca3257e509c369fdbe0ca1`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
