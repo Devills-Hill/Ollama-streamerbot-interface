@@ -1,3 +1,9 @@
+### Ban EventSub actor identity fixture correction — December 30, 2026
+
+- Full-suite CI at `6df83895c17f01e91e4964d46c71559d7fffeee5` stopped after 1,685 passed with `TwitchBanUnbanPayloadValidationRegressionTests.test_ban_accepts_rfc3339_timezone_offset_timestamps` failing.
+- Root cause: the shared ban/unban fixture populated `data.user_id` but set normalized `event.actor_id=None`. The production matcher correctly requires the normalized actor to equal the banned target ID, so the positive timestamp test never reached timestamp validation. Updated the fixture helper to derive actor_id from its target user ID; production validation is unchanged.
+- The focused reproduction is `pytest -q tests/test_action_trigger_router.py -k TwitchBanUnbanPayloadValidationRegressionTests`. Full-suite verification is pending.
+
 ### Ad-break broadcaster account fixture correction — December 30, 2026
 
 - Full-suite CI at `b79a8f7f2a6dbdd2825efda89da72dcbfef573c6` reached 1,681 passed before the positive ad-break payload test failed. The native handler correctly requires the event's authenticated `account_id` to match `broadcaster_user_id`; the test fixture omitted that account binding. Added `account_id="100"` to the ad-break fixture.
