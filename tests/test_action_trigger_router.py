@@ -7166,7 +7166,7 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
     def test_ad_break_broadcaster_and_requester_identity_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
-            channel_id="1234567890", account_id="1234567890", actor_id=None,
+            channel_id="1234567890", account_id="1234567890", actor_id="2345678901",
             occurred_at="2026-12-27T00:00:00Z", delivery_id="ad-break-identities",
             data={"broadcaster_user_id": "1234567890", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer Display",
