@@ -3590,15 +3590,20 @@ class ActionExecutionEngine:
                     outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
                     # Validate every branch before filtering. A malformed enabled
                     # flag must not silently turn a branch off or hide bad weights.
-                    if any(not isinstance(child, Mapping)
-                           or type(child.get("enabled", True)) is not bool
-                           for child in children):
+                    eligible = []
+                    invalid_branch = False
+                    for child in children:
+                        if (not isinstance(child, Mapping)
+                                or type(child.get("enabled", True)) is not bool):
+                            invalid_branch = True
+                            break
+                        if child.get("enabled", True) is True:
+                            eligible.append(child)
+                    if invalid_branch:
                         outcome_status, outcome_error = (
                             ActionExecutionStatus.FAILED,
                             "Random group contains an invalid branch definition.",
                         )
-                    else:
-                        eligible = [child for child in children if child.get("enabled", True)]
                     if outcome_status is not ActionExecutionStatus.COMPLETED:
                         pass
                     elif not eligible:
