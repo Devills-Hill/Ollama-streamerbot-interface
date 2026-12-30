@@ -1,3 +1,9 @@
+### P1 Commands & Redeems invalid scheduler identity concurrency — December 30, 2026
+
+- Traced bounded dispatch worker claiming in `BoundedDispatchQueue.process_one_available()`. When a `profile_key` callback failed, every affected envelope received the same `("invalid-profile-key",)` claim. This contradicted the documented per-envelope fallback and serialized otherwise unrelated malformed-identity deliveries behind one worker, reducing pool throughput during identity resolver failures.
+- Changed the fallback claim to include the queued envelope object's identity, keeping claims unique per envelope while retaining the safe behavior that no invalid profile can collide with a valid profile key. Added a concurrent regression that requires two invalid-key envelopes to enter processing before either is released.
+- Status: IMPLEMENTED — NOT VERIFIED. Requires `python -m unittest tests.test_command_redeem_queue.BoundedDispatchQueueTests.test_invalid_profile_key_fallback_does_not_serialize_unrelated_events`, followed by `python -m unittest tests.test_command_redeem_queue` and `python -m unittest tests.test_command_redeem_runtime`.
+
 ### P0 Native Twitch chat sender metrics preserve process-control exceptions — December 30, 2026
 
 - Traced `TwitchChatSender.send_chat()` after Helix has returned a confirmed send. Metrics persistence was wrapped in `except BaseException` to ensure a metrics adapter could not change the provider result. That also swallowed `KeyboardInterrupt` and `SystemExit`, preventing process shutdown/interruption during post-send metrics I/O.
