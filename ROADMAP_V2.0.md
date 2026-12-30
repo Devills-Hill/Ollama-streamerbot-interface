@@ -2876,3 +2876,11 @@
 - The online stream fixture omitted `account_id`, while the production matcher explicitly requires broadcaster ID to equal channel ID and account ID, with no actor. The identity assertions also reused the same delivery ID on a single router, which would deduplicate later attempts.
 - Rebuilt stream lifecycle identity and metadata fixtures with explicit broadcaster account scope, valid online/offline fields, and a fresh event/router per assertion. This also fixes adjacent stream ID/type tests that omitted account scope and reused delivery IDs. Test-only commit: `bff77d48e80c1a23f276cc9570d738ac6355d82e`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Shoutout create moderator identity fixture matches Twitch's complete create schema
+
+- Localcast job `340fb15e9ccf134e896b30ddec848f81` on revision `410e7f5f2504b13f0c6cfb5a55f1fb8a68b17008` passed stream lifecycle identity/metadata checks, then failed after **1,398 passed, 1 failed** at `NativeShoutoutTriggerTests.test_shoutout_create_moderator_identity_filters`.
+- The create fixture used a nonnumeric moderator ID (`moderator-1`) and omitted required broadcaster identity, target display name, moderator display name, and `started_at`. Twitch identity validation correctly rejected the malformed envelope before checking the configured moderator filter.
+- Replaced it with a complete broadcaster-scoped create event, canonical numeric moderator/target IDs, required login/display-name fields and timestamp. Positive and negative cases now use distinct delivery identities and routers. Test-only commit: `673c7fcdfa1f8326639df57823b9e1490d477fa9`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
