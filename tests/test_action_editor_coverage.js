@@ -500,3 +500,24 @@ test("native Twitch chat notification trigger exposes provider notice filters", 
   }
   assert.ok(branch.includes("readConfig=()=>"), "notification filters must serialize into trigger config");
 });
+
+test("native Twitch Cheer trigger editor exposes identity, message and inclusive bit filters", () => {
+  for (const fragment of [
+    'trigger.type==="channel.cheer"',
+    '"broadcaster_user_id"',
+    '"broadcaster_user_login"',
+    '"user_id"',
+    '"user_login"',
+    '"user_name"',
+    '"minimum_bits"',
+    '"maximum_bits"',
+    '"message_contains"',
+    "Number.isSafeInteger(draft[key])",
+    "Minimum bits cannot exceed maximum bits.",
+    "Anonymous cheers have no user identity",
+    'trigger.type==="channel.cheer"',
+  ]) {
+    assert.ok(dashboard.includes(fragment), `Missing Cheer trigger editor contract: ${fragment}`);
+  }
+});
+
