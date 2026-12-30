@@ -1,3 +1,10 @@
+### P1 User-global identity rejection test now supplies an actually incomplete identity — December 30, 2026
+
+- Localcast full pytest on `cf2d90bb9dd7105e4d5f85536ae939baaf318d7d`: **542 passed, 1 failed**. The first failing test was `GlobalVariableStoreTests.test_user_scope_fails_closed_without_stable_identity`. Inspection of `validate_user_identity` showed that the fixture's first identity contained all four required non-empty fields, so it was valid under the documented store contract; the test incorrectly expected rejection.
+- Corrected the negative fixture to provide an empty actor ID. The separate no-identity read assertion remains intact. No production validation was relaxed or changed.
+- Test-only change: `63262faad853fb23739d126146c9cebdd26b6835`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full-suite rerun pending.
+
 ### P1 User-scoped global executor test uses the canonical ViewerIdentity key — December 30, 2026
 
 - The next full Localcast run on `187ed9af67e0d9c54f031c229b8982a2bb0ff49b` advanced to **530 passed, 1 failed**. The first fixture correction supplied the required runtime safety callback; the subsequent failure exposed that the manually assembled `actor_identity` still used a colon-delimited key rather than the canonical JSON account-scoped key emitted by `ViewerIdentity.key`.
