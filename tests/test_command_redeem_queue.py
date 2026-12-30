@@ -50,6 +50,45 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         )[0])
         dispatch._queue.join()
 
+    def test_invalid_profile_key_fallback_does_not_serialize_unrelated_events(self):
+        dispatch = BoundedDispatchQueue()
+        self.assertEqual(dispatch.submit("invalid-a", {}, {}), (True, "queued"))
+        self.assertEqual(dispatch.submit("invalid-b", {}, {}), (True, "queued"))
+
+        started = threading.Barrier(2)
+        release = threading.Event()
+        processed = []
+        processed_lock = threading.Lock()
+
+        def processor(envelope):
+            started.wait(timeout=2)
+            release.wait(timeout=2)
+            with processed_lock:
+                processed.append(envelope.provider_event_id)
+
+        def worker():
+            dispatch.process_one_available(
+                processor,
+                profile_key=lambda _item: (_ for _ in ()).throw(ValueError("invalid key")),
+                timeout=1,
+            )
+
+        workers = [threading.Thread(target=worker) for _ in range(2)]
+        for item in workers:
+            item.start()
+        try:
+            # Both workers must claim a distinct malformed-key envelope before
+            # either processor is released. A shared sentinel deadlocks here.
+            started.wait(timeout=2)
+        finally:
+            release.set()
+        for item in workers:
+            item.join(timeout=2)
+        self.assertTrue(all(not item.is_alive() for item in workers))
+        self.assertCountEqual(processed, ["invalid-a", "invalid-b"])
+        self.assertEqual(dispatch.size, 0)
+        dispatch._queue.join()
+
     def test_profile_scheduler_skips_busy_profile_and_preserves_its_fifo(self):
         dispatch = BoundedDispatchQueue()
         self.assertEqual(dispatch.submit(
