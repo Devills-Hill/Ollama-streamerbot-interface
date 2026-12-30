@@ -1,3 +1,9 @@
+### P0 Deferred timer safety regression captures the callback actually admitted — December 30, 2026
+
+- Full-suite run on `351830f9be55081a9940e5c0522c9fcd6f0d5f95`: **1,131 passed, 1 failed**. The test replaced `scheduler._safety_check` after the timer's deferred guard had already captured the original callback as a default argument. The worker therefore correctly invoked the original always-true callback and never entered the test's blocking callback.
+- Changed the fixture so the blocking callback is installed before timer admission; its first call permits the scheduler tick and its deferred invocation blocks until shutdown. This now tests the intended post-callback generation recheck without mutating an already-captured closure.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Queue bulk-cancel regression keeps the selected queue pending until cancellation — December 30, 2026
 
 - Localcast full pytest on `d45a63ce1a2c64e32127d2928230ddf05bcc0add`: **820 passed, 1 failed**. `QueueBulkControlTests.test_clear_pending_cancels_only_selected_queue_and_preserves_running_jobs` submitted work to an active secondary queue with its own worker, then assumed the job remained pending. The secondary worker was free to execute it before `clear_pending()`; this was a race in the test setup, not evidence that production bulk cancellation failed.
