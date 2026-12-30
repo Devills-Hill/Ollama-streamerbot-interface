@@ -8695,18 +8695,16 @@ class TwitchShieldModeLifecycleContextTests(unittest.TestCase):
             self.assertEqual(args["moderatorLogin"], "mod")
             self.assertEqual(args["shieldModeStartedAt"], "2026-12-27T11:00:00Z")
 
-    def test_shield_mode_suppresses_identity_when_channel_mismatches(self):
+    def test_shield_mode_rejects_channel_mismatch(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.shield_mode.begin",
             channel_id="999", account_id="999", actor_id="300", occurred_at=None,
             delivery_id="shield-mismatch",
             data={"broadcaster_user_id": "100", "moderator_user_id": "300"},
         )
-        args = NativeActionTriggerRouter().route(
-            event, [action("shield", "channel.shield_mode")])[0][1].arguments.snapshot()
-        self.assertNotIn("broadcastUserId", args)
-        self.assertNotIn("moderatorId", args)
-        self.assertTrue(args["shieldModeActive"])
+        matches = NativeActionTriggerRouter().route(
+            event, [action("shield", "channel.shield_mode")])
+        self.assertEqual(matches, [])
 
 
 class TwitchChatSettingsActionContextTests(unittest.TestCase):
