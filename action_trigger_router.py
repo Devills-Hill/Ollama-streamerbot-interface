@@ -1659,6 +1659,16 @@ class NativeActionTriggerRouter:
                         return False
         if trigger.get("type") == "chat.message":
             if event.provider == "twitch":
+                # Bind every configured chatter identity filter directly to
+                # the normalized EventSub actor. This guard belongs at the
+                # chat trigger boundary as well as in the shared identity
+                # helper so no future helper reuse can bypass actor matching.
+                if any(key in config for key in ("user_id", "user_login", "user_name")):
+                    payload_actor_id = event.data.get("user_id")
+                    if (not _is_twitch_user_id(payload_actor_id)
+                            or not _is_twitch_user_id(event.actor_id)
+                            or event.actor_id != payload_actor_id):
+                        return False
                 if not _matches_twitch_identity_filter(config, event, "user_id", "user_login", "user_name"):
                     return False
                 if "user_name" in config and (
