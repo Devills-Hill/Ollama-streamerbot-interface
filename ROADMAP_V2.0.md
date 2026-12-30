@@ -1,3 +1,11 @@
+### P0 Channel-update title-filter regression supplies the required broadcaster envelope — December 30, 2026
+
+- Localcast full pytest on `5cdcf393355cc6cdd1f04ddc5a34bf4dbf1ce961`: **1,155 passed, 1 failed**. `NativeActionTriggerRouterTests.test_channel_update_title_match_modes` supplied a channel ID and title but omitted the broadcaster account ID and `broadcaster_user_id` envelope field.
+- Production routing intentionally requires `channel_id == account_id == broadcaster_user_id` and no actor identity for Twitch `channel.update` events. A separate envelope-identity test already asserts that contract; the title-filter fixture was invalid.
+- Updated the fixture with matching broadcaster/channel/account identity. Production identity validation remains unchanged.
+- Test commit: `1f3ad6575511f6d43eeb3c8d553381430d26ef2b`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 First timer deadline regression supplies the required runtime safety gate — December 30, 2026
 
 - Full-suite run on `4d2b3c055d4b1f3b88fb96bd1b227a5e6f679255`: **1,136 passed, 1 failed**. The first-deadline test invoked `_tick()` on a newly constructed scheduler without installing the safety callback. The current scheduler correctly does no work until a runtime safety gate is configured, so no deadline was created.
