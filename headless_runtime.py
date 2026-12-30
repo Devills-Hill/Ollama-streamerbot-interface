@@ -148,7 +148,7 @@ from action_file_watcher_registry import FileWatcherRegistry
 from action_history import ActionExecutionHistoryStore
 from moderation_audit import ModerationAuditStore
 from action_service import NativeActionService
-from action_queue import QueueSchedulerError
+from action_queue import QueueFullError, QueueSchedulerError
 from membership_groups import MembershipGroupStore
 from sub_counter import SubCounterStore
 from action_global_variables import GlobalVariableStore
@@ -4701,28 +4701,45 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         generation: int,
     ) -> list[str]:
         """Fence event-trigger admission against Stop/restart generation changes."""
-        with self._lock:
-            if generation != self.session_generation or self.stop_event.is_set():
-                return []
+        deadline = time.monotonic() + 30.0
+        admission_error: BaseException | None = None
+        while True:
+            with self._lock:
+                if generation != self.session_generation or self.stop_event.is_set():
+                    return []
             try:
                 job_ids = self.native_action_service.dispatch_event(
                     event, safety_check=safety_check,
+                    queue_wait_timeout=min(5.0, max(0.0, deadline - time.monotonic())),
                 )
+                break
+            except QueueFullError as exc:
+                # The action service commits claims for already-admitted
+                # matches and releases the rest. Re-dispatching this same
+                # delivery is therefore safe: only still-unadmitted actions
+                # can be returned by the router on the next pass.
+                if not getattr(exc, "retryable", True) or time.monotonic() >= deadline:
+                    admission_error = exc
+                    break
+                continue
             except QueueSchedulerError as exc:
-                # Queue saturation/stoppage is an expected admission outcome,
-                # not an unhandled provider-event failure. Keep the operator
-                # signal bounded and never include event payloads or exception text.
-                event_type = event.event_type if isinstance(event.event_type, str) else "provider event"
-                self._record_activity(
-                    f"Native action event {event_type[:64]} was not queued "
-                    "(action queue unavailable or full).",
-                    category="action",
-                )
-                self._log(
-                    f"Native action event {event_type[:64]} admission failed "
-                    f"({type(exc).__name__})."
-                )
-                return []
+                admission_error = exc
+                break
+        if admission_error is not None:
+            # A dispatch may have admitted earlier matching actions before a
+            # later action encountered a terminal queue failure. Report that
+            # partial outcomes are possible; never claim that nothing queued.
+            event_type = event.event_type if isinstance(event.event_type, str) else "provider event"
+            self._record_activity(
+                f"Native action event {event_type[:64]} admission was incomplete "
+                "(action queue unavailable or full); previously admitted actions may still run.",
+                category="action",
+            )
+            self._log(
+                f"Native action event {event_type[:64]} admission incomplete "
+                f"({type(admission_error).__name__}); earlier admitted actions remain queued."
+            )
+            return []
         if job_ids:
             event_type = event.event_type if isinstance(event.event_type, str) else "provider event"
             self._record_activity(
