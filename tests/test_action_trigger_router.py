@@ -7623,7 +7623,7 @@ class TwitchUnbanRequestActionVariableTests(unittest.TestCase):
                     "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
                     "broadcaster_user_name": "Channel", "user_id": "200",
                     "user_login": "viewer", "user_name": "Viewer",
-                    "request_id": f"request-{index}",
+                    "request_id": f"request-{index}", "created_at": "2026-12-28T12:00:00Z",
                 }
                 actor_id = "200"
                 if "resolve" in event_type:
@@ -7631,6 +7631,7 @@ class TwitchUnbanRequestActionVariableTests(unittest.TestCase):
                         "status": "approved" if expected.get("unbanRequestApproved") else "denied",
                         "moderator_user_id": "300", "moderator_user_login": "moderator",
                         "moderator_user_name": "Moderator", "resolution_text": "Reviewed",
+                        "resolved_at": "2026-12-28T12:00:00Z",
                     })
                     actor_id = "300"
                 else:
