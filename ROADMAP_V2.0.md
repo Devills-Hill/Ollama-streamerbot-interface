@@ -1,3 +1,11 @@
+### P1 Commands/Redeems safe-retry HTTP route integration coverage — December 30, 2026
+
+- Added WSGI-level POST tests for `/api/v1/commands-redeems/retry-safe-delivery`.
+- Success case verifies the route looks up the one-shot candidate by exact provider delivery ID, loads the latest saved profile, passes that profile to the dispatch service, returns HTTP 202 and records an aggregate audit event.
+- Deleted-profile case verifies HTTP 409 and proves no replay is submitted and no success audit event is written.
+- Test commit: `63a43d901106986b58c93799ea40427f8c04565c`.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused and full-suite execution pending.
+
 ### P0 Malformed journal stream-close regression uses private journal permissions — December 30, 2026
 
 - Full-suite run on `19d58eef658de9492ecada8572ae5fdffcdcaf78`: **699 passed, 1 failed**. The JSON parse/stream-close precedence test wrote its malformed journal with the default 0644 mode, so the hardened reader correctly rejected permissions before reaching JSON parsing and descriptor-close precedence.
