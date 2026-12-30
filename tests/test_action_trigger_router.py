@@ -2524,7 +2524,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                   "broadcaster_user_name": "Channel", "user_id": "200",
                   "user_login": "gifter", "user_name": "Gifter",
                   "tier": "2000", "event_type": "channel.subscription.message",
-                  "is_gift": True},
+                  "is_gift": True, "is_anonymous": False, "total": 1},
         )
         gift_action = action("gift-only", "channel.subscription",
                              config={"is_gift": True})
