@@ -1,3 +1,10 @@
+### P0 Native Twitch Shoutout dual-direction filter execution — December 30, 2026
+
+- End-to-end trace of the new dashboard configuration exposed a backend matching defect: when a trigger subscribed to both `create` and `receive`, configuring the target identity for create and source identity for receive caused both variants to fail. The matcher previously attempted to match all three direction-specific identity groups against every event, although Twitch payloads intentionally omit the opposite-direction fields.
+- Updated matching to apply target + moderator identity filters only to create events and source identity filters only to receive events. Configured filters remain strict on their applicable event direction.
+- Added router integration regressions proving a single dual-direction trigger can carry both identity configurations and match both payload shapes, while mismatches on the applicable direction still reject.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `python -m unittest tests.test_action_trigger_router.TwitchShoutoutDirectionalIdentityConfigurationTests` and `python -m unittest tests.test_action_trigger_router`. Tests were not executed in this session; no local checkout/Python test environment is available.
+
 ### P0 Native Twitch Shoutout trigger editor and directional previews — December 30, 2026
 
 - Traced native Shoutout EventSub normalization and router matching. The backend supports create/receive variants, direction-specific source/target identities, moderator identity on create, and viewer-count bounds. The dashboard had only a generic create-shaped preview and no dedicated editor; its legacy preview keys did not match the router's supported identity filter keys.
