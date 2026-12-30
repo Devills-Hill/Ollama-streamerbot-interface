@@ -1,3 +1,9 @@
+### P0 Native Action Switch history budget also reserves the enclosing Switch record — December 30, 2026
+
+- The post-fix run on `f0e8543bdab21ebc7bd3c999b9a847360e350303` still reported 65 records for a 64-step history cap. The first reservation correction accounted for the selected branch completion record but missed the enclosing Switch step, which is appended after branch traversal.
+- Switch skipped-branch recording now reserves one slot for the enclosing Switch record and one additional slot when a branch is selected. This closes the remaining off-by-one while keeping skipped traversal bounded.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused Switch history-budget and full-suite tests are pending.
+
 ### P0 Native Action Switch skipped records reserve the selected-branch history slot — December 30, 2026
 
 - The fail-fast suite reached `SwitchSkippedBranchBudgetTests.test_unselected_switch_branches_share_one_traversal_budget` after 509 passing tests. Once the test fixture correctly measured the bounded second traversal, it exposed a real off-by-one in the action-history budget: `record_skipped` could consume all 64 records before the selected branch's own completion record was appended, yielding 65.
