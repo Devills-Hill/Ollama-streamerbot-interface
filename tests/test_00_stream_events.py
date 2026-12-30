@@ -86,8 +86,12 @@ class StreamEventTests(unittest.TestCase):
         guidance = event_reaction_guidance(
             "Twitch", "Raid",
             {
-                "from_broadcaster": {"userName": "Devills_Hill"},
-                "to_broadcaster": {"userName": "MarineMammalRescue"},
+                "from_broadcaster_user_id": "100",
+                "from_broadcaster_user_login": "Devills_Hill",
+                "from_broadcaster_user_name": "Devills_Hill",
+                "to_broadcaster_user_id": "300",
+                "to_broadcaster_user_login": "MarineMammalRescue",
+                "to_broadcaster_user_name": "Marine Mammal Rescue",
                 "viewers": 17,
             },
             "Devills_Hill",
@@ -100,8 +104,12 @@ class StreamEventTests(unittest.TestCase):
         guidance = event_reaction_guidance(
             "Twitch", "Raid",
             {
-                "from_broadcaster": {"userName": "MarineMammalRescue"},
-                "to_broadcaster": {"userName": "Devills_Hill"},
+                "from_broadcaster_user_id": "300",
+                "from_broadcaster_user_login": "MarineMammalRescue",
+                "from_broadcaster_user_name": "Marine Mammal Rescue",
+                "to_broadcaster_user_id": "100",
+                "to_broadcaster_user_login": "Devills_Hill",
+                "to_broadcaster_user_name": "Devills_Hill",
                 "viewers": 17,
             },
             "Devills_Hill",
