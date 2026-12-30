@@ -971,17 +971,20 @@ class NativeActionExecutionContractTests(unittest.TestCase):
     def test_core_variable_power_supports_integer_fractional_and_negative_exponents(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
-        context = ExecutionContext(variables={"coins": 3, "fraction": 9.0, "negative": 2})
-        result = ActionExecutionEngine(registry).execute(action([
-            step("power", "core.variables.power", {"name": "coins", "amount": 3}),
-            step("power-fraction", "core.variables.power", {"name": "fraction", "amount": 0.5}),
-            step("power-negative", "core.variables.power", {"name": "negative", "amount": -2}),
-        ]), context=context)
-        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED,
-                         msg=f"{result.error!r}; steps={result.steps!r}")
-        self.assertEqual(context.variables.lookup("coins").value, 27)
-        self.assertEqual(context.variables.lookup("fraction").value, 3.0)
-        self.assertEqual(context.variables.lookup("negative").value, 0.25)
+        cases = (
+            ("coins", 3, 3, 27),
+            ("fraction", 9.0, 0.5, 3.0),
+            ("negative", 2, -2, 0.25),
+        )
+        for name, initial, exponent, expected in cases:
+            with self.subTest(variable=name, exponent=exponent):
+                context = ExecutionContext(variables={name: initial})
+                result = ActionExecutionEngine(registry).execute(action([
+                    step("power", "core.variables.power", {"name": name, "amount": exponent}),
+                ]), context=context)
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED,
+                                 msg=f"{result.error!r}; steps={result.steps!r}")
+                self.assertEqual(context.variables.lookup(name).value, expected)
 
     def test_core_variable_power_rejects_missing_boolean_complex_and_unbounded_results(self):
         registry = SubActionExecutorRegistry()
