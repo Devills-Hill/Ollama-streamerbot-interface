@@ -2286,3 +2286,11 @@
 - The optional-counter positive event and adjacent negative/payload-validation events used actor ID `200` and omitted `broadcaster_user_id`. The production matcher correctly requires broadcaster ID to match channel/account and actor to be absent, so those tests never reached their intended counter/contribution assertions.
 - Corrected the affected event-counter, contribution-payload and malformed-type fixtures to use broadcaster ID `100` and `actor_id=None`; malformed values and assertions remain intact. Test-only commit: `801c483b10a199e3ca9313f941b962fbfc4e12d7`.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
+
+
+### Prediction top-predictor regression constructs the normalized event envelope
+
+- Localcast job `858392534922f433374dba9b3bdebb63` on revision `1de127240455ab8d4bb9e65012c85126760c88b8` failed fast after **1,309 passed, 1 failed**. Exact failure: `TwitchPredictionTopPredictorIdentityValidationTests.test_end_event_rejects_malformed_predictor_login` raised `TypeError` because its `NormalizedEvent` omitted required constructor fields `platform`, `channel_id`, `actor_id`, `occurred_at`, and `delivery_id`.
+- Added the canonical Twitch platform/channel/account scope, no actor, timestamp and delivery ID to the fixture. The malformed predictor login assertion is unchanged; production code is unchanged.
+- Test-only commit: `c49446fb36a977f969fddb57b8f6c7e800d98666`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
