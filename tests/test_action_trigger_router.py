@@ -12025,7 +12025,7 @@ class TwitchModeratorDisplayNameParityTests(unittest.TestCase):
     def test_ban_trigger_can_filter_moderator_display_name(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.ban", channel_id="100", account_id="100",
-            actor_id="300", occurred_at="2026-12-27T12:00:00Z", delivery_id="ban-mod-name",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z", delivery_id="ban-mod-name",
             data={"broadcaster_user_id": "100", "user_id": "200",
                   "user_login": "target", "user_name": "Target",
                   "moderator_user_id": "300", "moderator_user_login": "mod",
