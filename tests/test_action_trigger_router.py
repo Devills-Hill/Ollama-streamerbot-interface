@@ -6365,7 +6365,11 @@ class TwitchWarningActionTriggerTests(unittest.TestCase):
     def test_warning_send_and_acknowledgement_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.warning.send",
             channel_id="100", account_id="100", actor_id="300", occurred_at="2026-12-27T05:00:00Z",
-            delivery_id="warning-1", data={"user_id": "300", "user_login": "viewer", "reason": "Be kind"})
+            delivery_id="warning-1", data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "user_id": "300", "user_login": "viewer", "user_name": "Viewer",
+                "reason": "Be kind"})
         definition = [action("warning", "channel.warning", config={
             "event_types": ["send"], "user_id": "300", "reason_contains": "KIND"})]
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
