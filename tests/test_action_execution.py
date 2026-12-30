@@ -2454,14 +2454,17 @@ class NativeActionExecutionContractTests(unittest.TestCase):
     def test_core_json_paths_reject_malformed_rfc6901_escape_sequences(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
+        context = ExecutionContext(variables={
+            "payload": {"a~2b": "must-not-match"}, "selected": "keep",
+        })
         result = ActionExecutionEngine(registry).execute(action([
             step("read", "core.json.get-path", {
                 "source_name": "payload", "path": "/a~2b", "variable_name": "selected",
             }),
-        ]), context=ExecutionContext(variables={"payload": {"a~2b": "must-not-match"}}))
+        ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(result.error, "Sub-action execution failed.")
-        self.assertFalse(context.lookup("selected").found)
+        self.assertEqual(context.lookup("selected").value, "keep")
     def test_core_json_get_path_validates_config_and_honors_cancellation(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
