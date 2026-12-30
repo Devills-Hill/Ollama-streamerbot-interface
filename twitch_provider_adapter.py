@@ -1934,6 +1934,7 @@ class NativeTwitchProviderAdapter:
             if broadcaster_oauth_client is not None else None
         )
         self._websocket = websocket_client
+        self._broadcaster_websocket = None
         self._reward_catalog_lock = threading.RLock()
         self._reward_catalog_cache: list[dict] = []
         self._reward_catalog_cached_at = 0.0
