@@ -2183,6 +2183,9 @@ class TwitchEventSubTests(unittest.TestCase):
             {"type": "cheermote", "text": "Cheer100", "cheermote": {
                 "prefix": "Cheer", "bits": 100, "tier": 1,
             }},
+            {"type": "gif", "text": "party", "gif": {
+                "id": "gif-1", "url": "https://example.test/gif-1",
+            }},
         ]
         frame["payload"]["event"]["message"]["fragments"] = fragments
         event = normalize_chat_notification(
