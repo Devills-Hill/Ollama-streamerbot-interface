@@ -6,7 +6,7 @@
 - Removed the old external WebSocket URL/password import from `migrate-desktop.sh`; updated Docker build inputs to omit retired modules and include the provider-neutral prompt classifier module.
 - Removed old dashboard route aliases and branded export identifiers. The native Events editor retains only its native Twitch inventory and bounded saved-setting alias migration.
 - Added an early regression guard that checks runtime, browser assets, deployment files, environment templates and test imports for retired integration references.
-- This is code-side cleanup, not a claim of live Twitch verification. The latest Dell1 full-suite run is still in progress; the preceding run reached 1,450 passes before an unrelated subscription-tier action-router assertion failed.
+- This is code-side cleanup, not a claim of live Twitch verification. The latest Dell1 full-suite run reached 1,453 passing tests before stopping at an unrelated subscription-tier action-router assertion (`test_subscription_tier_filter_accepts_supported_tiers`, 0 matches instead of 1). The early native-integration guard and native stream-event regressions passed.
 
 ### Native Twitch EventSub inventory and per-event controls — December 30, 2026
 
