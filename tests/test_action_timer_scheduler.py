@@ -271,22 +271,24 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
         entered = threading.Event()
         release = threading.Event()
         captured = []
+        calls = {"count": 0}
         def blocking_safety():
-            entered.set()
-            self.assertTrue(release.wait(1.0))
+            calls["count"] += 1
+            if calls["count"] > 1:
+                entered.set()
+                self.assertTrue(release.wait(1.0))
             return True
 
         scheduler = NativeActionTimerScheduler(
             Store(), lambda *args, **kwargs: captured.append(kwargs["safety_check"]),
         )
-        scheduler.start(lambda: True)
+        scheduler.start(blocking_safety)
         try:
             scheduler._tick()
             key = ("timer-action", "timer-trigger")
             scheduler._deadlines[key] = time.monotonic() - 1
             scheduler._tick()
             self.assertEqual(len(captured), 1)
-            scheduler._safety_check = blocking_safety
 
             result = []
             worker = threading.Thread(target=lambda: result.append(captured[0]()))
