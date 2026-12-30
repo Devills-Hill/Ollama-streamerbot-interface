@@ -1,3 +1,10 @@
+### P0 Native Twitch chat ingress accepts documented GIF message fragments — December 30, 2026
+
+- Compared `normalize_chat_notification()` with Twitch's current `channel.chat.message` EventSub reference. Twitch documents five fragment types: `text`, `cheermote`, `emote`, `mention`, and `gif`. The normalizer accepted only the first four, so a valid chat message containing a GIF fragment was rejected before runtime admission. This could silently discard an otherwise valid incoming chat event.
+- Added `gif` to the accepted fragment-type set. The existing strict fragment JSON validation, UTF-8/size bounds, and preservation behavior still apply to GIF metadata.
+- Extended `test_chat_notification_preserves_typed_message_fragments` with a documented GIF fragment and its ID/URL metadata.
+- Status: IMPLEMENTED — NOT VERIFIED. Required command: `python -m unittest tests.test_twitch_eventsub.TwitchEventSubTests.test_chat_notification_preserves_typed_message_fragments tests.test_twitch_eventsub.TwitchEventSubTests.test_chat_notification_rejects_malformed_or_oversized_fragments`, followed by `python -m unittest tests.test_twitch_eventsub` and the focused native chat ingress/runtime tests. The full CI job currently running predates this fix.
+
 ### P0 Native Twitch chat-notification trigger editor exposes actual EventSub notice filters — December 30, 2026
 
 - Traced native chat notice delivery from `twitch_provider_adapter.py` through the `ChatNotification` runtime payload and `channel.chat.notification` trigger matcher.
