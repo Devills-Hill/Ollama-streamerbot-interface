@@ -908,25 +908,16 @@ class NativeActionTriggerRouter:
             # gifter_* fields. Other subscription lifecycle events identify
             # the subscriber in user_* fields. Never infer identity from the
             # actor envelope when the payload omits it.
-            identity_prefix = "gifter" if event.event_type in {
-                "channel.subscription.gift", "channel.subscription.community_gift",
-            } else "user"
-            identity_keys = (
-                ("gifter_user_id", "gifter_user_login", "gifter_user_name")
-                if identity_prefix == "gifter"
-                else ("user_id", "user_login", "user_name")
-            )
+            # Twitch uses user_* for the actor in channel.subscribe and
+            # channel.subscription.gift (where that actor is the gifter).
+            # gifter_* is a separate optional tenure identity on resub messages.
+            identity_keys = ("user_id", "user_login", "user_name")
             identity_config = ("user_id", "user_login", "user_name")
             if any(key in config for key in identity_config):
-                mapped_identity_config = {
-                    actual_key: config[logical_key]
-                    for logical_key, actual_key in zip(identity_config, identity_keys)
-                    if logical_key in config
-                }
                 if not _matches_twitch_identity_filter(
-                        mapped_identity_config, event, *identity_keys):
+                        config, event, *identity_keys):
                     return False
-            identity_id = event.data.get(identity_keys[0])
+            identity_id = event.data.get("user_id")
             if identity_id is not None and (
                     not _is_twitch_user_id(identity_id)
                     or event.actor_id != identity_id):
@@ -940,6 +931,12 @@ class NativeActionTriggerRouter:
                 if value is not None and key.endswith("_name") and (
                         not isinstance(value, str) or not value.strip() or len(value) > 100
                         or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
+            if any(key in config for key in (
+                    "gifter_user_id", "gifter_user_login", "gifter_user_name")):
+                if not _matches_twitch_identity_filter(
+                        config, event, "gifter_user_id", "gifter_user_login",
+                        "gifter_user_name"):
                     return False
 
         if trigger.get("type") == "channel.subscription.pay_it_forward":
