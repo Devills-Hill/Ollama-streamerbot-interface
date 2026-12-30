@@ -74,6 +74,34 @@ def subscription_event(**kwargs):
 
 
 
+def automod_event(*, event_type="automod.message.hold", delivery_id="automod-event",
+                  data=None, channel_id="100", account_id="100", actor_id="200",
+                  provider="twitch", platform="twitch"):
+    """Build a complete normalized Twitch AutoMod hold or decision envelope."""
+    payload = {
+        "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+        "broadcaster_user_name": "Streamer",
+        "moderator_user_id": "300", "moderator_user_login": "moderator",
+        "moderator_user_name": "Moderator",
+        "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+        "message_id": "00000000-0000-4000-8000-000000000001",
+        "message": {"text": "hello"},
+    }
+    if event_type == "automod.message.hold":
+        payload.update({"category": "SPAM", "level": 1,
+                        "held_at": "2026-12-27T12:00:00Z"})
+    else:
+        payload["status"] = "approved"
+    payload.update(dict(data or {}))
+    return NormalizedEvent(
+        provider=provider, platform=platform, event_type=event_type,
+        channel_id=channel_id, account_id=account_id, actor_id=actor_id,
+        occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery_id,
+        data=payload,
+    )
+
+
+
 
 class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_every_native_eventsub_type_has_a_native_action_trigger_route(self):
@@ -4758,53 +4786,48 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
 
 class TwitchAutoModIdentityFilterTests(unittest.TestCase):
     def test_automod_hold_broadcaster_and_user_identity_filters(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="automod.message.hold", channel_id="100", account_id="100",
-            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+        event = automod_event(
             delivery_id="automod-identities",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer Display", "moderator_user_id": "300",
-                  "moderator_user_login": "moderator", "moderator_user_name": "Moderator",
-                  "user_id": "200", "user_login": "viewer", "user_name": "Viewer Display",
-                  "message_id": "00000000-0000-4000-8000-000000000001",
-                  "held_at": "2026-12-27T12:00:00Z",
-                  "category": "SUGGESTIVE", "level": 2, "message": {"text": "hello"}})
+            data={"category": "SUGGESTIVE", "level": 2},
+        )
         self.assertTrue(NativeActionTriggerRouter._matches(
             action("identity-match", "twitch.automod.message.hold",
                    config={"broadcaster_user_id": "100"})["triggers"][0], event),
             msg=f"AutoMod hold envelope rejected: {event.data!r}")
-        for config in (
+        for index, config in enumerate((
             {"broadcaster_user_id": "100"},
             {"broadcaster_user_login": "STREAMER"},
-            {"broadcaster_user_name": "streamer display"},
+            {"broadcaster_user_name": "streamer"},
             {"user_id": "200"},
             {"user_login": "VIEWER"},
-            {"user_name": "viewer display"},
-        ):
+            {"user_name": "viewer"},
+        )):
             with self.subTest(config=config):
-                self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("identity-match",
-                    "twitch.automod.message.hold", config=config)])), 1)
-        for config in (
+                case_event = replace(event, delivery_id=f"automod-identities-match-{index}")
+                self.assertEqual(len(NativeActionTriggerRouter().route(case_event, [
+                    action("identity-match", "twitch.automod.message.hold", config=config)
+                ])), 1)
+        for index, config in enumerate((
             {"broadcaster_user_id": "101"},
             {"broadcaster_user_login": "other"},
             {"broadcaster_user_name": "Other"},
             {"user_id": "201"},
             {"user_login": "other"},
             {"user_name": "Other Viewer"},
-        ):
+        )):
             with self.subTest(config=config):
-                self.assertEqual(NativeActionTriggerRouter().route(event, [action("identity-miss",
-                    "twitch.automod.message.hold", config=config)]), [])
+                case_event = replace(event, delivery_id=f"automod-identities-miss-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(case_event, [
+                    action("identity-miss", "twitch.automod.message.hold", config=config)
+                ]), [])
 
 
 class TwitchAutoModLevelParityRegressionTests(unittest.TestCase):
     def _event(self, level):
-        return NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="automod.message.hold", channel_id="100", account_id="100",
-            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+        return automod_event(
             delivery_id=f"automod-level-{level}",
-            data={"broadcaster_user_id": "100", "user_id": "200",
-                  "category": "SPAM", "level": level, "message": {"text": "hello"}})
+            data={"category": "SPAM", "level": level},
+        )
 
     def test_hold_level_accepts_eventsub_upper_bound(self):
         trigger = action("automod-level-max", "twitch.automod.message.hold", config={"level": 100})
@@ -4819,27 +4842,32 @@ class TwitchAutoModLevelParityRegressionTests(unittest.TestCase):
 
 class TwitchAutoModTriggerTests(unittest.TestCase):
     def test_automod_hold_and_decision_triggers_match_native_event_contract(self):
-        router = NativeActionTriggerRouter()
-        hold = NormalizedEvent(provider="twitch", platform="twitch", event_type="automod.message.hold",
-            channel_id="100", actor_id="200", occurred_at=None, delivery_id="automod-hold-1",
-            data={"broadcaster_user_id":"100","user_id":"200","category":"SUSPICIOUS","level":2,"message":{"text":"blocked phrase"}})
-        decision = NormalizedEvent(provider="twitch", platform="twitch", event_type="automod.message.update",
-            channel_id="100", actor_id="200", occurred_at=None, delivery_id="automod-update-1",
-            data={"broadcaster_user_id":"100","user_id":"200","category":"SUSPICIOUS","level":2,"status":"denied","message":{"text":"blocked phrase"}})
-        hold_trigger = action("automod-hold", "twitch.automod.message.hold", config={"category":"SUSPICIOUS","level":2,"message_contains":"blocked"})
-        decision_trigger = action("automod-decision", "twitch.automod.message.update", config={"status":"denied"})
-        self.assertEqual(len(router.route(hold, [hold_trigger])), 1)
-        self.assertEqual(router.route(hold, [decision_trigger]), [])
-        self.assertEqual(len(router.route(decision, [decision_trigger])), 1)
-        self.assertEqual(router.route(decision, [action("wrong-decision","twitch.automod.message.update",config={"status":"approved"})]), [])
+        hold = automod_event(
+            event_type="automod.message.hold", delivery_id="automod-hold-1",
+            data={"category": "SUSPICIOUS", "level": 2,
+                  "message": {"text": "blocked phrase"}},
+        )
+        decision = automod_event(
+            event_type="automod.message.update", delivery_id="automod-update-1",
+            data={"status": "denied", "message": {"text": "blocked phrase"}},
+        )
+        hold_trigger = action("automod-hold", "twitch.automod.message.hold",
+            config={"category": "SUSPICIOUS", "level": 2, "message_contains": "blocked"})
+        decision_trigger = action("automod-decision", "twitch.automod.message.update",
+            config={"status": "denied"})
+        self.assertEqual(len(NativeActionTriggerRouter().route(hold, [hold_trigger])), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(hold, delivery_id="automod-hold-wrong-type"), [decision_trigger]), [])
+        self.assertEqual(len(NativeActionTriggerRouter().route(decision, [decision_trigger])), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(decision, delivery_id="automod-update-wrong-status"),
+            [action("wrong-decision", "twitch.automod.message.update",
+                    config={"status": "approved"})]), [])
 
     def test_automod_message_text_supports_exact_prefix_and_suffix_filters(self):
-        router = NativeActionTriggerRouter()
-        event = NormalizedEvent(
-            provider="twitch", platform="twitch", event_type="automod.message.hold",
-            channel_id="100", actor_id="200", occurred_at=None, delivery_id="automod-text-filters",
-            data={"broadcaster_user_id": "100", "user_id": "200",
-                  "category": "SPAM", "level": 1,
+        event = automod_event(
+            delivery_id="automod-text-filters",
+            data={"category": "SPAM", "level": 1,
                   "message": {"text": "Please stop spamming now"}},
         )
         for index, config in enumerate((
@@ -4851,10 +4879,12 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
             {"message_not_contains": "blocked"},
         )):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(
-                    event, [action(f"automod-text-{index}", "twitch.automod.message.hold", config=config)]
+                case_event = replace(event, delivery_id=f"automod-text-match-{index}")
+                self.assertEqual(len(NativeActionTriggerRouter().route(
+                    case_event, [action(f"automod-text-{index}",
+                        "twitch.automod.message.hold", config=config)]
                 )), 1)
-        for config in (
+        for index, config in enumerate((
             {"message_equals": "please stop"},
             {"message_starts_with": "stop"},
             {"message_ends_with": "please"},
@@ -4862,40 +4892,51 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
             {"message_equals": ""},
             {"message_starts_with": "x" * 501},
             {"message_not_contains": ""},
-        ):
+        )):
             with self.subTest(config=config):
-                self.assertEqual(router.route(
-                    event, [action("automod-text-invalid", "twitch.automod.message.hold", config=config)]
+                case_event = replace(event, delivery_id=f"automod-text-miss-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(
+                    case_event, [action("automod-text-invalid",
+                        "twitch.automod.message.hold", config=config)]
                 ), [])
 
     def test_automod_triggers_reject_invalid_filters_and_non_twitch_provider(self):
-        router=NativeActionTriggerRouter()
-        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="automod.message.hold",channel_id="100",actor_id="200",occurred_at=None,delivery_id="automod-invalid",data={"broadcaster_user_id":"100","user_id":"200","category":"SPAM","level":1,"message":{"text":"hello"}})
-        for config in ({"level":True},{"level":5},{"message_contains":""},{"message_equals":""},{"message_starts_with":""},{"message_ends_with":""},{"unexpected":True}):
-            self.assertEqual(router.route(event,[action("bad-automod","twitch.automod.message.hold",config=config)]),[])
-        foreign=NormalizedEvent(provider="kick",platform="kick",event_type="automod.message.hold",channel_id="100",actor_id="200",occurred_at=None,delivery_id="automod-foreign",data={"category":"SPAM","level":1,"message":{"text":"hello"}})
-        self.assertEqual(router.route(foreign,[action("foreign-automod","twitch.automod.message.hold")]),[])
-        wrong_channel = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="automod.message.hold", channel_id="100", actor_id="200",
-            occurred_at=None, delivery_id="automod-wrong-channel",
-            data={"broadcaster_user_id":"999","user_id":"200","category":"SPAM",
-                  "level":1,"message":{"text":"hello"}})
-        wrong_viewer = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="automod.message.hold", channel_id="100", actor_id="200",
-            occurred_at=None, delivery_id="automod-wrong-viewer",
-            data={"broadcaster_user_id":"100","user_id":"201","category":"SPAM",
-                  "level":1,"message":{"text":"hello"}})
-        self.assertEqual(router.route(wrong_channel,
-            [action("wrong-channel","twitch.automod.message.hold")]), [])
-        self.assertEqual(router.route(wrong_viewer,
-            [action("wrong-viewer","twitch.automod.message.hold")]), [])
-        malformed_decision = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="automod.message.update", channel_id="100", actor_id="200",
-            occurred_at=None, delivery_id="automod-invalid-status",
-            data={"broadcaster_user_id":"100","user_id":"200","category":"SPAM",
-                  "level":1,"status":"pending","message":{"text":"hello"}})
-        self.assertEqual(router.route(malformed_decision,
-            [action("invalid-status","twitch.automod.message.update")]), [])
+        for index, config in enumerate((
+            {"level": True}, {"level": 5}, {"message_contains": ""},
+            {"message_equals": ""}, {"message_starts_with": ""},
+            {"message_ends_with": ""}, {"unexpected": True},
+        )):
+            event = automod_event(delivery_id=f"automod-invalid-{index}")
+            self.assertEqual(NativeActionTriggerRouter().route(
+                event, [action("bad-automod", "twitch.automod.message.hold", config=config)]
+            ), [])
+        foreign = automod_event(
+            provider="kick", platform="kick", delivery_id="automod-foreign",
+        )
+        self.assertEqual(NativeActionTriggerRouter().route(
+            foreign, [action("foreign-automod", "twitch.automod.message.hold")]
+        ), [])
+        wrong_channel = automod_event(
+            delivery_id="automod-wrong-channel",
+            data={"broadcaster_user_id": "999"},
+        )
+        wrong_viewer = automod_event(
+            delivery_id="automod-wrong-viewer",
+            data={"user_id": "201"},
+        )
+        self.assertEqual(NativeActionTriggerRouter().route(
+            wrong_channel, [action("wrong-channel", "twitch.automod.message.hold")]
+        ), [])
+        self.assertEqual(NativeActionTriggerRouter().route(
+            wrong_viewer, [action("wrong-viewer", "twitch.automod.message.hold")]
+        ), [])
+        malformed_decision = automod_event(
+            event_type="automod.message.update", delivery_id="automod-invalid-status",
+            data={"status": "pending"},
+        )
+        self.assertEqual(NativeActionTriggerRouter().route(
+            malformed_decision, [action("invalid-status", "twitch.automod.message.update")]
+        ), [])
 
 
 class TwitchHypeTrainTriggerTests(unittest.TestCase):
