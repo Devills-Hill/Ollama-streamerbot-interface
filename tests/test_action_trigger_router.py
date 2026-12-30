@@ -52,6 +52,7 @@ def redemption_event(*, omit_fields=(), **kwargs):
 
 def subscription_event(**kwargs):
     """Build a normalized Twitch subscription envelope with broadcaster scope."""
+    omit_fields = tuple(kwargs.pop("omit_fields", ()))
     data = {
         "broadcaster_user_id": "100",
         "broadcaster_user_login": "streamer",
@@ -67,6 +68,8 @@ def subscription_event(**kwargs):
         "message": {"text": "Thanks for subscribing!"},
     }
     data.update(dict(kwargs.pop("data", {})))
+    for field in omit_fields:
+        data.pop(field, None)
     return NormalizedEvent(**kwargs, data=data)
 
 
@@ -4660,6 +4663,7 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
             event_type="channel.subscription.gift", channel_id="100",
             account_id="100", actor_id="300",
             occurred_at=None, delivery_id="gift-sub-delivery",
+            omit_fields=("is_gift",),
             data={"user_id": "300", "user_login": "gifter",
                   "user_name": "Gifter", "tier": "1000",
                   "is_anonymous": False, "total": 5},
