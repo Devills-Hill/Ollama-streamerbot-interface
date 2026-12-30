@@ -1,3 +1,10 @@
+### P0 Reward-redemption identity filter fixture binds normalized actor to redeemer — December 30, 2026
+
+- Localcast full pytest on `85fa898fd790bade33586582f39661596a9b722f`: **1,231 passed, 1 failed**. The failing exact-redeemer identity test supplied `actor_id="viewer-1"` while the normalized Twitch EventSub payload identified `user_id="123456789"`. The production redemption matcher requires a canonical numeric redeemer and the normalized event actor identity to agree; the fixture contradicted its own provider envelope.
+- Updated only the fixture actor ID to `123456789`; production validation and the identity-filter assertions are unchanged.
+- Test commit: `095db7ec03451ce0eb314c25d70af9fd1f30a997`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Subscription variant router regression models normalized EventSub payloads and tuple results — December 30, 2026
 
 - Full-suite run on `674082444489a5e50569df12c8184462d9dbb2e5`: **1,224 passed, 1 failed**. The subscription-variant test reused the generic chat fixture, which omitted broadcaster identity and subscription fields, and indexed the route result as an action dictionary instead of the documented `(action_id, ExecutionContext)` tuple.
