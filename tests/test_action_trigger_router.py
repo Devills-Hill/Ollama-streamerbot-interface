@@ -11990,21 +11990,28 @@ class TwitchRaidChannelDisplayNameFilterTests(unittest.TestCase):
 
     def test_source_and_target_display_names_match_case_insensitively(self):
         router=NativeActionTriggerRouter()
-        for config in ({"source_channel_name":"source name"},
-                       {"target_channel_name":"TARGET NAME"},
-                       {"source_channel_name":"SOURCE NAME","target_channel_name":"target name"}):
-            self.assertEqual(len(router.route(self.make_event(),
+        configs = ({"source_channel_name":"source name"},
+                   {"target_channel_name":"TARGET NAME"},
+                   {"source_channel_name":"SOURCE NAME","target_channel_name":"target name"})
+        for index, config in enumerate(configs):
+            # The router intentionally deduplicates delivery IDs. Each
+            # independent matching assertion must represent a distinct
+            # EventSub delivery rather than replaying the same event.
+            self.assertEqual(len(router.route(self.make_event(
+                delivery=f"raid-display-name-match-{index}"),
                 [action("match","channel.raid",config=config)])),1)
 
     def test_display_name_filters_reject_mismatch_missing_and_invalid_values(self):
         router=NativeActionTriggerRouter()
-        event=self.make_event()
-        for config in ({"source_channel_name":"Other"},
-                       {"target_channel_name":"Other"},
-                       {"source_channel_name":""},
-                       {"target_channel_name":None},
-                       {"source_channel_name":"x"*101}):
-            self.assertEqual(router.route(event,[action("reject","channel.raid",config=config)]),[])
+        configs = ({"source_channel_name":"Other"},
+                   {"target_channel_name":"Other"},
+                   {"source_channel_name":""},
+                   {"target_channel_name":None},
+                   {"source_channel_name":"x"*101})
+        for index, config in enumerate(configs):
+            self.assertEqual(router.route(self.make_event(
+                delivery=f"raid-display-name-reject-{index}"),
+                [action("reject","channel.raid",config=config)]),[])
         missing=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.raid",
             channel_id="200",account_id="200",actor_id="100",occurred_at="2026-12-27T12:00:00Z",
             delivery_id="raid-display-name-missing",data={"source_channel_id":"100",
