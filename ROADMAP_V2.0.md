@@ -2423,3 +2423,10 @@
 - Localcast job `a4619f67ad3d4b84675515cfb2ddab7d` on revision `a777f5b8ea2924053950322ba241dc0da590c2e8` failed after **1,328 passed, 1 failed**. Exact failure: `TwitchRewardRedemptionLifecycleActionVariableTests.test_redemption_input_metadata_omitted_for_invalid_input_type` indexed an action context for a list-valued `user_input`, but the normalized redemption contract requires a string and the router correctly rejected the event entirely.
 - Updated the assertion to expect no routed action for malformed input rather than expecting a partial context. Test-only commit: `c5ab5888fc25182c6943fb5ffed2d24421fd0a45`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Redemption lifecycle status aliases use matching add/update trigger types
+
+- Localcast job `eb1fc74a1c191027ba1409a76a6683bf` on revision `4cb4e9e25433115f0f0afa172e3e03da0c6a7661` failed after **1,329 passed, 1 failed** at `TwitchRewardRedemptionLifecycleActionVariableTests.test_redemption_status_exposes_boolean_and_terminal_aliases`. The unfulfilled case is an add event, while fulfilled/canceled are update events; the test routed all three through the update trigger type, so the valid add event correctly did not match.
+- Aligned each event with its corresponding trigger type. Also made the status-flag casefold check choose update for `Canceled` as well as lowercase `canceled`. Test-only commit: `813c81816fc6085a63fe36b5559bd26e3c4b9fbb`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
