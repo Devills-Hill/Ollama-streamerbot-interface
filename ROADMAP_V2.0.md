@@ -1,3 +1,10 @@
+### P0 Native Twitch charity trigger enforces amount range and currency contract — December 30, 2026
+
+- Full pytest execution reached `NativeTwitchEventTriggerSchemaTests.test_native_event_trigger_filters_reject_invalid_contracts` after 197 passing tests and identified an accepted charity filter where `minimum_amount` exceeded `maximum_amount`.
+- Added cross-field range validation and constrained currency codes to three uppercase letters. Existing regressions cover inverted amount ranges and malformed currency length; the validation now rejects the previously accepted inverted range.
+- Backend commit: `4fa9c88b3d90cdcddf2cff425d1394303e7995ea`.
+- Status: IMPLEMENTED — NOT VERIFIED. The exposing test run used the pre-fix revision `22d2a31485ecc1c501fa4fa820e637cfb794404b`; a post-fix full run is pending.
+
 ### P0 Native Twitch suspicious-user trigger editor and schema now agree on classification filters — December 30, 2026
 
 - A full pytest run reached the suspicious-user trigger definition regression after 194 passing tests. The schema accepted arbitrary strings for singular `classification`, while Twitch documents a finite set of user types. The Actions editor also serialized three comma-separated classification filter fields (`classifications_any/all/none`) that the backend schema rejected outright. Its preview emitted a non-provider classification token.
