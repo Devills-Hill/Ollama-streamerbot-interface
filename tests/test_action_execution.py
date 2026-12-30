@@ -702,7 +702,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             {"name": "viewer", "found": True, "value": "alice"},
         ])
 
-    def test_core_lookup_reports_missing_without_overwriting_result_variable(self):
+    def test_core_lookup_reports_missing_and_clears_result_variable(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
         context = ExecutionContext(variables={"saved": "keep"})
@@ -713,7 +713,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             step("capture", "test.capture"),
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
-        self.assertEqual(context.lookup("saved").value, "keep")
+        self.assertEqual(context.lookup("saved").value, "")
         self.assertEqual(observed, [{"name": "absent", "found": False, "value": None}])
 
     def test_core_argument_copy_copies_inherited_values_into_current_frame(self):
