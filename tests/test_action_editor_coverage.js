@@ -647,3 +647,17 @@ test("Native moderation role and suspicious-user triggers expose router-supporte
   assert.match(dashboard, /Moderator added/);
   assert.match(dashboard, /VIP removed/);
 });
+
+test("Native moderation trigger previews honor configured lifecycle and matching filters", () => {
+  const previewStart = dashboard.indexOf("const typeMap=", dashboard.indexOf("const preview"));
+  const previewEnd = dashboard.indexOf("if(trigger.type===\"channel.ad_break.begin\")", previewStart);
+  assert.ok(previewStart >= 0 && previewEnd > previewStart, "preview builder should be discoverable");
+  const preview = dashboard.slice(previewStart, previewEnd);
+  assert.match(preview, /\["channel\.moderator","channel\.vip","channel\.shield_mode","channel\.suspicious_user"\]\.includes\(trigger\.type\)/);
+  assert.match(preview, /eventType=trigger\.type\+"\."+config\.event_types\[0\]/);
+  assert.match(preview, /eventType==="channel\.shield_mode\.end"\?\{ended_at:/);
+  assert.match(preview, /low_trust_status:config\.low_trust_status\|\|"active_monitoring"/);
+  assert.match(preview, /config\.classifications_any/);
+  assert.match(preview, /config\.classifications_all/);
+  assert.match(preview, /config\.classifications_none/);
+});
