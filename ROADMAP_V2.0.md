@@ -1,3 +1,10 @@
+### P0 Cheer positive-path regressions model the complete Twitch identity contract — December 30, 2026
+
+- Audited the remaining positive Cheer tests after the exact-identity failure. The broad range, broadcaster-filter, login-filter, display-name and unfiltered-payload fixtures also omitted required EventSub identity fields or the boolean anonymity flag. The production matcher intentionally requires broadcaster/channel binding, a consistent actor for identified cheers, and explicit anonymity state.
+- Updated positive identified-cheer fixtures with the complete broadcaster/chatter envelope and `is_anonymous=False`; the anonymous positive fixture now explicitly sets `is_anonymous=True`. Negative malformed/missing identity cases remain negative.
+- Test commits: `a51603f5deac9ace90033a2cd17db6d53224341c`, `85f08767d36631eb7aa3cf40c5bced51dbea6410`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Cheer identity and bit-range tests provide the required EventSub envelope — December 30, 2026
 
 - Localcast full pytest on `df81ea482950846731392347dfebdf5ff41feb94`: **1,195 passed, 1 failed**. The exact-cheerer identity fixture omitted the broadcaster ID, anonymity flag and display name required by the production Cheer EventSub contract.
