@@ -12108,11 +12108,11 @@ class TwitchShoutoutTimestampParityTests(unittest.TestCase):
     def test_requires_start_timestamp_and_validates_cooldown_chronology(self):
         invalid_events = (
             self.make_event(started_at=None, delivery_id="missing-start"),
-            self.make_event(cooldown_ends_at="2026-12-26T23:59:59Z",
+            self.make_event(cooldown_ends_at="2026-12-26T21:59:59Z",
                             include_cooldown=True, delivery_id="early-global-cooldown"),
             self.make_event(cooldown_ends_at="not-a-timestamp",
                             include_cooldown=True, delivery_id="invalid-global-cooldown"),
-            self.make_event(cooldown_ends_at="2026-12-26T23:59:59Z",
+            self.make_event(cooldown_ends_at="2026-12-26T21:59:59Z",
                             include_cooldown=True, cooldown_field="target_cooldown_ends_at",
                             delivery_id="early-target-cooldown"),
             self.make_event(cooldown_ends_at="not-a-timestamp",
