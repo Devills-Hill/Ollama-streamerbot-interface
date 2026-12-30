@@ -1900,7 +1900,7 @@ class ConditionalRegexSchemaTests(unittest.TestCase):
         patterns = (r"(a)\1", r"(?=a)", r"(a)+", r"(", r"(?<word>a)(?'other'b)")
         for pattern in patterns:
             with self.subTest(pattern=pattern):
-                with self.assertRaises(ValueError):
+                with self.assertRaises(ValueError, msg=f"Accepted unsafe regex pattern: {pattern!r}"):
                     validate_action_definition(self._definition(pattern))
 
     def test_regex_schema_rejects_more_than_32_capture_groups(self):
