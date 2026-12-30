@@ -3752,3 +3752,11 @@
 - The synthetic ban event set normalized `actor_id="300"` (the moderator) while the ban matcher contract requires the normalized actor to equal payload `user_id="200"` (the banned target). The production matcher rejected the event before reaching the moderator display-name filter. Changed only this fixture's actor identity to `200`; the moderator remains `moderator_user_id="300"` and the display-name filter assertion is unchanged.
 - Test-only commit: `ae1cc721a8200ec5f135698a0e94e6ee56f9fe72`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Twitch shoutout moderator display-name fixture lifecycle — December 30, 2026
+
+- Full-suite job `a3e12df99678dfb40a4a1067eead3efa`, revision `1d020d755e8a6d301d4ddeb77d52af022dd746af`: **1,831 passed, 1 failed**. Failure: `TwitchModeratorDisplayNameParityTests.test_shoutout_can_filter_moderator_display_name`.
+- Traced the rejection to the create-event contract: the fixture omitted required RFC3339 `started_at`. The production matcher correctly rejected the incomplete event before checking moderator identity. Added the required timestamp; kept the display-name filter and expected result unchanged.
+- Test-only commit: `780b4ec64a1c9205cae94739dc1a080c64b1308e`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
