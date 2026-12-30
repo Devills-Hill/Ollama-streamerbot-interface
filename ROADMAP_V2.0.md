@@ -1,3 +1,10 @@
+### P0 Reward redemption identity filters now share the normalized Twitch display-name bound — December 30, 2026
+
+- The next fail-fast run isolated the remaining invalid filter: the trigger definition validator accepted a 26-character redeemer display name, while EventSub normalization and the Native Action router both enforce a 25-character name bound. This mismatch let a definition save successfully even though the same identity could never pass the runtime matcher.
+- Aligned the reward-redemption trigger definition's `user_name` bound to 25 characters. The same workflow now validates reward ID and redemption ID at 64 characters, reward title at 45, and viewer login/display-name identity before matching.
+- The invalid-filter regression already covers a 26-character name; it now verifies the definition layer rejects the mismatch rather than deferring failure to runtime.
+- Status: IMPLEMENTED — NOT VERIFIED. Re-run the focused reward-redemption definition and router tests, then continue fail-fast full-suite execution.
+
 ### P0 Native Twitch charity campaign lookup is now configurable in Actions — December 30, 2026
 
 - Audited every registered Native Action sub-action type against the dashboard editor. `twitch.charity.campaign.get` was the one registered backend executor with no dashboard editor. The service already resolves the active campaign for an explicit or connected broadcaster and publishes the campaign object plus individual fields into execution-local variables; the Actions UI did not expose the configuration, leaving this supported read operation inaccessible without editing raw JSON.
