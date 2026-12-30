@@ -4176,10 +4176,16 @@ class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
     def test_routes_status_update_with_shared_reward_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
-            channel_id="100", account_id="100", actor_id="actor-1",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-24T12:20:00Z", delivery_id="reward-update-delivery",
-            data={"redemption_id":"redemption-1","user_id":"actor-1","status":"fulfilled",
-                  "user_input":"hello","reward":{"id":"12345","title":"VIP","cost":250}},
+            data={
+                "redemption_id": "redemption-1",
+                "broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
+                "broadcaster_user_name": "Broadcaster", "user_id": "200",
+                "user_login": "viewer", "user_name": "Viewer", "status": "fulfilled",
+                "user_input": "hello", "redeemed_at": "2026-12-24T12:15:00Z",
+                "reward": {"id": "12345", "title": "VIP", "prompt": "", "cost": 250},
+            },
         )
         definition = [action("updated", "channel.reward_redemption_update", config={
             "channel_id":"100","actor_id":"actor-1","reward_id":"12345",
@@ -4192,8 +4198,16 @@ class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
     def test_new_redemption_trigger_does_not_match_status_update_and_vice_versa(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
-            channel_id="100", actor_id="actor-1", occurred_at=None,
-            delivery_id="update-only", data={"status":"canceled","reward":{"id":"12345","title":"R","cost":1}},
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-24T12:20:00Z", delivery_id="update-only",
+            data={
+                "redemption_id": "redemption-1",
+                "broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
+                "broadcaster_user_name": "Broadcaster", "user_id": "200",
+                "user_login": "viewer", "user_name": "Viewer", "status": "canceled",
+                "user_input": "", "redeemed_at": "2026-12-24T12:15:00Z",
+                "reward": {"id": "12345", "title": "R", "prompt": "", "cost": 1},
+            },
         )
         self.assertEqual(NativeActionTriggerRouter().route(event, [action("new","channel.reward_redemption")]), [])
         matches = NativeActionTriggerRouter().route(event, [action("update","channel.reward_redemption_update")])
