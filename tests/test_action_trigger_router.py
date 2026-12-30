@@ -4383,7 +4383,7 @@ class TwitchNoticeIdentityIsolationTests(unittest.TestCase):
         matches = router.route(event, [action("notice-vars", "channel.chat.notification",
             config={"notice_types": ["watch_streak"]})])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["watchStreak"], 5)
         self.assertEqual(args["watchStreakTotal"], 12)
         self.assertNotIn("raidUserId", args)
@@ -4405,7 +4405,7 @@ class TwitchNoticeIdentityIsolationTests(unittest.TestCase):
         matches = router.route(event, [action("notice-vars", "channel.chat.notification",
             config={"notice_types": ["raid"]})])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["raidUserId"], "raider-2")
         self.assertEqual(args["raidUserLogin"], "raider")
         self.assertEqual(args["raidUserName"], "Raider")
