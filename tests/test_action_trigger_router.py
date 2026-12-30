@@ -4487,7 +4487,7 @@ class AdBreakTriggerRoutingTests(unittest.TestCase):
     def test_ad_break_trigger_does_not_match_other_channels_or_event_families(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
-            channel_id="other-broadcaster", account_id="other-broadcaster",
+            channel_id="other-broadcaster", account_id="other-broadcaster", actor_id="requester-2",
             occurred_at=None, delivery_id="other-ad-break",
             data={"broadcaster_user_id":"other-broadcaster","duration_seconds":30,
                   "started_at":"2026-12-24T12:00:00Z","is_automatic":False},
