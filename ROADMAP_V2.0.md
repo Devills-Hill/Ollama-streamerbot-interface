@@ -1,3 +1,9 @@
+### P1 Global-store executor regression isolates persistence from trigger queue dispatch — December 30, 2026
+
+- Full Localcast pytest on `187ed9af67e0d9c54f031c229b8982a2bb0ff49b`: **530 passed, 1 failed**. The test's stated purpose is shared global-store persistence and writing execution variables, but it also implicitly dispatched a `global.variable.changed` event into the service's live trigger router and queue. That unrelated side effect returned a failure outcome in this isolated store test.
+- Stubbed `dispatch_event` for this unit test only. Runtime global-change event dispatch remains enabled and is covered by the dedicated trigger-routing tests; the production safety interlock and identity checks remain unchanged.
+- Status: IMPLEMENTED — NOT VERIFIED. Re-run the global-store regression and full suite.
+
 ### P0 Native Action history snapshot honors configured retention below the default page size — December 30, 2026
 
 - Localcast full pytest on `3414536522570d4dcf4c1423bc8fd0af4ff46549`: **550 passed, 1 failed**. `ActionExecutionHistoryStoreTests.test_retention_is_bounded` configured retention to two records and then called `snapshot()`; the default limit of 100 was rejected as larger than the store's configured cap.
