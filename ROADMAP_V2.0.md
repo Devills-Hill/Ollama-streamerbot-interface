@@ -1,3 +1,9 @@
+### P0 Reward router positive-path fixtures bind configured actor filters to normalized Twitch identity — December 30, 2026
+
+- The next full Localcast run on `8c03401c55723685218c3ecda6bc1a6aa6a5b176` reached the reward page-variable projection regression and failed because its descriptive actor ID did not satisfy the Twitch numeric redeemer contract.
+- Aligned that fixture's actor and expected projected user identity with its normalized `user_id`. Audited adjacent positive reward-redemption fixtures and corrected two more actor mismatches: reward status/filter and exact redemption-ID cases now bind actor to the redeemer, and the status-update trigger's explicit actor filter matches its event actor. No production code changed.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused reward-redemption router tests and full Localcast rerun pending.
+
 ### P0 Redemption page-variable test fixture includes required RFC3339 redeemed_at — December 30, 2026
 
 - Full-suite run on `39902e7696d7d4ba87feea50628b314c29c75671`: **1,234 passed, 1 failed**. The page-variable fixture omitted the required `redeemed_at` timestamp, so the router correctly rejected the malformed redemption before projecting variables.
