@@ -726,3 +726,15 @@ test("Sub-counter rollover trigger editor and preview preserve local event contr
   assert.match(preview, /if\(trigger\.type==="sub_counter\.rollover"\)data=\{channel_id:config\.channel_id\|\|"sample-channel",count:/);
   assert.match(preview, /provider:trigger\.type==="sub_counter\.rollover"\?"local"/);
 });
+
+test("Native Twitch charity campaign lookup exposes broadcaster and output configuration", () => {
+  const start = dashboard.indexOf('else if(step.type==="twitch.charity.campaign.get")');
+  const end = dashboard.indexOf('else if(step.type==="twitch.channel.goals")', start);
+  assert.ok(start >= 0 && end > start, "Charity campaign lookup editor should be present");
+  const editor = dashboard.slice(start, end);
+  assert.match(editor, /broadcaster\.maxLength=32/);
+  assert.match(editor, /variable_name:variable/);
+  assert.match(editor, /twitchCharityCampaign/);
+  assert.match(editor, /campaign read permission/i);
+  assert.match(editor, /\[0-9\]\{1,32\}/);
+});
