@@ -9040,10 +9040,12 @@ class TwitchWarningFilterRegressionTests(unittest.TestCase):
         event = self._event()
         event = NormalizedEvent(
             provider=event.provider, platform=event.platform, event_type=event.event_type,
-            channel_id=event.channel_id, actor_id=event.actor_id,
-            occurred_at=event.occurred_at, delivery_id="warning-nested-message",
-            data={"user_id": "viewer-1", "user_login": "viewer",
-                  "message": {"text": "Please stop"}, "reason": "Repeated harassment"},
+            channel_id=event.channel_id, account_id=event.account_id,
+            actor_id=event.actor_id, occurred_at=event.occurred_at,
+            delivery_id="warning-nested-message",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_login": "viewer", "message": {"text": "Please stop"},
+                  "reason": "Repeated harassment"},
         )
         self.assertTrue(router._matches({"type": "channel.warning", "enabled": True,
             "config": {"message_contains": "please"}}, event))
