@@ -1,3 +1,9 @@
+### P1 Native Action file-tail admission fences the opened path against mutable definition changes — December 30, 2026
+
+- Full Localcast pytest on `a36bf7e38a290e8aab4a1b01c1ec769e7b33a8de`: **527 passed, 1 failed**. `NativeActionFileTailSchedulerTests.test_path_edit_during_safety_check_fences_old_file_event` showed that a safety callback could mutate the shared definition snapshot's path after the scheduler opened the original file. The later check reread the mutated path from that same mutable object, incorrectly validating a stale file event against the replacement path.
+- The scheduler now captures the configured path string before opening the file or invoking any callback, and uses that immutable snapshot for file identity, action context and the final current-definition fence. A path edit during safety validation now invalidates the stale event instead of admitting it.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite and focused file-tail scheduler regressions are pending.
+
 ### P1 Native Action file-tail rotation admission regression uses the typed execution-context API — December 30, 2026
 
 - Localcast on `b75da543bf67f15233623e62cc530f63ddbb0622`: **525 passed, 1 failed**. Runtime-state diagnostics proved rotation was detected, the replacement line was read, the safety check passed, and the trigger was still current. Queue admission raised `TypeError`.
