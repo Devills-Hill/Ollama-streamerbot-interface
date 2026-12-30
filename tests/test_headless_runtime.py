@@ -3828,6 +3828,50 @@ class HeadlessRuntimeTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+    def test_scheduled_ad_waits_for_the_exact_five_minute_deadline(self):
+        runtime = self.make_runtime()
+        settings = {
+            "event_reactions_enabled": True,
+            "chat_output_enabled": True,
+            "stream_events_json": '{"Twitch":["AdBreakUpcoming"]}',
+            "event_response_events_json": '{"Twitch":["AdBreakUpcoming"]}',
+        }
+        adapter = Mock()
+        adapter.broadcaster_user_id = "123"
+        runtime.settings_provider = lambda: settings
+        runtime.connected.set()
+        runtime.stream_live.set()
+        try:
+            with patch.object(runtime, "_active_provider_adapter", return_value=adapter), \
+                 patch.object(runtime, "get_twitch_ad_schedule", return_value={
+                     "next_ad_at": 1_800_000_301, "duration": 90,
+                 }), \
+                 patch("headless_runtime.time.time", return_value=1_800_000_000), \
+                 patch.object(runtime, "_maybe_react_to_event") as early:
+                delay = runtime._check_ad_schedule()
+            self.assertEqual(delay, 1.0)
+            early.assert_not_called()
+
+            with patch.object(runtime, "_active_provider_adapter", return_value=adapter), \
+                 patch.object(runtime, "get_twitch_ad_schedule", return_value={
+                     "next_ad_at": 1_800_000_301, "duration": 90,
+                 }), \
+                 patch("headless_runtime.time.time", return_value=1_800_000_001), \
+                 patch.object(runtime, "_maybe_react_to_event") as on_time:
+                delay = runtime._check_ad_schedule()
+            self.assertIsNone(delay)
+            on_time.assert_called_once_with(
+                "Twitch", "AdBreakUpcoming", runtime.session_generation,
+                {
+                    "scheduled_ad_notice": True,
+                    "next_ad_at": 1_800_000_301,
+                    "seconds_until": 300,
+                    "duration": 90,
+                },
+            )
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_scheduled_ad_requires_its_own_listen_and_react_permissions(self):
         runtime = self.make_runtime()
         settings = {
