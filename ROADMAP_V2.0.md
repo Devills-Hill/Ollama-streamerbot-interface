@@ -1,3 +1,9 @@
+### P0 Subscription variant router regression models normalized EventSub payloads and tuple results — December 30, 2026
+
+- Full-suite run on `674082444489a5e50569df12c8184462d9dbb2e5`: **1,224 passed, 1 failed**. The subscription-variant test reused the generic chat fixture, which omitted broadcaster identity and subscription fields, and indexed the route result as an action dictionary instead of the documented `(action_id, ExecutionContext)` tuple.
+- Replaced it with complete normalized subscription envelopes for subscribe, resubscription, gift and end variants, including matching channel/account/broadcaster identity and correct gift classification. Updated the assertion to inspect the returned action ID.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Router contract tests respect normalized-event Unicode and Twitch follow validation boundaries — December 30, 2026
 
 - Full-suite run on `63228a1b23718864577652e605181cf97fa6027b`: **1,223 passed, 1 failed**. The OBS malformed-name test attempted to construct a `NormalizedEvent` containing a lone surrogate, but the provider contract rejects that payload during construction before the router can inspect it. The adjacent membership-context test used descriptive/non-platform Twitch IDs and omitted the required follow event envelope.
