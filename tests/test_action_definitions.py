@@ -2468,7 +2468,7 @@ class TwitchChannelTagsDefinitionTests(unittest.TestCase):
         for config in (
             {"tags": [" "]}, {"tags": ["x" * 26]},
             {"tags": ["English", "english"]}, {"tags": ["one"] * 11},
-            {"tags": ["bad\\nvalue"]}, {"tags": ["ok"], "extra": True},
+            {"tags": ["bad\nvalue"]}, {"tags": ["ok"], "extra": True},
             {"broadcaster_id": "bad", "tags": ["ok"]},
         ):
             invalid = sample_action()
