@@ -2828,3 +2828,11 @@
 - The lifecycle fields and outcome records were valid; tracing the end-event matcher showed it also requires the `top_predictors` collection, even when no predictor is present. The fixture helper omitted this required empty collection, so the end event was rejected before winner/threshold filters.
 - Added `top_predictors: []` to generated prediction end envelopes. Test-only commit: `ce639f3981d58d05990093bb0387596e540ec6da`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Goal identity and progress tests use complete goal envelopes with isolated routes
+
+- Localcast job `ce2130432e21e08507dd717682190047` on revision `da33722385652c5203c48eca6e38e3dcd0aa25e9` passed the prediction lifecycle/outcome tests after adding the required `top_predictors` collection, then failed after **1,382 passed, 1 failed** at `TwitchGoalBroadcasterIdentityFilterTests.test_goal_broadcaster_identity_filters_and_payload_fixture`.
+- The goal identity fixture omitted the required goal ID, description and start timestamp; its adjacent progress/threshold fixture was similarly incomplete. The identity test also reused a router/delivery ID across multiple positive filter assertions, which could suppress valid subsequent cases.
+- Added `goal_event()` with broadcaster identity, goal ID/type/description, current/target amounts and start time. Migrated broadcaster identity and progress/threshold tests; each independent route assertion now uses a distinct delivery ID and router. Test-only commit: `31d76eec76d150380654a43d2fbb4915df947140`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
