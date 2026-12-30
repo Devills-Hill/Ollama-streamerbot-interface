@@ -7555,6 +7555,12 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
         self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match",
             "channel.reward_redemption", config={"user_id": "200",
             "user_login": "someviewer", "user_name": "Some Viewer"})])), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, actor_id="201", delivery_id="reward-wrong-actor"),
+            [action("wrong-actor", "channel.reward_redemption")]), [])
+        self.assertEqual(NativeActionTriggerRouter().route(
+            replace(event, account_id="101", delivery_id="reward-wrong-account"),
+            [action("wrong-account", "channel.reward_redemption")]), [])
         for config in ({"user_id": "２00"}, {"user_id": "200x"},
                        {"user_login": "invalid login"}, {"user_login": "someviewer2"}):
             with self.subTest(config=config):
