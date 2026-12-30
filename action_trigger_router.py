@@ -1287,8 +1287,7 @@ class NativeActionTriggerRouter:
                 category = event.data.get("category")
                 if ("status" in event.data or type(level) is not int or not 0 <= level <= 100
                         or not isinstance(category, str) or not category or len(category) > 128
-                        or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in category)
-                        or not _is_rfc3339_timestamp(event.data.get("held_at"))):
+                        or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in category)):
                     return False
             else:
                 status = event.data.get("status")
