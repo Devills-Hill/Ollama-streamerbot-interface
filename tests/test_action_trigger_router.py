@@ -9380,22 +9380,43 @@ class TwitchCharityPayloadBoundsRegressionTests(unittest.TestCase):
 
 
 class TwitchSharedChatPayloadLimitRegressionTests(unittest.TestCase):
+    def _event(self, participants, delivery):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.shared_chat.update",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery,
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "host_broadcaster_user_id": "100", "host_broadcaster_user_login": "streamer",
+                "host_broadcaster_user_name": "Streamer",
+                "participants": participants, "started_at": "2026-12-27T12:00:00Z",
+            },
+        )
+
     def test_shared_chat_rejects_empty_participant_list(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9380", provider="twitch", event_type="channel.shared_chat.update",
-            data={"participants": []})
+        event = self._event([], "shared-chat-empty-participants")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_shared_chat_accepts_eventsub_maximum_of_100_participants(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9386", provider="twitch", event_type="channel.shared_chat.update",
-            data={"participants": [{} for _ in range(100)]})
+        event = self._event([
+            {"broadcaster_user_id": str(200 + index),
+             "broadcaster_user_login": f"guest{index}",
+             "broadcaster_user_name": f"Guest {index}"}
+            for index in range(100)
+        ], "shared-chat-max-participants")
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_shared_chat_rejects_more_than_eventsub_maximum(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9392", provider="twitch", event_type="channel.shared_chat.update",
-            data={"participants": [{} for _ in range(101)]})
+        event = self._event([
+            {"broadcaster_user_id": str(200 + index),
+             "broadcaster_user_login": f"guest{index}",
+             "broadcaster_user_name": f"Guest {index}"}
+            for index in range(101)
+        ], "shared-chat-over-maximum-participants")
         self.assertFalse(matches_trigger(trigger, event))
 
 
