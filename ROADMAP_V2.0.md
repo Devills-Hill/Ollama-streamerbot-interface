@@ -2745,3 +2745,10 @@
 - Localcast job `7becbbc971184980ebb0c1b2561425f1` on revision `907987fd544d81f592319b2d73955bc457b826e8` failed after **1,361 passed, 1 failed** at `TwitchAutoModIdentityFilterTests.test_automod_hold_broadcaster_and_user_identity_filters`.
 - Root cause: `_matches()` had complete validation and filter logic for `twitch.automod.message.hold` and `.update`, and the router had native Twitch provider guards, but `EVENT_TRIGGER_TYPES` had no mapping from normalized `automod.message.hold` / `.update` event names to those trigger types. Added both normalized aliases to the event map. Production commit: `f2ab909aec9d3c8a1ae65cab1f56fe73dcfcc449`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite and EventSub adapter integration rerun.
+
+
+### AutoMod identity filter cases no longer collide on delivery deduplication
+
+- Localcast job `668cbcc63d0037d289e4e4d8d0203d50` on revision `2bb6d31682567377c211aa771b03c8f2745917c6` failed after **1,361 passed, 1 failed** in `TwitchAutoModIdentityFilterTests.test_automod_hold_broadcaster_and_user_identity_filters`.
+- Root cause: the test reused one router and the same provider delivery ID across six independent positive identity-filter cases. The router correctly deduplicates a previously handled delivery, so subsequent positive cases were suppressed. Each positive/negative case now uses a fresh router instance; production routing unchanged. Test-only commit: `270e92b068e524fbc0f7dc8498140ef614515d0e`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
