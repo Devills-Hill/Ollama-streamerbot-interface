@@ -1802,9 +1802,9 @@ class ShutdownCancellationJournalBoundaryTests(unittest.TestCase):
                 self.lock_was_free = False
             def record(self, job_id, action_id, queue_id, status, **kwargs):
                 if status == "cancelled":
-                    self.lock_was_free = scheduler._condition.acquire(blocking=False)
-                    if self.lock_was_free:
-                        scheduler._condition.release()
+                    # Check ownership by this shutdown thread, not global
+                    # lock availability: the worker may briefly contend for it.
+                    self.lock_was_free = not scheduler._condition._is_owned()
                     self.entered.set()
                     self.release.wait(2)
                 return {"job_id": job_id, "status": status}
