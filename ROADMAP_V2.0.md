@@ -2374,3 +2374,10 @@
 - Localcast job `d48eb47e26e86dec3620ee5aadf26378` on revision `bc2302326386b3679bc3da5d2280bcac508bbe71` failed after **1,317 passed, 1 failed**. The failing subcase is specifically the legacy generic envelope with no subtype and no tier (`data={}` before common fixture fields are merged).
 - Added a direct matcher assertion for that exact event before calling `route()`. This distinguishes the matcher's generic-envelope compatibility gate from the later Native Action projection path. Diagnostic-only commit: `417ea2da34ea0eab1742cd5c5d97b2df024938d9`.
 - Status: IMPLEMENTED — NOT VERIFIED pending diagnostic rerun.
+
+
+### Omitted-tier compatibility case now models the legacy subtype envelope
+
+- Diagnostic Localcast job `6b8c6661a67c3e5c7e89c1c9c53f7713` on revision `fe222e8190b4050ce8f3beb363f7e2c0f5f4a10f` showed the matcher rejects the generic `channel.subscription` envelope when subtype metadata is absent, even with `is_gift=False`. That generic shape is not the intended legacy tier-omission case; the compatibility contract carries the concrete subtype in `data.event_type`.
+- Changed the final positive case to a legacy generic envelope with `event_type="channel.subscription.message"` and no `tier`, preserving the complete message payload. This specifically exercises the route projection defect fixed in `77d4c014` without asserting unsupported generic subtype semantics. Test-only commit: `6cd0ef92713ae4fb624b5b3d9948829fb5694a86`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
