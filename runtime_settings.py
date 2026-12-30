@@ -84,7 +84,7 @@ class Settings:
     provider_mode: str = "native_twitch"
     twitch_broadcaster_user_id: str = ""
     twitch_command_prefix: str = "!"
-    stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
+    stream_events_json: str = '{"Twitch": ["AdBreakStarting","AutoModMessageHeld","Ban","ChannelUpdate","ChannelWarningSent","CharityDonation","ChatMessage","ChatMessageDeleted","ChatMessageHeld","ChatMessagesCleared","ChatNotification","ChatSettings","Cheer","Follow","Goal","HypeTrain","ModeratorAdded","ModeratorRemoved","Poll","Prediction","Raid","RewardRedemption","SharedChat","ShieldModeBegin","ShieldModeEnd","Shoutout","StreamMarker","StreamOffline","StreamOnline","Subscription","SuspiciousUserMessage","UnbanRequestCreated","UnbanRequestResolved","Unban","VIPAdded","VIPRemoved"]}'
     event_response_events_json: str = "{}"
     event_reaction_cooldowns_json: str = "{}"
     deduplicate_events: bool = True
