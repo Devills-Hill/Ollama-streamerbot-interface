@@ -5,6 +5,7 @@ window.LocalCastEventSubscriptions = (() => {
  const LEGACY_STREAMERBOT_EVENTS = Object.freeze(["ChatMessage","Cheer","CoinCheer","Follow","GiftBomb","GiftPaidUpgrade","GiftSub","GoalEnd","HypeChat","HypeChatLevel","HypeTrainEnd","HypeTrainLevelUp","HypeTrainStart","HypeTrainUpdate","ModeratorAdded","ModeratorRemoved","Modiversary","Raid","RaidStart","ReSub","StreamOffline","StreamOnline","Sub","UpcomingAd","UserBanned","UserTimedOut","UserUnbanned","UserUntimedOut","VipAdded","WatchStreak"]);
  const LEGACY_ALIASES = Object.freeze({"CoinCheer":"Cheer","GiftBomb":"Subscription","GiftPaidUpgrade":"ChatNotification","GiftSub":"Subscription","GoalEnd":"Goal","HypeChat":"ChatNotification","HypeChatLevel":"ChatNotification","HypeTrainEnd":"HypeTrain","HypeTrainLevelUp":"HypeTrain","HypeTrainStart":"HypeTrain","HypeTrainUpdate":"HypeTrain","Modiversary":"Subscription","RaidStart":"Raid","ReSub":"Subscription","Sub":"Subscription","UpcomingAd":"AdBreakStarting","UserBanned":"Ban","UserTimedOut":"Ban","UserUnbanned":"Unban","UserUntimedOut":"Unban","VipAdded":"VIPAdded"});
  const NATIVE_NAMES = new Set(NATIVE_TWITCH_EVENTS.map(name => name.toLowerCase()));
+ const REQUIRED_TWITCH_EVENTS = new Set(["ChatMessage","StreamOnline","StreamOffline"]);
  let $ = id => document.getElementById(id);
  let announceStatus = () => {};
  let announceStatusNode = () => {};
@@ -34,7 +35,7 @@ window.LocalCastEventSubscriptions = (() => {
   const legacyFull=names.length===LEGACY_STREAMERBOT_EVENTS.length&&LEGACY_STREAMERBOT_EVENTS.every(name=>names.some(item=>item.toLowerCase()===name.toLowerCase()));
   const legacyCore=names.length===3&&LEGACY_DEFAULT_TWITCH_EVENTS.every(name=>names.some(item=>item.toLowerCase()===name.toLowerCase()));
   if(!key||legacyFull||legacyCore){saveNames("stream-events-json",NATIVE_TWITCH_EVENTS.slice());}
-  else if(names.some(name=>!NATIVE_NAMES.has(name.toLowerCase()))){saveNames("stream-events-json",migrateNames(names));}
+  else {const migrated=migrateNames(names.concat(Array.from(REQUIRED_TWITCH_EVENTS)));if(JSON.stringify(names)!==JSON.stringify(migrated))saveNames("stream-events-json",migrated);}
   const responses=parseObject("event-response-events-json");const responseKey=categoryKey(responses);
   if(responseKey){
    const responseNames=getNames(responses);const migrated=migrateNames(responseNames);
@@ -95,7 +96,7 @@ window.LocalCastEventSubscriptions = (() => {
    const item=document.createElement("div");item.className="event-item";item.dataset.eventSearch=name.toLowerCase();
    const label=document.createElement("label");label.className="event-option";
    const row=document.createElement("span");row.style.cssText="display:contents";
-   const listen=document.createElement("input");listen.type="checkbox";listen.style.cssText="width:auto;margin:4px 0 0";listen.dataset.control="subscription";listen.dataset.source="Twitch";listen.dataset.eventName=name;listen.checked=listening.has(name);listen.setAttribute("aria-label","Listen for "+name+" from Twitch");
+   const listen=document.createElement("input");listen.type="checkbox";listen.style.cssText="width:auto;margin:4px 0 0";listen.dataset.control="subscription";listen.dataset.source="Twitch";listen.dataset.eventName=name;listen.checked=listening.has(name)||REQUIRED_TWITCH_EVENTS.has(name);listen.disabled=REQUIRED_TWITCH_EVENTS.has(name);listen.title=listen.disabled?"Required for normal chatbot operation; cannot be disabled.":"Enable LocalCast handling for this native Twitch event.";listen.setAttribute("aria-label","Listen for "+name+" from Twitch"+(listen.disabled+" (required)":""));
    const react=document.createElement("input");react.type="checkbox";react.style.cssText="width:auto;margin:4px 0 0";react.dataset.control="response";react.dataset.source="Twitch";react.dataset.eventName=name;react.checked=reacting.has(name);react.disabled=!listen.checked;react.setAttribute("aria-label","Allow an AI reaction to "+name+" from Twitch; requires Listen");
    const textWrap=document.createElement("span");const eventTitle=document.createElement("strong");eventTitle.className="event-name";eventTitle.textContent=name;
    const description=document.createElement("small");description.className="event-description";description.id="native-event-description-"+index;description.textContent=window.LocalCastEventGuidance.describeNativeTwitchEvent(name);
@@ -134,7 +135,7 @@ window.LocalCastEventSubscriptions = (() => {
   };
   search.addEventListener("input",()=>applyFilter(false));enabled.addEventListener("change",()=>applyFilter());
   const bulk=async value=>{
-   const changed=rows.filter(({listen})=>listen.checked!==value);
+   const changed=rows.filter(({listen})=>!listen.disabled&&listen.checked!==value);
    if(!changed.length)return;
    let confirmed=true;
    if(window.LocalCastUI&&typeof window.LocalCastUI.confirmAction==="function"){
@@ -147,7 +148,7 @@ window.LocalCastEventSubscriptions = (() => {
   };
   listenAll.addEventListener("click",()=>void bulk(true));stopAll.addEventListener("click",()=>void bulk(false));
   fragment.appendChild(card);root.replaceChildren(fragment);
-  announceStatusNode(status,NATIVE_TWITCH_EVENTS.length+" native Twitch events available. Listen is enabled by default; React is off by default. Saving applies the listening gate after the native Twitch runtime restarts.");
+  announceStatusNode(status,NATIVE_TWITCH_EVENTS.length+" native Twitch events available. Listen is enabled by default; React is off by default. ChatMessage, StreamOnline and StreamOffline are required and stay enabled.");
   applyFilter();
  }
  return Object.freeze({configure,renderCategoryVisibility,renderSubscriptions,setCatalog:renderSubscriptions});
