@@ -6044,38 +6044,55 @@ class TwitchShieldModeLifecycleActionVariableTests(unittest.TestCase):
 
 class TwitchSuspiciousUserBroadcasterAndDisplayNameFilterTests(unittest.TestCase):
     def test_broadcaster_and_suspicious_user_display_name_filters(self):
-        event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.suspicious_user.message", channel_id="100",
-            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
-            delivery_id="suspicious-identities",
-            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
-                  "broadcaster_user_name": "Streamer Display", "user_id": "200",
-                  "user_login": "viewer", "user_name": "Viewer Display",
-                  "low_trust_status": "active_monitoring", "message": "Hello chat",
-                  "types": ["manually_added"]})
-        router = NativeActionTriggerRouter()
-        for config in (
+        def event_for(delivery_id):
+            return NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.suspicious_user.message",
+                channel_id="100", account_id="100", actor_id=None,
+                occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery_id,
+                data={
+                    "broadcaster_user_id": "100",
+                    "broadcaster_user_login": "streamer",
+                    "broadcaster_user_name": "Streamer Display",
+                    "user_id": "200", "user_login": "viewer",
+                    "user_name": "Viewer Display",
+                    "low_trust_status": "active_monitoring",
+                    "message": {"text": "Hello chat"},
+                    "types": ["manually_added"],
+                },
+            )
+        matching_configs = (
             {"broadcaster_user_id": "100"},
             {"broadcaster_user_login": "STREAMER"},
             {"broadcaster_user_name": "streamer display"},
             {"user_id": "200"},
             {"user_login": "VIEWER"},
             {"user_name": "viewer display"},
-        ):
+        )
+        for index, config in enumerate(matching_configs):
             with self.subTest(config=config):
-                self.assertEqual(len(router.route(event, [action("identity-match",
-                    "channel.suspicious_user", config=config)])), 1)
-        for config in (
+                event = event_for(f"suspicious-identity-match-{index}")
+                trigger = action("identity-match", "channel.suspicious_user",
+                                 config=config)["triggers"][0]
+                self.assertTrue(matches_trigger(trigger, event),
+                                msg=f"direct matcher rejected {config!r}")
+                self.assertEqual(len(NativeActionTriggerRouter().route(event, [
+                    action("identity-match", "channel.suspicious_user", config=config)
+                ])), 1)
+        rejected_configs = (
             {"broadcaster_user_id": "101"},
             {"broadcaster_user_login": "other"},
             {"broadcaster_user_name": "Other"},
             {"user_id": "201"},
             {"user_login": "other"},
             {"user_name": "Other Viewer"},
-        ):
+        )
+        for index, config in enumerate(rejected_configs):
             with self.subTest(config=config):
-                self.assertEqual(router.route(event, [action("identity-miss",
-                    "channel.suspicious_user", config=config)]), [])
+                event = event_for(f"suspicious-identity-miss-{index}")
+                self.assertEqual(NativeActionTriggerRouter().route(event, [
+                    action("identity-miss", "channel.suspicious_user", config=config)
+                ]), [])
 
 
 class TwitchSuspiciousUserActionTriggerTests(unittest.TestCase):
