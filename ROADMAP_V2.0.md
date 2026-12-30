@@ -2308,3 +2308,11 @@
 - The test module exposes `NativeActionTriggerRouter`, whose `_matches(trigger, event)` is the established matcher entry point. Replaced the stale, undefined helper call with `NativeActionTriggerRouter()._matches(...)`. The malformed-predictor assertion remains unchanged; production code unchanged.
 - Test-only commit: `7151a7087380db34d2a29e0be79bad65b8876231`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Twitch prediction counter tests exercise valid normalized envelopes
+
+- Localcast job `6722deb43ec9091bc15a494e342739c6` on revision `9e5cfd6222c02aca487d46aa2647523d504cfd63` failed after **1,312 passed, 1 failed**. Exact failure: `TwitchPredictionOptionalPayloadValidationTests.test_zero_and_omitted_outcome_counters_are_supported` expected an action route from events that omitted the required broadcaster identity, prediction ID/title, lifecycle timestamps, and the two complete outcomes required by Twitch's normalized prediction contract.
+- The neighboring invalid-counter and malformed-outcome tests had the same incomplete-envelope flaw, allowing unrelated validation to satisfy their negative assertions. Rebuilt all three tests around a complete broadcaster-scoped progress event with two complete outcomes; invalid counter values remain the only malformed field in the counter test. The positive test now verifies zero and ordinary counters without adding thresholds. No production code changed.
+- Test-only commit: `98767610f729cb0d95dfddd243d5e60f24aea5b1`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
