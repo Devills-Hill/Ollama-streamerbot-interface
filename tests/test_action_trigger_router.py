@@ -2762,10 +2762,16 @@ class StreamLifecycleTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         for event_type, trigger_type in (("stream.online", "stream.online"),
                                          ("stream.offline", "stream.offline")):
+            event_data = {"broadcaster_user_id": "100"}
+            if event_type == "stream.online":
+                event_data.update({
+                    "id": "stream-123", "type": "live",
+                    "started_at": "2026-12-23T12:50:00Z",
+                })
             event = NormalizedEvent(provider="twitch", platform="twitch",
-                event_type=event_type, channel_id="100", actor_id=None,
+                event_type=event_type, channel_id="100", account_id="100", actor_id=None,
                 occurred_at="2026-12-23T12:50:00Z", delivery_id=event_type + "-1",
-                data={"broadcaster_user_id": "100"})
+                data=event_data)
             matching = action("stream-match", trigger_type, config={
                 "platform": "twitch", "channel_id": "100"})
             self.assertEqual(len(router.route(event, [matching])), 1)
