@@ -1,3 +1,9 @@
+### P0 Native Action control-flow dispatch restored after escaped-newline corruption — December 30, 2026
+
+- The fail-fast suite reached `LoopFrameMetadataValidationTests.test_loop_control_rejects_malformed_frame_entry_without_crashing` after 442 passing tests. Inspection of the actual source showed the previous control-flow initialization edit had inserted literal backslash-n sequences into a Python comment. That commented out the `flow.stop` / `logic.break` branch header, causing subsequent `elif` dispatch to attach to the wrong conditional and loop-break to fall through as unsupported.
+- Replaced the corrupted single physical line with the intended separate comment, outcome initialization, and `if` statement. This restores the full native control-flow chain; loop-break/continue, stop, Switch, groups, conditions and While dispatch now enter their intended branches.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused control-flow, group, condition and full-suite tests must pass on the corrected source.
+
 ### P0 Membership-group conditions require complete immutable identity — December 30, 2026
 
 - The fail-fast suite reached `ConditionalActionExecutionTests.test_membership_group_condition_fails_closed_without_resolver_or_identity` after 437 passing tests. The membership resolver was invoked with only an actor ID; missing provider/account identity did not prevent a resolver from returning `True`, so a condition could grant membership based on an incomplete identity.
