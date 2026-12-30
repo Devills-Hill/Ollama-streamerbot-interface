@@ -14,7 +14,7 @@ window.LocalCastEventSubscriptions = (() => {
  const parseObject = id => { try { const value=JSON.parse($(id).value||"{}"); return value&&typeof value==="object"&&!Array.isArray(value)?value:{}; } catch (_) { return {}; } };
  const categoryKey = obj => Object.keys(obj).find(key=>key.toLowerCase()==="twitch");
  const getNames = obj => { const key=categoryKey(obj); return key&&Array.isArray(obj[key])?obj[key].filter(name=>typeof name==="string"):[]; };
- const migrateNames = names => Array.from(new Set(names.map(name=>LEGACY_ALIASES[name]||name).filter(name=>typeof name==="string"&&NATIVE_NAMES.has(name.toLowerCase()))));
+ const migrateNames = names => Array.from(new Set(names.map(name=>LEGACY_EVENT_ALIASES[name]||name).filter(name=>typeof name==="string"&&NATIVE_NAMES.has(name.toLowerCase()))));
  function configure(dependencies){$=dependencies.getElement;announceStatus=dependencies.announceStatus;announceStatusNode=dependencies.announceStatusNode;}
  function renderCategoryVisibility(){
   const root=$("event-category-visibility");if(!root)return;
@@ -31,7 +31,7 @@ window.LocalCastEventSubscriptions = (() => {
  }
  function migrateStoredSettings(){
   const saved=parseObject("stream-events-json");const key=categoryKey(saved);const names=key?getNames(saved):[];
-  const legacyFull=names.length===30&&names.every(name=>NATIVE_NAMES.has(name.toLowerCase())||Object.prototype.hasOwnProperty.call(LEGACY_EVENT_ALIASES,name));
+  const legacyFull=names.length===30&&names.some(name=>typeof name==="string"&&name.toLowerCase()==="watchstreak");
   const legacyCore=names.length===3&&LEGACY_DEFAULT_TWITCH_EVENTS.every(name=>names.some(item=>item.toLowerCase()===name.toLowerCase()));
   if(!key||legacyFull||legacyCore){saveNames("stream-events-json",NATIVE_TWITCH_EVENTS.slice());}
   else {const migrated=migrateNames(names.concat(Array.from(REQUIRED_TWITCH_EVENTS)));if(JSON.stringify(names)!==JSON.stringify(migrated))saveNames("stream-events-json",migrated);}
