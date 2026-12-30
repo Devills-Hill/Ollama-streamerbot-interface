@@ -6343,7 +6343,7 @@ class TwitchWarningIdentityFilterParityTests(unittest.TestCase):
         send_event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.warning.send", channel_id="123456789", account_id="123456789",
-            actor_id="345678901", occurred_at="2026-12-27T12:00:00Z",
+            actor_id="234567890", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="warning-send-no-mod",
             data={"broadcaster_user_id": "123456789", "user_id": "234567890",
                   "reason": "Rule violation"},
