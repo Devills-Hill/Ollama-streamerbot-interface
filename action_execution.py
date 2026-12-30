@@ -3689,7 +3689,7 @@ class ActionExecutionEngine:
                 if outcome_status is not ActionExecutionStatus.COMPLETED:
                     return outcome_status, outcome_error
                 continue
-            if step_type == "logic.switch":
+            if step_type in {"logic.loop-break", "logic.loop-continue", "logic.switch"}:
                 step_finished = time.monotonic()
                 records.append(StepExecutionRecord(
                     step_id, str(step_type), self._step_status(outcome_status),
