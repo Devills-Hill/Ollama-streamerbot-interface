@@ -650,6 +650,8 @@ test("Native moderation role and suspicious-user triggers expose router-supporte
   assert.match(dashboard, /messageFiltersEnabled/);
   assert.match(dashboard, /ban_evasion_evaluation/);
   assert.match(dashboard, /moderator_user_id:moderatorId/);
+  assert.match(dashboard, /actor_id:trigger\.type==="channel\.suspicious_user"/);
+  assert.match(dashboard, /config\.channel_id\|\|\(trigger\.type==="channel\.suspicious_user"\?"100"/);
   assert.match(dashboard, /eventType==="channel\.suspicious_user\.update"/);
   assert.match(dashboard, /Shield Mode activated/);
   assert.match(dashboard, /Moderator added/);
