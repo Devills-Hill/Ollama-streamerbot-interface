@@ -6944,10 +6944,15 @@ class TwitchRaidSourceLoginFilterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.raid",
             channel_id="123456789", account_id="123456789", actor_id="234567890",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="raid-source-login",
-            data={"source_channel_id": "234567890", "source_channel_login": "raider",
-                  "source_channel_name": "Raider", "target_channel_id": "123456789",
-                  "target_channel_login": "broadcaster", "target_channel_name": "Broadcaster",
-                  "viewers": 25},
+            data={
+                "from_broadcaster_user_id": "234567890",
+                "from_broadcaster_user_login": "raider",
+                "from_broadcaster_user_name": "Raider",
+                "to_broadcaster_user_id": "123456789",
+                "to_broadcaster_user_login": "broadcaster",
+                "to_broadcaster_user_name": "Broadcaster",
+                "viewers": 25,
+            },
         )
 
     def test_raid_source_login_filter_matches_exact_source(self):
@@ -6956,22 +6961,27 @@ class TwitchRaidSourceLoginFilterTests(unittest.TestCase):
         ])), 1)
 
     def test_raid_source_login_filter_rejects_mismatch_and_missing_identity(self):
+        missing_data = dict(self.event.data)
+        missing_data.pop("from_broadcaster_user_login")
         missing = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.raid",
-            channel_id="123456789", account_id="123456789", actor_id="234567890",
-            occurred_at="2026-12-27T12:00:00Z", delivery_id="raid-no-login",
-            data={"source_channel_id": "234567890", "source_channel_name": "Raider",
-                  "target_channel_id": "123456789", "target_channel_login": "broadcaster",
-                  "target_channel_name": "Broadcaster", "viewers": 25},
+            channel_id=self.event.channel_id, account_id=self.event.account_id,
+            actor_id=self.event.actor_id, occurred_at=self.event.occurred_at,
+            delivery_id="raid-no-login", data=missing_data,
         )
-        for event, config in ((self.event, {"source_channel_login": "other"}), (missing, {"source_channel_login": "raider"})):
+        for event, config in ((self.event, {"source_channel_login": "other"}),
+                              (missing, {"source_channel_login": "raider"})):
             with self.subTest(config=config, delivery=event.delivery_id):
-                self.assertEqual(self.router.route(event, [action("no-match", "channel.raid", config=config)]), [])
+                self.assertEqual(self.router.route(event, [
+                    action("no-match", "channel.raid", config=config),
+                ]), [])
 
     def test_raid_source_login_filter_rejects_malformed_values(self):
         for value in (None, [], "", "bad-login"):
             with self.subTest(value=value):
-                self.assertEqual(self.router.route(self.event, [action("invalid", "channel.raid", config={"source_channel_login": value})]), [])
+                self.assertEqual(self.router.route(self.event, [
+                    action("invalid", "channel.raid", config={"source_channel_login": value}),
+                ]), [])
 
 
 class TwitchDisplayNameCommunityTriggerTests(unittest.TestCase):
