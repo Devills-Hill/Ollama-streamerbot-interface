@@ -2609,12 +2609,16 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
     def test_follow_trigger_matches_identity_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="100", actor_id="viewer-1", occurred_at="2026-12-23T12:41:00Z",
-            delivery_id="follow-filter-1", data={"user_id": "viewer-1"})
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-23T12:41:00Z", delivery_id="follow-filter-1",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer",
+                  "followed_at": "2026-12-23T12:41:00Z"})
         self.assertEqual(len(NativeActionTriggerRouter().route(event, [
-            action("follow-match", "channel.follow", config={"actor_id": "viewer-1"})])), 1)
+            action("follow-match", "channel.follow", config={"actor_id": "200"})])), 1)
         self.assertEqual(NativeActionTriggerRouter().route(event, [
-            action("follow-no-match", "channel.follow", config={"actor_id": "other"})]), [])
+            action("follow-no-match", "channel.follow", config={"actor_id": "201"})]), [])
 
 
 
