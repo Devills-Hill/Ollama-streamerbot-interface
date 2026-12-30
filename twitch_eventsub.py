@@ -6299,8 +6299,7 @@ class TwitchEventSubWebSocketClient:
         # client is available and the bot itself has moderator authorization.
         broadcaster_follow_client = self.broadcaster_subscription_client
         if (broadcaster_follow_client is not None
-                and (callable(getattr(broadcaster_follow_client, "subscribe_follows", None))
-                     or callable(getattr(broadcaster_follow_client, "reconcile_subscriptions", None)))):
+                and callable(getattr(broadcaster_follow_client, "subscribe_follows", None))):
             follow_client = broadcaster_follow_client
             follow_moderator_user_id = self.broadcaster_user_id
         else:
