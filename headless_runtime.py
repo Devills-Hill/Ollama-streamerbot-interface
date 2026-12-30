@@ -1898,7 +1898,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     reply_parent_message_id = None
                 else:
                     display, text, settings, generation, viewer_id, reply_parent_message_id = item
-                if self.stop_event.is_set():
+                if self.stop_event.is_set() or self._stop_requested.is_set():
                     self._log("Addressed chat reply discarded: runtime is stopping.")
                     continue
                 if not self.connected.is_set():
@@ -1969,6 +1969,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 and self.stream_state == "live"
                 and settings.get("chat_output_enabled", True) is True
                 and settings.get("offline_mode") is not True
+                and not self.stop_event.is_set()
+                and not self._stop_requested.is_set()
                 and not emergency_stop_active(self.data_dir)
             )
 
@@ -2868,6 +2870,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and live
             and settings.get("action_execution_enabled") is True
             and settings.get("offline_mode") is not True
+            and not self.stop_event.is_set()
+            and not self._stop_requested.is_set()
             and not emergency_stop_active(self.data_dir)
         )
 
@@ -2882,13 +2886,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 and not self.stream_live.is_set()
                 and settings.get("action_execution_enabled") is True
                 and settings.get("offline_mode") is not True
+                and not self.stop_event.is_set()
+                and not self._stop_requested.is_set()
                 and not emergency_stop_active(self.data_dir)
             )
 
     def _native_action_final_safety_allows(self, safety_check: Callable[[], bool]) -> bool:
         """Fail closed if authorization or emergency-stop inspection raises."""
         try:
-            return safety_check() is True and not emergency_stop_active(self.data_dir)
+            return (safety_check() is True and not self.stop_event.is_set()
+                    and not self._stop_requested.is_set()
+                    and not emergency_stop_active(self.data_dir))
         except BaseException:
             return False
 
@@ -3787,7 +3795,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     or settings.get("offline_mode") is True
                     or str(settings.get("send_platform") or "twitch") != platform):
                 return False
-            return not emergency_stop_active(self.data_dir)
+            return (not self.stop_event.is_set()
+                    and not self._stop_requested.is_set()
+                    and not emergency_stop_active(self.data_dir))
         except BaseException:
             # Settings and emergency-stop reads are authorization boundaries.
             # A failure must never turn a stale pre-discovery check into a send.
@@ -4455,6 +4465,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 with self._lock:
                     current = (
                         not self.stop_event.is_set()
+                        and not self._stop_requested.is_set()
                         and generation == self.session_generation
                         and (
                             connection_generation is None
@@ -4541,7 +4552,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     if self._event_overflow:
                         return self._event_overflow.popleft(), False
                 remaining = deadline - time.monotonic()
-                if timeout <= 0 or remaining <= 0 or self.stop_event.is_set():
+                if timeout <= 0 or remaining <= 0 or self.stop_event.is_set() or self._stop_requested.is_set():
                     return None
                 self._event_admission_lock.wait(remaining)
 
@@ -4595,13 +4606,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _is_current_runtime_event(self, generation: int) -> bool:
         """Accept events for the active runtime session, independent of provider transport state."""
-        if self.stop_event.is_set():
+        if self.stop_event.is_set() or self._stop_requested.is_set():
             return False
         with self._lock:
             return generation == self.session_generation
 
     def _consume_events(self) -> None:
-        while not self.stop_event.is_set():
+        while not self.stop_event.is_set() and not self._stop_requested.is_set():
             item = self._take_queued_event(timeout=0.1)
             if item is None:
                 continue
@@ -4733,7 +4744,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         admission_error: BaseException | None = None
         while True:
             with self._lock:
-                if generation != self.session_generation or self.stop_event.is_set():
+                if generation != self.session_generation or self.stop_event.is_set() or self._stop_requested.is_set():
                     return []
             try:
                 job_ids = self.native_action_service.dispatch_event(
@@ -6769,8 +6780,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # context clear advances the session. Recheck after acquiring the inference
         # lock so stale queued work never consumes model time in the new session.
         with self._lock:
-            if generation != self.session_generation:
-                self._log("Addressed chat inference skipped: queued reply belongs to a stale session.")
+            if (generation != self.session_generation or self.stop_event.is_set()
+                    or self._stop_requested.is_set()):
+                self._log("Addressed chat inference skipped: queued reply belongs to a stale or stopping session.")
                 return ""
         if not self.connected.is_set():
             self._log("Addressed chat inference skipped: provider disconnected before inference.")
