@@ -1545,57 +1545,6 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Absolute value operation is invalid.")
         return None
 
-    def power_variable(config: Mapping[str, Any], context: ExecutionContext,
-                        cancellation: threading.Event) -> StepExecutionOutcome | None:
-        def reject(code: str, message: str) -> StepExecutionOutcome:
-            logging.getLogger("native_actions.execution").warning(
-                "Variable power operation rejected (%s).", code,
-            )
-            return StepExecutionOutcome(message)
-
-        if cancellation.is_set():
-            return reject("cancelled", "Execution was cancelled.")
-        if not isinstance(config, Mapping) or set(config) - {"name", "amount"} or "name" not in config:
-            return reject("configuration", "Power Variable configuration is invalid.")
-        name = config.get("name")
-        exponent = config.get("amount", 2)
-        if not isinstance(name, str) or not name or len(name) > 64:
-            return reject("name", "Variable name must be 1-64 characters.")
-        if isinstance(exponent, bool) or not isinstance(exponent, (int, float)):
-            return reject("exponent_type", "Power exponent must be numeric.")
-        if isinstance(exponent, float) and not math.isfinite(exponent):
-            return reject("exponent_finite", "Power exponent must be finite.")
-        if abs(exponent) > 1024:
-            return reject("exponent_limit", "Power exponent exceeds the supported limit.")
-        try:
-            current = context.variables.lookup(name)
-            if not current.found:
-                return reject("missing_variable", "Variable does not exist.")
-            base = current.value
-            if isinstance(base, bool) or not isinstance(base, (int, float)):
-                return reject("variable_type", "Variable must contain a numeric value.")
-            if isinstance(base, float) and not math.isfinite(base):
-                return reject("variable_finite", "Variable value must be finite.")
-            if isinstance(base, int) and base.bit_length() > 65536:
-                return reject("integer_size", "Variable integer exceeds the supported size.")
-            result = pow(base, exponent)
-            if isinstance(result, complex):
-                return reject("complex_result", "Power operation produced a complex value.")
-            if isinstance(result, float) and not math.isfinite(result):
-                return reject("result_finite", "Power result must be finite.")
-            if isinstance(result, int) and result.bit_length() > 1048576:
-                return reject("result_size", "Power result exceeds the supported size.")
-            context.variables.set(name, result)
-        except (TypeError, ValueError, OverflowError, ZeroDivisionError) as exc:
-            # Keep exception messages private: they can contain variable data.
-            # The exception class is sufficient to diagnose numeric/runtime
-            # incompatibilities without leaking execution-context contents.
-            logging.getLogger("native_actions.execution").warning(
-                "Variable power operation rejected (%s).", type(exc).__name__,
-            )
-            return StepExecutionOutcome("Variable power operation is invalid.")
-        return None
-
     def round_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
