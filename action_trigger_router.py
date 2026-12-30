@@ -4315,15 +4315,24 @@ class NativeActionTriggerRouter:
                         anonymous = event.data.get("is_anonymous")
                         if not isinstance(anonymous, bool):
                             continue
+                        gifter_id = event.data.get("gifter_user_id")
                         if anonymous:
-                            if actor_id is not None or event.actor_id is not None:
+                            if gifter_id is not None or event.actor_id is not None:
                                 continue
-                        elif (not _is_twitch_user_id(actor_id) or event.actor_id != actor_id
-                              or not all(isinstance(event.data.get(key), str)
-                                         and event.data[key].strip() and len(event.data[key]) <= 256
-                                         and not any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
-                                                     for ch in event.data[key])
-                                         for key in ("user_login", "user_name"))):
+                        elif (
+                            not _is_twitch_user_id(gifter_id)
+                            or event.actor_id != gifter_id
+                            or not all(
+                                isinstance(event.data.get(key), str)
+                                and event.data[key].strip()
+                                and len(event.data[key]) <= 256
+                                and not any(
+                                    ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
+                                    for ch in event.data[key]
+                                )
+                                for key in ("gifter_user_login", "gifter_user_name")
+                            )
+                        ):
                             continue
                         gifts = event.data.get("total")
                         if type(gifts) is not int or not 1 <= gifts <= 10_000_000:
