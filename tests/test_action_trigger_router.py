@@ -3807,15 +3807,17 @@ class TwitchSubscriptionEventTierValidationTests(unittest.TestCase):
             delivery_id=delivery_id,
             data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer", "user_id": "200",
-                  "user_login": "viewer", "user_name": "Viewer", **data})
+                  "user_login": "viewer", "user_name": "Viewer", "is_gift": False,
+                  "cumulative_months": 1, "duration_months": 1,
+                  "message": {"text": "Thanks for the support!"},
+                  **data})
 
     def test_present_event_tier_requires_supported_string_value(self):
         router = NativeActionTriggerRouter()
         invalid_tiers = ("", "100", "4000", 1000, True, None, [], {})
         for index, tier in enumerate(invalid_tiers):
             event = self._event(f"subscription-invalid-tier-{index}",
-                {"event_type": "channel.subscription.message", "is_gift": False,
-                 "tier": tier})
+                {"event_type": "channel.subscription.message", "tier": tier})
             with self.subTest(tier=repr(tier)):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.subscription")]), [])
@@ -3823,32 +3825,15 @@ class TwitchSubscriptionEventTierValidationTests(unittest.TestCase):
     def test_supported_event_tiers_and_omitted_legacy_tier_remain_valid(self):
         router = NativeActionTriggerRouter()
         for index, data in enumerate((
-            {"event_type": "channel.subscription.message", "is_gift": False, "tier": "1000"},
-            {"event_type": "channel.subscription.message", "is_gift": False, "tier": "2000"},
-            {"event_type": "channel.subscription.message", "is_gift": False, "tier": "3000"},
+            {"event_type": "channel.subscription.message", "tier": "1000"},
+            {"event_type": "channel.subscription.message", "tier": "2000"},
+            {"event_type": "channel.subscription.message", "tier": "3000"},
             {},
         )):
             event = self._event(f"subscription-valid-tier-{index}", data)
             with self.subTest(data=data):
-                self.assertTrue(NativeActionTriggerRouter._matches(
-                    {"type": "channel.subscription", "enabled": True, "config": {}}, event),
-                    msg=repr(data))
-                observed = []
-                original_matcher = router._matches
-                def traced_matcher(trigger, candidate):
-                    matched = original_matcher(trigger, candidate)
-                    observed.append({
-                        "data": candidate.data, "provider": candidate.provider,
-                        "event_type": candidate.event_type, "channel_id": candidate.channel_id,
-                        "account_id": candidate.account_id, "actor_id": candidate.actor_id,
-                        "trigger": dict(trigger), "matched": matched,
-                    })
-                    return matched
-                router._matches = traced_matcher
-                candidate_action = action("match", "channel.subscription")
-                routed = router.route(event, [candidate_action])
-                self.assertEqual(len(routed), 1,
-                    msg=f"data={event.data!r}; observed={observed!r}; action={candidate_action!r}")
+                self.assertEqual(len(router.route(event, [action("match",
+                    "channel.subscription")])), 1)
 
 
 class TwitchRewardRedemptionPayloadValidationTests(unittest.TestCase):
