@@ -28,7 +28,9 @@ class QueueSchedulerError(RuntimeError):
 
 
 class QueueFullError(QueueSchedulerError):
-    pass
+    def __init__(self, message: str, *, retryable: bool = True) -> None:
+        super().__init__(message)
+        self.retryable = bool(retryable)
 
 
 class QueueStoppedError(QueueSchedulerError):
@@ -360,7 +362,10 @@ class ActionQueueScheduler:
                         self._idempotency_keys.pop(key, None)
                 excess -= 1
         if excess > 0:
-            raise QueueFullError("Scheduler job history is full; wait for active jobs to finish.")
+            raise QueueFullError(
+                "Scheduler job history is full; wait for active jobs to finish.",
+                retryable=False,
+            )
 
     def _take_next_job_locked(self, queue: _Queue) -> _Job | None:
         eligible: list[tuple[str, _Job]] = []
