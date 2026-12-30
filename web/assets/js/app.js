@@ -11685,7 +11685,7 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
  dialog.addEventListener("cancel",event=>{event.preventDefault();if(active)void send("/api/v1/actions/prompts/cancel",{prompt_id:active.prompt_id})});
  window.setInterval(()=>{void poll()},1500);
  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void poll()});
- window.addEventListener("pagehide",()=>{if(active){const body=JSON.stringify({prompt_id:active.prompt_id});try{navigator.sendBeacon("/api/v1/actions/prompts/cancel",new Blob([body],{type:"application/json"}))}catch(_){}}});
+ window.addEventListener("pagehide",()=>{if(active){const body=JSON.stringify({prompt_id:active.prompt_id});try{void fetch("/api/v1/actions/prompts/cancel",{method:"POST",keepalive:true,headers:{...(accessToken?{"Authorization":"Bearer "+accessToken}:{}),"Content-Type":"application/json"},body,credentials:"same-origin"}).catch(()=>{})}catch(_){}}});
  void poll();
 })();
 
