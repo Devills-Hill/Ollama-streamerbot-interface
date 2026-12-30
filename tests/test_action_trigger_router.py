@@ -2426,7 +2426,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         matches = router.route(event, [action("notice-vars", "channel.chat.notification",
             config={"notice_types": ["sub_gift"]})])
         self.assertEqual(len(matches), 1)
-        args = matches[0][1].arguments
+        args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["subscriptionTier"], "2000")
         self.assertEqual(args["tier"], "tier 2")
         self.assertTrue(args["isGift"])
