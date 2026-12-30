@@ -1,3 +1,10 @@
+### Charity donation router fixture correction — December 30, 2026
+
+- Full Localcast run `0004f5dd16a2eabe908154f347e328a1` on runner revision `49f7fc56ae7445fe44b5b4488e2a89a19a89f8d1` reached **1,292 passed, 1 failed**. Failure: `TwitchCharityCurrencyFilterValidationTests.test_valid_currency_filter_matches_donation`.
+- Inspection confirmed the charity trigger correctly requires Twitch's canonical EventSub type `channel.charity_campaign.donate`, broadcaster scope, parent `campaign_id`, donor identity and a valid charity donation amount. The two currency tests used a noncanonical event name and omitted all required envelope fields, making both tests fail closed before currency validation (including the invalid-value cases).
+- Corrected only the fixtures to use the canonical event and complete valid donation envelope, preserving the currency assertions. Commit: `4413cb62ca19f55674f4189e3c411ca5436f7497`.
+- Focused and full-suite verification pending. Status: IMPLEMENTED — NOT VERIFIED.
+
 ### Stream-marker routing follow-up — December 30, 2026
 
 - The first production alias edit in `e9c95ec` did not fix the failing test: the full run still reported **1 failed, 1,289 passed** at `tests/test_action_trigger_router.py:3384`.
