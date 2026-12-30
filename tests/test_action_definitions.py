@@ -2645,7 +2645,7 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
         item["subactions"] = [{"id": "lookup", "type": "twitch.channel_points.redemptions.get",
             "enabled": True, "config": {"reward_id": "123456", "redemption_id": "654321"}}]
         config = validate_action_definition(item)["subactions"][0]["config"]
-        self.assertEqual(config["redemption_id"], "redemption-1")
+        self.assertEqual(config["redemption_id"], "654321")
         self.assertNotIn("status", config)
         self.assertEqual(config["first"], 50)
         invalid = sample_action()
