@@ -1,3 +1,9 @@
+### P0 Subscription router assertion follows the documented tuple return shape — December 30, 2026
+
+- Full-suite run on `c705d5b00c3364ea5ee0786c86274dbafcc32adb`: **1,224 passed, 1 failed**. The test treated the first element of the router result tuple as an action dictionary; the router contract returns the action identifier string there, followed by routed context.
+- Corrected the assertion to compare the tuple's first element directly with `"subscription"`. No production routing code changed.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Reward-redemption identity filter remains failing after fixture actor alignment — December 30, 2026
 
 - Localcast full pytest on `e7e5eca85b762dfc09ca5f41635127b9a37ed627`: **1,231 passed, 1 failed**. Exact failure: `tests/test_action_trigger_router.py::NativeActionTriggerRouterTests::test_reward_redemption_filters_match_exact_redeemer_identity`, assertion at line 1801: expected one route, received zero.
