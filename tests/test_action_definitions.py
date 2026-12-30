@@ -3012,14 +3012,19 @@ class TwitchModerationDefinitionTests(unittest.TestCase):
         config = {"event_types": ["message"],
                   "low_trust_status": "active_monitoring", "user_id": "123",
                   "user_login": "viewer_1", "message_contains": "hello",
-                  "classification": "ban_evasion"}
+                  "classification": "ban_evader",
+                  "classifications_any": ["manually_added", "ban_evader"],
+                  "classifications_all": ["ban_evader"],
+                  "classifications_none": ["banned_in_shared_channel"]}
         item["triggers"] = [{"id": "suspicious", "type": "channel.suspicious_user",
                              "enabled": True, "config": config}]
         self.assertEqual(validate_action_definition(item)["triggers"][0]["config"], config)
         for invalid_config in ({"event_types": ["bad"]}, {"user_id": "x"},
                                {"user_login": "bad login"}, {"low_trust_status": "unknown"},
                                {"classification": "unknown"}, {"message_contains": "x" * 501},
-                               {"extra": True}):
+                               {"classifications_any": ["unknown"]},
+                               {"classifications_all": ["ban_evader", "ban_evader"]},
+                               {"classifications_none": []}, {"extra": True}):
             invalid = sample_action()
             invalid["triggers"] = [{"id": "suspicious", "type": "channel.suspicious_user",
                                     "enabled": True, "config": invalid_config}]
