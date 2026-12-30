@@ -917,8 +917,13 @@ class NativeActionTriggerRouter:
             )
             identity_config = ("user_id", "user_login", "user_name")
             if any(key in config for key in identity_config):
+                mapped_identity_config = {
+                    actual_key: config[logical_key]
+                    for logical_key, actual_key in zip(identity_config, identity_keys)
+                    if logical_key in config
+                }
                 if not _matches_twitch_identity_filter(
-                        config, event, *identity_keys):
+                        mapped_identity_config, event, *identity_keys):
                     return False
             elif any(event.data.get(key) is not None for key in identity_keys):
                 identity_id = event.data.get(identity_keys[0])
