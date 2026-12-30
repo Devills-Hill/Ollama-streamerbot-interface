@@ -1,3 +1,8 @@
+### Poll vote-count invariant correction — December 30, 2026
+
+- The next full-suite pass again reached 1,626 tests, then showed the new valid poll fixture had a total-votes mismatch: one choice had one vote while the envelope retained `total_votes=0`. Corrected the fixture so the sum of choice votes equals the poll total. This invariant is enforced by the production validator.
+- Current full-suite run `50dbba7c99ecb7a03b71a892428e25a1` is running on `develop` at the latest test revision. Full-suite status remains pending.
+
 ### Poll EventSub schema fixture correction — December 30, 2026
 
 - The next full-suite run reached 1,626 passed and exposed one remaining invalid positive poll fixture. Twitch requires 2–5 choices, each with `id`, `title`, `votes`, `channel_points_votes`, and `bits_votes`; the old test supplied only one choice and omitted the two vote counters. Replaced it with a complete broadcaster-scoped progress event containing two valid choices.
