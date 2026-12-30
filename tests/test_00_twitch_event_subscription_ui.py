@@ -47,6 +47,15 @@ class NativeTwitchEventSubscriptionUITests(unittest.TestCase):
         self.assertIn('control.value=""', app)
 
 
+    def test_redundant_event_categories_page_is_retired(self):
+        app = (ROOT / "web/assets/js/app.js").read_text(encoding="utf-8")
+        self.assertNotIn("system-event-category-visibility", self.index)
+        self.assertNotIn("event-category-visibility", self.index)
+        self.assertNotIn("renderEventCategoryVisibility", app)
+        self.assertNotIn("renderCategoryVisibility", self.editor)
+        self.assertIn('id="native-twitch-event-subscriptions-heading"', self.index)
+        self.assertIn('id="event-subscription-list"', self.index)
+
     def test_legacy_external_host_defaults_migrate_to_native_inventory(self):
         self.assertNotIn("STREAMERBOT", self.editor)
         self.assertIn("LEGACY_EVENT_ALIASES", self.editor)
