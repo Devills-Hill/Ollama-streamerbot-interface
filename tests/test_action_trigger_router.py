@@ -9882,56 +9882,88 @@ class TwitchCharityAmountPayloadRegressionTests(unittest.TestCase):
         self.assertTrue(matches_trigger(trigger, event))
 
 
+def raid_event(*, delivery_id, data, channel_id="200"):
+    payload = {
+        "source_channel_id": "100", "source_channel_login": "source",
+        "source_channel_name": "Source", "target_channel_id": "200",
+        "target_channel_login": "target", "target_channel_name": "Target",
+        "viewers": 5,
+    }
+    payload.update(data)
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type="channel.raid",
+        channel_id=channel_id, account_id="200", actor_id="100",
+        occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery_id, data=payload,
+    )
+
+
 class TwitchRaidPayloadValidationRegressionTests(unittest.TestCase):
     def test_raid_rejects_missing_viewer_count_without_filter(self):
         trigger = {"type": "channel.raid", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9782", provider="twitch", event_type="channel.raid",
-            data={"source_channel_id": "source-1", "target_channel_id": "target-1"})
+        event = raid_event(delivery_id="raid-missing-viewers",
+            data={"viewers": None}, channel_id="200")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_raid_rejects_boolean_viewer_count_without_filter(self):
         trigger = {"type": "channel.raid", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9788", provider="twitch", event_type="channel.raid",
-            data={"viewers": True})
+        event = raid_event(delivery_id="raid-boolean-viewers",
+            data={"viewers": True}, channel_id="200")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_raid_rejects_malformed_source_login(self):
         trigger = {"type": "channel.raid", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9794", provider="twitch", event_type="channel.raid",
-            data={"viewers": 5, "source_channel_login": "invalid login"})
+        event = raid_event(delivery_id="raid-invalid-source-login",
+            data={"viewers": 5, "source_channel_login": "invalid login"}, channel_id="200")
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_raid_accepts_valid_unfiltered_payload(self):
         trigger = {"type": "channel.raid", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9800", provider="twitch", event_type="channel.raid",
-            data={"viewers": 5, "source_channel_login": "source",
-                "target_channel_login": "target"})
+        event = raid_event(delivery_id="raid-valid",
+            data={"viewers": 5}, channel_id="200")
         self.assertTrue(matches_trigger(trigger, event))
+
+
+def shared_chat_identity_event(delivery, data):
+    payload = {
+        "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+        "broadcaster_user_name": "Streamer",
+        "host_broadcaster_user_id": "100", "host_broadcaster_user_login": "streamer",
+        "host_broadcaster_user_name": "Streamer",
+        "participants": [], "started_at": "2026-12-27T12:00:00Z",
+    }
+    payload.update(data)
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type="channel.shared_chat.update",
+        channel_id="100", account_id="100", actor_id=None,
+        occurred_at="2026-12-27T12:00:00Z", delivery_id=delivery, data=payload,
+    )
 
 
 class TwitchSharedChatIdentityPayloadRegressionTests(unittest.TestCase):
     def test_shared_chat_rejects_malformed_participant_login(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9809", provider="twitch", event_type="channel.shared_chat.update",
-            data={"participants": [{"broadcaster_user_login": "bad login"}]})
+        event = shared_chat_identity_event("shared-chat-bad-login",
+            {"participants": [{"broadcaster_user_id": "200",
+                "broadcaster_user_login": "bad login", "broadcaster_user_name": "Guest"}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_shared_chat_rejects_malformed_participant_id(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9815", provider="twitch", event_type="channel.shared_chat.update",
-            data={"participants": [{"broadcaster_user_id": "not numeric"}]})
+        event = shared_chat_identity_event("shared-chat-bad-id",
+            {"participants": [{"broadcaster_user_id": "not numeric",
+                "broadcaster_user_login": "guest", "broadcaster_user_name": "Guest"}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_shared_chat_rejects_invalid_host_login(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9821", provider="twitch", event_type="channel.shared_chat.update",
-            data={"host_broadcaster_user_login": "bad login", "participants": []})
+        event = shared_chat_identity_event("shared-chat-bad-host",
+            {"host_broadcaster_user_login": "bad login", "participants": []})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_shared_chat_accepts_legacy_empty_participant_objects(self):
         trigger = {"type": "channel.shared_chat", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9827", provider="twitch", event_type="channel.shared_chat.update",
-            data={"participants": [{}, {}]})
+        event = shared_chat_identity_event("shared-chat-legacy-empty",
+            {"participants": [{}, {}]})
         self.assertTrue(matches_trigger(trigger, event))
 
 
@@ -9945,8 +9977,12 @@ class TwitchShoutoutPayloadValidationRegressionTests(unittest.TestCase):
             "to_broadcaster_user_name": "Target"}
         if data:
             payload.update(data)
-        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9842", provider="twitch", event_type="channel.shoutout.create",
-            channel_id=channel_id, data=payload)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.shoutout.create",
+            channel_id=channel_id, account_id="100", actor_id=payload.get("moderator_user_id"),
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="shoutout-payload-validation",
+            data=payload,
+        )
 
     def test_shoutout_rejects_missing_viewer_count_without_filter(self):
         trigger = {"type": "channel.shoutout", "config": {}}
@@ -9981,8 +10017,12 @@ class TwitchCheerIdentityPayloadRegressionTests(unittest.TestCase):
             "is_anonymous": False}
         if data:
             payload.update(data)
-        return NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9878", provider="twitch", event_type="channel.cheer",
-            channel_id=channel_id, data=payload)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.cheer",
+            channel_id=channel_id, account_id="100", actor_id=payload.get("user_id"),
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="cheer-identity-payload",
+            data=payload,
+        )
 
     def test_cheer_rejects_broadcaster_channel_mismatch(self):
         trigger = {"type": "channel.cheer", "config": {}}
