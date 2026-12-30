@@ -401,6 +401,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "bits": 42, "message_type": "text",
                 },
                 "shared_chat": True,
+                "transport_context": {
+                    "Raw-Payload": {"secret": "nested-transport-payload"},
+                    "visible": "retained",
+                },
+                "raw_payload": {"secret": "top-level-transport-payload"},
                 "reply": {
                     "parentMessageId": "parent-1",
                     "parentUserId": "viewer-parent",
@@ -454,6 +459,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.data["message_data"]["bits"], 42)
         self.assertEqual(normalized.data["message_data"]["message_type"], "text")
         self.assertTrue(normalized.data["shared_chat"])
+        self.assertNotIn("raw_payload", normalized.data)
+        self.assertEqual(normalized.data["transport_context"], {"visible": "retained"})
         self.assertEqual(normalized.data["user"]["userLogin"], "viewer")
         self.assertNotIn("access_token", normalized.data["user"])
         self.assertNotIn("cookie", normalized.data["user"])
