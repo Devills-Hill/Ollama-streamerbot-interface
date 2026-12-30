@@ -1,3 +1,9 @@
+### P0 Chat-clear target identity regression includes required broadcaster scope — December 30, 2026
+
+- Full-suite run on `402c4b9d2d6dc6f1f8f0304b2ba104b987c1a8d6`: **1,272 passed, 1 failed**. The positive `channel.chat.clear_user_messages` filter fixture omitted `broadcaster_user_id`, so the router correctly rejected the event before matching its target-user identity and event subtype.
+- Added the canonical broadcaster ID/login/display name and target display name to the fixture. The full-clear negative case remains separate and must not match target-only filters.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Suspicious-user status updates attribute the normalized actor to the moderator — December 30, 2026
 
 - Code review against Twitch's `channel.suspicious_user.update` EventSub schema found a production identity bug: the event includes both the affected `user_id` and the acting `moderator_user_id`, but normalization assigned `actor_id` to the affected user for both update and message events.
