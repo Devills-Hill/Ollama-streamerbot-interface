@@ -1,3 +1,11 @@
+### P0 Native Twitch redemption operations preserve confirmed outcomes when local audit storage fails — December 30, 2026
+
+- Traced redemption status changes, status recovery checks and pending-delivery recovery retries from the Commands & Redeems dashboard through the authenticated API to the native Twitch adapter.
+- Found that each provider operation could succeed before its follow-up local `append_audit_event()` write. A filesystem error then escaped the route as an HTTP failure, even though Twitch had already changed or confirmed the redemption. This was especially unsafe for fulfil/cancel because the dashboard treated the operation as unacknowledged and initiated status recovery.
+- Added a best-effort audit boundary for redemption operations. The API now returns the confirmed provider result plus `audit_recorded` independently; audit failures are logged and surfaced as warnings without misreporting provider state. The dashboard carries this warning through single fulfil/cancel, bulk operations and status verification.
+- Added focused regressions for audit persistence failure, exact metadata recording, API result/audit separation and dashboard feedback.
+- Status: IMPLEMENTED — NOT VERIFIED. Required commands: `python -m unittest tests.test_webapp.TwitchRedemptionMutationAuditTests`, then `python -m unittest tests.test_webapp.NativeCommandRedeemWorkspaceIntegrationTests tests.test_webapp`. Run `node --check web/assets/js/commands-redeems.js` and browser-verify single and bulk fulfil/cancel plus Verify status with audit storage forced unavailable. Tests and browser verification were not executed in this session.
+
 ### P0 Native Twitch provider preserves retryable EventSub queue rejections — December 30, 2026
 
 - Traced EventSub's explicit admission contract through `TwitchEventSubWebSocketClient._handle_frame()`, `NativeTwitchProviderAdapter._receive_normalized_event()`, and `HeadlessChatbotRuntime.queue_normalized_provider_event()`. The runtime returns `False` only when it has not admitted an event (for example, both bounded queue tiers are exhausted or the runtime generation is stale). EventSub treats that exact result as safe no-admission and retains the delivery for bounded retry.
