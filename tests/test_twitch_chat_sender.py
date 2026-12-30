@@ -195,19 +195,23 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertEqual(len(session.calls), 1)
 
 
-    def test_fatal_metrics_fsync_failure_cannot_override_confirmed_chat_send(self):
+    def test_fatal_metrics_fsync_failure_propagates_after_confirmed_chat_send(self):
         from unittest.mock import patch
 
-        with tempfile.TemporaryDirectory() as root:
-            path = Path(root) / "twitch-chat-delivery-metrics.json"
-            sender = TwitchChatSender(
-                "client-1", FakeTokens(), "channel-1",
-                session=FakeSession(), metrics_path=path,
-            )
-            with patch("twitch_chat_sender.os.fsync", side_effect=SystemExit("metrics fsync failed")):
-                result = sender.send_chat(OutboundMessage("twitch", "confirmed despite metrics failure"))
-            self.assertEqual(result.status, "sent")
-            self.assertEqual(len(sender.session.calls), 1)
+        for control_exception in (KeyboardInterrupt, SystemExit):
+            with self.subTest(exception=control_exception.__name__):
+                with tempfile.TemporaryDirectory() as root:
+                    path = Path(root) / "twitch-chat-delivery-metrics.json"
+                    sender = TwitchChatSender(
+                        "client-1", FakeTokens(), "channel-1",
+                        session=FakeSession(), metrics_path=path,
+                    )
+                    with patch("twitch_chat_sender.os.fsync",
+                               side_effect=control_exception("metrics fsync interrupted")):
+                        with self.assertRaises(control_exception):
+                            sender.send_chat(OutboundMessage("twitch", "confirmed before metrics interruption"))
+                    # The HTTP request was already made and is not retried.
+                    self.assertEqual(len(sender.session.calls), 1)
 
     def test_invalid_or_inconsistent_persisted_metrics_fail_closed(self):
         with tempfile.TemporaryDirectory() as root:
