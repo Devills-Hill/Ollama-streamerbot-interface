@@ -9670,46 +9670,46 @@ class TwitchStreamLifecyclePayloadRegressionTests(unittest.TestCase):
     def test_stream_online_rejects_malformed_stream_id_without_filter(self):
         trigger = {"type": "stream.online", "config": {}}
         event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9599", provider="twitch", event_type="stream.online",
-            channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "bad id", "stream_type": "live"})
+            channel_id="100", account_id="100", data={"broadcaster_user_id": "100", "stream_id": "bad id", "stream_type": "live"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_online_rejects_unknown_stream_type_without_filter(self):
         trigger = {"type": "stream.online", "config": {}}
         event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9605", provider="twitch", event_type="stream.online",
-            channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123", "stream_type": "unknown"})
+            channel_id="100", account_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123", "stream_type": "unknown"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_offline_accepts_eventsub_stream_id(self):
         trigger = {"type": "stream.offline", "config": {}}
         event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9611", provider="twitch", event_type="stream.offline",
-            channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123"})
+            channel_id="100", account_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123"})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_stream_offline_rejects_online_only_fields(self):
         trigger = {"type": "stream.offline", "config": {}}
         for field, value in (("stream_type", "live"), ("started_at", "2026-12-27T12:00:00Z")):
             event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9618", provider="twitch", event_type="stream.offline",
-                channel_id="100", data={"broadcaster_user_id": "100", field: value})
+                channel_id="100", account_id="100", data={"broadcaster_user_id": "100", field: value})
             self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_online_accepts_valid_payload(self):
         trigger = {"type": "stream.online", "config": {}}
         event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9624", provider="twitch", event_type="stream.online",
-            channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123", "stream_type": "live",
+            channel_id="100", account_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123", "stream_type": "live",
                 "started_at": "2026-12-27T12:00:00Z"})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_stream_online_rejects_broadcaster_channel_mismatch(self):
         trigger = {"type": "stream.online", "config": {}}
         event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9631", provider="twitch", event_type="stream.online",
-            channel_id="999", data={"broadcaster_user_id": "100", "stream_id": "abc123",
+            channel_id="999", account_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123",
                 "stream_type": "live"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_trigger_rejects_opposite_lifecycle_event(self):
         trigger = {"type": "stream.offline", "config": {}}
         event = NormalizedEvent(platform="twitch", actor_id=None, occurred_at=None, delivery_id="test-event-9638", provider="twitch", event_type="stream.online",
-            channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123",
+            channel_id="100", account_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123",
                 "stream_type": "live"})
         self.assertFalse(matches_trigger(trigger, event))
 
