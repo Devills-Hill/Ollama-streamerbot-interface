@@ -3142,6 +3142,9 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
     def test_broadcaster_subscription_events_use_separate_authorized_client(self):
         class BroadcasterSubscriptions:
             def __init__(self): self.calls = []
+            def subscribe_follows(self, **kwargs):
+                self.calls.append(kwargs)
+                return {"type": "channel.follow", "status": "enabled"}
             def subscribe_channel_subscriptions(self, **kwargs):
                 self.calls.append(kwargs)
                 return {"channel.subscribe": {"status": "enabled"}}
@@ -3159,11 +3162,14 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.client.broadcaster_subscription_client = broadcaster
         result = self.client._subscribe("session-1")
         self.assertEqual(broadcaster.calls, [
+            {"broadcaster_user_id": "channel-1", "moderator_user_id": "channel-1",
+             "session_id": "session-1"},
             {"broadcaster_user_id": "channel-1", "session_id": "session-1"},
             {"broadcaster_user_id": "channel-1", "session_id": "session-1"},
             {"broadcaster_user_id": "channel-1", "session_id": "session-1"},
         ])
         self.assertIn("channel_subscriptions", result)
+        self.assertEqual(self.client.optional_subscription_status["follows"]["status"], "enabled")
         self.assertEqual(self.client.optional_subscription_status["moderation"]["status"], "enabled")
         self.assertEqual(self.client.optional_subscription_status["ad_breaks"]["status"], "enabled")
         self.assertEqual(self.client.broadcaster_subscriptions_status, "enabled")
