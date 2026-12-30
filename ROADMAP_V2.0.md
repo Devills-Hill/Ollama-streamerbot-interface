@@ -2360,3 +2360,10 @@
 - Root cause: the matcher correctly treats tier as optional, but route projection unconditionally `continue`d unless tier was one of `1000/2000/3000`. Thus a valid legacy generic subscription envelope with no tier matched but never reached the action queue. Removed that redundant guard; invalid supplied tiers remain rejected by the matcher, and tier-derived variables are emitted only when a valid tier exists.
 - Completed the subscription message fixtures with the required cumulative/duration/message payload, and removed temporary route instrumentation. Production commit: `77d4c01448b5a0bf5e1a270aa5047943a5d35f4a`; test commit: `1f20d1185f0fdc6e8d54c7f4a4337da2b7b4c102`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite and adjacent EventSub/runtime integration reruns.
+
+
+### Subscription projection fix passed the matcher but positive test still fails later in routing
+
+- Localcast job `c8c87a9cd6fbb6dbe4809f9b6f149777` on revision `a482ec581d87be997958a3c165949905f2ca53cb` failed after **1,317 passed, 1 failed** at the subscription tier positive test. Removing the unconditional tier guard did not yet produce a route, so the projection path still has another rejection condition or the fixture is incomplete.
+- Added the exact `data` case to the assertion failure message to identify whether the failure is a specific subtype or the generic legacy case. Diagnostic-only commit: `85d7b4c9b3506b53c02eaf3f55693b15bc50fd17`.
+- Status: IMPLEMENTED — NOT VERIFIED; investigate this same workflow from the remaining projection predicates rather than repeating the tier edit.
