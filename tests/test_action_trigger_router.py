@@ -8772,11 +8772,19 @@ class TwitchAutoModDecisionContextTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         for event_type, status in (("automod.message.hold", None), ("automod.message.update", "denied")):
             data = {
-                "broadcaster_user_id": "100", "user_id": "200",
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+                "moderator_user_id": "300", "moderator_user_login": "mod",
+                "moderator_user_name": "Moderator",
+                "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
                 "message_id": "msg_123", "message": {"text": "please review this"},
-                "category": "SUSPICIOUS", "level": 2, "held_at": "2026-12-27T12:30:00Z",
             }
-            if status is not None:
+            if status is None:
+                data.update({
+                    "category": "SUSPICIOUS", "level": 2,
+                    "held_at": "2026-12-27T12:30:00Z",
+                })
+            else:
                 data["status"] = status
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type=event_type,
