@@ -4068,7 +4068,8 @@ class ConditionalStringOperatorExecutionTests(unittest.TestCase):
                                      "children": [step("inside", "test")]}])
                 result = ActionExecutionEngine(registry).execute(
                     definition, context=ExecutionContext(variables={"message": actual}))
-                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED,
+                                 msg=f"{result.error!r}; steps={result.steps!r}")
                 self.assertEqual(calls, [True] if should_match else [])
     def test_case_insensitive_string_operators_use_unicode_casefold_boundaries(self):
         cases = (
