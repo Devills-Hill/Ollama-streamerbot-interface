@@ -5082,13 +5082,45 @@ class NativeActionTriggerRouter:
                         if not isinstance(gifter, Mapping):
                             gifter = {}
                         gifter_id = gifter.get("userId", notice_payload.get("gifter_user_id"))
-                        if _is_twitch_user_id(gifter_id) and broadcaster_valid:
-                            gifter_login = gifter.get("userLogin", notice_payload.get("gifter_user_login"))
-                            gifter_name = gifter.get("userName", notice_payload.get("gifter_user_name"))
+                        gifter_login = gifter.get("userLogin", notice_payload.get("gifter_user_login"))
+                        gifter_name = gifter.get("userName", notice_payload.get("gifter_user_name"))
+                        gifter_is_anonymous = notice_payload.get("gifter_is_anonymous")
+                        chatter_gifts = {
+                            "sub_gift", "community_sub_gift",
+                            "shared_chat_sub_gift", "shared_chat_community_sub_gift",
+                        }
+                        if notice_type in chatter_gifts:
+                            chatter_is_anonymous = event.data.get("chatter_is_anonymous")
+                            if chatter_is_anonymous is True:
+                                # For these notices the chatter is the gifter;
+                                # an anonymous chatter must never be replaced
+                                # by an identity nested in malformed notice data.
+                                gifter_is_anonymous = True
+                                gifter_id = gifter_login = gifter_name = None
+                            elif gifter_id is None and gifter_login is None and gifter_name is None:
+                                gifter_is_anonymous = chatter_is_anonymous
+                                gifter_id = event.data.get("chatter_user_id")
+                                gifter_login = event.data.get("chatter_user_login")
+                                gifter_name = event.data.get("chatter_user_name")
+                        if type(gifter_is_anonymous) is bool:
+                            notice_fields["gifterIsAnonymous"] = gifter_is_anonymous
+                        gifter_identity_valid = (
+                            gifter_is_anonymous is not True
+                            and _is_twitch_user_id(gifter_id)
+                            and isinstance(gifter_login, str)
+                            and re.fullmatch(r"[A-Za-z0-9_]{1,25}", gifter_login, flags=re.ASCII)
+                            and isinstance(gifter_name, str)
+                            and gifter_name.strip() and len(gifter_name) <= 100
+                            and not any(ord(char) < 32 or ord(char) == 127
+                                        or 0xD800 <= ord(char) <= 0xDFFF
+                                        for char in gifter_name)
+                            and broadcaster_valid
+                        )
+                        if gifter_identity_valid:
                             notice_fields.update({
                                 "gifterId": gifter_id,
-                                "gifter": gifter_name if isinstance(gifter_name, str) and 0 < len(gifter_name) <= 100 else None,
-                                "gifterName": gifter_login if isinstance(gifter_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", gifter_login, flags=re.ASCII) else None,
+                                "gifter": gifter_name,
+                                "gifterName": gifter_login,
                             })
                         notice_message = notice_payload.get("message")
                         if isinstance(notice_message, Mapping):
