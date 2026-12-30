@@ -1,3 +1,9 @@
+### P0 Native Action Regex accepts mixed .NET named-capture spellings — December 30, 2026
+
+- The fail-fast suite reached `ConditionalRegexExecutionTests.test_regex_match_supports_dotnet_named_capture_forms_and_exports_captures` after 464 passing tests. Runtime and schema had an extra guard rejecting patterns that mixed the two documented .NET named-capture spellings, even though the runtime translator correctly supports each form and the execution regression intentionally uses both in one expression.
+- Removed the unsupported mixed-syntax restriction from both runtime execution and definition validation. Added mixed-form schema coverage while retaining rejection of backreferences, lookarounds, atomic/conditional groups, quantified groups, malformed patterns and excessive captures.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused regex schema/runtime tests and the full suite are pending.
+
 ### P0 Native Action list membership compares auto-typed numeric values consistently — December 30, 2026
 
 - The fail-fast suite reached `ConditionalAutoTypeListParityTests.test_auto_type_is_applied_to_each_membership_candidate` after 449 passing tests. Auto-type parsed `"1e3"` as a finite float and `"1000"` as an integer, but list membership required identical Python types; mathematically equal numeric values therefore failed to match.
