@@ -8325,8 +8325,14 @@ class TwitchShoutoutActionVariableTests(unittest.TestCase):
         args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["broadcastUserId"], "200")
         self.assertEqual(args["broadcastUser"], "Target")
-        self.assertEqual(args["moderatorId"], "900")
+        self.assertEqual(args["shoutoutSourceId"], "100")
+        self.assertEqual(args["shoutoutSourceLogin"], "source")
+        self.assertEqual(args["userId"], "100")
+        self.assertEqual(args["user"], "Source")
+        self.assertEqual(args["userName"], "source")
+        self.assertEqual(args["viewers"], 42)
         self.assertEqual(args["startedAt"], "2026-12-27T11:59:00Z")
+        self.assertNotIn("moderatorId", args)
         self.assertNotIn("shoutoutTargetId", args)
 
     def test_shoutout_rejects_mismatched_broadcaster_scope(self):
