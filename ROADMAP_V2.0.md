@@ -1,3 +1,10 @@
+### P0 Native Action progress observer regression uses the supported injection point — December 30, 2026
+
+- Full Localcast pytest on `c42e04d67e245b135f0138653572a354b7e42e2e`: **517 passed, 1 failed**. The failing regression passed `progress_callback` as an `execute()` keyword, but the public API exposes progress observers through `ExecutionContext.metadata["_native_action_progress"]`.
+- Runtime inspection confirmed progress observer calls are already isolated with `except BaseException`; the failure was a stale test invocation, not a production defect.
+- Updated the test to inject the fatal observer through the documented execution-context hook. Test-only change: `7d040dec7846c7d7cbcd1627b0720d595076f877`.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused observer-isolation tests and full-suite rerun pending.
+
 ### P0 Native Action random-provider fatal exit containment — December 30, 2026
 
 - Full Localcast pytest on `7ee53327fa1e1894e1fa81c63afddfca2dcc06eb`: **515 passed, 1 failed**. The first failing test was `RandomGroupSelectionFailureTests.test_random_group_contains_fatal_random_source_failure`; a custom random provider raised `SystemExit`, escaping the action engine.
