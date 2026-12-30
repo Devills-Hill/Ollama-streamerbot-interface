@@ -2076,8 +2076,9 @@ class NativeActionTriggerRouter:
                            for item in event.data["types"])
                     or len(set(event.data["types"])) != len(event.data["types"])):
                 return False
-            if "ban_evasion_evaluation" in event.data and event.data["ban_evasion_evaluation"] not in {
-                    "possible", "likely", "unknown"}:
+            if "ban_evasion_evaluation" in event.data and (
+                    not isinstance(event.data["ban_evasion_evaluation"], str)
+                    or event.data["ban_evasion_evaluation"] not in {"possible", "likely", "unknown"}):
                 return False
             if ("shared_ban_channel_ids" in event.data
                     and event.data["shared_ban_channel_ids"] is not None
@@ -2137,7 +2138,8 @@ class NativeActionTriggerRouter:
                         return False
             classifications = event.data.get("types")
             if "ban_evasion_evaluation" in config and (
-                    config["ban_evasion_evaluation"] not in {"possible", "likely", "unknown"}
+                    not isinstance(config["ban_evasion_evaluation"], str)
+                    or config["ban_evasion_evaluation"] not in {"possible", "likely", "unknown"}
                     or event.data.get("ban_evasion_evaluation") != config["ban_evasion_evaluation"]):
                 return False
             if "classification" in config:
@@ -5168,7 +5170,7 @@ class NativeActionTriggerRouter:
                                 moderation_context["suspiciousUserTypeCount"] = len(suspicious_types)
                                 moderation_context["hasSuspiciousUserTypes"] = bool(suspicious_types)
                             evaluation = event.data.get("ban_evasion_evaluation")
-                            if evaluation in {"possible", "likely", "unknown"}:
+                            if isinstance(evaluation, str) and evaluation in {"possible", "likely", "unknown"}:
                                 moderation_context["banEvasionEvaluation"] = evaluation
                             moderation_context["suspiciousUserMessage"] = True
                             message = event.data.get("message")
