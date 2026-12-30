@@ -14720,7 +14720,7 @@ def _raid_identity(data: Any, aliases: set[str]) -> str:
             normalized = re.sub(r"[^a-z0-9]", "", str(key).casefold())
             if normalized in aliases:
                 if isinstance(value, dict):
-                    nested = _raid_identity(value, {"username", "displayname", "login", "name"})
+                    nested = _raid_identity(value, {"userlogin", "username", "displayname", "login", "name"})
                     if nested:
                         return nested
                 elif isinstance(value, (str, int)) and not isinstance(value, bool):
