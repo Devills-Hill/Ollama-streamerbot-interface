@@ -2980,3 +2980,10 @@
 - While normalizing the adjacent Twitch identity filter tests, the warning acknowledge test was found to route nine positive and nine negative assertions through one router using one delivery ID. That made later assertions dependent on the router's idempotency cache rather than the configured identity predicates.
 - Reworked the test to create a fresh canonical broadcaster/target/moderator acknowledge envelope and unique delivery/router for each identity assertion. The send-event negative case remains a separate delivery. Test-only commit: `67a7ed596b21d3de385ff1f18ae2b7cff7297b64`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Unban-request text-filter route regression remains unresolved
+
+- Localcast job `829d2244b84fa8a6affc4156fd4a1bcc` on revision `079e7496054920e2b6a4aaadc0459d2585c4823b` failed after **1,414 passed, 1 failed** at `TwitchUnbanRequestActionTriggerTests.test_unban_request_text_filters_support_all_match_modes` (assertion at `tests/test_action_trigger_router.py:6218`).
+- The neighboring `test_unban_request_filters_create_and_resolution` passes against the same `_event()` fixture and verifies `message_contains="UNBAN"`, while the first positive case in the failing test uses the same event payload, event type and predicate. Production matcher code maps create-message filters to `event.data["text"]` and compares case-insensitively; no defensible production change has yet been isolated from this evidence.
+- Stopped fixture churn rather than altering assertions or weakening validation. Status: BLOCKED — WITH EVIDENCE pending focused reproduction of the direct matcher versus router admission path. Exact failing command in Localcast: `pytest -q --disable-warnings --maxfail=1`; local focused reproduction: `pytest -q tests/test_action_trigger_router.py::TwitchUnbanRequestActionTriggerTests::test_unban_request_text_filters_support_all_match_modes`.
