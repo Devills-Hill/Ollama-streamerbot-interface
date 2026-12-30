@@ -1,3 +1,9 @@
+### P0 Chat command positional defaults test preserves supplied-index precedence — December 30, 2026
+
+- Full-suite run on `cfc726158f8e738b5feef1868bba69d1edf135b8`: **1,168 passed, 1 failed**. The test supplied positional argument `play` at index 0 while configuring defaults `[\"search\", \"Unknown\"]`, but expected `search` at index 1. Runtime behavior is intentionally index-based: the supplied value overrides the default at index 0, and the unsupplied index 1 retains `Unknown`.
+- Corrected the expected resolved positional list to `[\"play\", \"Unknown\"]`; the separate named-default assertion remains unchanged.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Chat-command contains-filter regression uses an actually empty argument string — December 30, 2026
 
 - Localcast full pytest on `d62b9a28c41fccb464d906eab7646e29e52efe7b`: **1,160 passed, 1 failed**. The failing negative fixture paired `arguments_contains: "play"` with the message `!song play Daft Punk`, which correctly matches the production substring contract; the test labelled this as an empty-arguments case despite supplying arguments.
