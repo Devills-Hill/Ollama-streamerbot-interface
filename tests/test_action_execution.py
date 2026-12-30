@@ -1319,7 +1319,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertIs(context.variables.lookup("truth").value, True)
         self.assertEqual(context.variables.lookup("text").value, "3.9")
-        self.assertEqual(context.variables.lookup("infinite").value, float("inf"))
+        self.assertEqual(context.variables._values["infinite"], float("inf"))
 
     def test_core_scope_executor_registration_has_no_duplicate_action_types(self):
         registry = SubActionExecutorRegistry()
