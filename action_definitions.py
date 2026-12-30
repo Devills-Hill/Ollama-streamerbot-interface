@@ -1944,6 +1944,13 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             raise ValueError("Charity user_id must be a Twitch numeric ID.")
         if "user_login" in config and trigger_type == "channel.charity" and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
             raise ValueError("Charity user_login must be a Twitch login.")
+        if trigger_type == "channel.charity":
+            if "currency" in config and not re.fullmatch(r"[A-Z]{3}", config["currency"], flags=re.ASCII):
+                raise ValueError("Charity currency must be a three-letter uppercase currency code.")
+            minimum_amount = config.get("minimum_amount")
+            maximum_amount = config.get("maximum_amount")
+            if minimum_amount is not None and maximum_amount is not None and minimum_amount > maximum_amount:
+                raise ValueError("Charity minimum_amount must not exceed maximum_amount.")
         if "contribution_type" in config and config["contribution_type"] not in {"bits", "subscription", "other"}:
             raise ValueError("Hype train contribution_type is unsupported.")
         if "status" in config and trigger_type == "channel.poll" and config["status"] not in {"ACTIVE", "COMPLETED", "ARCHIVED"}:
