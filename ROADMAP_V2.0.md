@@ -1,3 +1,11 @@
+### Hype Train EventSub payload validation — December 30, 2026
+
+- Checked the Hype Train EventSub reference against the native router. Twitch's documented anonymous-contributor representation is a Twitch surrogate account with a real `user_id`, `user_login`, and `user_name`; the payload does not represent anonymous contributions with null identity fields. The validator now requires all three identity fields and validates their formats. Added positive coverage for a surrogate anonymous account and negative coverage for null identity. Reference: https://dev.twitch.tv/docs/eventsub/reference/hype-train.
+- Corrected the oversized-contribution-list regression fixture so it stays within the normalized-event raw-data size limit and exercises the intended 1,000-item guard rather than failing during event construction.
+- Corrected the stream lifecycle success fixtures to bind `account_id` to the broadcaster, and the redemption-cost boundary fixtures to use Twitch-valid reward IDs. These were test-data defects; production validation remains strict.
+- Full-suite CI has repeatedly progressed past 1,600 tests and exposed additional protocol-fixture mismatches. Latest full-suite job is queued/running on `develop` at commit `5849de2b8e4ba6278d829ef4b981f729339478c1`; results are pending.
+- V2.0 remains IMPLEMENTED — NOT VERIFIED. No live Twitch EventSub connection, OAuth token scope grant, Ollama request, or bot-account send has been exercised by this CI.
+
 ### Native moderation routing regression pass — December 30, 2026
 
 - Continued full-suite pytest -q -x runs on Dell1 against develop. Each run is isolated and stops at the first failing test; this CI does not exercise a live Twitch account or production runtime.
