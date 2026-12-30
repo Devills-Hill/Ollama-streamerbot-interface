@@ -3464,3 +3464,12 @@
 - Corrected both voting flags to Python `False`. This is a test fixture syntax correction; production and assertions remain unchanged.
 - Correction commit: `748eeae37ff3bd8c7022753812ba157dba856a15`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Poll timestamp fixture choice schema correction — December 30, 2026
+
+- Full Localcast CI job `e0864a75385306de0b9ce6172b9a463b` on revision `d4173cbfd34c0fb31f57e015756671c6adff0d57` reached **1,756 passed, 1 failed** at `TwitchLifecycleTriggerTimestampContractTests.test_poll_lifecycle_timestamps`.
+- Root cause: the timestamp test's shared poll choices omitted the required `channel_points_votes` and `bits_votes` integer fields. The production matcher validates the exact Twitch choice schema; the test's positive poll event was therefore rejected before timestamp behavior could be exercised.
+- Added both zero-valued vote fields to each choice. No production validation or assertions were changed.
+- Test fixture correction commit: `a0815a16205891bcc7775289c70605a078409784`.
+- Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
