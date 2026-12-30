@@ -643,6 +643,9 @@ test("Native moderation role and suspicious-user triggers expose router-supporte
   }
   assert.match(dashboard, /active_monitoring/);
   assert.match(dashboard, /classifications_any/);
+  assert.match(dashboard, /manually_added.*ban_evader.*banned_in_shared_channel/);
+  assert.match(dashboard, /new Set\(values\)\.size!==values\.length/);
+  assert.match(dashboard, /ban_evader/);
   assert.match(dashboard, /Shield Mode activated/);
   assert.match(dashboard, /Moderator added/);
   assert.match(dashboard, /VIP removed/);
