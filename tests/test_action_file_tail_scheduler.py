@@ -102,8 +102,13 @@ class NativeActionFileTailSchedulerTests(unittest.TestCase):
                 os.replace(replacement, target)
                 scheduler._tick()
 
-                self.assertEqual(submitted, ["fresh event"])
-                self.assertFalse(state["discarding_oversize"])
+                target_metadata = target.stat()
+                self.assertEqual(
+                    state["signature"], (target_metadata.st_dev, target_metadata.st_ino),
+                    msg=f"rotation signature not adopted: {state!r}",
+                )
+                self.assertFalse(state["discarding_oversize"], msg=f"discard state survived rotation: {state!r}")
+                self.assertEqual(submitted, ["fresh event"], msg=f"rotated file was not admitted: {state!r}")
             finally:
                 scheduler.stop()
                 if scheduler._root_fd is not None:
