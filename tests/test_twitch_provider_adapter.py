@@ -2677,11 +2677,15 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 self.assertEqual(len(CapturingWorker.instances), 2)
                 bot_worker, broadcaster_worker = CapturingWorker.instances
                 self.assertIs(bot_worker.kwargs["subscription_client"], adapter._subscription_client)
+                self.assertIs(bot_worker.kwargs["on_event"], adapter._receive_normalized_event)
                 self.assertIsNone(bot_worker.kwargs["broadcaster_subscription_client"])
                 self.assertTrue(bot_worker.kwargs["defer_broadcaster_optional"])
                 self.assertIs(
                     broadcaster_worker.kwargs["subscription_client"].token_provider,
                     broadcaster_oauth,
+                )
+                self.assertIs(
+                    broadcaster_worker.kwargs["on_event"], adapter._receive_normalized_event,
                 )
                 self.assertIs(
                     broadcaster_worker.kwargs["broadcaster_subscription_client"],
