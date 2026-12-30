@@ -232,6 +232,53 @@ class FakeSession:
         return self.response
 
 
+class TwitchEventSubCreateRejectionDiagnosticTests(unittest.TestCase):
+    def test_create_rejection_maps_provider_message_without_exposing_it(self):
+        cases = (
+            ("The specified version is not supported.", "unsupported_version"),
+            ("The condition is missing a required field.", "invalid_condition"),
+            ("The user associated with this token must match the moderator.", "authorization_requirement"),
+            ("The transport session is invalid.", "invalid_transport"),
+        )
+        for provider_message, expected in cases:
+            with self.subTest(expected=expected):
+                response = FakeResponse(status=400, payload={"message": provider_message})
+                session = FakeSession(response)
+                client = TwitchEventSubSubscriptionClient(
+                    "client-id", FakeTokenProvider(), session=session,
+                )
+                body = {
+                    "type": "channel.chat.message", "version": "1",
+                    "condition": {"broadcaster_user_id": "52669597", "user_id": "1171297606"},
+                    "transport": {"method": "websocket", "session_id": "session-1"},
+                }
+                with self.assertRaises(TwitchEventSubError) as caught:
+                    client._create_subscription(
+                        body, expected_type="channel.chat.message", session_id="session-1",
+                    )
+                self.assertEqual(caught.exception.safe_diagnostic, expected)
+                self.assertNotIn(provider_message, str(caught.exception))
+                self.assertTrue(response.closed)
+
+    def test_create_rejection_with_unrecognized_body_keeps_http_status(self):
+        response = FakeResponse(status=400, payload={"message": "private provider detail"})
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=FakeSession(response),
+        )
+        body = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {"broadcaster_user_id": "52669597", "user_id": "1171297606"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }
+        with self.assertRaises(TwitchEventSubError) as caught:
+            client._create_subscription(
+                body, expected_type="channel.chat.message", session_id="session-1",
+            )
+        self.assertEqual(caught.exception.safe_diagnostic, "provider_rejection")
+        self.assertNotIn("private provider detail", str(caught.exception))
+        self.assertTrue(response.closed)
+
+
 class TwitchEventSubInventoryDiagnosticTests(unittest.TestCase):
     def test_non_success_inventory_status_exposes_only_safe_http_code(self):
         class InventorySession:
