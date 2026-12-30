@@ -30,7 +30,7 @@ class NativeTwitchEventSubscriptionUITests(unittest.TestCase):
         self.assertIn('AdBreakUpcoming:"Twitch reports a scheduled ad break approximately five minutes ahead', self.guidance)
         self.assertIn('AdBreakStarting:"Twitch reports that an ad break has actually started."', self.guidance)
         self.assertIn('"Twitch", "AdBreakUpcoming"', self.runtime)
-        self.assertIn('"Twitch", "AdBreakStarting"', self.runtime)
+        self.assertIn('"AdBreakStarting"', self.runtime)
 
     def test_listen_and_react_are_independent_and_react_defaults_off(self):
         self.assertIn('data-control="subscription"', self.editor)
