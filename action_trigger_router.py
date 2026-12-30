@@ -37,6 +37,9 @@ def _parse_rfc3339_timestamp(value: str) -> datetime:
 
 
 EVENT_TRIGGER_TYPES = {
+    # Provider-neutral custom integrations publish a single generic event type;
+    # the configured event_name is checked against the event payload below.
+    "custom.event": {"custom.event"},
     "channel.chat.message": {"chat.message", "chat.command"},
     # Compatibility alias emitted by older chat providers and integrations.
     "chat.message": {"chat.message", "chat.command"},
