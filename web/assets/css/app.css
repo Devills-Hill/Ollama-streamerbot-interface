@@ -1,6 +1,8 @@
 
 /* Base reset and shared structural utilities. Visual components are defined below. */
 *{box-sizing:border-box}
+/* Author textarea display rules must not override the HTML hidden attribute. */
+[hidden]{display:none!important}
 body{margin:0}
 .hidden{display:none}
 [data-tab-section][hidden]{display:none!important}
