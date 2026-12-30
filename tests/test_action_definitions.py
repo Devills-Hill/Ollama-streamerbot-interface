@@ -792,7 +792,7 @@ class ActionDefinitionTests(unittest.TestCase):
         action = sample_action()
         action["triggers"] = [{
             "id": "reward-trigger", "type": "channel.reward_redemption", "enabled": True,
-            "config": {"reward_id": "reward-1", "redemption_id": "redemption-123",
+            "config": {"reward_id": "123456", "redemption_id": "redemption-123",
                        "status": "unfulfilled", "minimum_cost": 100, "maximum_cost": 500,
                        "user_input_contains": "hello",
                        "user_input_equals": "Hello world",
@@ -2173,12 +2173,12 @@ class RewardRedemptionUpdateTriggerDefinitionTests(unittest.TestCase):
         definition = sample_action()
         definition["triggers"] = [{
             "id": "reward-update", "type": "channel.reward_redemption_update", "enabled": True,
-            "config": {"reward_id": "reward-1", "redemption_id": "redemption-1",
+            "config": {"reward_id": "123456", "redemption_id": "654321",
                        "status": "fulfilled", "minimum_cost": 10},
         }]
         normalized = validate_action_definition(definition)
         self.assertEqual(normalized["triggers"][0]["config"],
-                         {"reward_id": "reward-1", "redemption_id": "redemption-1",
+                         {"reward_id": "123456", "redemption_id": "654321",
                           "status": "FULFILLED", "minimum_cost": 10})
 
     def test_reward_update_trigger_rejects_invalid_status_and_unknown_fields(self):
@@ -2590,7 +2590,7 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
     def test_redemption_lookup_validates_page_and_output_configuration(self):
         item = sample_action()
         item["subactions"] = [{"id": "redemptions", "type": "twitch.channel_points.redemptions.get",
-            "enabled": True, "config": {"reward_id": "reward-1", "status": "FULFILLED",
+            "enabled": True, "config": {"reward_id": "123456", "status": "FULFILLED",
             "first": 25, "after": "cursor", "variable_name": "history"}}]
         config = validate_action_definition(item)["subactions"][0]["config"]
         self.assertEqual(config["status"], "FULFILLED")
@@ -2598,13 +2598,13 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
         self.assertEqual(config["variable_name"], "history")
         for config in (
             {"reward_id": ""},
-            {"reward_id": "reward-1", "status": "PENDING"},
-            {"reward_id": "reward-1", "status": ["FULFILLED"]},
-            {"reward_id": "reward-1", "first": 0},
-            {"reward_id": "reward-1", "first": True},
-            {"reward_id": "reward-1", "after": ""},
-            {"reward_id": "reward-1", "variable_name": "bad-name"},
-            {"reward_id": "reward-1", "extra": True},
+            {"reward_id": "123456", "status": "PENDING"},
+            {"reward_id": "123456", "status": ["FULFILLED"]},
+            {"reward_id": "123456", "first": 0},
+            {"reward_id": "123456", "first": True},
+            {"reward_id": "123456", "after": ""},
+            {"reward_id": "123456", "variable_name": "bad-name"},
+            {"reward_id": "123456", "extra": True},
         ):
             invalid = sample_action()
             invalid["subactions"] = [{"id": "redemptions", "type": "twitch.channel_points.redemptions.get",
@@ -2615,11 +2615,11 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
     def test_reward_delete_requires_one_valid_reward_id(self):
         item = sample_action()
         item["subactions"] = [{"id": "delete", "type": "twitch.channel_points.reward.delete",
-                               "enabled": True, "config": {"reward_id": "reward-1"}}]
+                               "enabled": True, "config": {"reward_id": "123456"}}]
         self.assertEqual(validate_action_definition(item)["subactions"][0]["config"],
-                         {"reward_id": "reward-1"})
+                         {"reward_id": "123456"})
         for config in ({}, {"reward_id": ""}, {"reward_id": "bad id"},
-                       {"reward_id": "reward-1", "extra": True}):
+                       {"reward_id": "123456", "extra": True}):
             invalid = sample_action()
             invalid["subactions"] = [{"id": "delete", "type": "twitch.channel_points.reward.delete",
                                       "enabled": True, "config": config}]
@@ -2629,11 +2629,11 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
     def test_reward_update_requires_reward_and_nonempty_updates(self):
         item = sample_action()
         item["subactions"] = [{"id": "edit", "type": "twitch.channel_points.reward.update",
-                               "enabled": True, "config": {"reward_id": "reward-1", "updates": {"cost": 250}}}]
+                               "enabled": True, "config": {"reward_id": "123456", "updates": {"cost": 250}}}]
         self.assertEqual(validate_action_definition(item)["subactions"][0]["config"]["updates"], {"cost": 250})
-        for config in ({"reward_id": "reward-1", "updates": {}},
+        for config in ({"reward_id": "123456", "updates": {}},
                        {"reward_id": "", "updates": {"cost": 250}},
-                       {"reward_id": "reward-1", "updates": {"cost": 250}, "extra": True}):
+                       {"reward_id": "123456", "updates": {"cost": 250}, "extra": True}):
             invalid = sample_action()
             invalid["subactions"] = [{"id": "edit", "type": "twitch.channel_points.reward.update",
                                       "enabled": True, "config": config}]
@@ -2643,28 +2643,28 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
     def test_redemption_exact_lookup_preserves_status_agnostic_configuration(self):
         item = sample_action()
         item["subactions"] = [{"id": "lookup", "type": "twitch.channel_points.redemptions.get",
-            "enabled": True, "config": {"reward_id": "reward-1", "redemption_id": "redemption-1"}}]
+            "enabled": True, "config": {"reward_id": "123456", "redemption_id": "654321"}}]
         config = validate_action_definition(item)["subactions"][0]["config"]
         self.assertEqual(config["redemption_id"], "redemption-1")
         self.assertNotIn("status", config)
         self.assertEqual(config["first"], 50)
         invalid = sample_action()
         invalid["subactions"] = [{"id": "lookup", "type": "twitch.channel_points.redemptions.get",
-            "enabled": True, "config": {"reward_id": "reward-1", "redemption_id": "bad id"}}]
+            "enabled": True, "config": {"reward_id": "123456", "redemption_id": "bad id"}}]
         with self.assertRaises(ValueError):
             validate_action_definition(invalid)
 
     def test_redemption_reconcile_requires_exact_identity_and_terminal_state(self):
         item = sample_action()
         item["subactions"] = [{"id": "reconcile", "type": "twitch.channel_points.redemption.reconcile",
-            "enabled": True, "config": {"reward_id": "reward-1", "redemption_id": "redemption-1",
+            "enabled": True, "config": {"reward_id": "123456", "redemption_id": "654321",
                                        "status": "FULFILLED"}}]
         config = validate_action_definition(item)["subactions"][0]["config"]
         self.assertEqual(config["status"], "FULFILLED")
         for config in (
-            {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "UNFULFILLED"},
-            {"reward_id": "reward-1", "redemption_id": "bad id", "status": "FULFILLED"},
-            {"reward_id": "reward-1", "status": "FULFILLED"},
+            {"reward_id": "123456", "redemption_id": "654321", "status": "UNFULFILLED"},
+            {"reward_id": "123456", "redemption_id": "bad id", "status": "FULFILLED"},
+            {"reward_id": "123456", "status": "FULFILLED"},
         ):
             invalid = sample_action()
             invalid["subactions"] = [{"id": "reconcile", "type": "twitch.channel_points.redemption.reconcile",
@@ -2675,14 +2675,14 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
     def test_redemption_update_only_accepts_terminal_status(self):
         item = sample_action()
         item["subactions"] = [{"id": "redeem", "type": "twitch.channel_points.redemption.update",
-                               "enabled": True, "config": {"reward_id": "reward-1",
-                               "redemption_id": "redemption-1", "status": "FULFILLED"}}]
+                               "enabled": True, "config": {"reward_id": "123456",
+                               "redemption_id": "654321", "status": "FULFILLED"}}]
         self.assertEqual(validate_action_definition(item)["subactions"][0]["config"]["status"], "FULFILLED")
         for status in ("UNFULFILLED", "unknown", ["FULFILLED"]):
             invalid = sample_action()
             invalid["subactions"] = [{"id": "redeem", "type": "twitch.channel_points.redemption.update",
-                                      "enabled": True, "config": {"reward_id": "reward-1",
-                                      "redemption_id": "redemption-1", "status": status}}]
+                                      "enabled": True, "config": {"reward_id": "123456",
+                                      "redemption_id": "654321", "status": status}}]
             with self.subTest(status=status), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
 
@@ -3265,8 +3265,8 @@ class NativeTwitchAdModerationRewardTriggerSchemaTests(unittest.TestCase):
              "moderator_user_id": "456", "moderator_user_login": "mod",
              "reason_contains": "spam", "is_permanent": True}),
             ("channel.unban", {"user_id": "123", "reason_contains": "appeal"}),
-            ("channel.reward_redemption", {"reward_id": "reward-1",
-             "redemption_id": "redemption-1", "reward_title": "Hydrate",
+            ("channel.reward_redemption", {"reward_id": "123456",
+             "redemption_id": "654321", "reward_title": "Hydrate",
              "status": "UNFULFILLED", "minimum_cost": 10, "maximum_cost": 100,
              "user_input_contains": "water", "user_input_equals": "yes",
              "user_input_starts_with": "hello", "user_input_ends_with": "!",
