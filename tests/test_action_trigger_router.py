@@ -4655,35 +4655,36 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
 
     def test_subscription_subtype_filter_supports_gift_and_resub_message(self):
         router = NativeActionTriggerRouter()
-        gift = NormalizedEvent(
-            provider="twitch", platform="twitch", event_type="channel.subscription.gift",
-            channel_id="100", account_id="100", actor_id="200",
+        gift = subscription_event(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift", channel_id="100",
+            account_id="100", actor_id="300",
             occurred_at=None, delivery_id="gift-sub-delivery",
-            data={"broadcaster_user_id":"100","broadcaster_user_login":"streamer",
-                  "broadcaster_user_name":"Streamer","user_id":"200",
-                  "user_login":"gifter","user_name":"Gifter","tier":"1000",
-                  "is_anonymous":False,"total":1,"cumulative_total":10},
+            data={"user_id": "300", "user_login": "gifter",
+                  "user_name": "Gifter", "tier": "1000",
+                  "is_anonymous": False, "total": 5},
         )
-        resub = NormalizedEvent(
-            provider="twitch", platform="twitch", event_type="channel.subscription.message",
-            channel_id="100", account_id="100", actor_id="201",
+        resub = subscription_event(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.message", channel_id="100",
+            account_id="100", actor_id="200",
             occurred_at=None, delivery_id="resub-message-delivery",
-            data={"broadcaster_user_id":"100","broadcaster_user_login":"streamer",
-                  "broadcaster_user_name":"Streamer","user_id":"201",
-                  "user_login":"viewer","user_name":"Viewer","tier":"2000",
-                  "is_gift":False,"cumulative_months":3,"duration_months":3,
-                  "streak_months":3,"message":{"text":"Thanks for the support!"}},
+            data={"user_id": "200", "user_login": "viewer",
+                  "user_name": "Viewer", "tier": "2000",
+                  "cumulative_months": 3, "duration_months": 1,
+                  "message": {"text": "Thanks for subscribing!"}},
         )
         gift_definition = [action("gift-only", "channel.subscription", config={
-            "event_types":["channel.subscription.gift"],
+            "event_types": ["channel.subscription.gift"],
         })]
         resub_definition = [action("resub-only", "channel.subscription", config={
-            "event_types":["channel.subscription.message"],
+            "event_types": ["channel.subscription.message"],
         })]
         self.assertEqual([item[0] for item in router.route(gift, gift_definition)], ["gift-only"])
         self.assertEqual(router.route(gift, resub_definition), [])
         self.assertEqual([item[0] for item in router.route(resub, resub_definition)], ["resub-only"])
         self.assertEqual(router.route(resub, gift_definition), [])
+
     def test_subscription_subtype_filter_excludes_other_subscription_events(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscribe",
