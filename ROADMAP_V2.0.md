@@ -1,3 +1,10 @@
+### P0 Opaque invocation review acknowledgement fixtures use IDs present in their journal — December 30, 2026
+
+- Full Localcast pytest on `49d5dcc913c25c2c087ba0a4d995011e4fdd37a8`: **716 passed, 1 failed**. The timestamp-order acknowledgement regression passed a hard-coded `interrupted-1` ID, but its shared fixture retains `private-job-123` and `private-job-456`. The journal correctly refused to acknowledge a non-existent ID.
+- Corrected both job-ID acknowledgement fixtures to select `private-job-123`, preserving the opaque-reference checks and timestamp-order assertion. No production behavior changed.
+- Test commit: `48200bef2317e5484fbbf1006ea66bead4b6ac8f`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Journal growth-race regression asserts the metadata-change rejection actually raised — December 30, 2026
 
 - Full Localcast pytest on `e89118dd9a8cb264826e9d277ecc2341c251f13f`: **703 passed, 1 failed**. After the private-mode fixture correction, the growth-race test reached the intended production guard. It appends bytes after the initial read, so the reader detects the file's changed metadata and correctly raises `Invocation journal changed while being read.` The test still expected the older size-mismatch message, although the original bytes read remain at the initial size.
