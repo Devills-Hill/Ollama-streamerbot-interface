@@ -2160,6 +2160,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "cleared", "password_changed", "changed_settings", "changed_hardware",
         "character_profile_changed", "model_parameters_changed", "restart_required",
         "enabled", "confirmed", "state_current", "stale", "unordered",
+        "partial", "covers_current_identities", "retention_authorized", "references_confirmed",
     }
     count_fields = {
         "interval_hours", "retention_count", "file_count", "size_bytes",
