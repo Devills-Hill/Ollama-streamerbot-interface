@@ -2774,6 +2774,35 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
             "unrelated": unrelated}
 
 
+def _safe_subscription_rejection_diagnostic(response) -> str:
+    """Map Twitch's bounded rejection body to a fixed, non-sensitive diagnostic."""
+    status = getattr(response, "status_code", 0)
+    fallback = f"http_{status}" if isinstance(status, int) and 400 <= status <= 599 else "provider_rejection"
+    try:
+        payload = read_bounded_json(response, 16 * 1024)
+    except (requests.RequestException, ValueError, TypeError, UnicodeError, RecursionError):
+        return fallback
+    if type(payload) is not dict:
+        return fallback
+    message = payload.get("message")
+    if type(message) is not str:
+        return fallback
+    message = message.casefold()
+    if "version" in message and any(word in message for word in ("unsupported", "not supported", "invalid")):
+        return "unsupported_version"
+    if "scope" in message or "permission" in message or "authorization" in message:
+        return "authorization_requirement"
+    if "condition" in message and any(word in message for word in ("missing", "invalid", "required", "must")):
+        return "invalid_condition"
+    if "transport" in message or "session" in message:
+        return "invalid_transport"
+    if "already exists" in message or "duplicate" in message:
+        return "subscription_conflict"
+    if "user" in message and ("match" in message or "must be" in message or "same" in message):
+        return "authorization_identity"
+    return "provider_rejection"
+
+
 class TwitchEventSubSubscriptionClient:
     """Create Twitch chat, lifecycle and broadcaster event subscriptions on one user-token socket."""
 
@@ -2882,7 +2911,7 @@ class TwitchEventSubSubscriptionClient:
                 raise error
             if response.status_code != 202:
                 error = TwitchEventSubError("Twitch rejected an EventSub subscription.")
-                error.safe_diagnostic = f"http_{int(response.status_code)}"
+                error.safe_diagnostic = _safe_subscription_rejection_diagnostic(response)
                 raise error
             try:
                 payload = read_bounded_json(response, _MAX_SUBSCRIPTION_RESPONSE_BYTES)
