@@ -11656,9 +11656,10 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
  const send=async(path,payload)=>{
   if(!active||mutating)return;
   mutating=true;submit.disabled=true;dismiss.disabled=true;
-  try{await api(path,{method:"POST",body:JSON.stringify(payload)});close();await poll();}
+  let refresh=false;
+  try{await api(path,{method:"POST",body:JSON.stringify(payload)});close();refresh=true;}
   catch(failure){error.textContent=failure.message||"The prompt response could not be submitted.";submit.disabled=false;dismiss.disabled=false;}
-  finally{mutating=false}
+  finally{mutating=false;if(refresh)void poll()}
  };
  form.addEventListener("submit",event=>{
   event.preventDefault();if(!active||!field)return;
