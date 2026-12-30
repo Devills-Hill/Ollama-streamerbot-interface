@@ -2437,3 +2437,10 @@
 - Localcast job `9e06d92aed6d2542a4962109ef380fad` on revision `6531028b11cac42ab8bee0b3bd1ab39101e4e6a6` failed after **1,332 passed, 1 failed**. The test correctly routed `"Canceled"` as an update event but its assertion branch compared the original value to lowercase `"canceled"`, incorrectly expecting the add-only flag behavior.
 - Changed the assertion branch to compare `status.casefold()`; production behavior unchanged. Test-only commit: `e9bf63668c548e2a00c80483c6e47d661ad2414d`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Case-insensitive canceled redemption status uses update-only lifecycle assertion
+
+- Localcast job `9e06d92aed6d2542a4962109ef380fad` on revision `6531028b11cac42ab8bee0b3bd1ab39101e4e6a6` failed after **1,332 passed, 1 failed** in `TwitchRewardRedemptionLifecycleActionVariableTests.test_status_flags_are_exclusive_and_case_insensitive`. The fixture correctly used an update event for `Canceled`, but the assertion compared the raw string to lowercase `"canceled"`, incorrectly expecting no `redemptionStatusUpdated` flag.
+- The current `develop` test now checks `status.casefold() == "canceled"`, matching the event contract. This is a test assertion correction only; no production behavior change. It is included in the follow-up revision after `6531028`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite run on the current head.
