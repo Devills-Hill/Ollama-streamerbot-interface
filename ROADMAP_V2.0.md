@@ -1,3 +1,8 @@
+### Reward redemption payload fixture correction — December 30, 2026
+
+- Full-suite CI at `144b7325aef144a09a3418fdef1fd9d016452d12` reached 1,677 passed before a positive Twitch reward-redemption fixture failed. The production validator correctly requires the nested reward's documented `prompt` field; the shared test fixture had omitted it. Added the prompt to all four shared reward fixtures without relaxing validation.
+- New full-suite job `f6d4cca9c3cbdb36a0c4759e163561b9` has been queued against `develop` after this correction. Continue to treat V2.0 as IMPLEMENTED — NOT VERIFIED until the complete suite passes and live integrations are exercised.
+
 ### Prediction winner regression fixture correction — December 30, 2026
 
 - Full suite reached 1,659 passed before a prediction-winner positive test failed because it replaced the helper's two valid outcomes with a one-outcome list. Corrected both the positive winner-match and negative missing-winner fixtures to retain two valid outcomes, ensuring each test exercises the winner invariant rather than the independent outcome-count guard.
