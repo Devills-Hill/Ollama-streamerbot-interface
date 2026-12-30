@@ -1,3 +1,9 @@
+### P0 Native Action case-insensitive string operators call the shared Unicode matcher — December 30, 2026
+
+- The fail-fast suite reached `ConditionalStringOperatorExecutionTests.test_case_insensitive_string_operators_use_unicode_casefold_boundaries` after 472 passing tests. The native condition interpreter called `casefold_text_match`, a helper scoped inside Core executor registration, instead of the module-level `_casefold_text_match`; the call raised `NameError` and converted valid case-insensitive conditions into failed actions.
+- Updated Contains, Starts With and Ends With case-insensitive condition branches to call the shared module-level helper. This preserves Unicode casefold expansion while requiring match boundaries to align with original characters.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused Unicode condition tests and full-suite verification are pending.
+
 ### P0 Native Action Regex accepts mixed .NET named-capture spellings — December 30, 2026
 
 - The fail-fast suite reached `ConditionalRegexExecutionTests.test_regex_match_supports_dotnet_named_capture_forms_and_exports_captures` after 464 passing tests. Runtime and schema had an extra guard rejecting patterns that mixed the two documented .NET named-capture spellings, even though the runtime translator correctly supports each form and the execution regression intentionally uses both in one expression.
