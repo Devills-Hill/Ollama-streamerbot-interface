@@ -1,3 +1,10 @@
+### P0 Subscription gift route tests supply the full action-context broadcaster envelope — December 30, 2026
+
+- Localcast full pytest on `273c6b305bd806035b87ae453cae77f4830158ff`: **1,221 passed, 1 failed**. The matcher accepted the new-subscription gift event, but the action-context projection requires the broadcaster account ID to match the channel plus validated broadcaster login/display name before admitting subscription variables. Both recipient-gift and gift-batch fixtures omitted those envelope fields.
+- Added matching `account_id`, broadcaster login and broadcaster display name to both positive event fixtures. Existing user/gifter identity, gift classification and batch-count assertions are unchanged.
+- Test commit: `31a89f46e7b9fe60d1216794ca002e9a21a1f66a`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Raid-trigger identity regression uses canonical source and target broadcaster identities — December 30, 2026
 
 - Audited the next adjacent router fixture against the production raid contract after the follow fixture failure. The old raid test used a descriptive source ID, omitted the target/source login and display-name envelope, and did not bind the actor to the source broadcaster or account/channel to the target broadcaster.
