@@ -118,6 +118,25 @@ class StreamEventTests(unittest.TestCase):
         self.assertIn("MarineMammalRescue", guidance)
         self.assertIn("do NOT describe this channel as sending a raid", guidance)
 
+    def test_native_twitch_raid_uses_provider_adapter_broadcaster_objects(self):
+        guidance = event_reaction_guidance(
+            "Twitch", "Raid",
+            {
+                "from_broadcaster": {
+                    "userId": "300", "userLogin": "MarineMammalRescue",
+                    "userName": "Marine Mammal Rescue",
+                },
+                "to_broadcaster": {
+                    "userId": "100", "userLogin": "Devills_Hill",
+                    "userName": "Devills_Hill",
+                },
+                "viewers": 17,
+            },
+            "Devills_Hill",
+        )
+        self.assertIn("INCOMING raid", guidance)
+        self.assertIn("MarineMammalRescue", guidance)
+
     def test_native_twitch_raid_with_unknown_direction_stays_neutral(self):
         guidance = event_reaction_guidance("Twitch", "Raid", {"viewers": 17}, "Devills_Hill")
         self.assertIn("direction is UNKNOWN", guidance)
