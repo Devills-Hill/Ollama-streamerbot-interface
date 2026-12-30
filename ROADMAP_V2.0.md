@@ -1,3 +1,10 @@
+### P0 Bounded journal read race fixtures honor the hardened reader's private-file precondition — December 30, 2026
+
+- Audited the remaining `JournalBoundedReadRaceTests` fixtures after the raw-descriptor run exposed another 0644 fixture. The three tests exercise read-time growth, same-size mutation and bounded reads; each must reach the intended read behavior rather than fail at the earlier permission gate.
+- Set all three temporary active journal files to mode `0600` on POSIX. Production permission enforcement is unchanged.
+- Test commit: `9ba25ea6432cdcb3668295199f6174970bb1d0ff`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite pending.
+
 ### P0 Raw journal descriptor-close fault tests use private journal fixtures — December 30, 2026
 
 - Full Localcast pytest on `307016eb4b9d46bb815bf038c2592fb4fcfedf00`: **701 passed, 1 failed**. `JournalRawDescriptorClosePrecedenceTests.test_fdopen_error_is_not_masked_by_fatal_raw_descriptor_close` attempted to test descriptor-close precedence, but its valid journal fixture was created with default permissions and the hardened reader rejected it before reaching the injected `fdopen` failure.
