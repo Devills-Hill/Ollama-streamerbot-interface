@@ -3155,7 +3155,9 @@ class ActionExecutionEngine:
                             outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
                             record_skipped(
                                 (branch for branch in branches if branch is not selected_branch),
-                                reserve_records=1 if selected_branch is not None else 0,
+                                # Reserve the Switch step itself and, when present,
+                                # the selected branch completion record.
+                                reserve_records=1 + (1 if selected_branch is not None else 0),
                             )
                             if selected_branch is not None:
                                 branch_started = time.monotonic()
