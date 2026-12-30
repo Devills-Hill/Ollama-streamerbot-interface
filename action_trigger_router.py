@@ -318,6 +318,7 @@ TWITCH_NATIVE_TRIGGER_TYPES = frozenset({
     "channel.warning", "channel.unban_request", "channel.suspicious_user",
     "channel.moderator", "channel.vip", "channel.shield_mode",
     "channel.chat_settings", "channel.shared_chat", "channel.shoutout", "channel.guest_star",
+    "channel.guest_star_settings.update",
     "channel.cheer", "channel.hype_train", "channel.poll",
     "stream.online", "stream.offline",
     "channel.prediction", "channel.goal", "channel.charity",

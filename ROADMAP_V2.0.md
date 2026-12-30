@@ -3598,3 +3598,11 @@
 - Corrected the case to `"twitch\\n"` in Python source, producing an actual newline at runtime. The production identifier validator remains unchanged.
 - Test-only commit: `f3475acf9031459ab3c8d5352bc84e79d268e524`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run against this revision.
+
+
+### Guest Star settings native trigger provider admission — December 30, 2026
+
+- Full Localcast verification job `c85d19420287552f759dfe0c25f0c8ab` on `f41fee7dd770bfc1d1d8bb9cfb02cabb5f25cd12` reached **1,812 passed, 1 failed** at `CanonicalEventMetadataContextTests.test_native_twitch_trigger_context_exposes_canonical_metadata`.
+- Root cause: `channel.guest_star_settings.update` was present in the event-to-trigger mapping but absent from `TWITCH_NATIVE_TRIGGER_TYPES`. The provider guard rejected the valid Twitch-native event before context projection.
+- Added the exact EventSub event type to the native Twitch provider-only set. Existing test verifies canonical metadata projection and spoofed metadata replacement; no validation was relaxed.
+- Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite rerun.
