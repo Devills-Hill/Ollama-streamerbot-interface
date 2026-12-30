@@ -763,23 +763,3 @@ class ProfileStore:
             document["revision"] += 1
             self._write(document)
             return document
-
-
-def streamerbot_command_profile_id(provider_id: str, command_name: str = "") -> str:
-    """Return a stable legacy command identity for imported discovery catalogs.
-
-    This compatibility helper is kept local to the command/redeem profile layer;
-    it does not connect to or invoke Streamer.bot. Provider IDs are preferred,
-    while name-only legacy entries receive a deterministic opaque suffix.
-    """
-    import hashlib
-
-    if type(provider_id) is str and provider_id.strip():
-        value = provider_id.strip()
-        if len(value) > 160 or not re.fullmatch(r"[A-Za-z0-9:_-]+", value):
-            raise ValueError("Command provider ID is invalid.")
-        return "streamerbot:command:" + value
-    if type(command_name) is not str or not command_name.strip() or len(command_name) > 140:
-        raise ValueError("A valid command name is required for legacy identity.")
-    digest = hashlib.sha256(" ".join(command_name.strip().split()).casefold().encode("utf-8")).hexdigest()[:32]
-    return "streamerbot:command:name:" + digest
