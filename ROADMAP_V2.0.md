@@ -2068,3 +2068,10 @@
 - Reworked the regression to use a valid normalized OBS event and supply each malformed identifier only in the action trigger configuration. This reaches the router's own fail-closed configuration validation while preserving the provider event contract.
 - Test-only commit: `676ae4b1d3797a7b70a6ef60da5e16a6d8dd82f0`.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
+
+
+### Twitch chat actor mismatch regression asserts the fail-closed output shape
+
+- Localcast full pytest on `c81bb458c23e10a7ecd7738ad162e12e7ee91e12`: **1,249 passed, 1 failed**. The failing regression confirmed mismatched payload user identity is not exported, but then asserted both that `role` was absent and that the absent key returned `None`, causing a `KeyError` before the remaining identity assertions.
+- Corrected the test to consistently assert absence for omitted `role` and `user` fields, preserving the fail-closed contract. No production code changed.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending; this correction is test-only and does not establish Twitch chat integration completion.
