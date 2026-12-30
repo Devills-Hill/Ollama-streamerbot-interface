@@ -1,3 +1,10 @@
+### P0 Twitch custom reward IDs now match the documented UUID wire format end to end — December 30, 2026
+
+- The official Twitch Channel Points redemption example uses a UUID-shaped `reward.id`, not a decimal-only ID. The EventSub normalizer and Native Action router had incorrectly required numeric reward IDs, so real Twitch UUID rewards were rejected before queue admission even though the Helix adapter, command/redeem service, and durable status store already supported UUIDs. citeturn498573view0
+- Aligned EventSub normalization, Native Action matching, runtime reconciliation markers, action trigger definitions, and Helix reward catalog/mutation validation with the same accepted reward identity contract: legacy decimal IDs or canonical UUIDs. Redemption IDs remain opaque printable provider tokens, bounded at the EventSub boundary.
+- Added UUID round-trip regressions for EventSub, Native Actions, action trigger validation, runtime sync markers, and durable redemption status. Updated invalid-ID fixtures to reject malformed text rather than incorrectly rejecting UUIDs.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused EventSub, provider adapter, action definition, router, status-store and Commands/Redeems tests must pass before this workflow is marked verified.
+
 ### P0 Native Twitch pinned-chat actions reject whitespace-corrupted message IDs — December 30, 2026
 
 - Full pytest execution reached the pinned-chat definition regression after 157 passing tests. The production validator called `_bounded_text()` before checking the message ID; that helper strips surrounding whitespace, so a message ID ending in a newline was silently normalized and accepted instead of rejected.
