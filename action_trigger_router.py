@@ -3534,7 +3534,7 @@ class NativeActionTriggerRouter:
                     return False
             redemption_id = event.data.get("redemption_id")
             if (not isinstance(redemption_id, str)
-                    or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", redemption_id, flags=re.ASCII)):
+                    or not re.fullmatch(r"[!-~]{1,64}", redemption_id, flags=re.ASCII)):
                 return False
             if not _is_rfc3339_timestamp(event.data["redeemed_at"]):
                 return False
@@ -3547,7 +3547,7 @@ class NativeActionTriggerRouter:
             cost = reward.get("cost")
             status = event.data.get("status")
             if (not isinstance(reward_id, str)
-                    or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", reward_id, flags=re.ASCII)
+                    or not re.fullmatch(r"(?:[0-9]{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})", reward_id, flags=re.ASCII)
                     or not isinstance(reward_title, str) or not reward_title.strip() or len(reward_title) > 45
                     or not isinstance(reward_prompt, str) or len(reward_prompt) > 1000
                     or isinstance(cost, bool) or not isinstance(cost, int) or not 1 <= cost <= 10_000_000
@@ -3573,7 +3573,7 @@ class NativeActionTriggerRouter:
                     continue
                 if (key == "reward_id" and (
                         not isinstance(expected, str)
-                        or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", expected, flags=re.ASCII)
+                        or not re.fullmatch(r"(?:[0-9]{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})", expected, flags=re.ASCII)
                 )):
                     return False
                 if (key == "reward_title" and (
@@ -3592,7 +3592,7 @@ class NativeActionTriggerRouter:
                 expected_redemption_id = config["redemption_id"]
                 actual_redemption_id = event.data.get("redemption_id")
                 if (not isinstance(expected_redemption_id, str)
-                        or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", expected_redemption_id, flags=re.ASCII)
+                        or not re.fullmatch(r"[!-~]{1,64}", expected_redemption_id, flags=re.ASCII)
                         or actual_redemption_id != expected_redemption_id):
                     return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
