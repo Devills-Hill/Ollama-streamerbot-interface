@@ -2352,3 +2352,11 @@
 - Localcast job `9f38bbadfc2ad41a9492d76a96d0ab49` on revision `180484509f380c9044258ae1ef53005c18dfea59` failed after **1,317 passed, 1 failed**. The first instrumentation confirmed `route()` invokes the matcher with the same visible event payload and a valid enabled action definition, but did not capture the matcher return value or normalized envelope metadata.
 - Expanded the diagnostic wrapper to record the exact trigger, provider, event type, channel/account/actor IDs, payload and matcher result at the route boundary. Diagnostic-only commit: `af853f25cba5756c7a5912aaf0e1714470d1fdf3`.
 - Status: IMPLEMENTED — NOT VERIFIED; next full run identifies the precise predicate divergence.
+
+
+### Native Actions now route legacy subscription events with omitted tier
+
+- Localcast job `f23b5c084788fd77f2842f1cc695efff` on revision `0412a2e620181b7d51df0da374b5e977c7420bc9` failed after **1,317 passed, 1 failed**. The execution-path diagnostic proved the trigger matcher returned `True` inside `NativeActionTriggerRouter.route()`, but the action was then discarded by the subscription context-projection branch.
+- Root cause: the matcher correctly treats tier as optional, but route projection unconditionally `continue`d unless tier was one of `1000/2000/3000`. Thus a valid legacy generic subscription envelope with no tier matched but never reached the action queue. Removed that redundant guard; invalid supplied tiers remain rejected by the matcher, and tier-derived variables are emitted only when a valid tier exists.
+- Completed the subscription message fixtures with the required cumulative/duration/message payload, and removed temporary route instrumentation. Production commit: `77d4c01448b5a0bf5e1a270aa5047943a5d35f4a`; test commit: `1f20d1185f0fdc6e8d54c7f4a4337da2b7b4c102`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite and adjacent EventSub/runtime integration reruns.
