@@ -1,3 +1,10 @@
+### P1 Native Action file-tail rotation regression observes only post-registration writes — December 30, 2026
+
+- Full Localcast pytest on `98a26110e756f8b435cdc85d75ccb29435e8d79e`: **525 passed, 1 failed**. The file-rotation test expected an oversized-record discard state immediately after registering a watcher against a file that was already oversized.
+- Runtime behavior intentionally starts a new tail at the existing file's EOF, skipping historical content. The test was therefore not feeding any bytes to the watcher. Corrected the fixture to register against an empty file, append the oversized record, then rotate the file and verify fresh content is consumed.
+- Test-only change: `30449585ff7a0b38a8bc7f6be2c3c11695673614`.
+- Status: IMPLEMENTED — NOT VERIFIED. Focused file-tail tests and full-suite rerun pending.
+
 ### P0 Native Action JSON rename regression helper returns its execution context — December 30, 2026
 
 - Full Localcast pytest on `7be0fd4b948692d1dbfa1deb2efadb2ebdc9ef40`: **520 passed, 1 failed**. `JsonObjectRenameKeyTests.test_rejects_missing_or_colliding_keys_without_overwriting_target` failed unpacking the helper result.
