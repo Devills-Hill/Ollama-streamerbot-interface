@@ -31,7 +31,7 @@ class QueueWorkerIsolationTests(unittest.TestCase):
 
             self.assertIsNotNone(failed)
             self.assertEqual(failed["status"], "failed")
-            self.assertEqual(failed["error"], "Action execution failed.")
+            self.assertEqual(failed["error"], "Action execution did not complete successfully.")
             self.assertEqual(scheduler.lifecycle_snapshot()["workers_alive"], 8)
 
             next_id = scheduler.submit("after-fatal-runner", lambda _cancel: completed.set())
