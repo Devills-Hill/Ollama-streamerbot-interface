@@ -8291,8 +8291,9 @@ class TwitchShoutoutActionVariableTests(unittest.TestCase):
                 "started_at": "2026-12-27T11:59:00Z",
             },
         )
-        matches = NativeActionTriggerRouter().route(
-            event, [action("shoutout-create", "channel.shoutout")])
+        definition = action("shoutout-create", "channel.shoutout")
+        self.assertTrue(NativeActionTriggerRouter._matches(definition["triggers"][0], event))
+        matches = NativeActionTriggerRouter().route(event, [definition])
         self.assertEqual(len(matches), 1)
         args = matches[0][1].arguments.snapshot()
         self.assertEqual(args["broadcastUserId"], "100")
