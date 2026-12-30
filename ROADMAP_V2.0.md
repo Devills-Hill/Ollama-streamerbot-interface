@@ -1,3 +1,9 @@
+### P0 Chat actor-mismatch test asserts absence of unverified role evidence — December 30, 2026
+
+- Full-suite run on `c81bb458c23e10a7ecd7738ad162e12e7ee91e12`: **1,249 passed, 1 failed**. The actor-mismatch test expected a `role` key containing null, but the action-context contract omits role entirely when the payload chatter does not match the normalized event actor. This prevents spoofed moderator badges from becoming role evidence.
+- Changed the assertion to verify that `role` is absent. Existing checks still ensure the payload cannot populate user identity.
+- Status: IMPLEMENTED — NOT VERIFIED. Full suite rerun pending.
+
 ### P0 Twitch membership account-fallback test uses a valid follow envelope — December 30, 2026
 
 - Full-suite run on `12b92086d13c90a48dcd5ddb00eb1d11b3d2291b`: **1,248 passed, 1 failed**. The account-fallback regression used descriptive channel/actor IDs and an empty follow payload, which no longer satisfies the native Twitch follow contract.
