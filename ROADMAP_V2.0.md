@@ -3310,3 +3310,11 @@
 - Full CI job `f4ab537ec389033a211046cd1c7637e6` reached 1,587 passed before failing a stale stream-marker fixture that expected 86,401 seconds to be invalid. The same test module explicitly verifies the supported maximum is 2^31-1, so the failing fixture was corrected to test 2^31 instead (commit `7f1fecc`).
 - Other focused fixture repairs align older tests with complete normalized EventSub envelopes (warning, AutoMod, unban, membership, shared chat, shoutout, cheer, ad break, follow, subscription, channel update and redemption). These changes do not relax production validation.
 - Current full CI job `ea819f718bd7514f276cd3424338802f` is queued against develop after the latest test corrections. The EventSub/provider adapter tests have not yet been reached. No live Twitch subscription recovery has been verified; the 400 rejections remain unresolved until the actual Twitch response details can be observed after deployment.
+
+
+### Per-family OAuth selection correction — December 30, 2026
+
+- Follow-up review found that requiring every moderator-requested scope before using the moderator token was too coarse. EventSub now selects the broadcaster or moderator token separately for each moderator-scoped family by checking the exact required scope in that token's granted scope list.
+- AutoMod messages use the moderator grant when it has `moderator:manage:automod`; warnings, unban requests, suspicious users, shield mode, shoutouts and moderator-role events use whichever same-user grant actually has their corresponding read scope. The moderator OAuth request no longer adds redundant read scopes already requested by the broadcaster grant; this avoids unnecessary permission expansion and consent churn.
+- Added `TwitchEventSubPerFamilyAuthorizationSelectionTests` to verify that each family uses the token that carries its required scope. The full CI job `d47b1950495ac4f86819808a0853dbeb` is running against commit `3cf00e85d3ab53b5d476d9aed2438eb2dc220146`; it does not yet include this per-family selection test or the latest scope correction. A new full run is required after that job finishes.
+- EventSub remains IMPLEMENTED — NOT VERIFIED. HTTP 400 rejections have not yet been resolved or rechecked against a live Twitch connection.
