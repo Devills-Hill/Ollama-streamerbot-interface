@@ -2162,7 +2162,7 @@ class AdBreakTriggerDefinitionTests(unittest.TestCase):
         definition = sample_action()
         definition["triggers"] = [{"id":"ad-break","type":"channel.ad_break.begin","enabled":True,
                                    "config":{"duration_seconds":30}}]
-        with self.assertRaisesRegex(ValueError, "Ad-break trigger contains unsupported fields"):
+        with self.assertRaisesRegex(ValueError, "Ad-break trigger config contains unsupported fields"):
             validate_action_definition(definition)
 
 
