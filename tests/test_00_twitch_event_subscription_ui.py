@@ -43,7 +43,7 @@ class NativeTwitchEventSubscriptionUITests(unittest.TestCase):
 
     def test_server_and_runtime_defaults_match_native_inventory(self):
         encoded = json.dumps(EVENTS, separators=(",", ":"))
-        self.assertIn(json.dumps(EVENTS), self.settings)
+        self.assertIn(encoded, self.settings)
         self.assertIn(encoded, self.runtime)
 
     def test_guidance_uses_native_twitch_wording(self):
