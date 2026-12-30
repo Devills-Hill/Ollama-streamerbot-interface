@@ -2473,3 +2473,10 @@
 - Both positive and negative actor identity cases omitted mandatory broadcaster identity and subscription-message payload fields. The router correctly rejected the event before reaching the actor-field validation. Rebuilt the class around a complete broadcaster-scoped message envelope; malformed actor fields are now the only invalid values, and the second positive case still omits optional redeemer identity fields.
 - Test-only commit: `6dad9587f4be175891eff0085875168006a2aa8b`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Subscription actor payload tests now include broadcaster scope
+
+- Localcast job `50918f85dbe79fa0aa16fb2bf3fc029d` on revision `9da7626199bb594520144083b46a1108d694a226` failed after **1,336 passed, 1 failed** at `TwitchSubscriptionActorPayloadValidationTests.test_valid_mixed_case_login_and_omitted_identity_remain_supported`.
+- The subscription matcher requires a valid `broadcaster_user_id` matching `event.channel_id`; both positive and negative actor tests omitted that required EventSub envelope. Added a reusable `subscription_event` fixture with broadcaster identity, valid baseline user identity, subtype, gift flag, tier, counters and message. Actor-specific cases override only the intended fields. Test-only commit: `461470ef3dee8d86153323c4dbe134f19221077f`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
