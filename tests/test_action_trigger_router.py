@@ -2765,7 +2765,7 @@ class StreamLifecycleTriggerRouterTests(unittest.TestCase):
             event_data = {"broadcaster_user_id": "100"}
             if event_type == "stream.online":
                 event_data.update({
-                    "id": "stream-123", "type": "live",
+                    "stream_id": "stream-123", "stream_type": "live",
                     "started_at": "2026-12-23T12:50:00Z",
                 })
             event = NormalizedEvent(provider="twitch", platform="twitch",
