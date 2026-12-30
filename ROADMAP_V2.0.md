@@ -2113,3 +2113,11 @@
 - Inspection traced the event through `route()`, the accepted event map, early generic-envelope checks, and the subscription-specific matcher. The positive legacy case is still rejected despite absent subtype metadata and an explicit boolean `is_gift: false`; the precise rejecting predicate has not yet been isolated.
 - The previous diagnosis was incomplete: the production change rejects the malformed subtype, but it does not restore the valid legacy route. No further production change is made on this evidence.
 - Status: IMPLEMENTED — NOT VERIFIED. This remains a blocker for Native Actions subscription routing; integration verification pending.
+
+
+### Native Actions Get Input advances queued prompts immediately after a response
+
+- Traced the dashboard response/cancel flow in `web/assets/js/app.js`. `send()` closed the completed dialog and immediately called `poll()` while its `mutating` guard was still true. `poll()` therefore returned without fetching the next queued prompt, leaving the operator waiting for the next 1.5-second interval.
+- Changed the send lifecycle to clear the mutation guard in `finally` and only then start the next prompt poll after a successful response/cancel. Failed submissions retain the current prompt and display the API error as before.
+- Production change: `3f502d6cbdf4eca3b08c0cd3b46c25d31d94fcbb`.
+- Status: IMPLEMENTED — NOT VERIFIED. Browser-level prompt sequencing and JavaScript syntax/test execution have not been run in this environment; the available Localcast runner executes pytest only. Backend/API integration tests do not establish this frontend behavior.
