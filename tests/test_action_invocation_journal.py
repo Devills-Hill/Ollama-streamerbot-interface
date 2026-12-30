@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import stat
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
