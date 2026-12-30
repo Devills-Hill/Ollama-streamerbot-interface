@@ -6113,6 +6113,46 @@ class TwitchEventSubWebSocketClient:
                 and not self._stop.is_set()
             )
 
+    def _adopt_reconnected_session(self, session_id):
+        """Adopt Twitch's transferred subscriptions without creating them again."""
+        if not _safe_eventsub_text(session_id, maximum=256):
+            raise TwitchEventSubError("Reconnected EventSub session identity is invalid.")
+        # Twitch's reconnect_url transfers the existing subscription set.
+        # Preserve its verified health/retry state and only rebind session IDs
+        # in the retained desired specs for any later, genuinely missing repair.
+        with self._notification_lock, self._status_lock:
+            if self._stop.is_set():
+                return None
+            if not self._session_id or not self._session_ready:
+                raise TwitchEventSubTransientError(
+                    "Cannot adopt a reconnect target before the prior session is ready."
+                )
+            self._session_generation += 1
+            generation = self._session_generation
+            self._session_id = session_id
+            if type(self._required_chat_spec) is dict:
+                self._required_chat_spec = copy.deepcopy(self._required_chat_spec)
+                transport = self._required_chat_spec.get("transport")
+                if type(transport) is dict:
+                    transport["session_id"] = session_id
+            rebound = {}
+            for family, entry in self._optional_subscription_specs.items():
+                if type(entry) is not tuple or len(entry) != 2 or type(entry[1]) is not list:
+                    continue
+                client, specs = entry
+                updated_specs = copy.deepcopy(specs)
+                for spec in updated_specs:
+                    if type(spec) is not dict:
+                        continue
+                    transport = spec.get("transport")
+                    if type(transport) is dict and transport.get("method") == "websocket":
+                        transport["session_id"] = session_id
+                rebound[family] = (client, updated_specs)
+            self._optional_subscription_specs = rebound
+            # _session_ready and the verified subscription status maps remain
+            # valid because Twitch transferred these subscriptions atomically.
+            return generation
+
     def _subscribe(self, session_id):
         # Publish the new generation and reset all session-scoped observations
         # as one transaction. Retry APIs and diagnostics use this same lock,
@@ -8143,15 +8183,12 @@ class TwitchEventSubWebSocketClient:
                     new_id, timeout = self._welcome(replacement, old_socket=candidate, deadline_seconds=24.0)
                     if self._stop.is_set():
                         break
-                    # Twitch transfers EventSub subscriptions during a
-                    # reconnect handoff. Reconcile against the replacement
-                    # session before retiring the old socket so transferred
-                    # subscriptions are verified and any missing contracts
-                    # are restored without blindly duplicating successful ones.
-                    with self._status_lock:
-                        expected_generation = self._session_generation + 1
-                    self._subscribe(new_id)
-                    if self._stop.is_set():
+                    # Twitch transfers the existing subscription set to the
+                    # reconnect target. Adopt its new session identity without
+                    # issuing duplicate subscription API requests during the
+                    # 30-second handoff grace window.
+                    expected_generation = self._adopt_reconnected_session(new_id)
+                    if expected_generation is None or self._stop.is_set():
                         break
                     if not self._session_is_ready(new_id, expected_generation):
                         raise TwitchEventSubTransientError(
