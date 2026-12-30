@@ -1342,7 +1342,8 @@ class NativeActionTriggerRouter:
                     or not ({event.event_type, event.event_type.rsplit(".", 1)[-1]} & set(event_types))):
                 return False
             if not _matches_twitch_identity_filter(
-                    config, event, "target_user_id", "target_user_login"):
+                    config, event, "target_user_id", "target_user_login",
+                    "target_user_name"):
                 return False
         if trigger.get("type") == "channel.warning":
             for key in ("reason_contains", "reason_not_contains", "reason_equals",
