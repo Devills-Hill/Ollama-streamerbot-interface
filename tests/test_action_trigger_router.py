@@ -11544,16 +11544,9 @@ class NativeAutoModHeldTimestampTests(unittest.TestCase):
             ({}, False),
         ):
             with self.subTest(held_at=held_at):
-                event = NormalizedEvent(
-                    provider="twitch", platform="twitch",
-                    event_type="automod.message.hold", channel_id="100",
-                    actor_id="200", occurred_at="2026-12-28T12:00:00Z",
-                    delivery_id="automod-held-time",
-                    data={
-                        "broadcaster_user_id": "100", "user_id": "200",
-                        "category": "SPAM", "level": 1, "message": {"text": "held"},
-                        "held_at": held_at,
-                    },
+                event = automod_event(
+                    delivery_id=f"automod-held-time-{str(expected)}-{str(held_at)}",
+                    data={"held_at": held_at},
                 )
                 matches = router.route(event, [
                     action("automod-hold", "twitch.automod.message.hold"),
