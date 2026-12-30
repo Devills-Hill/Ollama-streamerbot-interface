@@ -9788,43 +9788,46 @@ class TwitchPollChoicePayloadRegressionTests(unittest.TestCase):
 class TwitchGoalPayloadRegressionTests(unittest.TestCase):
     def test_goal_rejects_oversized_current_amount_without_filter(self):
         trigger = {"type": "channel.goal", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9712", provider="twitch", event_type="channel.goal.progress",
-            data={"current_amount": 10_000_000_001, "target_amount": 100})
+        event = goal_event(delivery_id="goal-current-bound", event_type="channel.goal.progress",
+            channel_id="100", data={"current_amount": 10_000_000_001, "target_amount": 100})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_goal_rejects_zero_target_amount(self):
         trigger = {"type": "channel.goal", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9718", provider="twitch", event_type="channel.goal.progress",
-            data={"current_amount": 10, "target_amount": 0})
+        event = goal_event(delivery_id="goal-zero-target", event_type="channel.goal.progress",
+            channel_id="100", data={"current_amount": 10, "target_amount": 0})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_goal_accepts_valid_unfiltered_amounts(self):
         trigger = {"type": "channel.goal", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9724", provider="twitch", event_type="channel.goal.progress",
-            data={"current_amount": 10, "target_amount": 100})
+        event = goal_event(delivery_id="goal-valid", event_type="channel.goal.progress",
+            channel_id="100", data={"current_amount": 10, "target_amount": 100})
         self.assertTrue(matches_trigger(trigger, event))
 
 
 class TwitchPredictionOutcomeTextRegressionTests(unittest.TestCase):
     def test_prediction_rejects_oversized_outcome_title(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9732", provider="twitch", event_type="channel.prediction.progress",
+        event = prediction_event(delivery_id="prediction-outcome-title-bound",
+            event_type="channel.prediction.progress", channel_id="100",
             data={"outcomes": [{"id": "outcome-1", "title": "x" * 101,
-                "channel_points": 1, "users": 1}]})
+                "color": "BLUE", "channel_points": 1, "users": 1}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_prediction_rejects_control_character_in_outcome_id(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9739", provider="twitch", event_type="channel.prediction.progress",
+        event = prediction_event(delivery_id="prediction-outcome-id-control",
+            event_type="channel.prediction.progress", channel_id="100",
             data={"outcomes": [{"id": "bad\nid", "title": "Yes",
-                "channel_points": 1, "users": 1}]})
+                "color": "BLUE", "channel_points": 1, "users": 1}]})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_prediction_accepts_valid_unfiltered_outcome(self):
         trigger = {"type": "channel.prediction", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-9746", provider="twitch", event_type="channel.prediction.progress",
+        event = prediction_event(delivery_id="prediction-outcome-valid",
+            event_type="channel.prediction.progress", channel_id="100",
             data={"outcomes": [{"id": "outcome-1", "title": "Yes",
-                "channel_points": 1, "users": 1}]})
+                "color": "BLUE", "channel_points": 1, "users": 1}]})
         self.assertTrue(matches_trigger(trigger, event))
 
 
