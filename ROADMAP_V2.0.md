@@ -2278,3 +2278,11 @@
 - The positive event (and both negative-control events) omitted `broadcaster_user_id` and supplied `actor_id`, while the production Hype Train matcher requires the broadcaster ID to match channel/account and requires no actor. Thus the invalid-filter cases could pass for the wrong reason and the valid case was rejected before contribution matching.
 - Corrected all three fixtures to carry broadcaster ID `100` and `actor_id=None`; contribution payload and filter assertions remain unchanged. Test-only commit: `1a03029e2b5a755ded4ca532ddded1f50a5c3ee7`.
 - Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
+
+
+### Hype Train event-counter tests now reach counter validation
+
+- Localcast job `880560eba1610305b31a115509baf682` on revision `548bd483b652695ddac1fe9f9b804e8555c68975` failed fast after **1,302 passed, 1 failed**. Exact failure: `TwitchHypeTrainEventCounterValidationTests.test_omitted_optional_level_and_total_remain_valid`.
+- The optional-counter positive event and adjacent negative/payload-validation events used actor ID `200` and omitted `broadcaster_user_id`. The production matcher correctly requires broadcaster ID to match channel/account and actor to be absent, so those tests never reached their intended counter/contribution assertions.
+- Corrected the affected event-counter, contribution-payload and malformed-type fixtures to use broadcaster ID `100` and `actor_id=None`; malformed values and assertions remain intact. Test-only commit: `801c483b10a199e3ca9313f941b962fbfc4e12d7`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full Localcast rerun pending.
