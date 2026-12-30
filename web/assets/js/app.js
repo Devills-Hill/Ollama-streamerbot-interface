@@ -7000,9 +7000,14 @@ void initialiseDashboardAccess();
      for(const key of keys){
       if(typeof draft[key]!=="string"||!draft[key].trim())continue;
       if(["classifications_any","classifications_all","classifications_none"].includes(key)){
-       const values=[...new Set(draft[key].split(",").map(value=>value.trim()).filter(Boolean))];
-       if(!values.length||values.length>32||values.some(value=>!/^[a-z_]{1,64}$/.test(value)))throw new Error("Classification filters must be comma-separated Twitch classification tokens (letters and underscores only).");
+       const values=draft[key].split(",").map(value=>value.trim()).filter(Boolean);
+       const supported=["manually_added","ban_evader","banned_in_shared_channel"];
+       if(!values.length||values.length>32||new Set(values).size!==values.length||values.some(value=>!supported.includes(value)))throw new Error("Classification filters must contain unique Twitch values: manually_added, ban_evader, banned_in_shared_channel.");
        result[key]=values;
+      }else if(key==="classification"){
+       const value=draft[key].trim();
+       if(!["manually_added","ban_evader","banned_in_shared_channel"].includes(value))throw new Error("Choose a supported Twitch suspicious-user classification.");
+       result[key]=value;
       }else result[key]=draft[key].trim();
      }
      if(trigger.type==="channel.suspicious_user"&&draft.low_trust_status){
@@ -7287,7 +7292,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "channel.moderator":{broadcaster_user_id:identity.broadcaster_user_id,broadcaster_user_login:identity.broadcaster_user_login,broadcaster_user_name:identity.broadcaster_user_name,user_id:actorId,user_login:config.user_login||"sample_user",user_name:config.user_name||"Sample User"},
   "channel.vip":{broadcaster_user_id:identity.broadcaster_user_id,broadcaster_user_login:identity.broadcaster_user_login,broadcaster_user_name:identity.broadcaster_user_name,user_id:actorId,user_login:config.user_login||"sample_user",user_name:config.user_name||"Sample User"},
   "channel.shield_mode":{broadcaster_user_id:identity.broadcaster_user_id,broadcaster_user_login:identity.broadcaster_user_login,broadcaster_user_name:identity.broadcaster_user_name,moderator_user_id:moderatorId,moderator_user_login:"sample_moderator",moderator_user_name:"Sample Moderator",started_at:"2026-12-27T12:00:00Z",...(eventType==="channel.shield_mode.end"?{ended_at:"2026-12-27T13:00:00Z"}:{})},
-  "channel.suspicious_user":{...identity,low_trust_status:config.low_trust_status||"active_monitoring",message:{message_id:"sample-message",text:config.message_contains||config.message_equals||"Sample suspicious message"},shared_ban_channel_ids:[],types:[...new Set([config.classification,...(config.classifications_any||[]),...(config.classifications_all||[]),...(config.classifications_none||[]),"ban_evasion_suspected"].filter(Boolean))],ban_evasion_evaluation:"unknown"},
+  "channel.suspicious_user":{...identity,low_trust_status:config.low_trust_status||"active_monitoring",message:{message_id:"sample-message",text:config.message_contains||config.message_equals||"Sample suspicious message"},shared_ban_channel_ids:[],types:[...new Set([config.classification,...(config.classifications_any||[]),...(config.classifications_all||[]),...(config.classifications_none||[]),"ban_evader"].filter(Boolean))],ban_evasion_evaluation:"unknown"},
   "channel.unban_request":{broadcaster_user_id:identity.broadcaster_user_id,broadcaster_user_login:identity.broadcaster_user_login,broadcaster_user_name:identity.broadcaster_user_name,request_id:"sample-unban-request",user_id:actorId,user_login:config.user_login||"sample_user",user_name:"Sample User",...(eventType==="channel.unban_request.resolve"?{status:"approved",resolution_text:config.resolution_contains||"Sample appeal resolved",moderator_user_id:moderatorId,moderator_user_login:"sample_moderator",moderator_user_name:"Sample Moderator"}:{text:config.message_contains||"Sample appeal",status:"pending"})},
   "channel.warning":{...identity,...(eventType==="channel.warning.acknowledge"?{}:{reason:config.reason_contains||"Sample warning",chat_rules_cited:["Be respectful"]})},
   "channel.chat.clear":{broadcaster_user_id:identity.broadcaster_user_id,broadcaster_user_login:identity.broadcaster_user_login,broadcaster_user_name:identity.broadcaster_user_name,...(eventType==="channel.chat.clear_user_messages"?{target_user_id:config.target_user_id||actorId,target_user_login:config.target_user_login||"sample_user",target_user_name:"Sample User"}:{})},
