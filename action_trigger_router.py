@@ -2079,11 +2079,12 @@ class NativeActionTriggerRouter:
             if "ban_evasion_evaluation" in event.data and event.data["ban_evasion_evaluation"] not in {
                     "possible", "likely", "unknown"}:
                 return False
-            if "shared_ban_channel_ids" in event.data and (
-                    not isinstance(event.data["shared_ban_channel_ids"], list)
-                    or len(event.data["shared_ban_channel_ids"]) > 500
-                    or any(not _is_twitch_user_id(item)
-                           for item in event.data["shared_ban_channel_ids"])):
+            if ("shared_ban_channel_ids" in event.data
+                    and event.data["shared_ban_channel_ids"] is not None
+                    and (not isinstance(event.data["shared_ban_channel_ids"], list)
+                         or len(event.data["shared_ban_channel_ids"]) > 500
+                         or any(not _is_twitch_user_id(item)
+                                for item in event.data["shared_ban_channel_ids"]))):
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
