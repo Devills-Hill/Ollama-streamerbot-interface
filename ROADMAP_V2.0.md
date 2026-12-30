@@ -2595,3 +2595,10 @@
 - Localcast job `2eda85f0ae15cae34ccb34a87e4acb0c` on revision `11733e51877bbced10fa418720effcf12c97bcfc` passed the direct account matcher assertion and the account route, but failed in the separate platform/channel/actor filter test after **1,346 passed, 1 failed**.
 - Added a direct matcher assertion inside the per-key subTest to identify whether `platform`, `channel_id`, or `actor_id` is the rejecting predicate before investigating route execution. Diagnostic-only commit: `15779b7f6c4883b87e74306d835be7a6755cf95a`.
 - Status: IMPLEMENTED — NOT VERIFIED pending diagnostic rerun.
+
+
+### Common scope filter tests use fresh routers to avoid delivery deduplication
+
+- Localcast job `2eda85f0ae15cae34ccb34a87e4acb0c` on revision `11733e51877bbced10fa418720effcf12c97bcfc` failed after **1,346 passed, 1 failed** at `AccountScopedTriggerFilterRoutingTests.test_platform_channel_and_actor_filters_are_enforced`.
+- Direct `_matches` assertion passed. The test reused one router and one delivery ID for three independent positive scope-filter cases; the first successful route correctly claimed the delivery, so subsequent positive routes were suppressed by deduplication. Changed each route assertion to use a fresh router, keeping the same event/filter semantics and preserving the deduplication contract. Test-only commit: `b8447c751ed56b7b3ed5617795bb54e73be9352b`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
