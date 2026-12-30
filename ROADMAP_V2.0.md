@@ -1,4 +1,12 @@
 
+### Shoutout display-name fixture envelope — December 30, 2026
+
+- Dell1 full-suite run `1937683797919863efbb20e2903cdc59` on revision `619e5535fa4c321e200a12db51281196c557c9fc` reached **1,839 passed, 1 failed** at `TwitchShoutoutDisplayNameFilterTests.test_create_and_receive_display_names_match_case_insensitively`.
+- Its helper created both shoutout directions without the required `started_at`; create also omitted moderator identity and receive/create actor identity. Completed the fixtures with direction-correct actor, participant and timestamp fields. Production validation unchanged.
+- Test commit: `35cbc6278fa31979589e507556f22d6aa2eb9977`.
+- Status: IMPLEMENTED — NOT VERIFIED pending CI.
+
+
 ### Received shoutout source-login fixture identity — December 30, 2026
 
 - Dell1 full-suite run `a1894a0dcc84f70c8bac279e37dcc629` on revision `cb2a4a940767628ee3bd1391963bbf9c41927174` reached **1,428 passed, 1 failed** at `NativeShoutoutTriggerTests.test_shoutout_source_login_filter_and_malformed_identity_filters`.
