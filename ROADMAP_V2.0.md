@@ -1,3 +1,9 @@
+### P1 Native Action file-tail rotation fixture uses a real line terminator — December 30, 2026
+
+- The next Localcast run on `aa1ee4cdc9a93bd62a9356910c718ec2af3ee572` again reached the file-tail rotation regression: **525 passed, 1 failed**. The test now correctly appended the oversized record after watcher admission, but its replacement fixture encoded the two characters `\\n` instead of a newline, so no complete record could be submitted.
+- Corrected the replacement bytes to contain an actual newline. Test-only change: `36bbb57e9b640483a925fa52f048120ecf1ae08d`.
+- Status: IMPLEMENTED — NOT VERIFIED. Full-suite verification pending.
+
 ### P1 Native Action file-tail rotation regression observes only post-registration writes — December 30, 2026
 
 - Full Localcast pytest on `98a26110e756f8b435cdc85d75ccb29435e8d79e`: **525 passed, 1 failed**. The file-rotation test expected an oversized-record discard state immediately after registering a watcher against a file that was already oversized.
