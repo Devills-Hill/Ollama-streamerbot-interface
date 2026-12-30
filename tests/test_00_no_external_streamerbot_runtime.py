@@ -64,9 +64,9 @@ class NoExternalStreamerbotRuntimeTests(unittest.TestCase):
         # legacy profile IDs. Ban actual runtime/deployment integration points.
         forbidden_patterns = (
             r"(?im)^\s*(?:from|import)\s+streamerbot_[a-z0-9_]+\b",
-            r"\\bstreamer[\\s._-]*bot\\b",
-            r"\\b(?:WebsocketClient|WebsocketCustomServer|StreamerBotRemote)\\b",
-            r"\\bRaw\\.Action(?:Completed)?\\b",
+            r"\bstreamer[\s._-]*bot\b",
+            r"\b(?:WebsocketClient|WebsocketCustomServer|StreamerBotRemote)\b",
+            r"\bRaw\.Action(?:Completed)?\b",
             r"\bStreamerBot(?:Connection|Protocol|ProviderAdapter)\b",
             r"\b(?:STREAMERBOT|STREAMER_BOT)_[A-Z0-9_]+\b",
             r"\bstreamerbot_(?:host|port|password|url)\b",
