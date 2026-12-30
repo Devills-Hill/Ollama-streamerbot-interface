@@ -1538,7 +1538,13 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         context = matches[0][1]
         self.assertEqual(context.lookup("event_type").value, "channel.chat.message")
         self.assertEqual(context.lookup("platform").value, "twitch")
-        self.assertEqual(context.lookup("event").value, {"text": "hello there", "actor_id": "actor-1"})
+        routed_event = context.lookup("event").value
+        self.assertEqual(routed_event["text"], "hello there")
+        self.assertEqual(routed_event["actor_id"], "actor-1")
+        self.assertEqual(routed_event["broadcaster_id"], "100")
+        self.assertIn("meta", routed_event)
+        self.assertEqual(routed_event["meta"]["event_type"], "channel.chat.message")
+        self.assertEqual(routed_event["meta"]["channel_id"], "100")
         self.assertEqual(context.lookup("account_id").value, "100")
 
     def test_event_context_actor_id_is_canonical_and_preserves_null(self):
