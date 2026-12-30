@@ -7261,10 +7261,10 @@ class TwitchStreamMarkerIdentityFilterTests(unittest.TestCase):
 class TwitchStreamMarkerPositionRangeTests(unittest.TestCase):
     def test_stream_marker_position_range(self):
         event = NormalizedEvent(
-            provider="twitch", platform="twitch", event_type="channel.stream_marker",
+            provider="twitch", platform="twitch", event_type="channel.stream.marker.create",
             channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-27T00:00:00Z", delivery_id="marker-range",
-            data={"description": "Highlight", "position_seconds": 300},
+            data={"broadcaster_user_id": "100", "user_id": "200", "user_login": "moderator", "user_name": "Moderator", "id": "marker-range-id", "created_at": "2026-12-27T00:00:00Z", "description": "Highlight", "position_seconds": 300},
         )
         match = action("marker-range", "channel.stream_marker", config={
             "minimum_position_seconds": 240, "maximum_position_seconds": 360})
