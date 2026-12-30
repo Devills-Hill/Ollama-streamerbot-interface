@@ -82,37 +82,26 @@ class StreamEventTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(classify_stream_event(event(source, name)), expected)
 
-    def test_outgoing_raid_is_not_described_as_incoming(self):
+    def test_native_twitch_raid_guidance_uses_raider_not_receiver(self):
         guidance = event_reaction_guidance(
             "Twitch", "Raid",
-            {
-                "fromBroadcaster": {"userName": "Devills_Hill"},
-                "toBroadcaster": {"userName": "MarineMammalRescue"},
-                "viewers": 17,
-            },
+            {"raider": {"id": "200", "login": "raider", "name": "Raider",
+                        "type": "channel"}, "viewers": 17},
             "Devills_Hill",
         )
-        self.assertIn("OUTGOING raid", guidance)
-        self.assertIn("MarineMammalRescue", guidance)
-        self.assertIn("do NOT welcome an incoming raid", guidance)
+        self.assertIn("data.raider", guidance)
+        self.assertIn("sending the raid", guidance)
+        self.assertIn("not the receiving broadcaster", guidance)
+        self.assertNotIn("INCOMING raid", guidance)
+        self.assertNotIn("MarineMammalRescue", guidance)
 
-    def test_incoming_raid_is_described_as_incoming(self):
+    def test_native_twitch_raid_with_missing_raider_stays_unknown(self):
         guidance = event_reaction_guidance(
-            "Twitch", "Raid",
-            {
-                "fromBroadcasterUserName": "MarineMammalRescue",
-                "toBroadcasterUserName": "Devills_Hill",
-            },
-            "Devills_Hill",
+            "Twitch", "Raid", {"viewers": 17}, "Devills_Hill"
         )
-        self.assertIn("INCOMING raid", guidance)
-        self.assertIn("MarineMammalRescue", guidance)
-        self.assertIn("do NOT describe this channel as sending a raid", guidance)
-
-    def test_raid_with_unknown_direction_does_not_assume_incoming(self):
-        guidance = event_reaction_guidance("Twitch", "Raid", {"viewers": 17}, "Devills_Hill")
-        self.assertIn("direction is UNKNOWN", guidance)
-        self.assertNotIn("welcome the incoming community", guidance)
+        self.assertIn("raider object may be null", guidance)
+        self.assertIn("missing or malformed identity remains unknown", guidance)
+        self.assertIn("Do not infer the receiving broadcaster", guidance)
 
     def test_summary_excludes_free_text_and_raw_payload(self):
         summary = event_context_summary(event(
