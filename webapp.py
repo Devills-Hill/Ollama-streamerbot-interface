@@ -2204,6 +2204,15 @@ def _append_twitch_reward_audit_event(action: str, reward_id: str) -> bool:
         LOG.exception("Twitch reward mutation was confirmed but its audit event could not be recorded.")
         return False
 
+def _append_twitch_redemption_audit_event(event: str, metadata: dict) -> bool:
+    """Keep confirmed Twitch redemption outcomes distinct from local audit health."""
+    try:
+        append_audit_event(event, metadata)
+        return True
+    except Exception:
+        LOG.exception("Twitch redemption operation was confirmed but its audit event could not be recorded.")
+        return False
+
 
 def read_recent_audit_events(limit: int = 80) -> list[dict]:
     """Return bounded audit entries; expose only allowlisted recovery fingerprints."""
@@ -7606,12 +7615,14 @@ class Handler(BaseHTTPRequestHandler):
                         if set(payload) != {"action"}:
                             raise ValueError("Redemption recovery retry contains unsupported fields.")
                         result = adapter.retry_pending_redemption_recovery()
-                        append_audit_event("twitch_reward_redemption_delivery_recovery_retried", {
-                            "pending": result.get("pending"),
-                            "recovered": result.get("recovered"),
-                            "failed": result.get("failed"),
-                        })
-                        self.send_json(200, {"retried": True, "recovery": result})
+                        audit_recorded = _append_twitch_redemption_audit_event(
+                            "twitch_reward_redemption_delivery_recovery_retried", {
+                                "pending": result.get("pending"),
+                                "recovered": result.get("recovered"),
+                                "failed": result.get("failed"),
+                            })
+                        self.send_json(200, {"retried": True, "recovery": result,
+                                             "audit_recorded": audit_recorded})
                     elif payload["action"] == "list":
                         if set(payload) - {"action", "reward_id", "status", "first", "after"}:
                             raise ValueError("Redemption query contains unsupported fields.")
@@ -7626,26 +7637,29 @@ class Handler(BaseHTTPRequestHandler):
                         result = adapter.recover_custom_reward_redemption(
                             payload["reward_id"], payload["redemption_id"],
                         )
-                        append_audit_event("twitch_reward_redemption_recovery_checked", {
-                            "reward_id": result["reward_id"],
-                            "redemption_id": result["redemption_id"],
-                            "status": result["status"],
-                            "confirmed": result["confirmed"],
-                            "state_current": result.get("state_current", False),
-                            "stale": result.get("stale", False),
-                            "unordered": result.get("unordered", False),
-                        })
-                        self.send_json(200, result)
+                        audit_recorded = _append_twitch_redemption_audit_event(
+                            "twitch_reward_redemption_recovery_checked", {
+                                "reward_id": result["reward_id"],
+                                "redemption_id": result["redemption_id"],
+                                "status": result["status"],
+                                "confirmed": result["confirmed"],
+                                "state_current": result.get("state_current", False),
+                                "stale": result.get("stale", False),
+                                "unordered": result.get("unordered", False),
+                            })
+                        self.send_json(200, {**result, "audit_recorded": audit_recorded})
                     else:
                         if set(payload) != {"action", "reward_id", "redemption_id", "status"}:
                             raise ValueError("Redemption update fields are invalid.")
                         result = adapter.update_custom_reward_redemption(
                             payload["reward_id"], payload["redemption_id"], payload["status"],
                         )
-                        append_audit_event("twitch_reward_redemption_status_updated", {
-                            "status": result["status"],
-                        })
-                        self.send_json(200, {"updated": True, **result})
+                        audit_recorded = _append_twitch_redemption_audit_event(
+                            "twitch_reward_redemption_status_updated", {
+                                "status": result["status"],
+                            })
+                        self.send_json(200, {"updated": True, **result,
+                                             "audit_recorded": audit_recorded})
                 except PermissionError:
                     required_scope = ("channel:manage:redemptions" if payload.get("action") == "update"
                                       else "channel:read:redemptions or channel:manage:redemptions")
