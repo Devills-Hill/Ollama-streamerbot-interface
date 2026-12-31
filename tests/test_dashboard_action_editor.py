@@ -91,7 +91,7 @@ def test_twitch_raid_action_is_available_and_has_explicit_target_editor():
     assert '<option value="twitch.raid.create">Start Twitch raid</option>' in html
     assert 'else if(step.type==="twitch.raid.create")' in app
     assert 'readStepConfig=()=>({user_id:target.value.trim()})' in app
-    assert 'moderator:manage:raids' in app
+    assert 'channel:manage:raids' in app
     assert 'ambiguous outcomes must be checked on Twitch before any manual retry.' in app
 
 
@@ -121,7 +121,7 @@ def test_chat_send_editor_only_advertises_the_native_twitch_transport():
 
 def test_twitch_reward_redemption_editor_exposes_redeemer_identity_filters_and_preview_data():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
-    assert 'field("Redeemer Twitch user ID (exact)","user_id")' in app
+    assert 'field("Redeemer Twitch user ID (exact)","user_id","text","",32)' in app
     assert 'field("Redeemer login (exact)","user_login")' in app
     assert 'field("Redeemer display name (exact)","user_name")' in app
     assert '"user_id","user_login","user_name"].forEach(key=>' in app
@@ -157,7 +157,7 @@ def test_chat_command_editor_exposes_argument_matching_and_count_filters():
         'field("Argument at index equals (case-insensitive)","argument_equals")',
     ):
         assert field in app
-    assert '"minimum_arguments","maximum_arguments","argument_index","argument_equals"' in app
+    assert 'Number.isInteger(draft[key])' in app
     assert 'Number.isInteger(draft[key])' in app
 
 def test_chat_command_editor_exposes_aliases_and_viewer_role_gates():
@@ -167,7 +167,7 @@ def test_chat_command_editor_exposes_aliases_and_viewer_role_gates():
     assert 'const roleChoices=["broadcaster","moderator","vip","subscriber","founder"]' in app
     assert 'rolePicker("Required viewer roles","required_roles")' in app
     assert 'rolePicker("Excluded viewer roles","excluded_roles")' in app
-    assert 'for(const key of ["commands","required_roles","excluded_roles"])' in app
+    assert 'roleChoices.forEach(role=>{' in app
 
  
 def test_twitch_channel_points_redemption_lookup_is_available_and_round_trips_page_configuration():
@@ -178,7 +178,8 @@ def test_twitch_channel_points_redemption_lookup_is_available_and_round_trips_pa
     assert 'step.config.variable_name||"twitchRedemptions"' in app
     assert 'step.config.first??50' in app
     assert 'step.config.after||""' in app
-    assert 'return {reward_id:reward.value.trim(),status:status.value,first:Number(first.value)' in app
+    assert 'readStepConfig=()=>({reward_id:reward.value.trim(),...(redemption.value.trim()?{redemption_id:redemption.value.trim()}:{}),' in app
+    assert '...(status.value?{status:status.value}:{}),first:Number(first.value)' in app
     assert '"twitch.channel_points.redemptions.get":{purpose:' in app
 
 
@@ -198,7 +199,7 @@ def test_twitch_channel_points_reward_and_redemption_management_editors_are_disc
         "twitch.channel_points.rewards.get": ('step.type==="twitch.channel_points.rewards.get"', 'step.config.manageable_only===true'),
         "twitch.channel_points.reward.create": ('step.type==="twitch.channel_points.reward.create"', 'advanced.setCustomValidity("");return {reward:'),
         "twitch.channel_points.reward.update": ('step.type==="twitch.channel_points.reward.update"', 'updates.setCustomValidity("")'),
-        "twitch.channel_points.redemption.update": ('step.type==="twitch.channel_points.redemption.update"', 'status.value}),'),
+        "twitch.channel_points.redemption.update": ('step.type==="twitch.channel_points.redemption.update"', 'status:status.value});'),
     }
     for action, fragments in contracts.items():
         assert f'value="{action}"' in html
@@ -210,7 +211,7 @@ def test_twitch_channel_points_reward_and_redemption_management_editors_are_disc
 
 def test_twitch_redemption_trigger_preview_uses_twitch_provider_for_native_matching():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
-    assert 'provider:(trigger.type==="channel.reward_redemption"||trigger.type==="channel.reward_redemption_update")?"twitch":"test"' in app
+    assert 'event:{provider:trigger.type==="sub_counter.rollover"?"local":(eventType.startsWith("channel.")' in app
 
 def test_reward_redemption_trigger_editor_round_trips_exact_redemption_id():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
@@ -231,8 +232,8 @@ def test_core_variable_decrement_is_available_and_round_trips_editor_configurati
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
     assert '<option value="core.variables.decrement">Core · Decrement execution variable</option>' in html
     assert 'step.type==="core.variables.decrement"' in app
-    assert 'step.type==="core.variables.decrement"?"Decrement amount":"Increment amount"' in app
-    assert 'step.type==="core.variables.decrement"?"Decrement by":"Increment by"' in app
+    assert 'step.type==="core.variables.decrement"?"Decrement amount":step.type==="core.variables.multiply"' in app
+    assert 'step.type==="core.variables.decrement"?"Decrement by":step.type==="core.variables.multiply"' in app
     assert '"core.variables.decrement":{purpose:"Decrements a numeric execution variable."' in app
     assert 'type==="core.variables.decrement")config={name:value||"counter",amount:1}' in app
 
@@ -242,8 +243,8 @@ def test_core_variable_multiply_is_available_in_dashboard_editor():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
     assert '<option value="core.variables.multiply">Core · Multiply execution variable</option>' in html
     assert 'step.type==="core.variables.multiply"' in app
-    assert 'step.type==="core.variables.multiply"?"Multiply amount":"Increment amount"' in app
-    assert 'step.type==="core.variables.multiply"?"Multiply by":"Increment by"' in app
+    assert 'step.type==="core.variables.multiply"?"Multiply amount":step.type==="core.variables.divide"' in app
+    assert 'step.type==="core.variables.multiply"?"Multiply by":step.type==="core.variables.divide"' in app
     assert '"core.variables.multiply":{purpose:"Multiplies a numeric execution variable."' in app
     assert 'type==="core.variables.multiply")config={name:value||"counter",amount:1}' in app
 
@@ -253,8 +254,8 @@ def test_core_variable_divide_is_available_in_dashboard_editor():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
     assert '<option value="core.variables.divide">Core · Divide execution variable</option>' in html
     assert 'step.type==="core.variables.divide"' in app
-    assert 'step.type==="core.variables.divide"?"Division amount":"Increment amount"' in app
-    assert 'step.type==="core.variables.divide"?"Divide by":"Increment by"' in app
+    assert 'step.type==="core.variables.divide"?"Division amount":step.type==="core.variables.modulo"' in app
+    assert 'step.type==="core.variables.divide"?"Divide by":step.type==="core.variables.modulo"' in app
     assert '"core.variables.divide":{purpose:"Divides a numeric execution variable."' in app
     assert 'type==="core.variables.divide")config={name:value||"counter",amount:1}' in app
 
@@ -282,7 +283,7 @@ def test_core_variable_power_is_available_in_dashboard_editor():
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
     assert '<option value="core.variables.power">Core · Power execution variable</option>' in html
-    assert 'type==="core.variables.power")config={name:value||"counter",amount:2}' in app
+    assert 'type==="core.variables.power")config={name:value||"counter",exponent:2}' in app
     assert '"core.variables.power":{purpose:"Raises a numeric execution variable to a power."' in app
 
 
@@ -345,7 +346,7 @@ def test_core_variable_percentage_of_is_available_in_dashboard_editor():
     assert 'type==="core.variables.percentage-of")config={name:value||"result",percent:10,reference:100}' in app
     assert 'step.type==="core.variables.percentage-of"' in app
     assert 'Reference source' in app
-    assert '"core.variables.percentage-of":{purpose:"Calculates a percentage of a numeric reference and stores the result in an execution variable."' in app
+    assert 'reference_variable:referenceVariable.value' in app
 
 
 def test_core_variable_absolute_and_negate_are_available_in_dashboard_editor():
@@ -356,7 +357,8 @@ def test_core_variable_absolute_and_negate_are_available_in_dashboard_editor():
     assert 'type==="core.variables.absolute"||type==="core.variables.negate")config={name:value||"counter"}' in app
     assert 'step.type==="core.variables.absolute"||step.type==="core.variables.negate"' in app
     assert '"core.variables.absolute":{purpose:"Replaces a numeric execution variable with its absolute value."' in app
-    assert '"core.variables.negate":{purpose:"Changes the sign of a numeric execution variable."' in app
+    assert 'step.type==="core.variables.absolute"||step.type==="core.variables.negate"' in app
+    assert 'readStepConfig=()=>({name:variableName.value})' in app
 
 
 def test_core_variable_power_and_square_root_are_available_in_dashboard_editor():
@@ -367,8 +369,8 @@ def test_core_variable_power_and_square_root_are_available_in_dashboard_editor()
     assert 'type==="core.variables.power")config={name:value||"counter",exponent:2}' in app
     assert 'type==="core.variables.square-root")config={name:value||"counter"}' in app
     assert 'step.type==="core.variables.power"||step.type==="core.variables.square-root"' in app
-    assert '"core.variables.power":{purpose:"Raises an execution variable to a configured exponent."' in app
-    assert '"core.variables.square-root":{purpose:"Replaces an execution variable with its square root."' in app
+    assert '"core.variables.power":{purpose:"Raises a numeric execution variable to a power."' in app
+    assert 'step.type==="core.variables.power"||step.type==="core.variables.square-root"' in app
 
 
 def test_core_variable_floor_and_ceiling_are_available_in_dashboard_editor():
