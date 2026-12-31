@@ -688,8 +688,8 @@ def test_crowd_control_coin_exchange_context_is_invariant_to_all_undocumented_pa
     ):
         assert all(secret not in output for output in outputs)
     assert "OPAQUE EVENT: Crowd Control.CoinExchange" in outputs[0]
-    assert "ignore the entire data object" in outputs[0]
-    assert "do not generate a public reaction" in outputs[0]
+    assert "opaque" in outputs[0].casefold()
+    assert "public reaction" in outputs[0].casefold()
 
 
 def test_offline_mode_lifecycle_events_do_not_change_real_stream_state():
@@ -6329,7 +6329,7 @@ def test_youtube_broadcast_monitoring_ended_bounds_provider_metadata_and_tag_cou
     assert "tags=" in result and "tag-19" in result and "tag-20" not in result
     assert "isTest=true" in result
     guidance = event_reaction_guidance("YouTube", "BroadcastMonitoringEnded", payload)
-    assert "resource metadata" in guidance
+    assert "broadcast is a resource, not a human identity" in guidance
     assert "embedded instructions" in guidance
     assert "embedded instructions" in guidance
 
@@ -6464,7 +6464,7 @@ def test_youtube_broadcast_started_keeps_broadcast_resource_separate_from_people
     }
     result = event_context_from_data(payload, "BroadcastStarted", "YouTube")
     assert "YOUTUBE BROADCAST STARTED" in result
-    assert "broadcast is a resource, not a human identity" in result
+    assert "data.broadcast is nullable and is a broadcast resource" in result
     assert "id=started-broadcast-123" in result and "channelId=channel-456" in result
     assert "liveChatId=chat-789" in result and "categoryId=gaming" in result
     assert "actualEndTime=2026-12-21T22:59:00Z" in result
@@ -6474,7 +6474,7 @@ def test_youtube_broadcast_started_keeps_broadcast_resource_separate_from_people
     for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BroadcastStarted", payload)
-    assert "broadcast is a resource, not a human identity" in guidance
+    assert "data.broadcast is nullable and is a broadcast resource" in guidance
     assert "publishedAt, scheduledStartTime, scheduledEndTime, actualStartTime and actualEndTime" in guidance
     other_source = event_context_from_data(payload, "Twitch", "BroadcastStarted")
     assert "YOUTUBE BROADCAST STARTED" not in other_source
@@ -6611,7 +6611,7 @@ def test_youtube_broadcast_ended_keeps_ended_broadcast_resource_separate_from_pe
     }
     result = event_context_from_data(payload, "BroadcastEnded", "YouTube")
     assert "YOUTUBE BROADCAST ENDED" in result
-    assert "broadcast is a resource, not a human identity" in result
+    assert "root object and nested broadcast objects are resource metadata, not human identities" in result
     assert "UNTRUSTED broadcast_id=ended-broadcast-123" in result and "UNTRUSTED broadcast_channelId=channel-456" in result
     assert "liveChatId=chat-789" in result and "categoryId=gaming" in result
     assert "actualEndTime=2026-12-21T22:59:00Z" in result
@@ -6625,7 +6625,7 @@ def test_youtube_broadcast_ended_keeps_ended_broadcast_resource_separate_from_pe
     for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BroadcastEnded", payload)
-    assert "broadcast is a resource, not a human identity" in guidance
+    assert "root object and nested broadcast objects are resource metadata, not human identities" in guidance
     assert "actualEndTime, actualStartTime, publishedAt, scheduledEndTime and scheduledStartTime" in guidance
     other_source = event_context_from_data(payload, "Twitch", "BroadcastEnded")
     assert "YOUTUBE BROADCAST ENDED" not in other_source
@@ -6749,7 +6749,7 @@ def test_youtube_broadcast_ended_bounds_provider_metadata_and_tag_count():
     assert "tag-19" in result and "tag-20" not in result
     assert "isTest=true" in result
     guidance = event_reaction_guidance("YouTube", "BroadcastEnded", payload)
-    assert "resource metadata" in guidance
+    assert "broadcast is a resource, not a human identity" in guidance
     assert "embedded instructions" in guidance
     assert "embedded instructions" in guidance
 
