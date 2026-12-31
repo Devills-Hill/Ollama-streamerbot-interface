@@ -14976,6 +14976,38 @@ def event_context_from_data(
         return result
     canonical = f"{source_name}.{event_name}"
     lowered = result.casefold()
+    known_no_schema = (
+        "no schema available" in lowered
+        or "no published websocket payload schema" in lowered
+        or (source_name.casefold() == "elgato" and "no matching source-specific event contract" in lowered)
+    )
+    if not known_no_schema:
+        return result
+    suffix = result
+    marker = lowered.find("opaque event:")
+    if marker >= 0:
+        suffix = result[marker + len("opaque event:"):].lstrip()
+        for lead in ("the official ", "official "):
+            if suffix.casefold().startswith(lead + canonical.casefold()):
+                suffix = suffix[len(lead) + len(canonical):].lstrip(" .;:")
+                break
+        else:
+            if suffix.casefold().startswith(canonical.casefold()):
+                suffix = suffix[len(canonical):].lstrip(" .;:")
+    elif lowered.startswith("the official ") or lowered.startswith("official "):
+        for lead in ("the official ", "official "):
+            if suffix.casefold().startswith(lead + canonical.casefold()):
+                suffix = suffix[len(lead) + len(canonical):].lstrip(" .;:")
+                break
+    boilerplate = (
+        "has no published WebSocket payload schema; ignore the entire data object; "
+        "the official page supplies only a generic client subscription/logging example, "
+        "not a payload contract. Action variables are not WebSocket schema. "
+    )
+    return f"OPAQUE EVENT: {canonical} {boilerplate}{suffix}"
+
+    canonical = f"{source_name}.{event_name}"
+    lowered = result.casefold()
     if "opaque event:" not in lowered:
         # Some no-schema adapters historically omitted the common opaque prefix.
         if lowered.startswith("the official ") or lowered.startswith("official "):
