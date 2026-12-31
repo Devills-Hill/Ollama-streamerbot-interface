@@ -7232,7 +7232,7 @@ void initialiseDashboardAccess();
      input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);fieldTarget.append(wrap);
     };
     if(trigger.type==="chat.command"){
-     field("Command token","command","e.g. !pp");
+     field("Command token (for example !hello or ?hello)","command");
      const advanced=make("details");advanced.className="native-trigger-advanced";
      const summary=make("summary","Advanced options");advanced.append(summary);row.append(advanced);fieldTarget=advanced;
      field("Platform filter (optional)","platform");
