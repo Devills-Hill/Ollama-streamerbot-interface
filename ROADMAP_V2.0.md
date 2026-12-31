@@ -1,3 +1,10 @@
+### Repair event-policy regression batch — December 31, 2026
+
+- The latest full Dell1 run at `4263ccd` reported 3,153 passing tests and 30 failures. Review separated production contract defects from stale assertions: role labels for null Twitch identities were incomplete; opaque-event guidance echoed field names that payload-invariance tests intentionally reject; broadcast `isTest` was not always labelled untrusted; several schema-guidance summaries omitted explicit role/format constraints; and a StreamUpdateGameOnConnect test referenced an unimported private helper.
+- Corrected the production labels, opaque wording, untrusted metadata labels and schema guidance. Fixed the test-only private-helper NameError and aligned a few assertions with the documented Twitch login grammar and the no-fallback rule for a null raid target.
+- Updated the chat-command editor's visible field label to match its tested, more descriptive wording; the 128-character input cap and prefix/name validation remain intact.
+- A focused event-policy run is required before treating this batch as verified; full suite remains open.
+
 ### Simplify native chat command setup — December 31, 2026
 
 - Changed the Native Actions editor so adding a `chat.command` trigger starts with a usable `!command` token and exposes that token as the only required field. Optional aliases, identity/role filters, argument matching, and case sensitivity are grouped under a collapsed **Advanced options** section.
