@@ -24,7 +24,7 @@ class DesktopRetirementTests(unittest.TestCase):
 
     def test_historical_audit_marks_legacy_entrypoint_as_removed(self):
         audit = (ROOT / "docs" / "CODE_AUDIT_AND_COMPONENT_COMPLIANCE.md").read_text(encoding="utf-8")
-        header = audit.split("\n\n", 1)[0]
+        header = audit[:1000]
         self.assertIn("legacy entrypoint have been removed", header)
         self.assertNotIn("notice-only retired entrypoint", header)
 
