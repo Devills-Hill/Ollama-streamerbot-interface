@@ -1,3 +1,12 @@
+### Fix broken raw-regex escaping in untrusted event-text redaction — December 31, 2026
+
+- The full-suite run reached the Twitch Cheer context regression and exposed a genuine privacy defect, not merely a stale expectation: the cheer event's email-redaction regex used doubled backslashes inside a raw Python regex, so an address such as `test@example.org` was emitted verbatim. URL redaction worked in this path, but email redaction did not.
+- Audited every doubled-backslash raw regex in `headless_event_policy.py` and corrected the affected URL/email redaction patterns across Twitch shared-chat announcements, moderation reasons, system messages, cheers, YouTube resource contexts, custom event labels and emote resource labels.
+- Added a focused regression covering URL and email redaction in Twitch shared-chat announcements, Twitch moderation reasons and YouTube broadcast titles. The existing Cheer regression independently verifies cheer-message redaction.
+- Status: production privacy fix and focused tests committed to `develop`; full-suite rerun pending.
+
+
+
 ### Enforce unknown-provider isolation in anonymous Twitch Cheer regression — December 31, 2026
 
 - Full-suite job `e591c30a36ff8c408bb2b86ef03a7f1c` failed at 2,512 passed / 1 failed. The Twitch event assertion now matches the explicit anonymous-cheerer label, but the same test still expected an unknown provider reusing the event name `Cheer` to expose broadcaster identity.
