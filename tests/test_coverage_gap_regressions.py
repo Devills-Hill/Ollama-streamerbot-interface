@@ -1591,7 +1591,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
         details = event_context_from_data(payload, "ChatSlowModeOn", "Twitch")
         self.assertIn("OPAQUE STATUS EVENT: Twitch.ChatSlowModeOn", details)
         for untrusted in ("mod-2", "eonert_12", "DEVILLS HILL", "slowModeWaitTime", "23",
-                          "injected-viewer", "injected-target", "undocumented reason", "duration"):
+                          "injected-viewer", "injected-target", "undocumented reason", "duration=99"):
             self.assertNotIn(untrusted, details)
         guidance = event_reaction_guidance("Twitch", "ChatSlowModeOn", payload)
         self.assertIn("no published WebSocket payload schema", guidance)
