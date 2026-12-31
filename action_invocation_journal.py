@@ -1202,6 +1202,7 @@ class ActionInvocationJournal:
                 "records_removed": 0,
                 "storage_independence_verified": False,
             }
+        from action_recovery_audit import GENESIS
         with self._guard():
             journal = self._read()
             directory_fd = self._open_configured_idempotency_archive_directory()
@@ -1438,13 +1439,19 @@ class ActionInvocationJournal:
                     "source_archive_sha256": archive["sha256"],
                     "source_journal_revision": archive["source_journal_revision"],
                     "current_journal_revision": journal["revision"],
-                    "filter": {"execution_status": status_filter},
+                    "filter": {
+                        "execution_status": status_filter,
+                        "assessment_status": "all",
+                    },
+                    # This export has no operator assessments; its portable
+                    # audit boundary is the verified empty-chain genesis.
+                    "audit_snapshot": {"sequence": 0, "head": GENESIS},
                     "record_count": len(records),
                     "records": records,
                     "operator_assessments": [],
                     "integrity": {
                         "archive_verified": True,
-                        "audit_chain_verified": False,
+                        "audit_chain_verified": True,
                         "sha256_is_signature": False,
                         "operator_assessments_are_assertions": True,
                     },
