@@ -1,3 +1,11 @@
+### Subscription optional-boolean subtype fixture correction — December 31, 2026
+
+- Dell1 CI for revision `703eaac19038d00ca4b859b298ca8e7da41b22ec`: **1,924 passed, 1 failed**. The optional-boolean test placed `is_free_trial`, `is_prime` and `gifter_is_sub_tenure` on a `channel.subscription.message` event, where those subtype-specific flags are not consumed.
+- Updated the test helper to select the EventSub subtype and supplied the required subtype envelope (`is_gift` for `channel.subscribe`; `is_anonymous` for gift events). The test now verifies each optional boolean is rejected when malformed on the event type that actually defines it. Production routing unchanged.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### AutoMod hold timestamp optionality regression test — December 31, 2026
 
 - Dell1 CI for revision `0fa9ee47536faaf554c5f435f0c435c2a74dd91f`: **1,920 passed, 1 failed**. The AutoMod hold completeness test treated `held_at` as a required normalized field, but the matcher only requires the common identity/message envelope plus `level` and `category`; `held_at` is optional context for this event.
