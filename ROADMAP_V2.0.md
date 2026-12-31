@@ -1,3 +1,12 @@
+### Repair backup publication capability guard — December 31, 2026
+
+- Dell1 CI for revision `13c2e4e89a0897cc00d460a3682a57c991a02443`: **1,940 passed, 1 failed** in `BackupManagerTests.test_backup_contains_app_data_manifest_and_excludes_backup_folder`.
+- Root cause: literal escaped `\n` sequences were embedded in a Python comment, causing the required descriptor-relative capability tuple assignment to remain commented out. `create_backup()` then raised `NameError: required_dir_fd is not defined`.
+- Replaced the literal escapes with actual source newlines so the capability tuple and fail-closed platform check execute. Existing backup security behavior remains intact.
+- Status: production fix committed; full-suite verification pending.
+
+
+
 ### Correct audit genesis import placement in archive export — December 31, 2026
 
 - Dell1 CI for revision `40733071eb3ae3dd0da0d40f74b34a954d36b929`: **1,936 passed, 1 failed**. The first export-schema patch placed the local `GENESIS` import in `export_idempotency_archive()` rather than `export_archive_only_history()`, leaving the new snapshot reference undefined.
