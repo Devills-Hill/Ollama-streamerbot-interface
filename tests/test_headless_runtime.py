@@ -7246,6 +7246,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
     def test_native_provider_intake_distinguishes_terminal_rejection_from_backpressure(self):
+        import queue
         from types import SimpleNamespace
         from provider_contracts import EventAdmissionOutcome, NormalizedEvent, ProviderIdentity
         runtime = HeadlessChatbotRuntime(
@@ -7256,22 +7257,31 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
         runtime.native_twitch_adapter = SimpleNamespace(
             identity=ProviderIdentity(provider="twitch", platform="twitch", account_id="channel-1"),
         )
-        event = NormalizedEvent(
+        invalid_scope_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
-            occurred_at=None, delivery_id="delivery-admission-outcome",
+            channel_id="channel-1", account_id="other-account", actor_id="viewer-1",
+            occurred_at=None, delivery_id="delivery-terminal-scope",
             data={"user_id": "viewer-1"},
         )
+        valid_event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            occurred_at=None, delivery_id="delivery-retry-capacity",
+            data={
+                "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel",
+                "followed_at": "2026-12-29T00:00:00Z",
+            },
+        )
         try:
-            runtime.stop_event.set()
-            terminal = runtime.queue_normalized_provider_event(event)
+            terminal = runtime.queue_normalized_provider_event(invalid_scope_event)
             self.assertIs(terminal, EventAdmissionOutcome.REJECTED)
             self.assertFalse(terminal)
-            runtime.stop_event.clear()
             runtime.event_queue = queue.Queue(maxsize=1)
             runtime.event_queue.put_nowait(({"source": "Twitch"}, runtime.session_generation))
             runtime._event_overflow_capacity = 0
-            backpressured = runtime.queue_normalized_provider_event(event)
+            backpressured = runtime.queue_normalized_provider_event(valid_event)
             self.assertIs(backpressured, EventAdmissionOutcome.RETRY)
             self.assertFalse(backpressured)
         finally:
