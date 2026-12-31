@@ -12806,10 +12806,18 @@ class TwitchGenericSubscriptionEnvelopeTests(unittest.TestCase):
         data.update(extra or {})
         if subtype == "channel.subscription.end":
             data.setdefault("is_gift", False)
+        # Twitch anonymous community-gift batches explicitly null the user
+        # identity fields. They must not carry a normalized actor identity.
+        anonymous_gift = (
+            subtype == "channel.subscription.community_gift"
+            and data.get("is_anonymous") is True
+        )
+        if anonymous_gift:
+            data.update({"user_id": None, "user_login": None, "user_name": None})
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.subscription", channel_id="100",
-            account_id="100", actor_id="300",
+            account_id="100", actor_id=None if anonymous_gift else "300",
             occurred_at="2026-12-28T16:30:00Z",
             delivery_id=delivery_id, data=data,
         )
