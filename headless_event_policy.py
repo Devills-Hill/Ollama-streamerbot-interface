@@ -9445,13 +9445,19 @@ def _twitch_warned_user_context(data: dict | None) -> str:
         identity("BROADCASTER (channel context only)", data.get("broadcaster")),
     ]
     reason = data.get("reason")
+    rules = data.get("chat_rules_cited")
+    # Twitch's channel.warning.send schema makes reason and chat_rules_cited
+    # mutually exclusive. A contradictory payload contributes neither detail.
+    contradictory_warning_details = reason is not None and rules is not None
+    if contradictory_warning_details:
+        reason = None
+        rules = None
     if (isinstance(reason, str) and reason.strip()
             and not any(ord(ch) < 32 or ord(ch) == 127 for ch in reason[:1000])):
         clean = " ".join(reason[:1000].strip().split())[:240]
         clean = re.sub(r"(?i)\bhttps?://\S+|\bwww\.\S+|\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[redacted]", clean)
         if clean:
             parts.append(f"reason(untrusted)={clean}")
-    rules = data.get("chat_rules_cited")
     if isinstance(rules, list):
         safe_rules = []
         for rule in rules[:10]:
