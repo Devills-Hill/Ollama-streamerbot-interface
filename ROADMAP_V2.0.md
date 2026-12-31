@@ -1,3 +1,10 @@
+### Align handler-failure guidance assertion with dashboard wording — December 31, 2026
+
+- Dell1 CI reached **2,207 passed, 1 failed** in `test_history_explains_outcomes_and_only_marks_live_safe_candidates_retryable`.
+- The dashboard accurately says the handler ran and reported failure; the test expected older wording ("Handler failed") and did not match the current safety guidance.
+- Updated the assertion to verify the actual handler-invoked warning, preserving the important instruction to inspect side effects before manual replay.
+- Status: test correction committed to `develop`; full-suite verification pending.
+
 ### Match safe-retry dashboard bound assertion to renderer variable — December 31, 2026
 
 - Dell1 CI reached **2,206 passed, 1 failed** in `test_dashboard_renders_bounded_safe_retry_candidates`.

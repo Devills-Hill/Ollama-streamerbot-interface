@@ -26,7 +26,7 @@ class SafeRetryDashboardTests(unittest.TestCase):
 
     def test_history_explains_outcomes_and_only_marks_live_safe_candidates_retryable(self):
         self.assertIn('const guidance={admitted:', self.script)
-        self.assertIn('handler_failed:"Handler failed. Review side effects before any manual replay', self.script)
+        self.assertIn('handler_failed:"The handler ran but reported a failure. Review side effects before any manual replay', self.script)
         self.assertIn('candidate?"Safe retry available"', self.script)
         self.assertIn('"Manual review required"', self.script)
         self.assertIn('"No retry required"', self.script)
