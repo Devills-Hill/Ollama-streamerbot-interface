@@ -770,9 +770,14 @@ class NativeDispatchService:
                 except Exception:
                     # History is an optional post-admission adapter. Ordinary
                     # persistence failures must not change the authoritative
-                    # queue-admission result. Process-control exceptions are
-                    # deliberately allowed to propagate after admission.
+                    # queue-admission result.
                     self._history_error = True
+                except BaseException:
+                    # Process-control exceptions must propagate, but the
+                    # failed append still degrades history health. Queue
+                    # admission has already happened and is not rolled back.
+                    self._history_error = True
+                    raise
         return accepted, reason
 
     def submit_normalized_twitch_event(self, event: Any, profiles: Any, *,

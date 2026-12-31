@@ -1,3 +1,10 @@
+### Latch history degradation before propagating process-control exceptions — December 31, 2026
+
+- Dell1 CI for revision `01e3512cfe083d3f66210f39eac23abc1e9aebee`: **2,313 passed, 1 failed** in `test_process_control_exception_from_history_write_is_not_swallowed`.
+- Root cause: optional history writes correctly allowed `SystemExit`/other process-control exceptions to propagate after queue admission, but the `BaseException` path bypassed the history-health latch. The dashboard could report history as healthy immediately after a failed append.
+- Updated the post-admission history boundary to mark history degraded for every append failure, while continuing to swallow ordinary exceptions and re-raise process-control exceptions. Queue admission/dedupe remain authoritative and are not rolled back.
+- Regression already asserts both propagation and degraded health; full-suite verification pending.
+
 ### Suppress malformed durable-dedupe counters from diagnostics — December 31, 2026
 
 - Dell1 CI reached **2,259 passed, 1 failed** in `test_malformed_dedupe_snapshot_is_degraded_and_does_not_clear_health_latch`.
