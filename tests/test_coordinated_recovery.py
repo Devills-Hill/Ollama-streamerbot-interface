@@ -524,6 +524,28 @@ class CoordinatedRecoveryResolutionTests(CoordinatedRecoveryPreviewTests):
         self.assertIsNone(after_restart["repair_component"])
 
 
+    def test_transaction_guard_is_reentrant_for_same_thread_and_marker(self):
+        import threading
+        from coordinated_recovery import _transaction_guard
+        marker = self.root / "reentrant-transaction-marker.json"
+        finished = threading.Event()
+        errors = []
+
+        def nested_guard():
+            try:
+                with _transaction_guard(marker):
+                    with _transaction_guard(marker):
+                        finished.set()
+            except BaseException as error:
+                errors.append(error)
+
+        worker = threading.Thread(target=nested_guard, daemon=True)
+        worker.start()
+        worker.join(timeout=2)
+        self.assertFalse(worker.is_alive(), "nested transaction guard deadlocked")
+        self.assertTrue(finished.is_set())
+        self.assertEqual(errors, [])
+
     def test_audit_replacement_marker_failure_is_detected_without_second_restore(self):
         from coordinated_recovery import _write_transaction_marker, read_coordinated_recovery_transaction
         marker = self.root / "coordinated-recovery-transaction.json"
