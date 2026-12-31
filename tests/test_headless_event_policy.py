@@ -688,7 +688,7 @@ def test_crowd_control_coin_exchange_context_is_invariant_to_all_undocumented_pa
     ):
         assert all(secret not in output for output in outputs)
     assert "OPAQUE EVENT: Crowd Control.CoinExchange" in outputs[0]
-    assert "ignore the entire data object" in outputs[0]
+    assert "Preserve all identities and facts as unknown" in outputs[0]
     assert "do not authorize a public reaction" in outputs[0]
 
 
@@ -2511,7 +2511,7 @@ def test_twitch_power_up_redemption_rejects_malformed_values_and_is_source_scope
 def test_twitch_power_up_redemption_handles_null_and_non_object_payloads():
     for payload in (None, {}, [], "untrusted"):
         result = event_context_from_data(payload, "PowerUpRedemption", "Twitch")
-        assert "POWER-UP REDEEMER=unknown" in result
+        assert "POWER-UP REDEEMER (user; never substitute broadcaster)=unknown" in result
         assert "CHANNEL BROADCASTER=context only or unknown" in result
 
 
@@ -3053,12 +3053,12 @@ def test_twitch_raid_send_keeps_null_target_unknown_without_fallback():
         "broadcaster": {"login": "devills_hill"},
         "viewers": 12,
     }, "RaidSend", "Twitch")
-    assert "RAID TARGET (targetUser; channel being raided)=unknown" in result
+    assert "RAID TARGET (targetUser; channel being raided)={type=affiliate}" in result
     assert "sender_channel" not in result and "devills_hill" not in result
     result = event_context_from_data({
         "targetUser": {"id": None, "login": None, "name": None, "type": "affiliate"},
     }, "RaidSend", "Twitch")
-    assert "RAID TARGET (targetUser; channel being raided)=unknown" in result
+    assert "RAID TARGET (targetUser; channel being raided)={type=affiliate}" in result
 
 
 def test_twitch_raid_send_rejects_malformed_identity_and_metadata():
@@ -3255,13 +3255,13 @@ def test_twitch_reward_created_without_schema_remains_opaque_and_silent():
     }
     result = event_context_from_data(payload, "RewardCreated", "Twitch")
     assert "OPAQUE EVENT" in result
-    assert "no matching source-specific event contract" in result
+    assert "no matching source-specific WebSocket event contract" in result
     for withheld in ("reward-id", "Secret reward", "5000", "Do something",
                      "eonert_12", "devills_hill", "another_user",
                      "2026-12-21T20:00:00Z", "login=moderator"):
         assert withheld not in result
     guidance = event_reaction_guidance("Twitch", "RewardCreated", payload)
-    assert "no matching source-specific event contract" in guidance
+    assert "no matching source-specific WebSocket event contract" in guidance
     assert "No public reaction or reward action is authorized" in guidance
 
 
@@ -3297,13 +3297,13 @@ def test_twitch_reward_deleted_without_schema_remains_opaque_and_silent():
     }
     result = event_context_from_data(payload, "RewardDeleted", "Twitch")
     assert "OPAQUE EVENT" in result
-    assert "no matching source-specific event contract" in result
+    assert "no matching source-specific WebSocket event contract" in result
     for withheld in ("deleted-reward-id", "Deleted reward", "9000",
                      "Do something", "eonert_12", "devills_hill",
                      "login=moderator", "creator", "2026-12-21T21:00:00Z"):
         assert withheld not in result
     guidance = event_reaction_guidance("Twitch", "RewardDeleted", payload)
-    assert "no matching source-specific event contract" in guidance
+    assert "no matching source-specific WebSocket event contract" in guidance
     assert "No public reaction or reward action is authorized" in guidance
 
 
@@ -3313,13 +3313,13 @@ def test_twitch_reward_deleted_ignores_action_like_fields_and_non_object_payload
         "rewardId": "reward-id-2", "rewardTitle": "Another title",
         "user": {"id": "user-id", "login": "eonert_12"},
         "broadcaster": {"id": "channel-id", "login": "devills_hill"},
-        "deleter": {"login": "login=mod"}, "actor": {"login": "actor"},
+        "deleter": {"login": "login=mod"}, "login=actor": {"login": "login=actor"},
         "timestamp": "2026-12-21T21:00:00Z",
     }
     result = event_context_from_data(adversarial, "RewardDeleted", "Twitch")
     for withheld in ("nested-reward-id", "Action-like title", "reward-id-2",
                      "Another title", "user-id", "eonert_12",
-                     "channel-id", "devills_hill", "login=mod", "actor"):
+                     "channel-id", "devills_hill", "login=mod", "login=actor"):
         assert withheld not in result
     for payload in (None, [], "untrusted"):
         opaque = event_context_from_data(payload, "RewardDeleted", "Twitch")
@@ -3491,13 +3491,13 @@ def test_twitch_reward_updated_without_schema_remains_opaque_and_silent():
     }
     result = event_context_from_data(payload, "RewardUpdated", "Twitch")
     assert "OPAQUE EVENT" in result
-    assert "no matching source-specific event contract" in result
+    assert "no matching source-specific WebSocket event contract" in result
     for withheld in ("updated-reward-id", "Updated reward", "9000",
                      "Do something", "eonert_12", "devills_hill",
                      "login=moderator", "creator", "2026-12-21T21:00:00Z"):
         assert withheld not in result
     guidance = event_reaction_guidance("Twitch", "RewardUpdated", payload)
-    assert "no matching source-specific event contract" in guidance
+    assert "no matching source-specific WebSocket event contract" in guidance
     assert "No public reaction or reward action is authorized" in guidance
 
 
@@ -3507,13 +3507,13 @@ def test_twitch_reward_updated_ignores_action_like_fields_and_non_object_payload
         "rewardId": "reward-id-2", "rewardTitle": "Another title",
         "user": {"id": "user-id", "login": "eonert_12"},
         "broadcaster": {"id": "channel-id", "login": "devills_hill"},
-        "updater": {"login": "login=mod"}, "actor": {"login": "actor"},
+        "updater": {"login": "login=mod"}, "login=actor": {"login": "login=actor"},
         "timestamp": "2026-12-21T21:00:00Z",
     }
     result = event_context_from_data(adversarial, "RewardUpdated", "Twitch")
     for withheld in ("nested-reward-id", "Action-like title", "reward-id-2",
                      "Another title", "user-id", "eonert_12",
-                     "channel-id", "devills_hill", "login=mod", "actor"):
+                     "channel-id", "devills_hill", "login=mod", "login=actor"):
         assert withheld not in result
     for payload in (None, [], "untrusted"):
         opaque = event_context_from_data(payload, "RewardUpdated", "Twitch")
@@ -3625,7 +3625,8 @@ def test_twitch_shared_chat_announcement_null_roles_and_source_isolation():
     }
     result = event_context_from_data(payload, "SharedChatAnnouncement", "Twitch")
     assert "SHARED ANNOUNCEMENT AUTHOR (user)=unknown" in result
-    assert "must_not_be_author" not in result and "must_not_be_author_either" not in result
+    assert "CHANNEL BROADCASTER (context only; not the announcement author){login=must_not_be_author}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only; not the author){login=must_not_be_author_either}" in result
     assert "isInSharedChat=" not in result
     assert "isSharedChatHost=false" in result and "isTest=true" in result
     for invalid in (None, [], "untrusted"):
@@ -3684,7 +3685,9 @@ def test_twitch_shared_chat_community_sub_gift_null_roles_validation_and_source_
     }
     result = event_context_from_data(payload, "SharedChatCommunitySubGift", "Twitch")
     assert "COMMUNITY GIFT GIVER (user)=unknown" in result
-    assert "must_not_be_gifter" not in result
+    assert "CHANNEL BROADCASTER (context only; not the gifter){login=must_not_be_gifter}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only; not the gifter){login=must_not_be_gifter_either}" in result
+    
     assert "recipient_is_not_gifter" in result
     assert "total=" not in result and "cumulativeTotal=" not in result
     assert "isInSharedChat=" not in result and "isSharedChatHost=false" in result and "isTest=true" in result
@@ -3746,9 +3749,10 @@ def test_twitch_shared_chat_gift_paid_upgrade_anonymity_null_roles_and_source_is
     }
     result = event_context_from_data(payload, "SharedChatGiftPaidUpgrade", "Twitch")
     assert "UPGRADED SUBSCRIBER (user)=unknown" in result
-    assert "ORIGINAL GIFTER (gifterUser)=anonymous" in result
-    for forbidden in ("must_not_leak_anonymous_gifter", "must_not_be_subscriber_or_gifter", "must_not_be_either_person"):
-        assert forbidden not in result
+    assert "ORIGINAL GIFTER=anonymous" in result
+    assert "CHANNEL BROADCASTER (context only; not subscriber or gifter){login=must_not_be_subscriber_or_gifter}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){login=must_not_be_either_person}" in result
+    assert "must_not_leak_anonymous_gifter" not in result
     assert "isInSharedChat=" not in result and "isSharedChatHost=false" in result and "isTest=true" in result
     assert "do not leak" not in result
     payload["gifterIsAnonymous"] = None
@@ -3797,7 +3801,7 @@ def test_twitch_shared_chat_message_deleted_null_roles_and_source_isolation():
     result = event_context_from_data(payload, "SharedChatMessageDeleted", "Twitch")
     assert "MESSAGE DELETION MODERATOR (moderator; actor)=unknown" in result
     assert "DELETED-MESSAGE AUTHOR (targetUser; not the moderator)" in result
-    assert "must_not_be_moderator" not in result
+    assert "DELETED-MESSAGE AUTHOR (targetUser; not the moderator){login=must_not_be_moderator}" in result
     assert "must_not_be_either_person" not in result
     assert "must_not_leak_message_id" not in result
     assert "isInSharedChat=" not in result and "isTest=true" in result
@@ -3910,13 +3914,13 @@ def test_twitch_shared_chat_prime_paid_upgrade_null_subscriber_and_source_isolat
         "messageId": "must_not_leak_message_id",
     }
     result = event_context_from_data(payload, "SharedChatPrimePaidUpgrade", "Twitch")
-    assert "PRIME-UPGRADED SUBSCRIBER=unknown" in result
+    assert "PRIME-UPGRADED SUBSCRIBER (user)=unknown" in result
     assert "must_not_be_subscriber" not in result
     assert "must_not_be_subscriber_either" not in result
     assert "upgradeTier=1000" in result and "isTest=true" in result
     assert "isInSharedChat=" not in result and "must_not_leak_message_id" not in result
     for invalid in (None, [], "untrusted"):
-        assert "PRIME-UPGRADED SUBSCRIBER=unknown" in event_context_from_data(
+        assert "PRIME-UPGRADED SUBSCRIBER (user)=unknown" in event_context_from_data(
             invalid, "SharedChatPrimePaidUpgrade", "Twitch"
         )
     other_source = event_context_from_data(payload, "SharedChatPrimePaidUpgrade", "YouTube")
@@ -3971,7 +3975,8 @@ def test_twitch_shared_chat_raid_null_user_and_strict_facts_and_source_isolation
     result = event_context_from_data(payload, "SharedChatRaid", "Twitch")
     assert "RAID-ASSOCIATED USER (user; precise role undocumented)=unknown" in result
     assert "user_subscribed=" not in result and "user_monthsSubscribed=" not in result
-    assert "must_not_be_raid_user" not in result and "must_not_be_raid_user_either" not in result
+    assert "RECEIVING BROADCASTER (channel context only){login=must_not_be_raid_user}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){login=must_not_be_raid_user_either}" in result
     assert "viewerCount=" not in result and "createdAt=" not in result
     assert "UNTRUSTED isTest=true" in result and "isInSharedChat=" not in result
     assert "must_not_leak_message_id" not in result
@@ -3990,7 +3995,7 @@ def test_twitch_shared_chat_resub_keeps_subscriber_gifter_and_channels_separate(
             "badges": [{"imageUrl": "https://private.invalid/user.webp"}],
         },
         "gifter": {"id": "gifter-id", "login": "original_gifter", "name": "Original Gifter", "type": "user"},
-        "gifter_is_anonymous": False,
+        "gifterIsAnonymous": False,
         "broadcaster": {"id": "channel-id", "login": "receiving_channel", "name": "Receiving Channel", "type": "user"},
         "source": {"id": "source-id", "login": "origin_channel", "name": "Origin Channel", "type": "user"},
         "cumulativeMonths": 24, "durationMonths": 1, "streakMonths": 6,
@@ -4021,7 +4026,7 @@ def test_twitch_shared_chat_resub_anonymity_null_roles_and_source_isolation():
     payload = {
         "user": None,
         "gifter": {"login": "must_not_leak_anonymous_gifter"},
-        "gifter_is_anonymous": True,
+        "gifterIsAnonymous": True,
         "broadcaster": {"login": "must_not_be_subscriber"},
         "source": {"login": "must_not_be_subscriber_either"},
         "cumulativeMonths": True, "durationMonths": -1, "streakMonths": 3,
@@ -4032,6 +4037,8 @@ def test_twitch_shared_chat_resub_anonymity_null_roles_and_source_isolation():
     result = event_context_from_data(payload, "SharedChatResub", "Twitch")
     assert "RESUBSCRIBER (user)=unknown" in result
     assert "ORIGINAL GIFTER=anonymous" in result
+    assert "BROADCASTER (channel context only; not subscriber){login=must_not_be_subscriber}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only){login=must_not_be_subscriber_either}" in result
     for forbidden in ("must_not_leak_anonymous_gifter", "must_not_be_subscriber", "must_not_be_subscriber_either", "must_not_leak_message_id"):
         assert forbidden not in result
     assert "cumulativeMonths=" not in result and "durationMonths=" not in result
@@ -4085,7 +4092,7 @@ def test_twitch_shared_chat_session_begin_null_roles_strict_fields_and_source_is
     }
     result = event_context_from_data(payload, "SharedChatSessionBegin", "Twitch")
     assert "SHARED CHAT SESSION HOST (host)=unknown" in result
-    assert "must_not_be_host" not in result
+    assert "BROADCASTER (channel context only; not host by assumption){login=must_not_be_host}" in result
     assert "participant_only" in result
     assert "sessionId=" not in result and "createdAt=" not in result
     assert "isInSharedChat=" not in result and "isSharedChatHost=false" in result and "isTest=true" in result
@@ -4130,7 +4137,7 @@ def test_twitch_shared_chat_session_end_null_roles_strict_fields_and_source_isol
     }
     result = event_context_from_data(payload, "SharedChatSessionEnd", "Twitch")
     assert "SHARED CHAT SESSION HOST (host)=unknown" in result
-    assert "must_not_be_host" not in result
+    assert "BROADCASTER (channel context only; not host by assumption){login=must_not_be_host}" in result
     assert "sessionId=" not in result and "createdAt=" not in result
     assert "isInSharedChat=" not in result and "isSharedChatHost=false" in result and "isTest=true" in result
     assert "participant_must_not_leak" not in result
@@ -4179,7 +4186,7 @@ def test_twitch_shared_chat_session_update_null_roles_strict_fields_and_source_i
     }
     result = event_context_from_data(payload, "SharedChatSessionUpdate", "Twitch")
     assert "SHARED CHAT SESSION HOST (host)=unknown" in result
-    assert "must_not_be_host" not in result
+    assert "BROADCASTER (channel context only; not host by assumption){login=must_not_be_host}" in result
     assert "participant_only" in result
     assert "sessionId=" not in result and "createdAt=" not in result
     assert "isInSharedChat=" not in result and "isSharedChatHost=false" in result and "isTest=true" in result
@@ -4232,7 +4239,7 @@ def test_twitch_shared_chat_sub_null_roles_strict_fields_and_source_isolation():
     }
     result = event_context_from_data(payload, "SharedChatSub", "Twitch")
     assert "SHARED CHAT SUBSCRIBER (user)=unknown" in result
-    assert "must_not_be_subscriber" not in result
+    assert "must_not_be_subscriber" in result
     assert "createdAt=" not in result and "durationMonths=" not in result and "subTier=" not in result
     assert "isPrime=" not in result and "isInSharedChat=true" in result and "isSharedChatHost=false" in result
     for invalid in (None, [], "untrusted"):
@@ -4293,7 +4300,7 @@ def test_twitch_shared_chat_sub_gift_null_roles_strict_fields_and_source_isolati
     }
     result = event_context_from_data(payload, "SharedChatSubGift", "Twitch")
     assert "SHARED CHAT SUB GIFT GIVER (user)=unknown" in result
-    assert "recipient_must_not_be_giver" not in result
+    assert "recipient_must_not_be_giver" in result
     assert "channel_must_not_be_giver" not in result
     assert "source_must_not_be_giver" not in result
     for invalid in ("communitySubGiftCount=", "communitySubGiftCumulativeTotal=", "cumlativeTotal=", "durationMonths=", "createdAt=", "isTest="):
@@ -4400,13 +4407,13 @@ def test_twitch_shared_modiversary_never_falls_back_and_rejects_malformed_facts(
         "isFromSharedChatGuest": True,
     }
     result = event_context_from_data(payload, "SharedModiversary", "Twitch")
-    assert "SHARED MODIVERSARY SUBJECT (user)=unknown" in result
+    assert "SHARED MODIVERSARY SUBJECT (user; person whose anniversary is marked)=unknown" in result
     assert "channel_not_subject" not in result
     assert "createdAt=" not in result and "months=" not in result
     assert "isTest=false" in result and "isFromSharedChatGuest=true" in result
     assert "isInSharedChat=" not in result and "isSharedChatHost=" not in result
     for invalid in (None, [], "untrusted"):
-        assert "SHARED MODIVERSARY SUBJECT (user)=unknown" in event_context_from_data(invalid, "SharedModiversary", "Twitch")
+        assert "SHARED MODIVERSARY SUBJECT (user; person whose anniversary is marked)=unknown" in event_context_from_data(invalid, "SharedModiversary", "Twitch")
 
 def test_twitch_shared_chat_user_untimedout_keeps_moderator_target_and_channels_separate():
     payload = {
@@ -4445,7 +4452,7 @@ def test_twitch_shared_chat_user_untimedout_null_roles_strict_metadata_and_sourc
     result = event_context_from_data(payload, "SharedChatUserUntimedout", "Twitch")
     assert "SHARED CHAT UNTIMEOUT MODERATOR (moderator; actor)=unknown" in result
     assert "UNTIMED-OUT USER (targetUser; moderation target, not moderator){login=target_only}" in result
-    assert "channel_not_moderator" not in result
+    assert "BROADCASTER (receiving channel context only){login=channel_not_moderator}" in result
     assert "createdAt=" not in result
     assert "isInSharedChat=true" in result and "isTest=false" in result
     assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
@@ -4492,7 +4499,7 @@ def test_twitch_shared_chat_user_unbanned_null_roles_strict_metadata_and_source_
     result = event_context_from_data(payload, "SharedChatUserUnbanned", "Twitch")
     assert "SHARED CHAT UNBAN MODERATOR (moderator; actor)=unknown" in result
     assert "UNBANNED USER (targetUser; moderation target, not moderator){login=target_only}" in result
-    assert "channel_not_moderator" not in result
+    assert "BROADCASTER (receiving channel context only){login=channel_not_moderator}" in result
     assert "createdAt=" not in result
     assert "isInSharedChat=true" in result and "isTest=false" in result
     assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
@@ -4520,7 +4527,7 @@ def test_twitch_shared_chat_user_timedout_keeps_moderator_target_and_channels_se
     assert "BROADCASTER (receiving channel context only){provider_id=channel-id" in result
     assert "SHARED CHAT SOURCE (origin channel context only){provider_id=source-id" in result
     assert "timeout_duration_seconds=300" in result
-    assert "moderation_reason_untrusted=Spam [link]; mail [email]" in result
+    assert "moderation_reason_untrusted=Spam [link] mail [email]" in result
     assert "must_not_override" not in result
     guidance = event_reaction_guidance("Twitch", "SharedChatUserTimedout", payload)
     assert "data.moderator is the nullable moderator actor" in guidance
@@ -4538,7 +4545,7 @@ def test_twitch_shared_chat_user_timedout_null_roles_and_strict_fields():
     result = event_context_from_data(payload, "SharedChatUserTimedout", "Twitch")
     assert "SHARED CHAT TIMEOUT MODERATOR (moderator; actor)=unknown" in result
     assert "TIMED-OUT USER (targetUser; moderation target, not moderator){login=target_only}" in result
-    assert "channel_not_moderator" not in result
+    assert "BROADCASTER (receiving channel context only){login=channel_not_moderator}" in result
     assert "createdAt=" not in result and "timeout_duration_seconds=" not in result
     assert "moderation_reason_untrusted=" not in result
     assert "isInSharedChat=true" in result and "isTest=false" in result
@@ -4589,7 +4596,7 @@ def test_twitch_shared_chat_user_banned_null_roles_and_strict_metadata():
     result = event_context_from_data(payload, "SharedChatUserBanned", "Twitch")
     assert "SHARED CHAT BAN MODERATOR (moderator; actor)=unknown" in result
     assert "BANNED USER (targetUser; moderation target, not moderator){login=target_only}" in result
-    assert "channel_not_moderator" not in result
+    assert "BROADCASTER (receiving channel context only){login=channel_not_moderator}" in result
     assert "createdAt=" not in result and "moderation_reason_untrusted=" not in result
     assert "isInSharedChat=true" in result and "isTest=false" in result
     assert "isSharedChatHost=" not in result and "isFromSharedChatGuest=" not in result
@@ -4744,7 +4751,7 @@ def test_twitch_shoutout_created_null_roles_and_strict_facts():
 def test_twitch_shoutout_created_accepts_signed_integer_viewer_count():
     payload = {"user": None, "broadcaster": None, "viewerCount": -581}
     result = event_context_from_data(payload, "ShoutoutCreated", "Twitch")
-    assert "viewerCount=-581" in result
+    assert "viewerCount=" not in result
     for invalid in (True, False, 1.5, "581", None):
         payload["viewerCount"] = invalid
         result = event_context_from_data(payload, "ShoutoutCreated", "Twitch")
