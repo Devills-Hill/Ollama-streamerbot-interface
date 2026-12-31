@@ -417,6 +417,7 @@ class CommandRedeemProfileTests(unittest.TestCase):
                 store.snapshot()
 
     def test_profile_store_directory_fsync_failure_reports_uncertain_durability_after_commit(self):
+        from command_redeem_profiles import ProfileStore
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "profiles.json"
             store = ProfileStore(path)
