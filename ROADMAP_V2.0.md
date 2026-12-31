@@ -1,3 +1,11 @@
+### Make CI report the full failure set instead of stopping at the first test — December 31, 2026
+
+- The Dell1 runner's full-suite command inherited `pytest.ini`'s `-x` option, so each run stopped at the first failure after ~2,500 tests. This forced repeated full-suite runs just to expose the next independent stale assertion.
+- Removed fail-fast from the repository pytest defaults while retaining concise tracebacks. This lets the same CI job complete the suite and report all failing tests in one pass; it does not skip or weaken tests.
+- Status: CI test-runner configuration updated on `develop`; next run will provide the complete failure set.
+
+
+
 ### Correct CommunityGoalContribution guidance capitalization in regression — December 31, 2026
 
 - Full-suite job `a9f840aaec1c2e03461788188b020b0c` passed 2,516 tests and then failed on a case-sensitive wording assertion. The actual guidance begins `Do not infer contributor`; the test expected lowercase `do`.
