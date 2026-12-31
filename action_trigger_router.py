@@ -4694,9 +4694,13 @@ class NativeActionTriggerRouter:
                         if (cumulative is not None and
                                 (type(cumulative) is not int or cumulative < gifts or cumulative > 10_000_000)):
                             continue
-                    for optional_flag in ("is_free_trial", "is_prime", "gifter_is_sub_tenure"):
-                        if optional_flag in event.data and event.data[optional_flag] is not None and not isinstance(event.data[optional_flag], bool):
-                            continue
+                    if any(
+                        optional_flag in event.data
+                        and event.data[optional_flag] is not None
+                        and not isinstance(event.data[optional_flag], bool)
+                        for optional_flag in ("is_free_trial", "is_prime", "gifter_is_sub_tenure")
+                    ):
+                        continue
                     gifter_identity_fields = ("gifter_user_id", "gifter_user_login", "gifter_user_name")
                     gifter_identity_values = tuple(event.data.get(key) for key in gifter_identity_fields)
                     if any(value is not None for value in gifter_identity_values):
