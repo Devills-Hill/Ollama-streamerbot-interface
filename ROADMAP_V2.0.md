@@ -1,3 +1,9 @@
+### Correct coordinated-recovery regression test import — December 31, 2026
+
+- The full-suite run for `a3b290561142eb9d9f5f5c79a752074a3c25f80e` passed 2,418 tests before stopping on a test-only `NameError`: `test_completed_marker_requires_restart_only_in_creating_process` used `json.loads` without importing `json`.
+- Added the missing standard-library import to `tests/test_coordinated_recovery.py`. No production behavior was changed in this follow-up.
+- The checkpoint-history production fix remains in place. Full-suite verification is being rerun against the follow-up revision.
+
 ### Preserve terminal checkpoint delivery history for coordinated recovery — December 31, 2026
 
 - Full-suite CI for revision `254aac5a36cfc43e7e6ae1ab1228b819a0e3fe0e` reached 2,411 passing tests before exposing a failure in `test_delivered_checkpoint_newer_than_anchor_is_rejected`.
