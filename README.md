@@ -99,7 +99,7 @@ The selected model and application settings are stored in persistent Docker volu
 
 ### Migrating an older desktop installation
 
-The former Tkinter desktop interface and guided installer have been removed. The old desktop launcher is retained only as a retired-entrypoint notice; the supported runtime is `webapp.py` plus `headless_runtime.py`. Existing desktop settings and an optional GGUF model can still be imported once into the Docker application with the one-time migration helper.
+The former Tkinter desktop interface and guided installer have been removed. The old desktop launcher has been removed; the supported runtime is `webapp.py` plus `headless_runtime.py`. Existing desktop settings and an optional GGUF model can still be imported once into the Docker application with the one-time migration helper.
 
 1. Check out the stable `main` deployment branch and create/configure `.env` as described above.
 2. Run the helper with the old settings file and, optionally, the existing model file:
