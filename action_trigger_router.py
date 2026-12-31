@@ -5178,9 +5178,6 @@ class NativeActionTriggerRouter:
                         if type(tier) is str and tier in {"1000", "2000", "3000"}:
                             notice_fields["subscriptionTier"] = tier
                             notice_fields["tier"] = {"1000": "tier 1", "2000": "tier 2", "3000": "tier 3"}[tier]
-                        if notice_type in {"sub_gift", "community_sub_gift",
-                                            "shared_chat_sub_gift", "shared_chat_community_sub_gift"}:
-                            notice_fields["isGift"] = True
                         for source, target in (
                             ("is_gift", "isGift"),
                             ("gifter_is_anonymous", "gifterIsAnonymous"),
