@@ -13631,6 +13631,7 @@ class TwitchFollowIdentityProjectionRegressionTests(unittest.TestCase):
                 "broadcaster_user_name": "Broadcaster",
                 "broadcaster_user_login": "broadcaster",
                 "user_id": "456", "user_name": "Viewer", "user_login": "viewer",
+                "followed_at": "2026-12-29T12:00:00Z",
             },
         )
         matches = NativeActionTriggerRouter().route(event, [
