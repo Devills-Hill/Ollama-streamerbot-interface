@@ -1,3 +1,10 @@
+### Validate Twitch login syntax and reject control-bearing moderation reasons — December 31, 2026
+
+- Dell1 full-suite run for revision `d43a1e8`: **3,052 passed, 30 failed**. The first 30 failures remained in `tests/test_headless_event_policy.py`; the rest of the repository suite passed.
+- Follow-up review found that a control-character guard alone still accepted printable-but-invalid login values such as a backslash-containing pseudo-login. All 63 bounded identity extraction loops now validate Twitch login values as ASCII alphanumeric/underscore, 1–25 characters, in addition to rejecting C0 controls and DEL. Display names remain separately normalized and may contain spaces.
+- Moderation reason fields on Twitch ban/timeout events now reject control-bearing values before whitespace normalization and redaction, rather than converting multiline input into an apparently ordinary reason. URL and email redaction remains in place for valid single-line reasons.
+- Updated event tests to distinguish role-qualified valid payload objects from generic unknown payloads, and to assert canonical source/event scoping. The next full run is queued after these changes.
+
 ### Tighten identity sanitization and fail closed for undocumented reward lifecycle aliases — December 31, 2026
 
 - Dell1 full-suite run for revision `f9f5d8c` reached **2,988 passed, 30 failed**. Failures remained concentrated in stale event-policy expectations; the critical Twitch EventSub, sender, queue, and runtime suites continued to pass.
