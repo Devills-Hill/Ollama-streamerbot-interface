@@ -1,3 +1,12 @@
+### Assert fail-closed dedupe parsing preserves malformed evidence — December 31, 2026
+
+- Dell1 CI for revision `3dd18018aa2d278253fc9e720c55430863625dbc`: **2,064 passed, 1 failed** in `DurableDispatchDedupeStoreTests.test_store_rejects_unknown_top_level_schema_fields`.
+- The production reader correctly rejected unknown top-level fields before mutation. The test incorrectly expected the rejected field to be removed from disk, contradicting the fail-closed contract and risking destructive recovery behavior.
+- Changed the assertion to verify the malformed file remains byte-for-byte unchanged after the rejected claim, preserving evidence for operator inspection.
+- Status: test correction committed; full-suite verification pending.
+
+
+
 ### Make all malformed dedupe fixtures satisfy the private-file precondition — December 31, 2026
 
 - The next Dell1 run reached **2,054 passed, 1 failed** in `test_corrupt_store_fails_closed`; its fixture, like the other malformed-store fixtures, wrote files with default `0644` permissions.
