@@ -18,14 +18,17 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
             runtime / "invocations.json", max_records=1,
             idempotency_archive_path=archive_path,
         )
-        journal.record("job-one", "action-one", "default", "completed",
-                       idempotency_key="provider:one")
+
+        def record_completed(job_id, action_id, key):
+            journal.record(job_id, action_id, "default", "pending", idempotency_key=key)
+            journal.record(job_id, action_id, "default", "running", idempotency_key=key)
+            journal.record(job_id, action_id, "default", "completed", idempotency_key=key)
+
+        record_completed("job-one", "action-one", "provider:one")
         exported = journal.export_idempotency_archive()
         journal.bootstrap_configured_idempotency_archive(exported)
-        journal.record("job-two", "action-two", "default", "completed",
-                       idempotency_key="provider:two")
-        journal.record("job-three", "action-three", "default", "completed",
-                       idempotency_key="provider:three")
+        record_completed("job-two", "action-two", "provider:two")
+        record_completed("job-three", "action-three", "provider:three")
         return journal
 
     def test_portable_checkpoint_must_match_its_later_chain_prefix(self):
