@@ -1,3 +1,10 @@
+### Exercise actual control and surrogate characters in dedupe identity tests — December 31, 2026
+
+- Dell1 CI reached **2,051 passed, 1 failed** in `test_claim_and_release_reject_noncanonical_or_non_utf8_identities`.
+- The fixture used double-escaped sequences (`\\n`, `\\x7f`, `\\ud800`), so it supplied printable backslash text rather than the control and surrogate characters the production validator correctly rejects.
+- Build the test values with `chr(10)`, `chr(127)` and `chr(0xD800)` so the regression exercises the intended invalid inputs.
+- Status: fixture correction committed to `develop`; full-suite verification pending.
+
 ### Set private permissions in malformed dedupe-store fixture — December 31, 2026
 
 - Dell1 CI reached **2,049 passed, 1 failed** in `DurableDispatchDedupeStoreTests.test_boolean_schema_version_is_rejected`.

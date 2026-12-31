@@ -194,8 +194,8 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
             invalid = (
-                "", " leading", "trailing ", "control\\n", "delete\\x7f",
-                "surrogate\\ud800", "x" * 257, None, 123,
+                "", " leading", "trailing ", "control" + chr(10), "delete" + chr(127),
+                "surrogate" + chr(0xD800), "x" * 257, None, 123,
             )
             for event_id in invalid:
                 with self.subTest(event_id=repr(event_id)):
