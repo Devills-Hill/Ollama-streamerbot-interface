@@ -5645,6 +5645,40 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
                 "Bearer " + moderator.get_valid_access_token(),
             )
 
+    def test_moderator_role_lookup_rejects_moderator_grant_and_wrong_broadcaster_identity(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = [
+                "channel:read:subscriptions", "channel:read:vips",
+            ]
+            moderator = FakeOAuth("moderator-account")
+            moderator.store.status.return_value["scopes"] = ["moderator:read:moderators"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+                moderation_oauth_client=moderator,
+            )
+            with patch("twitch_provider_adapter.requests.get") as get:
+                with self.assertRaises(PermissionError):
+                    adapter.resolve_reward_permission("moderator", "viewer-1")
+                get.assert_not_called()
+
+            # Even a correctly scoped grant cannot be used if it belongs to
+            # an account other than the broadcaster named by the endpoint.
+            broadcaster.store.status.return_value = {
+                "connected": True, "user_id": "someone-else",
+                "scopes": ["moderation:read"], "missing_required_scopes": [],
+            }
+            with patch("twitch_provider_adapter.requests.get") as get:
+                with self.assertRaises(PermissionError):
+                    adapter.resolve_reward_permission("moderator", "viewer-1")
+                get.assert_not_called()
+
     def test_role_lookup_fails_closed_when_token_provider_raises(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
