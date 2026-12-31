@@ -1,3 +1,13 @@
+### Distinguish terminal EventSub rejection from retryable queue backpressure — December 31, 2026
+
+- Runtime audit found a delivery-liveness defect at the Twitch EventSub callback boundary: `queue_normalized_provider_event()` returned the same boolean `False` for permanently invalid/stale/cross-account events and for temporary queue-capacity exhaustion. EventSub correctly interprets `False` as “no side effect; retain and retry,” so a permanently unadmittable event could remain at the head of the pending FIFO and block later valid chat indefinitely.
+- Added a provider-neutral `EventAdmissionOutcome` contract with three explicit states: `ACCEPTED`, `RETRY` (only temporary backpressure), and `REJECTED` (terminal invalid/stale/scope rejection). Its boolean behavior preserves the legacy truth test for existing callers.
+- The headless runtime now reports terminal rejection for invalid payloads, stale generations, missing adapters and account-scope mismatches; it reports retry only when both the primary queue and bounded overflow are full. EventSub records terminal rejections in its durable dedupe history without placing them back in the retry queue. The pending-retry path applies the same distinction and checkpoints the terminal result.
+- Added regression tests for initial terminal rejection, duplicate suppression, terminal pending-retry cleanup, and the distinction between stale-session rejection and actual queue backpressure.
+- Status: production and regression changes committed to `develop`; full-suite verification pending. Dell1's previous full-suite job timed out at its 30-minute cap after 29% progress, so a passing full-suite result is not yet available.
+
+
+
 ### Correct coordinated-recovery regression test import — December 31, 2026
 
 - The full-suite run for `a3b290561142eb9d9f5f5c79a752074a3c25f80e` passed 2,418 tests before stopping on a test-only `NameError`: `test_completed_marker_requires_restart_only_in_creating_process` used `json.loads` without importing `json`.
