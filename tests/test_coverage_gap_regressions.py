@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from provider_contracts import NormalizedEvent
 from headless_event_policy import (
     classify_event_route,
     event_category,
@@ -128,11 +129,18 @@ class CoverageGapRegressionTests(unittest.TestCase):
             self.assertTrue(socket.closed)
 
     def test_stream_context_classifies_events_and_filters_private_topics(self):
-        self.assertEqual(classify_stream_event(SimpleNamespace(source="OBS", event_type="SceneChanged")), "obs")
-        self.assertEqual(classify_stream_event(SimpleNamespace(source="Twitch", event_type="Follow")), "community")
-        self.assertEqual(classify_stream_event(SimpleNamespace(source="Twitch", event_type="StreamOnline")), "stream")
-        self.assertEqual(classify_stream_event(SimpleNamespace(source="application", event_type="ActionAdded")), "application")
-        self.assertEqual(classify_stream_event(SimpleNamespace(source="unknown", event_type="Mystery")), "other")
+        def event(provider, event_type, data=None, occurred_at=None):
+            return NormalizedEvent(
+                provider=provider, platform=provider, event_type=event_type,
+                channel_id=None, account_id=None, actor_id=None,
+                occurred_at=occurred_at, delivery_id=None, data=data or {},
+            )
+
+        self.assertEqual(classify_stream_event(event("obs", "SceneChanged")), "obs")
+        self.assertEqual(classify_stream_event(event("twitch", "Follow")), "community")
+        self.assertEqual(classify_stream_event(event("twitch", "StreamOnline")), "stream")
+        self.assertEqual(classify_stream_event(event("application", "ActionAdded")), "application")
+        self.assertEqual(classify_stream_event(event("unknown", "Mystery")), "other")
         self.assertEqual(extract_stream_topics("Astronomy engineering"), ["astronomy", "engineering"])
         for sensitive in ("email me at person@example.com", "visit https://example.com", "my phone number is 123-456-7890", "my password is secret"):
             with self.subTest(message=sensitive):
@@ -142,16 +150,19 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertFalse(is_question_like("Just chatting"))
 
     def test_stream_context_summaries_bound_and_rank_threads(self):
-        event = SimpleNamespace(
-            source="Twitch", event_type="Follow", data={"count": 4, "amount": True, "message": "private text"},
-            parsed_timestamp=None,
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="Follow",
+            channel_id=None, account_id=None, actor_id=None, occurred_at=None,
+            delivery_id=None, data={"count": 4, "amount": True, "message": "private text"},
         )
         summary = event_context_summary(event)
         self.assertIn("[community]", summary)
         self.assertIn("count=4", summary)
         self.assertNotIn("private text", summary)
-        self.assertEqual(event_context_summary(SimpleNamespace(
-            source="Twitch", event_type="ChatMessage", data={}, parsed_timestamp=None
+        self.assertEqual(event_context_summary(NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="ChatMessage",
+            channel_id=None, account_id=None, actor_id=None, occurred_at=None,
+            delivery_id=None, data={},
         )), "")
         threads = summarize_stream_threads({
             "active": {"last_turn": 9, "mentions": 1},
