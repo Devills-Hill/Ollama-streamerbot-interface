@@ -698,6 +698,9 @@ def finalize_coordinated_recovery_resolution(
         if preview["status"] != "ready" or not hmac.compare_digest(preview["resolution_id"], resolution_id):
             raise RecoveryAuditIntegrityError("Resolution preview is blocked or stale.")
         transaction = read_coordinated_recovery_transaction(marker_path)
+        # The reader adds restart_required as a derived API field; it is not
+        # part of the durable marker schema and must not be persisted.
+        transaction.pop("restart_required", None)
         transaction["status"] = "completed"
         transaction["boot_id"] = _PROCESS_BOOT_ID
         transaction["updated_at"] = datetime.now().astimezone().isoformat()
@@ -877,6 +880,8 @@ def continue_coordinated_recovery(
         if preview["status"] != "ready" or not hmac.compare_digest(preview["continuation_id"], continuation_id):
             raise RecoveryAuditIntegrityError("Continuation preview is blocked or stale.")
         transaction = read_coordinated_recovery_transaction(marker_path)
+        # Strip the read-model field before rewriting the exact-schema marker.
+        transaction.pop("restart_required", None)
         component = preview["repair_component"]
         if component == "audit_chain":
             result = archive_recovery.restore(
