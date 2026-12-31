@@ -5613,8 +5613,10 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             credentials.chmod(0o600)
             broadcaster = FakeOAuth("channel-1")
             broadcaster.store.status.return_value["scopes"] = [
-                "channel:read:subscriptions", "channel:read:vips",
+                "channel:read:subscriptions", "channel:read:vips", "moderation:read",
             ]
+            # This separate moderator grant is not valid for Helix Get
+            # Moderators; the endpoint requires the broadcaster's own token.
             moderator = FakeOAuth("moderator-account")
             moderator.store.status.return_value["scopes"] = ["moderator:read:moderators"]
             adapter = NativeTwitchProviderAdapter(
@@ -5632,6 +5634,16 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             self.assertEqual(get.call_count, 2)
             self.assertTrue(subscriber.closed)
             self.assertTrue(moderator_response.closed)
+            moderator_call = get.call_args_list[1]
+            self.assertEqual(
+                moderator_call.kwargs["headers"]["Authorization"],
+                "Bearer " + broadcaster.get_valid_access_token(),
+            )
+            self.assertEqual(moderator_call.kwargs["params"]["broadcaster_id"], "channel-1")
+            self.assertNotEqual(
+                moderator_call.kwargs["headers"]["Authorization"],
+                "Bearer " + moderator.get_valid_access_token(),
+            )
 
     def test_role_lookup_fails_closed_when_token_provider_raises(self):
         from unittest.mock import patch
