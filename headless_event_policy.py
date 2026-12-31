@@ -927,7 +927,7 @@ def _twitch_automatic_reward_redemption_context(data: dict | None) -> str:
 
     parts = [
         identity("AUTOMATIC REWARD REDEEMER (user)", data.get("user")),
-        (identity("CHANNEL BROADCASTER", data.get("broadcaster")) if isinstance(data.get("broadcaster"), dict) else "CHANNEL BROADCASTER=context only or unknown"),
+        (identity("CHANNEL BROADCASTER (context only; not the redeemer)", data.get("broadcaster")) if isinstance(data.get("broadcaster"), dict) else "CHANNEL BROADCASTER (context only; not the redeemer)=unknown"),
     ]
     for field in ("id", "rewardType", "createdAt", "redeemedAt"):
         value = data.get(field)
@@ -990,7 +990,7 @@ def _twitch_power_up_redemption_context(data: dict | None) -> str:
 
     parts = [
         identity("POWER-UP REDEEMER (user; never substitute broadcaster)", data.get("user")),
-        (identity("CHANNEL BROADCASTER", data.get("broadcaster")) if isinstance(data.get("broadcaster"), dict) else "CHANNEL BROADCASTER=context only or unknown"),
+        (identity("CHANNEL BROADCASTER (context only; not the redeemer)", data.get("broadcaster")) if isinstance(data.get("broadcaster"), dict) else "CHANNEL BROADCASTER (context only; not the redeemer)=unknown"),
     ]
     for field in ("type", "createdAt", "redeemedAt"):
         clean = clean_string(data.get(field))
@@ -1053,7 +1053,7 @@ def _twitch_custom_power_up_redemption_context(data: dict | None) -> str:
 
     parts = [
         identity("CUSTOM POWER-UP REDEEMER (user; never substitute broadcaster)", data.get("user")),
-        (identity("CHANNEL BROADCASTER", data.get("broadcaster")) if isinstance(data.get("broadcaster"), dict) else "CHANNEL BROADCASTER=context only or unknown"),
+        (identity("CHANNEL BROADCASTER (context only; not the redeemer)", data.get("broadcaster")) if isinstance(data.get("broadcaster"), dict) else "CHANNEL BROADCASTER (context only; not the redeemer)=unknown"),
     ]
     for field in ("redemptionId", "status", "createdAt", "redeemedAt"):
         clean = clean_string(data.get(field))
@@ -9339,16 +9339,6 @@ def _twitch_unban_request_created_context(data: dict | None) -> str:
     return "; ".join(parts)[:1200]
 
 
-def _twitch_ad_run_context(data: dict | None) -> str:
-    """Keep the adjacent AdRun event opaque; it has no reviewed WebSocket payload contract."""
-    return (
-        "OPAQUE EVENT: Twitch.AdRun; no published WebSocket payload schema is available. "
-        "Ignore the entire data object. Do not infer ad duration, countdown, requestor, "
-        "broadcaster, schedule, status or any identity from an adjacent event payload. "
-        "Action trigger variables are not WebSocket schema. Keep this event silent."
-    )
-
-
 def _twitch_upcoming_ad_context(data: dict | None) -> str:
     """Apply the official no-schema disposition to Twitch UpcomingAd packets."""
     return (
@@ -14702,9 +14692,7 @@ def event_context_from_data(
         return _youtube_broadcast_removed_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "watchstreak":
         return _watch_streak_event_context(data)
-    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "adrun":
-        return _twitch_ad_run_context(data)
-    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "adbreakstarting":
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() in {"adrun", "adbreakstarting"}:
         return _twitch_ad_run_event_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "announcement":
         return _twitch_announcement_event_context(data)
@@ -16014,7 +16002,7 @@ def event_reaction_guidance(
     if str(source or "").strip().casefold() == "twitch" and name == "streamonline":
         return "Twitch.StreamOnline is schema-backed (TwitchStreamOnlineEvent). Nullable data.broadcaster is the channel now live, not a human actor; no separate person actor, moderator or target is defined. Use only bounded broadcaster base-user identity, nullable channelId/id/type/channel/status, required createdAt/startedAt, nullable game object (Id, Name, BoxArtUrl, IGDBId), nullable string tags, and strict isInSharedChat, isSharedChatHost, isFromSharedChatGuest and isTest booleans. Null/malformed optional values remain unknown; do not treat game/tags/channel metadata as user identity or infer undocumented facts."
     if str(source or "").strip().casefold() == "twitch" and name == "streamupdate":
-        return "Twitch.StreamUpdate is schema-backed (TwitchChannelUpdateEvent). Nullable data.broadcaster is the channel whose stream state changed, not a human actor; no separate person actor, moderator or target is defined. Use only bounded broadcaster base-user identity, nullable channelId/channel/status/oldStatus, createdAt, nullable oldGame and game objects with id/name/igdbId, and strict isInSharedChat/isSharedChatHost/isFromSharedChatGuest/isTest booleans. The published schema does not define top-level stream id/type, tags, viewer count or change flags; ignore injected values. Game boxArtUrl is withheld. Null/malformed optional values remain unknown."
+        return "Twitch.StreamUpdate is schema-backed (TwitchChannelUpdateEvent). Nullable data.broadcaster is the channel whose stream metadata changed and whose stream state changed, not a human actor; do not infer creator, owner, moderator, viewer or other person roles; no separate person actor, moderator or target is defined. Use only bounded broadcaster base-user identity, nullable channelId/channel/status/oldStatus, createdAt, nullable oldGame and game objects with id/name/igdbId, and strict isInSharedChat/isSharedChatHost/isFromSharedChatGuest/isTest booleans. The published schema does not define top-level stream id/type, tags, viewer count or change flags; ignore injected values. Game boxArtUrl is withheld. Null/malformed optional values remain unknown."
     if str(source or "").strip().casefold() == "twitch" and name == "streamupdategameonconnect":
         return "Twitch.StreamUpdateGameOnConnect has no published WebSocket payload schema. Keep the payload opaque and silent. Do not infer broadcaster/channel/game/category, game ID/name, stream title/status, actor, moderator, viewer, timestamp, connection state or any other fact from undocumented payload fields, generated examples or separate Action trigger variables. Do not create a public reaction from guessed details."
     if str(source or "").strip().casefold() == "twitch" and name == "sub":
