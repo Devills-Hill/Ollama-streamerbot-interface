@@ -2512,7 +2512,7 @@ def test_twitch_power_up_redemption_handles_null_and_non_object_payloads():
     for payload in (None, {}, [], "untrusted"):
         result = event_context_from_data(payload, "PowerUpRedemption", "Twitch")
         assert "POWER-UP REDEEMER (user; never substitute broadcaster)=unknown" in result
-        assert "CHANNEL BROADCASTER=context only or unknown" in result
+        assert "CHANNEL BROADCASTER (context only; not the redeemer)=unknown" in result
 
 
 def test_twitch_prediction_created_without_websocket_schema_stays_opaque():
@@ -5864,7 +5864,7 @@ def test_twitch_upcoming_ad_rejects_nested_and_action_trigger_shaped_injection()
 def test_twitch_upcoming_ad_is_exact_source_and_event_scoped():
     payload = {
         "adLength": 99, "nextAdAt": "must-not-leak",
-        "broadcaster": {"id": "must-not-leak-either"},
+        "actor": {"id": "must-not-leak-either"},
     }
     result = event_context_from_data(payload, "UpcomingAd", "Twitch")
     assert "official Twitch.UpcomingAd WebSocket page says No Schema Available" in result
