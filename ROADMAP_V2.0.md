@@ -1,3 +1,10 @@
+### Keep threaded chatter identity separate from direct reply target — December 31, 2026
+
+- Dell1 CI reached **2,038 passed, 1 failed** in `test_thread_root_metadata_never_counts_as_direct_reply_to_bot`.
+- The compatibility parser treated `userLogin` as a direct reply target even when thread-root metadata was present. In threaded messages that field can identify the current chatter; only an explicit parent login can establish a reply-to-bot trigger.
+- Updated reply-target resolution to prefer explicit parent fields and ignore the chatter fallback whenever thread-root metadata is present. Added a regression test covering both parent and thread identity.
+- Status: production fix and focused tests committed to `develop`; full-suite verification pending.
+
 ### Align character audit regression with privacy-preserving identifier hashing — December 31, 2026
 
 - Dell1 CI reached **2,010 passed, 1 failed** in `CharacterLibraryAuditEventTests.test_all_character_library_actions_are_accepted_by_audit_log`.
