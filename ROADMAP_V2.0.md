@@ -1,3 +1,12 @@
+### Normalize the case-variant profile fixture before testing legacy roll-key migration — December 31, 2026
+
+- Dell1 CI for revision `5e5c056eed7217e17d5731fec07df4a0747de8d0`: **2,129 passed, 1 failed** in `CommandRedeemProfileTests.test_retry_migrates_legacy_case_sensitive_roll_key`.
+- The fixture changed only the profile ID's resource-name case while retaining identity metadata derived from the old ID. The profile validator correctly rejected the inconsistent object before EventRollStore could test its case-insensitive legacy-cache migration.
+- Rebuilt the case-variant fixture through the normal profile helper so its derived identity metadata matches its stable ID; the test continues to verify that the legacy cache key is migrated without rerolling.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Import JSON in legacy roll-key migration regression — December 31, 2026
 
 - Dell1 CI reached **2,129 passed, 1 failed** in `test_retry_migrates_legacy_case_sensitive_roll_key`.
