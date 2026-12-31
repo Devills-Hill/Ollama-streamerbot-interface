@@ -392,14 +392,14 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "user": {"id": "viewer-42", "login": "eonert_12"},
             "moderator": {"login": "devills_hill"},
             "rawInput": "held content",
-            "message": "message text",
+            "message": "private-held-payload",
             "category": "harassment",
             "status": "approved",
             "messageId": "held-2",
         }, "AutoModMessageUpdate", "Twitch")
         self.assertIn("OPAQUE EVENT: Twitch.AutoModMessageUpdate", details)
         self.assertIn("no published WebSocket payload schema", details)
-        for untrusted in ("eonert_12", "devills_hill", "held content", "message text", "harassment", "approved", "held-2"):
+        for untrusted in ("eonert_12", "devills_hill", "held content", "private-held-payload", "harassment", "approved", "held-2"):
             self.assertNotIn(untrusted, details)
         guidance = event_reaction_guidance("Twitch", "AutoModMessageUpdate", {
             "rawInput": "held content",
