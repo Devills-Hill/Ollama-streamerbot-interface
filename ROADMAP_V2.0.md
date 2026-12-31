@@ -1,3 +1,11 @@
+### Enable bounded pytest thread-stack diagnostics for stalled tests — December 31, 2026
+
+- The Dell1 full-suite run is still active with no progress beyond 29%, so a test-level hang cannot be identified from the runner's quiet progress dots alone.
+- Enabled pytest's built-in `faulthandler_timeout = 60` in `pytest.ini`. If a future run stalls inside one test for 60 seconds, pytest will dump all thread stacks (including the active test's file/line and worker-thread waits) into the existing bounded CI log. This is diagnostic only; it does not change test outcomes or production code.
+- Status: diagnostic configuration committed; the currently running job predates this setting.
+
+
+
 ### Complete the valid follow envelope in queue-backpressure regression fixture — December 31, 2026
 
 - Tightened the provider-intake regression fixture with the canonical RFC3339 `occurred_at` timestamp as well as the documented `followed_at` event field. This keeps the test focused on queue pressure rather than relying on optional timestamp fallback behavior.
