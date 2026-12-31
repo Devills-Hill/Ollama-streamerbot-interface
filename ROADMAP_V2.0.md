@@ -1,3 +1,12 @@
+### Validate inactive shoutout filter configuration without cross-direction matching — December 31, 2026
+
+- Dell1 CI for revision `e4c2137a6ae68993fbb7d886a17d7cea62ff4fa0`: **1,841 passed, 1 failed** in `TwitchShoutoutDisplayNameFilterTests.test_display_name_filters_reject_mismatch_missing_and_invalid_values`.
+- The new direction-specific matcher correctly ignored the opposite direction's event fields, but also skipped validating the configured filter value itself. An invalid inactive filter such as `from_broadcaster_user_name: null` could therefore be accepted on a create event.
+- Added a config-only identity-filter validator for all configured directional filters, then compare event data only for fields applicable to the current shoutout direction. This preserves coexistence of create/receive filters while rejecting malformed config on either direction.
+- Status: production fix committed; full-suite verification pending.
+
+
+
 ### Shoutout directional identity filters — December 31, 2026
 
 - Dell1 CI for revision `ccfd73f20d3879ad11ce8da9b2c2b86b7cfb3af0`: **1,926 passed, 1 failed** in `TwitchShoutoutDirectionalIdentityConfigurationTests.test_both_directional_filters_can_coexist_for_create_and_receive`.
