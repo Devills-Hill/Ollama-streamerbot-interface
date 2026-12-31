@@ -40,7 +40,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("recoveryWorker.last_error", source)
         self.assertIn("subscription_recovery_worker: recoveryWorker", source)
         raw_index = (root / "web/index.html").read_text(encoding="utf-8")
-        self.assertIn("native-twitch-health.js?v=20261229-recovery-worker-health-1", raw_index)
+        self.assertIn("native-twitch-health.js?v=20261231-admission-outcome-2", raw_index)
 
     def test_native_twitch_dashboard_labels_terminal_admission_rejection(self):
         root = Path(__file__).resolve().parents[1]
@@ -66,7 +66,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('"resolved": item.get("resolved") is True', adapter)
         self.assertIn('"retry": {', adapter)
         raw_index = (root / "web/index.html").read_text(encoding="utf-8")
-        self.assertIn("native-twitch-health.js?v=20261229-revocation-details-4", raw_index)
+        self.assertIn("native-twitch-health.js?v=20261231-admission-outcome-2", raw_index)
 
     def test_native_twitch_reconciliation_active_states_are_accepted(self):
         root = Path(__file__).resolve().parents[1]
@@ -76,7 +76,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('state="waiting"', adapter)
         self.assertIn('state="syncing"', adapter)
         raw_index = (root / "web/index.html").read_text(encoding="utf-8")
-        self.assertIn("native-twitch-health.js?v=20261229-reconciliation-states-2", raw_index)
+        self.assertIn("native-twitch-health.js?v=20261231-admission-outcome-2", raw_index)
 
     def test_twitch_reconciliation_dashboard_ignores_malformed_nested_records(self):
         source = (Path(__file__).resolve().parents[1] / "web/assets/js/commands-redeems.js").read_text(encoding="utf-8")
