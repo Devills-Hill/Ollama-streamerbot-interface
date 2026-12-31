@@ -1,3 +1,11 @@
+### Verify re-entrant transaction guard preserves cross-thread exclusion — December 31, 2026
+
+- Added a complementary concurrency regression: nested acquisition in the same thread is re-entrant, but a distinct thread must remain blocked until the outer owner releases the OS file lock.
+- This protects the original cross-thread/cross-process serialization guarantee while fixing same-thread nested calls.
+- Status: concurrency regression committed; full-suite rerun pending.
+
+
+
 ### Type and document the EventSub callback admission contract — December 31, 2026
 
 - Added the explicit callback return type to the WebSocket client constructor and documented the semantics of accepted, retryable and terminal outcomes at the transport boundary. This makes the queue contract visible at the component that consumes it.
