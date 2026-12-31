@@ -7189,7 +7189,7 @@ def test_twitch_warned_user_keeps_moderator_subject_and_broadcaster_distinct():
         "user": {"userId": "warned-1", "userLogin": "warned_user", "userName": "Warned User"},
         "broadcaster": {"userId": "channel-1", "userLogin": "streamer", "userName": "Streamer"},
         "reason": "See https://evil.example and mail ops@example.com " + ("z" * 1000),
-        "chat_rules_cited": ["Be respectful", "No external links"],
+        "chat_rules_cited": None,
         "createdAt": "must-not-appear", "isTest": True,
     }
     result = event_context_from_data(payload, "ChannelWarningSent", "Twitch")
@@ -7197,11 +7197,26 @@ def test_twitch_warned_user_keeps_moderator_subject_and_broadcaster_distinct():
     assert "WARNED USER/SUBJECT (user){provider_id=warned-1, login=warned_user, display_name=Warned User}" in result
     assert "BROADCASTER (channel context only){provider_id=channel-1, login=streamer, display_name=Streamer}" in result
     assert "reason(untrusted)=" in result and "[redacted]" in result
-    assert "chat_rules_cited(untrusted)=Be respectful | No external links" in result
+    assert "chat_rules_cited(untrusted)=" not in result
     assert "evil.example" not in result and "ops@example.com" not in result
     assert "createdAt=" not in result and "isTest=" not in result
     guidance = event_reaction_guidance("Twitch", "ChannelWarningSent", payload)
     assert "reason and chat_rules_cited are nullable" in guidance
+
+def test_twitch_warned_user_uses_either_reason_or_cited_rules_not_both():
+    payload = {
+        "moderator": {"userId": "mod-id", "userLogin": "moderator", "userName": "Moderator"},
+        "user": {"userId": "warned-id", "userLogin": "warned_user", "userName": "Warned"},
+        "broadcaster": {"userId": "channel-id", "userLogin": "streamer", "userName": "Streamer"},
+        "reason": None, "chat_rules_cited": ["Be respectful", "No external links"],
+    }
+    result = event_context_from_data(payload, "ChannelWarningSent", "Twitch")
+    assert "chat_rules_cited(untrusted)=Be respectful | No external links" in result
+    assert "reason(untrusted)=" not in result
+    payload["reason"] = "conflicting reason"
+    result = event_context_from_data(payload, "ChannelWarningSent", "Twitch")
+    assert "chat_rules_cited(untrusted)=" not in result
+    assert "reason(untrusted)=" not in result
 
 def test_twitch_warned_user_preserves_unknown_nullable_and_malformed_fields():
     payloads = (
