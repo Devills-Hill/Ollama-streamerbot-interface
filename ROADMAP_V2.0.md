@@ -1,3 +1,12 @@
+### Enforce strict source/event isolation for Twitch-only community event names — December 31, 2026
+
+- Full-suite job `44a6e09e91395928ffd9be2c52983906` passed 2,515 tests after the regex privacy fix, then found a stale cross-provider expectation for `OtherProvider.CoinCheer`. The test assumed an unknown provider reusing a Twitch-only event name would expose generic nested user data.
+- Updated the CoinCheer, CommunityGoalContribution and CommunityGoalEnded cross-provider tests to require the opaque unknown-source/event contract and ensure provider-supplied identity/message content is not extracted.
+- This preserves the source/event trust boundary; no production behavior was changed.
+- Status: three stale assertions aligned; full-suite rerun pending.
+
+
+
 ### Preserve harmless “mail” text in the now-redacted Twitch Cheer regression — December 31, 2026
 
 - The redaction fix now masks the actual email address in Cheer text. The next run reached the old exact-output assertion and showed the sanitizer correctly preserves the ordinary word `mail` before replacing the address.
