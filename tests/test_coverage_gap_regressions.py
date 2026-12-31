@@ -1252,7 +1252,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             self.assertNotIn(unsupported, details)
         guidance = event_reaction_guidance("Twitch", "CommunityGoalContribution", payload)
         self.assertIn("no documented WebSocket payload schema", guidance)
-        self.assertIn("do not infer contributor", guidance)
+        self.assertIn("Do not infer contributor", guidance)
         self.assertIn("do not generate a public reaction", guidance)
 
     def test_twitch_community_goal_contribution_other_source_remains_opaque(self):
