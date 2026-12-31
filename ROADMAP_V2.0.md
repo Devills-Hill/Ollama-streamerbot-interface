@@ -1,3 +1,12 @@
+### Update restore rollback test for descriptor-relative moves — December 31, 2026
+
+- Dell1 CI for revision `5da05cda648166f6a0a1d385aeeaf6481daf716b`: **1,958 passed, 1 failed** in `BackupManagerTests.test_restore_rolls_back_original_data_if_snapshot_install_fails`.
+- The restore implementation now correctly uses `src_dir_fd`/`dst_dir_fd` arguments for descriptor-relative atomic moves, but the older test mock accepted only two positional arguments and inspected pathname parents. It failed during the pre-restore checkpoint rather than simulating a stage install failure.
+- Updated the mock to forward keyword arguments and identify the pinned `.restore-stage-*` source directory through its descriptor before injecting the failure. Production behavior unchanged.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Remove empty restore staging directories after failed validation — December 31, 2026
 
 - Dell1 CI for revision `e4c9fe9ca3f1083f4fb38b17edf993f45c2e1a91`: **1,956 passed, 1 failed** in `BackupManagerTests.test_restore_rejects_tampered_snapshot_without_mutating_current_data`.
