@@ -1,3 +1,12 @@
+### Normalize the second case-variant retry fixture — December 31, 2026
+
+- Dell1 CI for revision `cf098704f989beac17ab4ff229e91c4b249f1177`: **2,133 passed, 1 failed** in `CommandRedeemProfileTests.test_retry_reuses_roll_when_profile_identity_casing_changes`.
+- A second retry test repeated the same fixture defect: it changed the stable profile ID's resource-name case with `dict(...)` but retained the old derived identity metadata. The validator correctly rejected the inconsistent input.
+- Constructed the renamed-case fixture through `self.profile()` so metadata is re-derived from the changed stable ID. The test still verifies case-insensitive retry reuse and that no second random roll occurs.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Set private permissions on the legacy random-roll cache fixture — December 31, 2026
 
 - Dell1 CI for revision `c2f961b431762889c6effcc8d9976da812ba688f`: **2,129 passed, 1 failed** in `CommandRedeemProfileTests.test_retry_migrates_legacy_case_sensitive_roll_key`.
