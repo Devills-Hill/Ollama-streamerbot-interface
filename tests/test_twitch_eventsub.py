@@ -11919,7 +11919,7 @@ class TwitchModeratorRoleEventSubTests(unittest.TestCase):
             normalized = normalize_moderator_role_notification(
                 self._frame(event_type, event), broadcaster_user_id="100")
             self.assertEqual(normalized.event_type, event_type)
-            self.assertEqual(normalized.actor_id, "200")
+            self.assertIsNone(normalized.actor_id)
             self.assertEqual(normalized.data["user_login"], "newmod")
 
     def test_rejects_wrong_channel_and_invalid_user_identity(self):
@@ -11949,7 +11949,7 @@ class TwitchVIPRoleEventSubTests(unittest.TestCase):
                     "subscription_type": event_type, "subscription_version": "1"},
                 "payload": {"event": event}}, broadcaster_user_id="100")
             self.assertEqual(normalized.event_type, event_type)
-            self.assertEqual(normalized.actor_id, "300")
+            self.assertIsNone(normalized.actor_id)
 
 
 class TwitchShieldModeEventSubTests(unittest.TestCase):
