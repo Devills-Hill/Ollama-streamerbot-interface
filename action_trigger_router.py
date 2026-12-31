@@ -414,7 +414,7 @@ class NativeActionTriggerRouter:
                     or not isinstance(event.account_id, str)
                     or event.account_id != broadcaster_id
                     or not _is_twitch_user_id(user_id)
-                    or event.actor_id != user_id):
+                    or event.actor_id is not None):
                 return False
         config = trigger.get("config", {})
         common_keys = {"platform", "channel_id", "account_id", "actor_id"}
@@ -5737,7 +5737,7 @@ class NativeActionTriggerRouter:
                         and isinstance(event.channel_id, str)
                         and event.channel_id == broadcaster_id
                         and event.account_id == broadcaster_id
-                        and event.actor_id == user_id
+                        and event.actor_id is None
                         and _is_twitch_user_id(user_id)
                     )
                     membership = "moderator" if ".moderator." in event.event_type else "vip"
