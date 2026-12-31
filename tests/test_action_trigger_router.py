@@ -13477,10 +13477,16 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_shoutout_accepts_timezone_offset(self):
-        trigger = {"type": "channel.shoutout.create", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-13178", provider="twitch", event_type="channel.shoutout.create",
+        trigger = {"type": "channel.shoutout", "config": {}}
+        event = NormalizedEvent(platform="twitch", channel_id="123", account_id="123",
+            actor_id="789", occurred_at=None, delivery_id="test-event-13178",
+            provider="twitch", event_type="channel.shoutout.create",
             data={"started_at": "2026-12-27T13:00:00+01:00", "viewer_count": 1,
-                "moderator_user_id": "123", "to_broadcaster_user_id": "456"})
+                "broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer", "moderator_user_id": "789",
+                "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+                "to_broadcaster_user_id": "456", "to_broadcaster_user_login": "target",
+                "to_broadcaster_user_name": "Target"})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_reward_redemption_accepts_timezone_offset(self):
