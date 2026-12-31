@@ -13466,9 +13466,14 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
 
 class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
     def test_automod_hold_accepts_timezone_offset(self):
-        trigger = {"type": "channel.chat.user_message_hold", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-13172", provider="twitch", event_type="channel.chat.user_message_hold",
-            data={"held_at": "2026-12-27T13:00:00+01:00"})
+        trigger = {"type": "channel.chat.message_moderation", "config": {}}
+        event = NormalizedEvent(platform="twitch", channel_id="123", account_id="123",
+            actor_id="456", occurred_at=None, delivery_id="test-event-13172",
+            provider="twitch", event_type="channel.chat.user_message_hold",
+            data={"held_at": "2026-12-27T13:00:00+01:00",
+                "broadcaster_user_id": "123", "user_id": "456",
+                "user_login": "viewer", "user_name": "Viewer",
+                "message_id": "message-1", "message": {"text": "hello"}})
         self.assertTrue(matches_trigger(trigger, event))
 
     def test_shoutout_accepts_timezone_offset(self):
