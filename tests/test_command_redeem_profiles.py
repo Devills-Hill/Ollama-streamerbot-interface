@@ -282,6 +282,7 @@ class CommandRedeemProfileTests(unittest.TestCase):
             store = EventRollStore(path)
             legacy_key = "command:" + profile["id"] + ":provider-event-123"
             path.write_text(json.dumps({legacy_key: {"length": 7}}), encoding="utf-8")
+            path.chmod(0o600)
             changed_case = self.profile(id="twitch:123456:command:PP")
             with patch("command_redeem_profiles.secrets.randbelow") as roll:
                 result = store.values_for_event(changed_case, "provider-event-123")
