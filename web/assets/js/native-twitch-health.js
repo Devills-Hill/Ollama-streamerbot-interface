@@ -31,6 +31,11 @@ window.LocalCastTwitchHealth = (() => {
   const transport = health.transport;
   const reconciliation = health.redemption_reconciliation;
   const admission = health.notification_admission;
+  const retryOutcomeLabels = {
+   idle: "Idle", admitted: "Admitted", backpressured: "Backpressured",
+   callback_error: "Callback error", terminal_rejection: "Terminal rejection"
+  };
+  const retryOutcome = retryOutcomeLabels[admission.retry_last_outcome] || "Unknown";
   const recovery = health.recovery_summary || {};
   const deliveryRecovery = health.redemption_delivery_recovery || null;
   const chatCooldown = health.chat_delivery_cooldown && typeof health.chat_delivery_cooldown === "object"
@@ -54,7 +59,7 @@ window.LocalCastTwitchHealth = (() => {
    ["Notifications admitted", count(admission.admitted)],
    ["EventSub retry attempts", count(admission.retry_attempts)],
    ["EventSub retry admissions", count(admission.retry_admitted)],
-   ["EventSub last retry outcome", admission.retry_last_outcome],
+   ["EventSub last retry outcome", retryOutcome],
    ["EventSub last retry attempt", formatRecoveryTime(admission.retry_last_attempt_at)],
    ["EventSub last retry success", formatRecoveryTime(admission.retry_last_success_at)],
    ["EventSub pending batch size", count(admission.pending_admission_batch_size)],
