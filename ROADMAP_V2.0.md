@@ -1,3 +1,11 @@
+### AutoMod decision EventSub fixture correction — December 31, 2026
+
+- Dell1 CI for revision `3fabcbda7f1047d0a72203b2fa523cf8ccbf59cf`: **1,918 passed, 1 failed**. The AutoMod decision fixture incorrectly removed `held_at`, although the decision-event matcher requires the original held timestamp and only excludes hold-specific `level` and `category` fields.
+- Corrected both decision-event test fixtures to retain the required `held_at` timestamp while omitting hold-only fields. Production validation is unchanged.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Follow identity projection regression fixture — December 31, 2026
 
 - Dell1 CI for revision `6c9c08064296e7ab84988c8fab4d764977d42026`: **1,917 passed, 1 failed**. The follow projection regression fixture omitted Twitch's required `followed_at` field, so the router correctly rejected the incomplete event before projection.
