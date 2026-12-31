@@ -1,3 +1,12 @@
+### Repair dispatch-gate inspect rate-window calculation — December 31, 2026
+
+- Dell1 CI for revision `81e1a57f18aa42de00ff1230baf4fb4cdd062948`: **2,177 passed, 1 failed** in `DispatchGateTests.test_inspect_accounts_for_profile_and_user_capacity_without_mutating`.
+- Root cause: literal escaped `\\n` sequences were embedded in the comment preceding the `recent` assignment in `DispatchGate.inspect()`. This caused the assignment to remain part of a comment, so the subsequent rate-limit check raised `NameError` instead of reporting eligibility/capacity.
+- Restored actual source newlines so `recent` is calculated from the retained event window before rate and capacity checks. The existing inspect-vs-reserve regression test covers this path.
+- Status: production fix committed; full-suite verification pending.
+
+
+
 ### Preserve process-control exception propagation in dispatch permission tests — December 31, 2026
 
 - Dell1 CI reached **2,176 passed, 1 failed** in `test_fatal_permission_resolver_errors_fail_closed_in_reserve_and_inspect`.
