@@ -3985,3 +3985,11 @@
 - The production tokenizer correctly returned three whitespace-delimited tokens for `play Daft Punk` (`play`, `Daft`, `Punk`); the test incorrectly expected two. The assertion now reflects the documented shell-style tokenization. The configured minimum of two remains unchanged, and the original full argument string remains intact.
 - Test commit: `7e4878207300902bfd89e2811d8650a454bc310f`.
 - Status: assertion corrected; fresh full-suite verification pending.
+
+
+### Native chat message-fragment projection regression test — December 31, 2026
+
+- Dell1 full-suite run `f1e1c5b0c6779690016e7c39b6357551` at revision `42cc1cb264989834727b77dc5646d10acd487417` reached **1,879 passed, 1 failed** in `NativeTwitchEventSubToNativeActionPipelineTests.test_eventsub_chat_fragments_reach_native_action_trigger_context`.
+- The new end-to-end projection assertion correctly decoded the JSON-serialized fragment context, but its test module lacked the standard-library `json` import. Added the missing test import; no production behaviour or validation changed.
+- Test commit: pending.
+- Status: test harness corrected; full-suite rerun pending.
