@@ -1,3 +1,10 @@
+### Repair stale diagnostics and dashboard regression expectations exposed by full-suite run — December 31, 2026
+
+- Updated diagnostics tests to use the current runtime snapshot contract: Native Actions health is nested under `runtime.native_actions`, and native provider details are exposed under `components.native_providers`. A ready-runtime fixture now explicitly reports its scheduler worker as running instead of relying on an absent health snapshot.
+- Corrected the dashboard source-contract tests to match the actual revocation filter and resolved-state rendering. Changed the health-panel label from “last admission outcome” to “last retry outcome” because the displayed value is specifically the EventSub retry outcome.
+- Corrected the normalized-event summary fixture: `NormalizedEvent` rejects NaN at construction, so non-finite numeric input must be tested at the contract boundary rather than smuggled into an invalid event.
+- These are targeted contract/label changes; remaining full-suite failures are still open and will be re-triaged from the next Dell1 run.
+
 ### Restore current chat-history and display-identity regression contracts — December 31, 2026
 
 - Full-suite Dell1 job `bc5766ad88b586851fc4a178d6d4ab67` completed at revision `d277f149ee2e3f499323605719c31846f293d107`: **2,831 passed, 30 failed** (bounded at 30 failures).
