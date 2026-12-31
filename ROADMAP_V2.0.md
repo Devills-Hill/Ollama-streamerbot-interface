@@ -1,3 +1,11 @@
+### Conversational event follow-ups and calmer replies — January 1, 2027
+
+- Native event reactions now retain a bounded in-memory record of schema-validated event facts and the exact public reaction after successful delivery.
+- Successful event reactions are also added to the conversation transcript, so subsequent addressed chat turns can see what LocalCast itself said.
+- Addressed replies receive recent event facts even when generic stream-topic memory is disabled. Prompt guidance tells the model to answer "what goal?" from supplied title/description/progress, admit when a field was not provided, acknowledge vague prior wording, and avoid defensiveness or tone-policing.
+- Event-reaction instructions favor calm, grounded wording and explicitly reject unrelated dramatic/violent imagery.
+- Status: **IMPLEMENTED — NOT VERIFIED**. Focused helper tests added; runtime integration and live Twitch follow-up still require execution.
+
 ### Repair event-policy regression batch — December 31, 2026
 
 - The latest full Dell1 run at `4263ccd` reported 3,153 passing tests and 30 failures. Review separated production contract defects from stale assertions: role labels for null Twitch identities were incomplete; opaque-event guidance echoed field names that payload-invariance tests intentionally reject; broadcast `isTest` was not always labelled untrusted; several schema-guidance summaries omitted explicit role/format constraints; and a StreamUpdateGameOnConnect test referenced an unimported private helper.
