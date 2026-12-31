@@ -2146,13 +2146,19 @@ class NativeTwitchProviderAdapter:
                 except BaseException:
                     self._pending_redemption_deliveries.pop(event.delivery_id, None)
                     raise
-                if admitted is False:
+                if admitted is False or admitted is EventAdmissionOutcome.RETRY:
                     # This is an explicit no-admission result, not an ambiguous
                     # callback failure. Release the reservation and let EventSub
                     # retain the delivery for a bounded retry when queue capacity
                     # becomes available.
                     self._pending_redemption_deliveries.pop(event.delivery_id, None)
-                    return False
+                    return admitted
+                if admitted is EventAdmissionOutcome.REJECTED:
+                    # A terminal scope/session/payload rejection is not an
+                    # accepted redemption. Do not write its status or delivery
+                    # marker; EventSub will durably deduplicate the rejection.
+                    self._pending_redemption_deliveries.pop(event.delivery_id, None)
+                    return admitted
                 self._persist_redemption_delivery(event)
                 self._pending_redemption_deliveries.pop(event.delivery_id, None)
                 return
