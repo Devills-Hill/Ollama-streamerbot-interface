@@ -1,3 +1,10 @@
+### Continue correcting schema and privacy assertions exposed by the full suite — December 31, 2026
+
+- Dell1 CI for revision `9d0904d` completed with **2,860 passed, 30 failed**. The first 30 failures were concentrated in stale event-policy wording and fixtures: tests expected undocumented identity roles, old source labels, old “no schema” banners, or human actor inference that the current strict source/schema policy deliberately avoids.
+- Updated the remaining goal, Guest Star, moderator and gift-role assertions to match current neutral/unknown-role wording and documented fields. Tests continue to assert that untrusted or undocumented payload data is not exposed.
+- The transcript decoder intentionally rejects records with invalid or oversized content rather than truncating untrusted persisted rows; corrected the decoder regression to expect only schema-valid records. The entry builder separately bounds rendered user content.
+- Status: focused test contracts updated; another full Dell1 run is needed to validate these changes and reveal any remaining independent failures.
+
 ### Align event-policy regression tests with current strict source/schema contracts — December 31, 2026
 
 - Full-suite CI for the pre-triage revision reported 2,841 passed / 30 failed. Several event-policy assertions still required retired Streamer.bot provider names, undocumented actor fields, old guidance phrases, or source-less Twitch moderation extraction.
