@@ -946,7 +946,8 @@ def _twitch_custom_power_up_redemption_context(data: dict | None) -> str:
         return "CUSTOM POWER-UP REDEEMER=unknown; CHANNEL BROADCASTER=context only or unknown."
 
     def clean_string(value: object, limit: int = 160) -> str:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return ""
         clean = " ".join(value.strip().split())
         clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
@@ -8782,7 +8783,8 @@ def _twitch_pyramid_broken_context(data: dict | None) -> str:
         )
 
     def clean_string(value: object, limit: int = 100) -> str:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return ""
         clean = " ".join(value.strip().split())
         return clean if clean and not any(ord(ch) < 32 for ch in clean) else ""
@@ -8857,7 +8859,8 @@ def _twitch_raid_context(data: dict | None) -> str:
         return "RAID EVENT; RAIDER (raider; channel that sent the raid)=unknown."
 
     def clean_string(value: object, limit: int = 100) -> str:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return ""
         clean = " ".join(value.strip().split())
         return clean if clean and not any(ord(ch) < 32 for ch in clean) else ""
@@ -8901,7 +8904,8 @@ def _twitch_raid_start_context(data: dict | None) -> str:
         return "RAID-START EVENT; SENDING BROADCASTER (broadcaster)=unknown; RAID TARGET (targetUser)=unknown."
 
     def clean_string(value: object, limit: int = 100) -> str:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return ""
         clean = " ".join(value.strip().split())
         return clean if clean and not any(ord(ch) < 32 for ch in clean) else ""
@@ -8944,7 +8948,8 @@ def _twitch_raid_send_context(data: dict | None) -> str:
         return "RAID-SEND EVENT; RAID TARGET (targetUser; channel being raided)=unknown."
 
     def clean_string(value: object, limit: int = 100) -> str:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return ""
         clean = " ".join(value.strip().split())
         return clean if clean and not any(ord(ch) < 32 for ch in clean) else ""
@@ -8997,7 +9002,8 @@ def _twitch_pyramid_success_context(data: dict | None) -> str:
         return "PYRAMID-SUCCESS EVENT; PYRAMID CREATOR (user)=unknown."
 
     def clean_string(value: object, limit: int = 100) -> str:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return ""
         clean = " ".join(value.strip().split())
         return clean if clean and not any(ord(ch) < 32 for ch in clean) else ""
