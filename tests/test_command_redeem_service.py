@@ -912,7 +912,11 @@ class NativeDispatchServiceTests(unittest.TestCase):
             "worker-sibling-success", profile, {"kind": "command"}), (True, "queued"))
         allow_fatal_exit.set()
         deadline = time.monotonic() + 2
-        while time.monotonic() < deadline and "worker-sibling-success" not in completed:
+        while time.monotonic() < deadline:
+            diagnostics = service.diagnostics_snapshot()
+            if ("worker-sibling-success" in completed
+                    and diagnostics["worker_count"] == 1):
+                break
             time.sleep(0.01)
         self.assertIn("worker-sibling-success", completed)
         diagnostics = service.diagnostics_snapshot()
