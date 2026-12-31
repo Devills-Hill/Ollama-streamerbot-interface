@@ -3943,3 +3943,12 @@
 - Added `is_gift: false` to those valid non-gift fixture cases. No production validation was weakened.
 - Production test commit: `67c218300b2b9d96ce2870add6d35fb0f6228297`.
 - Status: fixture corrected; rerun against latest develop pending.
+
+
+### Complete native moderator OAuth grant coverage — December 31, 2026
+
+- Twitch's official Channel Moderation EventSub reference confirms moderator-scoped subscriptions accept the documented read/manage alternatives for warnings and unban requests; Twitch's scopes reference confirms the separate native read and manage grants for suspicious users, shield mode and shoutouts.
+- Audit found the dedicated moderator OAuth request set omitted multiple scopes already supported by the EventSub selector and expected by the native-grant contract tests: read scopes for shoutouts, shield mode, suspicious users, unban requests, warnings and AutoMod settings, plus manage alternatives for suspicious users, unban requests and warnings.
+- Added these optional scopes to the dedicated moderator authorization request set. They do not become required for connecting; subscription availability remains dependent on the actual granted scope and matching token identity.
+- Production commit: `e0ed980790a9bb947fb07af7729b7a06d753f353`.
+- Status: IMPLEMENTED — regression suite pending.
