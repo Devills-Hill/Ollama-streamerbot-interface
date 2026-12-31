@@ -5060,10 +5060,12 @@ class NativeTwitchProviderAdapter:
     def resolve_reward_permission(self, permission: str, user_id: str) -> bool:
         """Resolve redemption roles against Twitch's authenticated Helix role APIs.
 
-        The reward EventSub payload itself carries no badge/role evidence. This
-        method therefore uses the broadcaster grant for subscription/VIP checks
-        and the separately authorized moderator grant for moderator checks.
-        Any missing grant, malformed response or API failure fails closed.
+        The reward EventSub payload itself carries no badge/role evidence.
+        Subscription, VIP and moderator membership lookups all require the
+        broadcaster-owned grant: Helix Get Moderators requires the broadcaster
+        identity and moderation:read (or channel:manage:moderators). The
+        separate moderator grant is for moderator-scoped EventSub/actions, not
+        for querying the broadcaster's moderator list. Fail closed on errors.
         """
         if (not isinstance(permission, str)
                 or permission not in {"subscriber", "vip", "moderator", "broadcaster"}
@@ -5143,10 +5145,10 @@ class NativeTwitchProviderAdapter:
         if permission == "moderator":
             if self._moderation_oauth is None:
                 raise PermissionError("Moderator role authorization is unavailable.")
-            moderator_scope = "moderator:read:moderators"
             if lookup(
-                self._moderation_oauth, moderator_scope,
+                self.broadcaster_oauth, "moderation:read",
                 "https://api.twitch.tv/helix/moderation/moderators",
+                expected_user_id=self.broadcaster_user_id,
             ):
                 return True
         return False
