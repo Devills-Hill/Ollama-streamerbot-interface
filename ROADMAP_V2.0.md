@@ -1,3 +1,15 @@
+### Correct remaining dashboard, retirement and diagnostics test contracts — December 31, 2026
+
+- The next triage batch identified stale UI assertions after the dashboard's modular editor updates:
+  - Commands/redeems history exports page in 200-record chunks up to a 2,000-record snapshot; profile backups use the current `localcast-ai.commands-redeems` schema; Twitch redemption export guards a 100-page cursor walk.
+  - The argument-exists editor uses a shared action-type array branch, poll/prediction choices serialize escaped newlines, and chat-color scope text is embedded in explanatory copy without quote delimiters.
+  - Updated these tests to assert current source contracts, not old implementation strings.
+- The legacy Tkinter entrypoint file is removed, not retained as a notice-only module. Updated README wording and retirement tests to reflect the actual deployment architecture.
+- Malformed/absent native-provider capability inventory is accurately reported as `unavailable`, not `unknown`; adjusted the diagnostics expectation to the closed state emitted by the implementation.
+- Status: dashboard, documentation, retirement and diagnostics regressions updated; bounded CI rerun pending.
+
+
+
 ### Align dashboard editor regressions with current Twitch and action-editor contracts — December 31, 2026
 
 - The bounded CI failure report identified several brittle dashboard assertions that no longer matched the current editor implementation:
