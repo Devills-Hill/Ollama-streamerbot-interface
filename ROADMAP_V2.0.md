@@ -1,3 +1,13 @@
+### Fix coordinated recovery's nested process-lock deadlock exposed by CI stack dump — December 31, 2026
+
+- The faulthandler-enabled Dell1 run identified the exact stall: `tests/test_coordinated_recovery.py::test_audit_replacement_marker_failure_is_detected_without_second_restore` blocked in `coordinated_recovery._transaction_guard()` at the second entry from `continue_coordinated_recovery()` into `preview_coordinated_recovery_continuation()`.
+- Root cause: both public operations correctly hold the in-process `RLock`, but `continue_coordinated_recovery()` calls the preview operation while still holding the OS `flock`. The nested guard opens a second file description for the same lock file; POSIX `flock` blocks that second acquisition even in the same process/thread. This created a permanent self-deadlock and explains every full-suite timeout at 29%.
+- Made the process lock re-entrant per thread and canonical marker path: nested calls on the owning thread reuse the already-held descriptor, while other threads/processes still contend on the OS lock. Descriptor ownership, file type/link-count/permission checks, and final unlock/close remain fail-closed.
+- Added a bounded-thread regression for nested guard acquisition. The existing continuation test also exercises the full public nested-call path.
+- Status: production deadlock fix and regression committed to `develop`; a fresh full-suite run is required.
+
+
+
 ### Assert all three provider admission outcomes explicitly — December 31, 2026
 
 - Extended the headless runtime admission regression to assert the successful queue path returns `EventAdmissionOutcome.ACCEPTED` as well as the existing terminal `REJECTED` and temporary `RETRY` cases.
