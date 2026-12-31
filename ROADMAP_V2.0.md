@@ -1,3 +1,12 @@
+### Repair archive-only portable review export schema — December 31, 2026
+
+- Dell1 CI for revision `ee3834668a941c03f7ed11287a1a7dd2f1b3b601`: **1,936 passed, 1 failed** in `ArchiveOnlyHistorySnapshotTests.test_export_verification_distinguishes_portable_and_local_audit_boundaries`.
+- Root cause: `export_archive_only_history()` emitted a legacy filter containing only `execution_status`, omitted the now-required `assessment_status` and `audit_snapshot` fields, and marked `audit_chain_verified=False`, while the verifier required the complete portable review-export schema.
+- Updated the exporter to include `assessment_status="all"`, a genesis audit boundary for its empty operator-assessment set, and matching verified integrity metadata. Added explicit schema assertions to the regression test. The verifier can now validate the export against a supplied audit archive or local audit lookup without weakening its integrity checks.
+- Status: production fix committed; full-suite verification pending.
+
+
+
 ### Read the installed archive digest for assessment fixtures — December 31, 2026
 
 - Dell1 CI for revision `48e6dc1e4ad783a1dc92ecf3ce26216178a99542`: **1,934 passed, 1 failed** in the assessment-filter fixture. The test derived `archive_sha256` from a fresh export, but export can advance its `exported_at` timestamp and therefore produce a new digest rather than the digest of the installed archive that the listing API validates against.
