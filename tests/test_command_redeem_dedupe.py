@@ -191,10 +191,13 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
                 "unexpected_metadata": "must not be retained",
             }), encoding="utf-8")
             path.chmod(0o600)
+            original = path.read_text(encoding="utf-8")
             store = DurableDispatchDedupeStore(path)
             with self.assertRaises(ValueError):
                 store.claim("event")
-            self.assertNotIn("unexpected_metadata", path.read_text(encoding="utf-8"))
+            # Fail-closed parsing must not silently rewrite or discard the
+            # malformed file; preserve it for operator inspection.
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
 
     def test_claim_and_release_reject_noncanonical_or_non_utf8_identities(self):
         with tempfile.TemporaryDirectory() as directory:
