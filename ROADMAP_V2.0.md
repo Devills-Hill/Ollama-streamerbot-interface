@@ -1,3 +1,10 @@
+### Make prior-cooldown rollback test admit its temporary reservation legitimately — December 31, 2026
+
+- Dell1 CI reached **2,203 passed, 1 failed** in `test_release_restores_prior_committed_cooldown_and_rate_history`.
+- The test committed an event at time 10 with a 10-second cooldown, then expected another reservation at time 15 to succeed. The production gate correctly denied it because the cooldown had not expired.
+- Temporarily set cooldown to zero for the reservation-under-test, release it, then restore the 10-second cooldown before asserting that the prior committed timestamp is still enforced. This isolates the rollback behavior the test intends to cover.
+- Status: test correction committed to `develop`; full-suite verification pending.
+
 ### Give inspection resolver the same nested context shape as dispatch resolver test — December 31, 2026
 
 - Dell1 CI reached **2,195 passed, 1 failed** in `test_permission_resolver_cannot_mutate_dispatch_identity_or_context`.

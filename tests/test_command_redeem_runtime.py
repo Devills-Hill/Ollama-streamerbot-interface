@@ -482,12 +482,16 @@ class DispatchGateTests(unittest.TestCase):
         gate = DispatchGate()
         p = profile(cooldown_seconds=10, rate_limit_per_minute=3)
         self.assertEqual(gate.evaluate(p, {}, now=10), (True, "accepted"))
+        # Temporarily remove cooldown so the later reservation can be created;
+        # release must restore the prior committed timestamp, not erase it.
+        p["cooldown_seconds"] = 0
         accepted, reason, token = gate.reserve(p, {}, now=15)
         self.assertTrue(accepted)
         self.assertEqual(reason, "reserved")
         self.assertEqual(gate.evaluate(p, {}, now=16)[1], "in_flight")
         self.assertTrue(gate.release(token))
         self.assertFalse(gate.release(token))
+        p["cooldown_seconds"] = 10
         self.assertEqual(gate.evaluate(p, {}, now=16)[1], "cooldown")
         self.assertEqual(gate.evaluate(p, {}, now=20), (True, "accepted"))
 
