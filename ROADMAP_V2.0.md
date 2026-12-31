@@ -1,3 +1,10 @@
+### Rebase event-policy regression fixes onto the unmodified test baseline — December 31, 2026
+
+- The previous broad wording replacement was too wide: it changed many unrelated no-schema assertions in the large event-policy test module. Rebuilt that module from the exact pre-change revision and reapplied only targeted contract updates.
+- The targeted updates retain separate wording for schema-backed event extraction versus official documentation pages that explicitly state “No Schema Available”; they do not weaken source isolation or payload redaction.
+- Updated moderation fixtures to use `moderator` and `targetUser` object fields, corrected role-qualified output labels, and changed malformed-identity inputs to contain actual newline characters.
+- Status: broad test rewrite superseded; targeted test module now requires a fresh full-suite verification.
+
 ### Refine event-policy tests to match the published schema language and explicit role envelopes — December 31, 2026
 
 - Full-suite CI for revision `3745679` reported **2,861 passed, 30 failed**. The remaining failures are concentrated in event-policy tests whose assertions still used older human-role labels, source-less/legacy moderation fields, or case-mismatched no-reaction guidance.
