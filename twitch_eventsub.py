@@ -2830,15 +2830,53 @@ def _safe_subscription_rejection_diagnostic(response) -> str:
 class TwitchEventSubSubscriptionClient:
     """Create Twitch chat, lifecycle and broadcaster event subscriptions on one user-token socket."""
 
-    def __init__(self, client_id: str, token_provider, *, session=None, monotonic=None):
+    def __init__(self, client_id: str, token_provider, *, session=None, monotonic=None,
+                 expected_user_id: str | None = None):
         if not isinstance(client_id, str) or not client_id.strip() or len(client_id) > 256:
             raise ValueError("A valid Twitch application client ID is required.")
         if not callable(getattr(token_provider, "get_valid_access_token", None)):
             raise ValueError("A Twitch user-token provider is required.")
+        if (expected_user_id is not None
+                and (not _safe_eventsub_text(expected_user_id, maximum=256))):
+            raise ValueError("A valid expected Twitch user ID is required.")
         self.client_id = client_id.strip()
         self.token_provider = token_provider
         self.session = session or requests.Session()
         self._monotonic = monotonic or time.monotonic
+        self._identity_lock = threading.RLock()
+        self.expected_user_id = expected_user_id
+
+    def bind_user_identity(self, user_id: str) -> None:
+        """Pin this Helix subscription client to its owning EventSub socket user."""
+        if not _safe_eventsub_text(user_id, maximum=256):
+            raise ValueError("A valid expected Twitch user ID is required.")
+        with self._identity_lock:
+            if self.expected_user_id is not None and self.expected_user_id != user_id:
+                raise ValueError("The EventSub subscription client is already bound to another Twitch user.")
+            self.expected_user_id = user_id
+
+    def _validate_bound_user_identity(self) -> None:
+        with self._identity_lock:
+            expected_user_id = self.expected_user_id
+        if expected_user_id is None:
+            return
+        store = getattr(self.token_provider, "store", None)
+        status_reader = getattr(store, "status", None)
+        if not callable(status_reader):
+            raise TwitchEventSubAuthenticationError(
+                "Twitch EventSub authorization identity cannot be verified."
+            )
+        try:
+            status = status_reader()
+        except Exception:
+            raise TwitchEventSubAuthenticationError(
+                "Twitch EventSub authorization identity cannot be verified."
+            ) from None
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != expected_user_id):
+            raise TwitchEventSubAuthenticationError(
+                "Twitch EventSub authorization no longer matches its connected account."
+            )
 
     def _monotonic_now(self):
         try:
@@ -2868,6 +2906,10 @@ class TwitchEventSubSubscriptionClient:
 
     def _access_token(self, deadline=None):
         """Acquire a bounded, usable bearer token for EventSub Helix requests."""
+        # WebSocket sessions are user-owned. A later re-authorization must not
+        # silently create subscriptions under a different user on the old
+        # session; validate both sides of token refresh just as chat sending does.
+        self._validate_bound_user_identity()
         timeout_provider = getattr(
             self.token_provider, "get_valid_access_token_with_timeout_provider", None,
         )
@@ -2889,6 +2931,7 @@ class TwitchEventSubSubscriptionClient:
             raise TwitchEventSubAuthenticationError(
                 "Twitch user authorization returned an unusable access token."
             )
+        self._validate_bound_user_identity()
         return token
 
     def _create_subscription(self, body: dict[str, Any], *, expected_type: str,
