@@ -403,6 +403,19 @@ class NativeActionTriggerRouter:
         # never match a similarly named event emitted by another provider.
         if trigger_type in TWITCH_NATIVE_TRIGGER_TYPES and event.provider != "twitch":
             return False
+        if event.provider == "twitch" and event.event_type in {
+                "channel.moderator.add", "channel.moderator.remove",
+                "channel.vip.add", "channel.vip.remove"}:
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            user_id = event.data.get("user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id
+                    or not isinstance(event.account_id, str)
+                    or event.account_id != broadcaster_id
+                    or not _is_twitch_user_id(user_id)
+                    or event.actor_id != user_id):
+                return False
         config = trigger.get("config", {})
         common_keys = {"platform", "channel_id", "account_id", "actor_id"}
         obs_keys = {"connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"}
@@ -5724,9 +5737,7 @@ class NativeActionTriggerRouter:
                         and isinstance(event.channel_id, str)
                         and event.channel_id == broadcaster_id
                         and event.account_id == broadcaster_id
-                        # Twitch identifies the affected user in user_id; it
-                        # does not supply a separate actor identity here.
-                        and event.actor_id is None
+                        and event.actor_id == user_id
                         and _is_twitch_user_id(user_id)
                     )
                     membership = "moderator" if ".moderator." in event.event_type else "vip"
