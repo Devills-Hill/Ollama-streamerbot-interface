@@ -3935,3 +3935,11 @@
 - A valid manage-only token could therefore be chosen for creation while the reconciliation client was `None`, causing the subscription family to be reported unavailable or not reconciled correctly. Aligned the reconciliation selector with the same accepted scope set used for subscription creation.
 - Production commit: `111e7051438bdd21ed68c7ce7792f876e5f0603d`.
 - Status: IMPLEMENTED — full-suite verification pending.
+
+
+### Subscription lifecycle regression fixture correction — December 31, 2026
+
+- Dell1 full-suite run `5fb15d0fc072304eb09e4d3f64eda16a` (revision `934f5663c97f82b97cf70c419ff098258d40a87f`) reached **1,868 passed, 1 failed**. The failing lifecycle test omitted the required Twitch `is_gift` boolean from `channel.subscribe` and `channel.subscription.end` payloads; production validation correctly rejected the malformed fixtures.
+- Added `is_gift: false` to those valid non-gift fixture cases. No production validation was weakened.
+- Production test commit: `67c218300b2b9d96ce2870add6d35fb0f6228297`.
+- Status: fixture corrected; rerun against latest develop pending.
