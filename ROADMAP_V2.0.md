@@ -1,3 +1,13 @@
+### Fix coordinated recovery false mismatch after successful audit restoration — December 31, 2026
+
+- The re-entrant transaction guard removed the 29% deadlock, allowing the suite to reach the previously blocked test. The next failure exposed a second, independent recovery defect.
+- Root cause: continuation compared the active chain's freshly generated `export_archive().archive_sha256` to the original archive digest. That digest includes a new `exported_at` timestamp on every export, so it changes even when the underlying audit chain is byte-for-byte/cryptographically identical. After a successful restore and process restart, the code therefore misclassified the restored audit as mismatched and attempted a second restore, which the archive recovery layer correctly rejected.
+- Replaced the unstable whole-export digest comparison with the actual invariant: exact trusted record count and head, plus a matched checkpoint that is still the current chain head. The original input archive digest remains checked against the immutable transaction target before continuation.
+- The existing regression `test_audit_replacement_marker_failure_is_detected_without_second_restore` exercises the post-restore marker-publication failure and restart path, including the no-second-restore requirement.
+- Status: production root-cause fix committed to `develop`; full-suite rerun pending.
+
+
+
 ### Scope cross-thread file-lock contention test to POSIX flock semantics — December 31, 2026
 
 - Marked the direct same-process file-lock contention regression as POSIX-only because Windows uses the separate msvcrt locking primitive, whose same-process thread behavior differs. The production reentrant guard remains cross-platform; the same-thread and exception-cleanup tests still run on all platforms.
