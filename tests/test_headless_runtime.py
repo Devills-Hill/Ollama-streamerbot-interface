@@ -7266,7 +7266,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
         valid_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
             channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
-            occurred_at=None, delivery_id="delivery-retry-capacity",
+            occurred_at="2026-12-29T00:00:00Z", delivery_id="delivery-retry-capacity",
             data={
                 "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
                 "broadcaster_user_id": "channel-1",
