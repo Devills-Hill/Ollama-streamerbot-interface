@@ -236,6 +236,8 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
             root = Path(directory)
             journal = self._configured_journal(root)
             document = journal.export_archive_only_history()
+            self.assertEqual(document["filter"]["assessment_status"], "all")
+            self.assertEqual(document["audit_snapshot"]["sequence"], 0)
             audit = RecoveryAuditStore(root / "audit.jsonl")
             portable = journal.verify_archive_only_history_export(
                 document, audit_archive=audit.export_archive()
