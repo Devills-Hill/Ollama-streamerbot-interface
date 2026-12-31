@@ -1,3 +1,11 @@
+### Correct CommunityGoalContribution guidance capitalization in regression — December 31, 2026
+
+- Full-suite job `a9f840aaec1c2e03461788188b020b0c` passed 2,516 tests and then failed on a case-sensitive wording assertion. The actual guidance begins `Do not infer contributor`; the test expected lowercase `do`.
+- Corrected the assertion capitalization only. The event remains opaque because Twitch has no documented WebSocket payload schema for this event.
+- Status: fixture wording corrected; full-suite rerun pending.
+
+
+
 ### Enforce strict source/event isolation for Twitch-only community event names — December 31, 2026
 
 - Full-suite job `44a6e09e91395928ffd9be2c52983906` passed 2,515 tests after the regex privacy fix, then found a stale cross-provider expectation for `OtherProvider.CoinCheer`. The test assumed an unknown provider reusing a Twitch-only event name would expose generic nested user data.
