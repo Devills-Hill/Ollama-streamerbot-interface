@@ -229,7 +229,7 @@ class DiagnosticsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             result = build_diagnostics(
-                runtime={"running": True, "connected": True, "offline_mode": False, "provider_registry": [{"provider": "twitch", "platform": "twitch", "state": "connected", "last_operation": "connect"}]},
+                runtime={"running": True, "connected": True, "offline_mode": False, "provider_registry": [{"provider": "twitch", "platform": "twitch", "state": "connected", "last_operation": "connect"}], "native_actions": {"scheduler": {"status": "running", "worker_threads_alive": 1, "worker_threads_expected": 1}}},
                 llama={"connected": True, "reachable": True, "state": "ready", "models": ["model"]},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
@@ -261,7 +261,7 @@ class DiagnosticsTests(unittest.TestCase):
                 capabilities={"status": "unknown", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
-            provider = result["native_providers"]["providers"][0]
+            provider = result["components"]["native_providers"]["providers"][0]
             self.assertTrue(provider["ownership_retained"])
             self.assertEqual(provider["transport_diagnostics"], {
                 "transport": "eventsub", "state": "stopping",
@@ -505,7 +505,7 @@ class DiagnosticsTests(unittest.TestCase):
                 llama={"connected": True, "reachable": True, "state": "ready"},
                 capabilities={},
                 data_dir=root, model_dir=root,
-                native_actions={"scheduler": {
+                runtime={"running": True, "connected": True, "native_actions": {"scheduler": {
                     "status": "running",
                     "worker_threads_alive": 2,
                     "worker_threads_expected": 2,
@@ -519,7 +519,7 @@ class DiagnosticsTests(unittest.TestCase):
                         "oldest_pending_age_seconds": 145.5,
                         "oldest_running_age_seconds": 310.0,
                     }],
-                }},
+                }}},
             )
             issue = next(item for item in result["issues"]
                          if item["title"] == "Native Actions queue work is stalled")
