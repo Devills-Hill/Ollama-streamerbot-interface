@@ -16,7 +16,7 @@ from urllib.parse import urlencode, urlsplit
 
 import requests
 
-from provider_contracts import (Capability, DeliveryResult, NormalizedEvent, OutboundMessage,
+from provider_contracts import (Capability, DeliveryResult, EventAdmissionOutcome, NormalizedEvent, OutboundMessage,
                                 ProviderIdentity, ProviderLifecycleState, ProviderResourceIdentity,
                                 ViewerIdentity)
 from twitch_chat_sender import TwitchChatSender
@@ -1854,7 +1854,7 @@ class NativeTwitchProviderAdapter:
         *,
         data_dir,
         broadcaster_user_id: str,
-        on_event: Callable[[NormalizedEvent], None],
+        on_event: Callable[[NormalizedEvent], bool | EventAdmissionOutcome | None],
         on_status=None,
         oauth_client: TwitchUserOAuthClient | None = None,
         broadcaster_oauth_client=None,
@@ -2092,7 +2092,7 @@ class NativeTwitchProviderAdapter:
         self._recover_pending_redemption_deliveries()
         return self.redemption_delivery_recovery_health()
 
-    def _receive_normalized_event(self, event: NormalizedEvent) -> bool | None:
+    def _receive_normalized_event(self, event: NormalizedEvent) -> bool | EventAdmissionOutcome | None:
         """Admit verified events and recover persistence without duplicate enqueue."""
         if (not isinstance(event, NormalizedEvent)
                 or event.provider != self.PROVIDER_KEY
