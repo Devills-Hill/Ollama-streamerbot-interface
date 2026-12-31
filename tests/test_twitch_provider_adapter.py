@@ -5623,7 +5623,7 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
                 data_dir=root, broadcaster_user_id="channel-1",
                 on_event=lambda event: None, oauth_client=FakeOAuth(),
                 broadcaster_oauth_client=broadcaster,
-                moderation_oauth_client=moderator,
+                # No moderator OAuth grant is needed for Helix Get Moderators.
             )
             subscriber = self.Response(200, {"data": [{"user_id": "viewer-1"}]})
             moderator_response = self.Response(200, {"data": [{"user_id": "viewer-1"}]})
