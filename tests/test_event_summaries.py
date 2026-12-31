@@ -1,6 +1,5 @@
 """Privacy-safe normalized event awareness tests."""
 
-import math
 import unittest
 from datetime import datetime, timezone
 
@@ -94,7 +93,7 @@ class StreamEventClassificationTests(unittest.TestCase):
             "userId": "123456",
             "sceneName": "private-scene",
             "enabled": True,
-            "invalidMetric": math.nan,
+            "invalidMetric": "not-a-number",
         }))
         self.assertIn("[community]", summary)
         self.assertIn("amount=250", summary)
