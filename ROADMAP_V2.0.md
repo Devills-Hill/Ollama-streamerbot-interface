@@ -1,3 +1,11 @@
+### Stream marker invalid-Unicode regression tests — December 31, 2026
+
+- Dell1 CI for revision `3e59f1a5ebefe8769f233af45e162f60b73e8000`: **1,906 passed, 1 failed**. The stream-marker tests attempted to construct a `NormalizedEvent` containing an unpaired UTF-16 surrogate and expected the router to reject it. The shared event contract correctly rejects such invalid Unicode earlier in `NormalizedEvent.__post_init__`, so the test was asserting at the wrong layer.
+- Updated the description, URL and ID cases to assert the contract-level `ValueError` on event construction. Valid DEL-character coverage remains unchanged. No production code change.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Remove false moderator-grant dependency from reward role lookup — December 31, 2026
 
 - Follow-up review found the role lookup still had a stale guard requiring `_moderation_oauth` to exist even after the request was corrected to use the broadcaster's `moderation:read` token. This incorrectly blocked moderator-role reward checks when only the correctly authorized broadcaster grant was connected.
