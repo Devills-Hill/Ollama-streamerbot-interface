@@ -4800,6 +4800,56 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.data["message_type"], "text")
         self.assertNotIn("meta", normalized.data)
 
+    def test_native_chat_ignores_bot_echo_by_authenticated_user_id_even_if_login_setting_is_stale(self):
+        from types import SimpleNamespace
+
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "bot_login": "stale_configured_login",
+            "offline_mode": False,
+            "viewer_memory_enabled": False,
+        }
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        runtime._dispatch_native_action_event = Mock()
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
+            return_value=(False, "not_a_command")
+        )
+        bot_status = {
+            "connected": True, "user_id": "52669597", "login": "devills_hill",
+        }
+        runtime.native_twitch_adapter = SimpleNamespace(
+            _websocket=SimpleNamespace(bot_user_id="52669597"),
+            oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: bot_status)),
+        )
+
+        runtime._handle_event({
+            "source": "Twitch",
+            "type": "ChatMessage",
+            "data": {
+                "user": {
+                    "userId": "52669597", "userLogin": "devills_hill",
+                    "userName": "Devills Hill",
+                },
+                "user_id": "52669597",
+                "bot_user_id": "52669597",
+                "message": {
+                    "text": "hello @stale_configured_login",
+                    "message_id": "bot-echo-message",
+                    "fragments": [{"type": "text", "text": "hello @stale_configured_login"}],
+                    "message_type": "text",
+                },
+                "meta": {
+                    "provider": "twitch", "channel_id": "100",
+                    "account_id": "100", "delivery_id": "bot-echo-delivery",
+                },
+            },
+        }, 0)
+
+        runtime._queue_reply.assert_not_called()
+        runtime._dispatch_native_action_event.assert_not_called()
+
     def test_ppcheck_result_announcement_never_triggers_chat_reply(self):
         runtime = self.make_runtime()
         runtime.connected.set()
