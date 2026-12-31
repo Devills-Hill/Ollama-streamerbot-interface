@@ -1,6 +1,10 @@
 
 let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let configurationOverviewRefreshRequest=0;let configurationOverviewRefreshInFlight=false;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let gpuTelemetryRefreshInFlight=false;let dashboardRefreshInFlight=false;let lastCapabilityStatus="";
 const $=id=>document.getElementById(id);
+// createDashboardId() is unavailable on non-secure LAN HTTP origins. Use
+// getRandomValues where available, with a non-security-sensitive fallback
+// for opaque local definition IDs on older browsers.
+const createDashboardId=()=>{const bytes=new Uint8Array(16);if(window.crypto?.getRandomValues)window.crypto.getRandomValues(bytes);else for(let index=0;index<bytes.length;index++)bytes[index]=Math.floor(Math.random()*256);return Array.from(bytes,value=>value.toString(16).padStart(2,"0")).join("")};
 // Register the moderator connect action before the rest of the dashboard initialises.
  // The main Twitch bindings are installed late in this large dashboard script; an
  // earlier initializer failure must not leave the visible moderator button inert.
@@ -6522,9 +6526,9 @@ void initialiseDashboardAccess();
  };
 
  const regenerateClipboardIds=(item,kind)=>{
-  if(kind==="trigger")item.id="trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16);
+  if(kind==="trigger")item.id="trigger-"+createDashboardId().replaceAll("-","").slice(0,16);
   else{
-   const visit=node=>{node.id="step-"+crypto.randomUUID().replaceAll("-","").slice(0,16);if(Array.isArray(node.children))node.children.forEach(visit);if(Array.isArray(node.else_children))node.else_children.forEach(visit)};
+   const visit=node=>{node.id="step-"+createDashboardId().replaceAll("-","").slice(0,16);if(Array.isArray(node.children))node.children.forEach(visit);if(Array.isArray(node.else_children))node.else_children.forEach(visit)};
    visit(item);
   }
   return item;
@@ -6669,7 +6673,7 @@ void initialiseDashboardAccess();
  const operateSelectedActions=operation=>{const ids=[...state.selectedActionIds],items=state.actions.filter(a=>ids.includes(a.id));if(!items.length)return;if(operation==="move"){const target=window.prompt("Move selected actions to which group?","General");if(target===null)return;const group=target.trim();if(!group||group.length>80){status("Group name must contain 1–80 characters.");return}items.forEach(a=>a.group=group)}else items.forEach(a=>a.enabled=operation==="enable");markDirty();render();status(items.length+" selected action(s) updated. Save to persist.")};
  const persistGroupOrder=()=>{try{localStorage.setItem("native-action-group-order",JSON.stringify(state.groupOrder))}catch(_){status("Group order changed for this session; browser storage is unavailable.")}};
  const reorderActionGroup=(group,direction)=>{const index=state.groupOrder.indexOf(group),next=index+direction;if(index<0||next<0||next>=state.groupOrder.length)return;[state.groupOrder[index],state.groupOrder[next]]=[state.groupOrder[next],state.groupOrder[index]];persistGroupOrder();render();status("Group order updated on this browser.")};
- const duplicateCurrentActionGroup=()=>{const source=byId("actions-group-filter").value;if(!source){status("Choose a group filter before duplicating a group.");return}const originals=state.actions.filter(a=>a.group===source);if(!originals.length)return;let target=source+" Copy",suffix=2;const names=new Set(state.actions.map(a=>a.group));while(names.has(target)){target=source+" Copy "+suffix++;if(suffix>1000)return}const reserved={action:new Set(),trigger:new Set(),step:new Set()};const reserve=(kind,id)=>{if(typeof id==="string")reserved[kind].add(id.toLowerCase())};const visit=step=>{reserve("step",step.id);(step.children||[]).forEach(visit);(step.else_children||[]).forEach(visit)};state.actions.forEach(action=>{reserve("action",action.id);(action.triggers||[]).forEach(item=>reserve("trigger",item.id));(action.subactions||[]).forEach(visit)});const allocate=kind=>{for(let attempt=0;attempt<32;attempt++){const id=kind+"-"+crypto.randomUUID().replaceAll("-","");if(!reserved[kind].has(id.toLowerCase())){reserved[kind].add(id.toLowerCase());return id}}throw new Error("Could not allocate unique IDs for duplicated actions.")};let copies;try{copies=originals.map(original=>{const clone=JSON.parse(JSON.stringify(original));clone.id=allocate("action");clone.name=original.name+" (copy)";clone.group=target;(clone.triggers||[]).forEach(item=>{item.id=allocate("trigger")});const regenerate=step=>{step.id=allocate("step");(step.children||[]).forEach(regenerate);(step.else_children||[]).forEach(regenerate)};(clone.subactions||[]).forEach(regenerate);return clone})}catch(error){status("Group duplication cancelled: "+error.message);return}state.actions.push(...copies);state.groupOrder.push(target);persistGroupOrder();byId("actions-group-filter").value=target;state.selectedActionIds=new Set(copies.map(a=>a.id));markDirty();render();status("Duplicated "+copies.length+" action(s) into "+target+". All action, trigger and nested branch IDs were checked against the existing store. Review and save the new drafts.")};
+ const duplicateCurrentActionGroup=()=>{const source=byId("actions-group-filter").value;if(!source){status("Choose a group filter before duplicating a group.");return}const originals=state.actions.filter(a=>a.group===source);if(!originals.length)return;let target=source+" Copy",suffix=2;const names=new Set(state.actions.map(a=>a.group));while(names.has(target)){target=source+" Copy "+suffix++;if(suffix>1000)return}const reserved={action:new Set(),trigger:new Set(),step:new Set()};const reserve=(kind,id)=>{if(typeof id==="string")reserved[kind].add(id.toLowerCase())};const visit=step=>{reserve("step",step.id);(step.children||[]).forEach(visit);(step.else_children||[]).forEach(visit)};state.actions.forEach(action=>{reserve("action",action.id);(action.triggers||[]).forEach(item=>reserve("trigger",item.id));(action.subactions||[]).forEach(visit)});const allocate=kind=>{for(let attempt=0;attempt<32;attempt++){const id=kind+"-"+createDashboardId().replaceAll("-","");if(!reserved[kind].has(id.toLowerCase())){reserved[kind].add(id.toLowerCase());return id}}throw new Error("Could not allocate unique IDs for duplicated actions.")};let copies;try{copies=originals.map(original=>{const clone=JSON.parse(JSON.stringify(original));clone.id=allocate("action");clone.name=original.name+" (copy)";clone.group=target;(clone.triggers||[]).forEach(item=>{item.id=allocate("trigger")});const regenerate=step=>{step.id=allocate("step");(step.children||[]).forEach(regenerate);(step.else_children||[]).forEach(regenerate)};(clone.subactions||[]).forEach(regenerate);return clone})}catch(error){status("Group duplication cancelled: "+error.message);return}state.actions.push(...copies);state.groupOrder.push(target);persistGroupOrder();byId("actions-group-filter").value=target;state.selectedActionIds=new Set(copies.map(a=>a.id));markDirty();render();status("Duplicated "+copies.length+" action(s) into "+target+". All action, trigger and nested branch IDs were checked against the existing store. Review and save the new drafts.")};
  const deleteCurrentActionGroup=()=>{const source=byId("actions-group-filter").value;if(!source){status("Choose a group filter before deleting a group.");return}const targets=[...new Set(state.actions.map(a=>a.group).filter(g=>g!==source))];if(!targets.length){status("Cannot delete the only group. Create another group or move actions first.");return}const destination=window.prompt("Reassign every action in "+source+" to which existing group? "+targets.join(", "),targets[0]);if(destination===null)return;if(!targets.includes(destination)){status("Choose one of the listed existing destination groups. No actions were changed.");return}if(!window.confirm("Move all actions from "+source+" to "+destination+" and remove the empty group?"))return;const moving=state.actions.filter(a=>a.group===source);moving.forEach(a=>a.group=destination);state.groupOrder=state.groupOrder.filter(g=>g!==source);state.collapsedActionGroups.delete(source);byId("actions-group-filter").value=destination;persistGroupOrder();markDirty();render();status("Reassigned "+moving.length+" action(s) to "+destination+". No action definitions were deleted; save to persist.")};
  const renameCurrentActionGroup=()=>{const old=byId("actions-group-filter").value;if(!old)return;const next=window.prompt("Rename group "+old+" to:",old);if(next===null)return;const group=next.trim();if(!group||group.length>80){status("Group name must contain 1–80 characters.");return}const affected=state.actions.filter(a=>a.group===old);affected.forEach(a=>a.group=group);state.collapsedActionGroups.delete(old);markDirty();render();byId("actions-group-filter").value=group;status("Renamed "+affected.length+" action(s) in group.")};
  let nativeActionCapabilities=null;
@@ -7338,7 +7342,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
    up.disabled=index===0;down.disabled=index===a.triggers.length-1;
    up.addEventListener("click",()=>{[a.triggers[index-1],a.triggers[index]]=[a.triggers[index],a.triggers[index-1]];markDirty();renderDetail();requestAnimationFrame(()=>Array.from(document.querySelectorAll("[data-trigger-id]")).find(node=>node.dataset.triggerId===trigger.id)?.focus())});
    down.addEventListener("click",()=>{[a.triggers[index+1],a.triggers[index]]=[a.triggers[index],a.triggers[index+1]];markDirty();renderDetail();requestAnimationFrame(()=>Array.from(document.querySelectorAll("[data-trigger-id]")).find(node=>node.dataset.triggerId===trigger.id)?.focus())});
-   duplicate.addEventListener("click",()=>{const copy=JSON.parse(JSON.stringify(trigger));copy.id="trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16);a.triggers.splice(index+1,0,copy);markDirty();renderDetail();requestAnimationFrame(()=>{const target=Array.from(document.querySelectorAll("[data-trigger-id]")).find(node=>node.dataset.triggerId===copy.id);target?.focus()});status("Trigger duplicated. Review its filters before saving.")});
+   duplicate.addEventListener("click",()=>{const copy=JSON.parse(JSON.stringify(trigger));copy.id="trigger-"+createDashboardId().replaceAll("-","").slice(0,16);a.triggers.splice(index+1,0,copy);markDirty();renderDetail();requestAnimationFrame(()=>{const target=Array.from(document.querySelectorAll("[data-trigger-id]")).find(node=>node.dataset.triggerId===copy.id);target?.focus()});status("Trigger duplicated. Review its filters before saving.")});
    remove.addEventListener("click",()=>{const nextFocusId=a.triggers[index+1]?.id||a.triggers[index-1]?.id; a.triggers.splice(index,1);markDirty();renderDetail();requestAnimationFrame(()=>{const target=nextFocusId?Array.from(document.querySelectorAll("[data-trigger-id]")).find(node=>node.dataset.triggerId===nextFocusId):null;if(target){target.focus();return}const list=byId("actions-triggers");if(list){list.tabIndex=-1;list.focus()}})});actions.append(testMatch,apply);if(trigger.type==="manual")actions.append(invokeManual);row.append(actions);triggers.append(row);
   });
   if(!a.triggers.length)triggers.textContent="No triggers assigned.";
@@ -7408,8 +7412,8 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const source=make("select");[["variable","Execution variable"],["argument","Event argument"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;source.append(option)});source.value=step.config.source||"variable";
       row.append(make("label","Switch value source"),source,make("label","Value name"),switchName);
       readStepConfig=()=>({source:source.value,name:switchName.value});
-      const addCase=make("button","Add case","secondary");addCase.type="button";addCase.addEventListener("click",()=>{const branch={id:"case-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:"logic.case",enabled:true,name:"Case",config:{value:""},children:[],weight:1};const defaultIndex=step.children.findIndex(item=>item.type==="logic.default");step.children.splice(defaultIndex<0?step.children.length:defaultIndex,0,branch);markDirty();renderDetail()});row.append(addCase);
-      const addDefault=make("button","Add default branch","secondary");addDefault.type="button";addDefault.disabled=step.children.some(branch=>branch.type==="logic.default");addDefault.addEventListener("click",()=>{step.children.push({id:"default-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:"logic.default",enabled:true,name:"Default",config:{},children:[],weight:1});markDirty();renderDetail()});row.append(addDefault);
+      const addCase=make("button","Add case","secondary");addCase.type="button";addCase.addEventListener("click",()=>{const branch={id:"case-"+createDashboardId().replaceAll("-","").slice(0,16),type:"logic.case",enabled:true,name:"Case",config:{value:""},children:[],weight:1};const defaultIndex=step.children.findIndex(item=>item.type==="logic.default");step.children.splice(defaultIndex<0?step.children.length:defaultIndex,0,branch);markDirty();renderDetail()});row.append(addCase);
+      const addDefault=make("button","Add default branch","secondary");addDefault.type="button";addDefault.disabled=step.children.some(branch=>branch.type==="logic.default");addDefault.addEventListener("click",()=>{step.children.push({id:"default-"+createDashboardId().replaceAll("-","").slice(0,16),type:"logic.default",enabled:true,name:"Default",config:{},children:[],weight:1});markDirty();renderDetail()});row.append(addDefault);
     }else if(step.type==="logic.case"){
       const caseValue=make("textarea");caseValue.rows=2;caseValue.value=JSON.stringify(step.config.value??"",null,2);caseValue.setAttribute("aria-label","Switch case value as JSON scalar");
       row.append(make("label","Match value (JSON scalar)"),caseValue);
@@ -9008,7 +9012,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   (items||[]).forEach(node=>{
    let nextId="",attempts=0;
    do{
-    nextId="step-"+crypto.randomUUID().replaceAll("-","");
+    nextId="step-"+createDashboardId().replaceAll("-","");
     attempts++;
     if(attempts>32)throw new Error("Could not allocate unique IDs for this reusable set. Nothing was inserted.");
    }while(reservedIds.has(nextId.toLowerCase()));
@@ -9040,7 +9044,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   if(!steps.length){status("Select one or more sub-actions to save.");return}
   const name=window.prompt("Name this selected sub-action set:");if(name===null)return;
   if(!name.trim()){status("A reusable set name is required.");return}
-  const value={schema_version:1,id:"set-"+crypto.randomUUID().replaceAll("-","").slice(0,20),name:name.trim(),description:"Selected from action: "+action.name,category:"General",tags:[],subactions:steps};
+  const value={schema_version:1,id:"set-"+createDashboardId().replaceAll("-","").slice(0,20),name:name.trim(),description:"Selected from action: "+action.name,category:"General",tags:[],subactions:steps};
   try{
    const data=await api("/api/v1/actions/subaction-sets/save",{method:"POST",body:JSON.stringify({set:value,expected_revision:state.setsRevision})});
    state.setsRevision=data.revision;state.sets=data.sets;
@@ -9055,7 +9059,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   if(!action.subactions.length){status("Add at least one sub-action before saving a reusable set.");return}
   const name=window.prompt("Name this reusable sub-action set:");if(name===null)return;
   if(!name.trim()){status("A reusable set name is required.");return}
-  const value={schema_version:1,id:"set-"+crypto.randomUUID().replaceAll("-","").slice(0,20),name:name.trim(),description:"Saved from action: "+action.name,category:"General",tags:[],subactions:JSON.parse(JSON.stringify(action.subactions))};
+  const value={schema_version:1,id:"set-"+createDashboardId().replaceAll("-","").slice(0,20),name:name.trim(),description:"Saved from action: "+action.name,category:"General",tags:[],subactions:JSON.parse(JSON.stringify(action.subactions))};
   try{
    const data=await api("/api/v1/actions/subaction-sets/save",{method:"POST",body:JSON.stringify({set:value,expected_revision:state.setsRevision})});
    state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();
@@ -9163,7 +9167,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
  const newAction=()=>{
   if(state.dirty&&!window.confirm("Discard the unsaved action draft?"))return;
   clearInsertionTarget();clearEditorSelections();
-  const id="action-"+crypto.randomUUID().replaceAll("-","").slice(0,20);
+  const id="action-"+createDashboardId().replaceAll("-","").slice(0,20);
   state.actions.push({schema_version:1,id,name:"New action",group:"Default",description:"",enabled:false,options:{enabled:false,concurrent:false,always_run:false,exclude_from_history:false,offline_safe:false,random_weight:1,queue:"default"},triggers:[],subactions:[]});
   state.selectedId=id;state.dirty=true;resetDraftHistory();render();status("New unsaved action draft. It remains disabled and cannot execute.");
  };
@@ -9282,7 +9286,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
    if(state.saveAllInFlight){status("Duplication is paused until Save All finishes.");return}
    const action=selected();if(!action||state.dirty)return;
    if(!window.confirm("Create a disabled copy of \""+action.name+"\"? The copy retains its triggers and steps but cannot run until deliberately enabled."))return;
-   const newId="action-"+crypto.randomUUID().replaceAll("-","");
+   const newId="action-"+createDashboardId().replaceAll("-","");
    byId("actions-duplicate").disabled=true;
    try{const result=await api("/api/v1/actions/definitions/duplicate",{method:"POST",body:JSON.stringify({action_id:action.id,new_id:newId,expected_revision:state.revision})});state.revision=result.revision;state.actions=result.actions;state.selectedId=result.action_id;clearInsertionTarget();clearEditorSelections();state.dirty=false;resetDraftHistory();render();status("Created a disabled copy. Review its triggers and steps, then enable it deliberately.");}
    catch(error){status(error.status===409?"Action definitions changed elsewhere. Reload before duplicating.":"Action duplication failed: "+error.message)}
@@ -9390,7 +9394,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
  byId("actions-trigger-search").addEventListener("input",renderTriggerCatalogue);
  byId("actions-trigger-category").addEventListener("change",renderTriggerCatalogue);
  byId("actions-trigger-type").addEventListener("change",renderTriggerCatalogue);
- byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
+ byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+createDashboardId().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
  const subactionHelp={
   "twitch.user.profile":{purpose:"Looks up one Twitch account using the public Helix Get Users endpoint.",settings:"Enter a Twitch login in Step value. The profile object and ID, login, display name, broadcaster type, description, profile/offline image URLs and creation timestamp are written under the twitchUser variable prefix.",requirements:"Requires Native Twitch viewer lookup to be enabled and valid application credentials. This is a read-only network lookup; it is not available in offline-safe actions. Email and deprecated view counts are never requested."},
   "twitch.stream_marker.create":{purpose:"Creates a stream marker on the authenticated broadcaster live stream.",settings:"Optionally set broadcaster ID and a marker description up to 140 characters. Otherwise the triggering channel_id or broadcaster_id argument is used. Publishes twitchStreamMarkerCreated and twitchStreamMarkerOutcomeUnknown.",requirements:"Requires the matching broadcaster OAuth grant with channel:manage:broadcast. Never automatically retry an ambiguous marker creation."},
@@ -9638,7 +9642,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else if(type==="file.exists")config={path:value||"",variable_name:"fileExists"};
   else if(type==="folder.exists")config={path:value||"",variable_name:"folderExists"};
   else config={message:value};
-  const item={id:"step-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type,enabled:true,name:type,config,weight:1};if(["condition","logic.switch"].includes(type))item.children=[];items.push(item);
+  const item={id:"step-"+createDashboardId().replaceAll("-","").slice(0,16),type,enabled:true,name:type,config,weight:1};if(["condition","logic.switch"].includes(type))item.children=[];items.push(item);
   recordRecentType(type);
   return item;
  };
@@ -9652,7 +9656,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   requestAnimationFrame(()=>{const heading=Array.from(document.querySelectorAll(".native-subaction-heading")).find(node=>node.dataset.stepId===added.id);heading?.focus()});
  });
  byId("actions-add-group").addEventListener("click",()=>{
-  const a=selected();if(!a)return;const group={id:"group-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:"group",enabled:true,name:"New group",config:{random:false},children:[]};
+  const a=selected();if(!a)return;const group={id:"group-"+createDashboardId().replaceAll("-","").slice(0,16),type:"group",enabled:true,name:"New group",config:{random:false},children:[]};
   const destination=consumeInsertionTarget(a);if(!destination)return;
   destination.push(group);markDirty();renderDetail();
  });
@@ -11749,7 +11753,7 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
   catch(error){status("Could not load watcher registry: "+error.message);}
  };
  const save=async()=>{
-  const watcher={id:selectedId||("watcher-"+(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2))),
+  const watcher={id:selectedId||("watcher-"+(createDashboardId())),
    name:el("file-watchers-name").value.trim(),path:el("file-watchers-path").value.trim(),
    filter:el("file-watchers-filter").value.trim(),enabled:el("file-watchers-enabled").checked};
   const submit=confirm_references=>api("/api/v1/actions/file-watchers/save",{method:"POST",body:JSON.stringify({watcher,expected_revision:revision,...(confirm_references?{confirm_references:true}:{})})});
