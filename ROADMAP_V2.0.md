@@ -1,3 +1,11 @@
+### Correct normalized Twitch EventSub identity shapes and warning/VIP event routing — December 31, 2026
+
+- A documentation-to-runtime comparison found a material integration defect: the provider adapter emits normalized nested identities as `userId`, `userLogin`, and `userName`, while many event-context helpers only read `id`, `login`, and `name`. Updated 92 identity extraction loops to accept both naming conventions with output-field deduplication and the same login/control-character validation.
+- The adapter emits canonical `ChannelWarningSent` and `ChannelWarningAcknowledged` event names, but event-context routing only recognized legacy aliases. Added canonical dispatch and guidance aliases.
+- Corrected VIP add/remove handling against Twitch's EventSub contract: `channel.vip.add` and `channel.vip.remove` identify the affected user and broadcaster; they do not contain a moderator actor, `targetUser`, timestamp, reason or Shared Chat flags. The context no longer fabricates those roles.
+- Corrected warning event semantics: `channel.warning.acknowledge` identifies only the acknowledging user and broadcaster (no reason, cited rules or moderator); `channel.warning.send` includes moderator, warned user, broadcaster, and nullable `reason` / `chat_rules_cited`, both bounded and treated as untrusted text.
+- These contracts were checked against Twitch's current Channel Moderation and User EventSub references. The full Dell1 suite is queued after the normalized-shape changes; no live account test is claimed.
+
 ### Extend control-character rejection to YouTube broadcast resource metadata — December 31, 2026
 
 - Dell1 full-suite run for revision `a2e3f72`: **3,079 passed, 30 failed**. The first 30 failures remained in the large event-policy module; unrelated repository suites passed.
