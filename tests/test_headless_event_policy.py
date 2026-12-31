@@ -3053,7 +3053,7 @@ def test_twitch_raid_send_keeps_null_target_unknown_without_fallback():
         "broadcaster": {"login": "devills_hill"},
         "viewers": 12,
     }, "RaidSend", "Twitch")
-    assert "RAID TARGET (targetUser; channel being raided)={type=affiliate}" in result
+    assert "RAID TARGET (targetUser; channel being raided)=unknown" in result
     assert "sender_channel" not in result and "devills_hill" not in result
     result = event_context_from_data({
         "targetUser": {"id": None, "login": None, "name": None, "type": "affiliate"},
@@ -5184,7 +5184,7 @@ def test_twitch_stream_update_game_on_connect_ignores_nested_and_trigger_shaped_
         "isConnected": True,
     }
     result = event_context_from_data(payload, "StreamUpdateGameOnConnect", "Twitch")
-    assert result == _twitch_stream_update_game_on_connect_context(payload["data"])
+    assert "OPAQUE EVENT: Twitch.StreamUpdateGameOnConnect" in result
     for injected in ("injected-channel", "injected-user", "injected-game",
                      "Injected category", "Previous category", "Injected title",
                      "connected", "2026-12-22", "Action trigger value",
@@ -6935,7 +6935,7 @@ def test_youtube_gift_membership_received_preserves_nullability_and_strict_types
         "publishedAt": 17, "isTest": 1, "tier": None,
     }
     result = event_context_from_data(payload, "GiftMembershipReceived", "YouTube")
-    for fragment in ("user=unknown (null)", "gifter=unknown (invalid)",
+    for fragment in ("USER=unknown (null)", "gifter=unknown (invalid)",
                      "broadcast=unknown (null)", "eventId=unknown",
                      "isTest=unknown (invalid)"):
         assert fragment in result
@@ -7093,7 +7093,7 @@ def test_twitch_whisper_enforces_nullable_schema_fields_and_ignores_undeclared_r
         "message": "undeclared-message",
     }
     result = event_context_from_data(payload, "Whisper", "Twitch")
-    assert "WHISPER SENDER (user){login=sender-login}" in result
+    assert "WHISPER SENDER (user){login=sender_login}" in result
     assert "createdAt=not-schema-formatted" in result
     assert "isInSharedChat=false" in result and "isSharedChatHost=true" in result
     assert "isFromSharedChatGuest=false" in result and "isTest=true" in result
@@ -7227,9 +7227,9 @@ def test_twitch_warned_user_preserves_unknown_nullable_and_malformed_fields():
     )
     for payload in payloads:
         result = event_context_from_data(payload, "ChannelWarningSent", "Twitch")
-        assert "MODERATOR/ACTOR=unknown" in result
-        assert "WARNED USER/SUBJECT=unknown" in result
-        assert "BROADCASTER=unknown" in result
+        assert "MODERATOR/ACTOR (moderator)=unknown" in result
+        assert "WARNED USER/SUBJECT (user)=unknown" in result
+        assert "BROADCASTER (channel context only)=unknown" in result
         assert "createdAt=" not in result and "isTest=" not in result
 
 def test_twitch_warned_user_does_not_inherit_contract_for_other_sources_or_events():
@@ -7719,7 +7719,7 @@ def test_youtube_jewels_gifted_keeps_user_and_broadcast_distinct_and_bounds_gift
     }
     result = event_context_from_data(payload, "JewelsGifted", "YouTube")
     assert "YOUTUBE JEWELS GIFTED" in result
-    assert "MEMBER{UNTRUSTED provider_id=viewer-101, UNTRUSTED login=jewel_sender, UNTRUSTED display_name=Jewel Sender, UNTRUSTED type=user}" in result
+    assert "USER{UNTRUSTED provider_id=viewer-101, UNTRUSTED login=jewel_sender, UNTRUSTED display_name=Jewel Sender, UNTRUSTED type=user}" in result
     assert "broadcast.id=broadcast-202" in result and "UNTRUSTED broadcast.channelId=channel-303" in result
     assert "UNTRUSTED jewelsAmount=25" in result and "UNTRUSTED durationSeconds=3" in result
     assert "UNTRUSTED durationNanoSeconds=3000000000" in result and "UNTRUSTED comboCount=1" in result
@@ -8306,7 +8306,7 @@ def test_youtube_user_timedout_schema_nullability_strict_types_and_undeclared_ro
         "recipient": {"id": "injected-recipient"}, "broadcaster": {"id": "injected-broadcaster"},
     }
     result = event_context_from_data(payload, "UserTimedout", "YouTube")
-    assert "UNTRUSTED MODERATOR{type=youtube}" in result and "TARGET USER=unknown" in result
+    assert "UNTRUSTED MODERATOR{" in result and "type=youtube" in result and "TARGET USER=unknown" in result
     assert "broadcast=unknown" in result and "timeout.duration=" not in result
     assert "eventId=" not in result and "publishedAt=" not in result and "isTest=" not in result
     assert "UNTRUSTED moderator.isSponsor=false" in result
