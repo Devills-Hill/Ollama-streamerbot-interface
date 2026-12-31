@@ -421,13 +421,17 @@ class NativeDispatchService:
                     if (not valid_counter(revision)
                             or not valid_counter(retained)
                             or type(retention_limit) is not int
-                            or retention_limit < 1 or retained > retention_limit):
+                            or retention_limit < 1):
                         raise ValueError("Invalid durable dedupe snapshot.")
-                    dedupe_status = "degraded" if self._dedupe_error else "healthy"
-                    # A valid read verifies the store is accessible again.
-                    # Keep this snapshot degraded if any operation failed since
-                    # the previous health check; clear the latch for the next one.
-                    self._dedupe_error = False
+                    relationship_invalid = retained > retention_limit
+                    dedupe_status = (
+                        "degraded" if self._dedupe_error or relationship_invalid
+                        else "healthy"
+                    )
+                    # Preserve individually valid counters for diagnosis even
+                    # when their relationship is inconsistent. Keep the health
+                    # latch set until a subsequent fully valid snapshot.
+                    self._dedupe_error = relationship_invalid
                 except Exception:
                     self._dedupe_error = True
                     dedupe_status = "degraded"

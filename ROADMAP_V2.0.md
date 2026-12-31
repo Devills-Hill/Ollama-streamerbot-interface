@@ -12,12 +12,11 @@
 - Updated the post-admission history boundary to mark history degraded for every append failure, while continuing to swallow ordinary exceptions and re-raise process-control exceptions. Queue admission/dedupe remain authoritative and are not rolled back.
 - Regression already asserts both propagation and degraded health; full-suite verification pending.
 
-### Suppress malformed durable-dedupe counters from diagnostics — December 31, 2026
+### Preserve individually valid dedupe counters while degrading inconsistent snapshots — December 31, 2026
 
-- Dell1 CI reached **2,259 passed, 1 failed** in `test_malformed_dedupe_snapshot_is_degraded_and_does_not_clear_health_latch`.
-- Root cause: `diagnostics_snapshot()` retained the malformed snapshot object after validation raised, then copied its invalid retained count into the response even while marking the store degraded.
-- Clear the snapshot reference on validation/read failure so diagnostics expose only `dedupe_status="degraded"` and do not publish untrusted counters. The health latch remains set.
-- Status: production fix committed to `develop`; full-suite verification pending.
+- The regression contract requires diagnostic visibility of individually valid counters even when `retained > retention_limit`; the readiness validator separately flags that relationship as unavailable.
+- Keep numeric revision/retained/retention-limit values in the snapshot, report `dedupe_status="degraded"`, and retain the health latch while the relationship is inconsistent. Clear the snapshot only when its shape or individual counter types/ranges are invalid.
+- Status: corrected production behavior committed to `develop`; full-suite verification pending.
 
 ### Preserve diagnostic counters while flagging inconsistent dedupe metrics — December 31, 2026
 
