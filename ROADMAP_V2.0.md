@@ -1,3 +1,10 @@
+### Clarify transaction guard reentrancy versus OS file-lock ownership — December 31, 2026
+
+- Refined the guard docstring to make the security/concurrency contract precise: reentrancy is implemented by reusing the existing descriptor in the owning thread; the OS lock itself remains held, and other threads/processes still contend normally.
+- Status: documentation-only code comment committed.
+
+
+
 ### Make cross-thread lock contention regression deterministic — December 31, 2026
 
 - Added an explicit “second thread started” barrier before asserting it cannot enter the guarded section. This removes scheduler timing as a false-positive path in the cross-thread serialization test.
