@@ -1,3 +1,11 @@
+### Make AutoMod opaque-event regression assert payload secrecy, not explanatory wording — December 31, 2026
+
+- The next full-suite run passed the stream-context migration and setup tests, then failed an AutoMod opaque-event assertion because it searched for the generic phrase `message text`, which is deliberately present in the safe explanatory contract (“do not infer ... message text”).
+- Changed the synthetic payload value to a distinctive `private-held-payload` sentinel and assert that this actual untrusted content, identities, moderation category/status and message ID are absent from the returned context. The production opaque-event wording remains unchanged.
+- Status: assertion fixture refined; fresh full-suite verification pending.
+
+
+
 ### Migrate stream-context tests to the normalized provider-event contract — December 31, 2026
 
 - The next full-suite run passed the setup overview regression and exposed stale stream-context fixtures. `classify_stream_event()` and `event_context_summary()` now explicitly consume `NormalizedEvent`, but the coverage test still passed legacy `SimpleNamespace(source, event_type, parsed_timestamp)` objects.
