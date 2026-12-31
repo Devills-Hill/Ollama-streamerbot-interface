@@ -1634,7 +1634,8 @@ def _youtube_membership_gift_context(data: dict | None) -> str:
         return "YOUTUBE MEMBERSHIP GIFT; user=unknown; broadcast=unknown; gift metadata unavailable."
 
     def bounded(value: object, limit: int = 180) -> str | None:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return None
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
@@ -1708,7 +1709,8 @@ def _youtube_member_milestone_context(data: dict | None) -> str:
         return "YOUTUBE MEMBER MILESTONE; member=unknown; broadcast=unknown; milestone metadata unavailable."
 
     def bounded(value: object, limit: int = 180) -> str | None:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return None
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
@@ -1730,7 +1732,7 @@ def _youtube_member_milestone_context(data: dict | None) -> str:
         for field in ("isModerator", "isOwner", "isSponsor", "isVerified"):
             value = user.get(field)
             if isinstance(value, bool):
-                parts.append(f"user.{field}={str(value).lower()}")
+                parts.append(f"UNTRUSTED user.{field}={str(value).lower()}")
 
     broadcast = data.get("broadcast")
     if isinstance(broadcast, dict):
@@ -8257,7 +8259,8 @@ def _youtube_gift_membership_received_context(data: dict | None) -> str:
         return "YOUTUBE GIFT MEMBERSHIP RECEIVED; user=unknown; gifter=unknown; broadcast=unknown."
 
     def bounded(value: object, limit: int = 180) -> str | None:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return None
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
