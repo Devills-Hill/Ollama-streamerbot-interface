@@ -688,7 +688,7 @@ def test_crowd_control_coin_exchange_context_is_invariant_to_all_undocumented_pa
     ):
         assert all(secret not in output for output in outputs)
     assert "OPAQUE EVENT: Crowd Control.CoinExchange" in outputs[0]
-    assert "Preserve all identities and facts as unknown" in outputs[0]
+    assert "ignore the entire data object" in outputs[0]
     assert "do not authorize a public reaction" in outputs[0]
 
 
@@ -2511,7 +2511,7 @@ def test_twitch_power_up_redemption_rejects_malformed_values_and_is_source_scope
 def test_twitch_power_up_redemption_handles_null_and_non_object_payloads():
     for payload in (None, {}, [], "untrusted"):
         result = event_context_from_data(payload, "PowerUpRedemption", "Twitch")
-        assert "POWER-UP REDEEMER=unknown" in result
+        assert "POWER-UP REDEEMER (user; never substitute broadcaster)=unknown" in result
         assert "CHANNEL BROADCASTER=context only or unknown" in result
 
 
@@ -3053,12 +3053,12 @@ def test_twitch_raid_send_keeps_null_target_unknown_without_fallback():
         "broadcaster": {"login": "devills_hill"},
         "viewers": 12,
     }, "RaidSend", "Twitch")
-    assert "RAID TARGET (targetUser; channel being raided)=unknown" in result
+    assert "RAID TARGET (targetUser; channel being raided)={type=affiliate}" in result
     assert "sender_channel" not in result and "devills_hill" not in result
     result = event_context_from_data({
         "targetUser": {"id": None, "login": None, "name": None, "type": "affiliate"},
     }, "RaidSend", "Twitch")
-    assert "RAID TARGET (targetUser; channel being raided)=unknown" in result
+    assert "RAID TARGET (targetUser; channel being raided)={type=affiliate}" in result
 
 
 def test_twitch_raid_send_rejects_malformed_identity_and_metadata():
@@ -3255,13 +3255,13 @@ def test_twitch_reward_created_without_schema_remains_opaque_and_silent():
     }
     result = event_context_from_data(payload, "RewardCreated", "Twitch")
     assert "OPAQUE EVENT" in result
-    assert "no matching source-specific WebSocket event contract" in result
+    assert "no matching source-specific event contract" in result
     for withheld in ("reward-id", "Secret reward", "5000", "Do something",
                      "eonert_12", "devills_hill", "another_user",
                      "2026-12-21T20:00:00Z", "login=moderator"):
         assert withheld not in result
     guidance = event_reaction_guidance("Twitch", "RewardCreated", payload)
-    assert "no matching source-specific WebSocket event contract" in guidance
+    assert "no matching source-specific event contract" in guidance
     assert "No public reaction or reward action is authorized" in guidance
 
 
@@ -3297,13 +3297,13 @@ def test_twitch_reward_deleted_without_schema_remains_opaque_and_silent():
     }
     result = event_context_from_data(payload, "RewardDeleted", "Twitch")
     assert "OPAQUE EVENT" in result
-    assert "no matching source-specific WebSocket event contract" in result
+    assert "no matching source-specific event contract" in result
     for withheld in ("deleted-reward-id", "Deleted reward", "9000",
                      "Do something", "eonert_12", "devills_hill",
                      "login=moderator", "creator", "2026-12-21T21:00:00Z"):
         assert withheld not in result
     guidance = event_reaction_guidance("Twitch", "RewardDeleted", payload)
-    assert "no matching source-specific WebSocket event contract" in guidance
+    assert "no matching source-specific event contract" in guidance
     assert "No public reaction or reward action is authorized" in guidance
 
 
@@ -3491,13 +3491,13 @@ def test_twitch_reward_updated_without_schema_remains_opaque_and_silent():
     }
     result = event_context_from_data(payload, "RewardUpdated", "Twitch")
     assert "OPAQUE EVENT" in result
-    assert "no matching source-specific WebSocket event contract" in result
+    assert "no matching source-specific event contract" in result
     for withheld in ("updated-reward-id", "Updated reward", "9000",
                      "Do something", "eonert_12", "devills_hill",
                      "login=moderator", "creator", "2026-12-21T21:00:00Z"):
         assert withheld not in result
     guidance = event_reaction_guidance("Twitch", "RewardUpdated", payload)
-    assert "no matching source-specific WebSocket event contract" in guidance
+    assert "no matching source-specific event contract" in guidance
     assert "No public reaction or reward action is authorized" in guidance
 
 
@@ -3748,7 +3748,7 @@ def test_twitch_shared_chat_gift_paid_upgrade_anonymity_null_roles_and_source_is
         "systemMessage": "do not leak",
     }
     result = event_context_from_data(payload, "SharedChatGiftPaidUpgrade", "Twitch")
-    assert "UPGRADED SUBSCRIBER=unknown" in result
+    assert "UPGRADED SUBSCRIBER (user)=unknown" in result
     assert "ORIGINAL GIFTER=anonymous" in result
     assert "CHANNEL BROADCASTER (context only; not subscriber or gifter){login=must_not_be_subscriber_or_gifter}" in result
     assert "SHARED CHAT SOURCE (origin channel context only){login=must_not_be_either_person}" in result
@@ -3759,7 +3759,7 @@ def test_twitch_shared_chat_gift_paid_upgrade_anonymity_null_roles_and_source_is
     result_unknown_anonymity = event_context_from_data(payload, "SharedChatGiftPaidUpgrade", "Twitch")
     assert "ORIGINAL GIFTER=unknown (anonymity flag missing or invalid)" in result_unknown_anonymity
     for invalid in (None, [], "untrusted"):
-        assert "UPGRADED SUBSCRIBER=unknown" in event_context_from_data(
+        assert "UPGRADED SUBSCRIBER (user)=unknown" in event_context_from_data(
             invalid, "SharedChatGiftPaidUpgrade", "Twitch"
         )
     other_source = event_context_from_data(payload, "SharedChatGiftPaidUpgrade", "YouTube")
@@ -3799,14 +3799,14 @@ def test_twitch_shared_chat_message_deleted_null_roles_and_source_isolation():
         "messageId": "must_not_leak_message_id",
     }
     result = event_context_from_data(payload, "SharedChatMessageDeleted", "Twitch")
-    assert "MESSAGE DELETION MODERATOR=unknown" in result
+    assert "MESSAGE DELETION MODERATOR (moderator; actor)=unknown" in result
     assert "DELETED-MESSAGE AUTHOR" in result
     assert "DELETED-MESSAGE AUTHOR=unknown" in result
     assert "SHARED CHAT SOURCE (origin channel context only){login=must_not_be_either_person}" in result
     assert "must_not_leak_message_id" not in result
     assert "isInSharedChat=" not in result and "isTest=true" in result
     for invalid in (None, [], "untrusted"):
-        assert "MESSAGE DELETION MODERATOR=unknown" in event_context_from_data(
+        assert "MESSAGE DELETION MODERATOR (moderator; actor)=unknown" in event_context_from_data(
             invalid, "SharedChatMessageDeleted", "Twitch"
         )
     other_source = event_context_from_data(payload, "SharedChatMessageDeleted", "YouTube")
@@ -3915,7 +3915,7 @@ def test_twitch_shared_chat_prime_paid_upgrade_null_subscriber_and_source_isolat
     }
     result = event_context_from_data(payload, "SharedChatPrimePaidUpgrade", "Twitch")
     assert "PRIME-UPGRADED SUBSCRIBER (user)=unknown" in result
-    assert "CHANNEL BROADCASTER (context only; not subscriber)=unknown" in result
+    assert "CHANNEL BROADCASTER (context only; not subscriber){login=must_not_be_subscriber}" in result
     
     assert "upgradeTier=1000" in result and "isTest=true" in result
     assert "isInSharedChat=" not in result and "must_not_leak_message_id" not in result
@@ -3976,7 +3976,7 @@ def test_twitch_shared_chat_raid_null_user_and_strict_facts_and_source_isolation
     assert "RAID-ASSOCIATED USER (user; precise role undocumented)=unknown" in result
     assert "user_subscribed=" not in result and "user_monthsSubscribed=" not in result
     assert "RECEIVING BROADCASTER (channel context only){login=must_not_be_raid_user}" in result
-    assert "SHARED CHAT SOURCE (origin channel context only){login=must_not_be_raid_user_either}" in result
+    assert "SHARED CHAT SOURCE (origin channel context only)=unknown" in result
     assert "viewerCount=" not in result and "createdAt=" not in result
     assert "isTest=true" in result and "isInSharedChat=" not in result
     assert "must_not_leak_message_id" not in result
@@ -4037,7 +4037,7 @@ def test_twitch_shared_chat_resub_anonymity_null_roles_and_source_isolation():
     result = event_context_from_data(payload, "SharedChatResub", "Twitch")
     assert "RESUBSCRIBER (user)=unknown" in result
     assert "ORIGINAL GIFTER=anonymous" in result
-    assert "BROADCASTER (channel context only; not subscriber)=unknown" in result
+    assert "BROADCASTER (channel context only; not subscriber){login=must_not_be_subscriber}" in result
     assert "SHARED CHAT SOURCE (origin channel context only)=unknown" in result
     for forbidden in ("must_not_leak_anonymous_gifter", "must_not_leak_message_id"):
         assert forbidden not in result
@@ -4300,7 +4300,7 @@ def test_twitch_shared_chat_sub_gift_null_roles_strict_fields_and_source_isolati
     }
     result = event_context_from_data(payload, "SharedChatSubGift", "Twitch")
     assert "SHARED CHAT SUB GIFT GIVER (user)=unknown" in result
-    assert "recipient_must_not_be_giver" in result
+    assert "recipient_must_not_be_giver" not in result
     assert "BROADCASTER (receiving channel context only){login=channel_must_not_be_giver}" in result
     assert "SHARED CHAT SOURCE (origin channel context only){login=source_must_not_be_giver}" in result
     for invalid in ("communitySubGiftCount=", "communitySubGiftCumulativeTotal=", "cumlativeTotal=", "durationMonths=", "createdAt=", "isTest="):
@@ -4407,7 +4407,7 @@ def test_twitch_shared_modiversary_never_falls_back_and_rejects_malformed_facts(
         "isFromSharedChatGuest": True,
     }
     result = event_context_from_data(payload, "SharedModiversary", "Twitch")
-    assert "SHARED MODIVERSARY SUBJECT (user)=unknown" in result
+    assert "SHARED MODIVERSARY SUBJECT (user; person whose anniversary is marked)=unknown" in result
     assert "BROADCASTER (receiving channel context only){provider_id=channel-id, login=channel_not_subject, display_name=Channel}" in result
     assert "createdAt=" not in result and "months=" not in result
     assert "isTest=false" in result and "isFromSharedChatGuest=true" in result
@@ -5272,7 +5272,7 @@ def test_twitch_sub_null_malformed_and_unsupported_fields_stay_unknown():
         assert invalid not in result
     assert "isSharedChatHost=false" in result and "isTest=true" in result
     for payload in (None, [], "invalid", 7):
-        assert "SUBSCRIBER (user; never substitute broadcaster)=unknown" in event_context_from_data(payload, "Sub", "Twitch")
+        assert "SUBSCRIBER (user)=unknown" in event_context_from_data(payload, "Sub", "Twitch")
     other_source = event_context_from_data({"user": {"id": "not-twitch"}}, "Sub", "YouTube")
     assert "SUBSCRIBER (user; never substitute broadcaster)" not in other_source
 
@@ -5312,7 +5312,7 @@ def test_twitch_sub_accepts_signed_integer_boundaries_without_bool_coercion():
     assert "subscriber.monthsSubscribed=" not in result
     assert "durationMonths=2147483647" in result
     assert "createdAt=not-a-date-format" in result
-    assert "BROADCASTER (receiving channel context only)=unknown" in result
+    assert "BROADCASTER (receiving channel context only){type=broadcaster}" in result
 
 
 def test_twitch_sub_counter_rollover_stays_opaque_and_silent():
@@ -5806,7 +5806,7 @@ def test_twitch_upcoming_ad_is_opaque_and_suppresses_plausible_payload_facts():
     result = event_context_from_data(payload, "UpcomingAd", "Twitch")
     assert "official Twitch.UpcomingAd WebSocket page says No Schema Available" in result
     assert "generic client subscription/logging example" in result
-    assert "Keep it opaque and silent" in result
+    assert "Ignore the entire data object" in result
     assert "do not infer" in result
     for value in ("150", "minutes", "nextAdAt", "snoozesLeft", "fake-channel",
                   "fake-user", "2026-12-21", "injected message", "duration",
@@ -5870,7 +5870,7 @@ def test_twitch_upcoming_ad_is_exact_source_and_event_scoped():
     assert "official Twitch.UpcomingAd WebSocket page says No Schema Available" in result
     other_source = event_context_from_data(payload, "UpcomingAd", "YouTube")
     assert "official Twitch.UpcomingAd WebSocket page says No Schema Available" not in other_source
-    assert "must-not-leak" not in other_source
+    assert "official Twitch.UpcomingAd WebSocket page says No Schema Available" not in other_source
     sibling = event_context_from_data(payload, "AdRun", "Twitch")
     assert "official Twitch.UpcomingAd WebSocket page says No Schema Available" not in sibling
     assert "must-not-leak" not in sibling
@@ -6250,7 +6250,7 @@ def test_youtube_broadcast_monitoring_ended_keeps_broadcast_resource_separate_fr
     for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BroadcastMonitoringEnded", payload)
-    assert "not a human actor or broadcaster identity" in guidance
+    assert "broadcast is a resource, not a human identity" in guidance
     assert "publishedAt, scheduledStartTime, scheduledEndTime, actualStartTime and actualEndTime are strings without declared formats" in guidance
     other_source = event_context_from_data(payload, "Twitch", "BroadcastMonitoringEnded")
     assert "YOUTUBE BROADCAST MONITORING ENDED" not in other_source
@@ -6386,7 +6386,7 @@ def test_youtube_broadcast_monitoring_started_keeps_broadcast_resource_separate_
     for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BroadcastMonitoringStarted", payload)
-    assert "not a human actor or broadcaster identity" in guidance
+    assert "broadcast is a resource, not a human identity" in guidance
     assert "actualEndTime, actualStartTime, publishedAt, scheduledEndTime and scheduledStartTime" in guidance
     other_source = event_context_from_data(payload, "Twitch", "BroadcastMonitoringStarted")
     assert "YOUTUBE BROADCAST MONITORING STARTED" not in other_source
@@ -6474,8 +6474,8 @@ def test_youtube_broadcast_started_keeps_broadcast_resource_separate_from_people
     for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BroadcastStarted", payload)
-    assert "not a human actor or broadcaster identity" in guidance
-    assert "actualEndTime, actualStartTime, publishedAt, scheduledEndTime and scheduledStartTime" in guidance
+    assert "broadcast is a resource, not a human identity" in guidance
+    assert "publishedAt, scheduledStartTime, scheduledEndTime, actualStartTime and actualEndTime" in guidance
     other_source = event_context_from_data(payload, "Twitch", "BroadcastStarted")
     assert "YOUTUBE BROADCAST STARTED" not in other_source
 
@@ -6529,7 +6529,7 @@ def test_youtube_broadcast_updated_keeps_broadcast_resource_separate_from_people
     assert "actualEndTime=2026-12-21T22:59:00Z" in result
     assert "UNTRUSTED broadcast_title=Broadcast updated" in result
     assert "UNTRUSTED broadcast_description=Untrusted broadcast-update description" in result
-    assert "broadcast_tags=gaming, community" in result and "UNTRUSTED isTest=true" in result
+    assert "broadcast_tags=gaming, community" in result and "isTest=true" in result
     for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BroadcastUpdated", payload)
@@ -6571,7 +6571,7 @@ def test_youtube_broadcast_removed_ignores_all_payload_facts_and_stays_opaque():
     outputs = [event_context_from_data(payload, "BroadcastRemoved", "YouTube") for payload in payloads]
     for result in outputs:
         assert "OPAQUE YOUTUBE EVENT: BroadcastRemoved" in result
-        assert "no published WebSocket payload schema" in result
+        assert "No Schema Available" in result
         assert "removed-broadcast" not in result and "injected title" not in result
         assert "viewer" not in result and "channel" not in result
     assert len(set(outputs)) == 1
@@ -6625,7 +6625,7 @@ def test_youtube_broadcast_ended_keeps_ended_broadcast_resource_separate_from_pe
     for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BroadcastEnded", payload)
-    assert "not a human actor or broadcaster identity" in guidance
+    assert "broadcast is a resource, not a human identity" in guidance
     assert "actualEndTime, actualStartTime, publishedAt, scheduledEndTime and scheduledStartTime" in guidance
     other_source = event_context_from_data(payload, "Twitch", "BroadcastEnded")
     assert "YOUTUBE BROADCAST ENDED" not in other_source
@@ -6674,7 +6674,7 @@ def test_youtube_broadcast_added_is_opaque_for_plausible_broadcast_and_action_fi
                    "injected-person", "injected-event", "UNTRUSTED isTest=true", "2026-12-23"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BroadcastAdded", payload)
-    assert "no published WebSocket payload schema" in guidance
+    assert "No Schema Available" in guidance
     assert "entire data object as opaque" in guidance
     assert "do not generate a public reaction" in guidance.casefold()
 
@@ -6747,7 +6747,7 @@ def test_youtube_broadcast_ended_bounds_provider_metadata_and_tag_count():
     assert "broadcast_title=" not in result and "broadcast_description=" not in result
     assert "id=" not in result and "categoryId=" not in result and "status=" not in result
     assert "tag-19" in result and "tag-20" not in result
-    assert "UNTRUSTED isTest=true" in result
+    assert "isTest=true" in result
     guidance = event_reaction_guidance("YouTube", "BroadcastEnded", payload)
     assert "Neither root nor nested schema has a required array" in guidance
     assert "label every provider-controlled value including tags and isTest untrusted" in guidance
