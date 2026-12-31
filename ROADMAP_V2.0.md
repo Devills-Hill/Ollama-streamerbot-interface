@@ -1,3 +1,10 @@
+### Re-derive account identity metadata during legacy profile migration — December 31, 2026
+
+- Dell1 CI reached **2,089 passed, 1 failed** in `test_apply_creates_application_backup_and_profile_checkpoint_then_rolls_back`.
+- Root cause: `ProfileStore` normalizes legacy profiles with derived identity metadata. Migration changed the stable profile ID to an account-scoped Twitch ID but copied the old legacy metadata unchanged, so profile validation correctly rejected it.
+- Strip the four derived identity fields before validating the migrated profile; validation then re-derives provider, account, resource and scope from the new stable ID. Added a regression using a profile read back from `ProfileStore`, not only a raw legacy fixture.
+- Status: production fix and focused test committed to `develop`; full-suite verification pending.
+
 ### Exercise actual invalid bytes and surrogate identity in history tests — December 31, 2026
 
 - Dell1 CI reached **2,068 passed, 1 failed** in `test_history_append_rejects_surrogate_delivery_identity`.

@@ -51,6 +51,24 @@ class CommandRedeemMigrationTests(unittest.TestCase):
         self.assertEqual(migrated["permission"], source["permission"])
         self.assertEqual(migrated["identity_scope"], "account_scoped")
 
+    def test_preview_rederives_identity_metadata_from_stored_legacy_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ProfileStore(Path(directory) / "profiles.json")
+            source = legacy_reward()
+            store.save(source, 0)
+            stored = store.snapshot()["profiles"]
+            plan = build_migration_preview(
+                stored,
+                [{"kind": "redeem", "old_id": source["id"],
+                  "new_id": "twitch:12345:redeem:reward-1"}],
+                {("redeem", "twitch:12345:redeem:reward-1")},
+            )
+            migrated = plan["profiles"][0]["_profile"]
+            self.assertEqual(migrated["identity_provider"], "twitch")
+            self.assertEqual(migrated["account_id"], "12345")
+            self.assertEqual(migrated["resource_id"], "reward-1")
+            self.assertEqual(migrated["identity_scope"], "account_scoped")
+
     def test_preview_rejects_unverified_destination_and_duplicate_mapping(self):
         source = legacy_reward()
         mapping = {"kind": "redeem", "old_id": source["id"],

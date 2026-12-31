@@ -76,6 +76,10 @@ def build_migration_preview(
         migrated = dict(profile)
         migrated["id"] = new_id
         migrated["enabled"] = False
+        # These fields are derived from the stable profile ID. A migrated
+        # account-scoped ID must not retain the old legacy identity metadata.
+        for field in ("identity_provider", "account_id", "resource_id", "identity_scope"):
+            migrated.pop(field, None)
         normalized = validate_profile(migrated)
         planned.append({
             "kind": kind, "display_name": normalized["display_name"],
