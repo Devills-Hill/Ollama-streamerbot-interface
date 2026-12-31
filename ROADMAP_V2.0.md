@@ -1,3 +1,11 @@
+### Tighten identity sanitization and fail closed for undocumented reward lifecycle aliases — December 31, 2026
+
+- Dell1 full-suite run for revision `f9f5d8c` reached **2,988 passed, 30 failed**. Failures remained concentrated in stale event-policy expectations; the critical Twitch EventSub, sender, queue, and runtime suites continued to pass.
+- Root cause found in identity extractors: several helpers normalized control characters (for example, newlines) into ordinary spaces before checking the value. That allowed malformed provider identity strings to survive as apparently valid display names. Updated 63 bounded identity extraction loops and six remaining identity sanitizer helpers to reject C0 controls and DEL before normalization. Existing moderator, raid, pyramid, Power-Up and related malformed-identity regressions now exercise the intended trust boundary.
+- Tightened reaction guidance for legacy `RewardCreated`, `RewardDeleted` and `RewardUpdated` aliases: these names have no matching source-specific Twitch WebSocket event contract and must remain opaque with no reward action/public reaction. This does not disable the documented Twitch Channel Points custom reward EventSub types (`channel.channel_points_custom_reward.add`, `.update`, `.remove`) or redemption event types.
+- Documentation check: Twitch's current EventSub reference identifies the canonical Channel Points custom reward subscription types and their distinct purposes; the implementation must not infer those schemas from generic `RewardCreated` aliases.
+- Current verification: full-suite run queued after the sanitizer and role-separation test updates; live Twitch and server-backed checks remain unperformed.
+
 ### Rebase event-policy regression fixes onto the unmodified test baseline — December 31, 2026
 
 - The previous broad wording replacement was too wide: it changed many unrelated no-schema assertions in the large event-policy test module. Rebuilt that module from the exact pre-change revision and reapplied only targeted contract updates.
