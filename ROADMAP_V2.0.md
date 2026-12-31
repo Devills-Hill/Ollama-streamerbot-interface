@@ -3993,3 +3993,10 @@
 - The new end-to-end projection assertion correctly decoded the JSON-serialized fragment context, but its test module lacked the standard-library `json` import. Added the missing test import; no production behaviour or validation changed.
 - Test commit: pending.
 - Status: test harness corrected; full-suite rerun pending.
+
+
+### Native chat action role projection regression fixture — December 31, 2026
+
+- Dell1 full-suite run `74c7d24314eddbba6b125627c94e0a13` at revision `7763d3c02fbf7f0deb8b3f7ffa85695fb19a1745` reached **1,879 passed, 1 failed** in `NativeTwitchEventSubToNativeActionPipelineTests.test_eventsub_chat_fragments_reach_native_action_trigger_context`.
+- The action router correctly withheld role projection because the test reconstructed a partial normalized event without its required `broadcaster_user_id` scope. The real runtime contract includes that field. Updated the test event to preserve the broadcaster identity from the normalized runtime payload; production role validation remains strict.
+- Test commit: pending. Full-suite rerun pending.
