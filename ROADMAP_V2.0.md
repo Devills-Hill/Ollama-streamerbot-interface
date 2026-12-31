@@ -1,3 +1,11 @@
+### Align Twitch ChatSlowModeOn tests with its unpublished WebSocket schema — December 31, 2026
+
+- The next full-suite run passed 2,503 tests before reaching stale `ChatSlowModeOn` coverage. The event's reviewed production contract is explicitly opaque because Twitch publishes no WebSocket payload schema; the tests still expected moderator/broadcaster identity and Action-trigger fields to be interpreted as event payload.
+- Replaced both positive and null-moderator tests with assertions that documented and undocumented packet fields remain opaque, identities/state are not surfaced, and no public reaction is authorized. The cross-provider variant remains an unknown source/event pair and does not inherit Twitch-specific handling.
+- Status: tests aligned to the reviewed no-schema contract; full-suite rerun pending.
+
+
+
 ### Keep unknown-provider Twitch slow-mode event pairs opaque in regression tests — December 31, 2026
 
 - The next full-suite run passed 2,500 tests and exposed one stale cross-provider expectation. The test assumed an unknown provider reusing the Twitch-only `ChatSlowModeChanged` event name would fall back to generic identity extraction.
