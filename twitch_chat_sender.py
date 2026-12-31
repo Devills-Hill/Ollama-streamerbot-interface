@@ -77,6 +77,10 @@ class TwitchChatSender:
         self._delivery_metrics_lock = threading.Lock()
         self._delivery_metrics_path = Path(metrics_path) if metrics_path is not None else None
         self._delivery_metrics = self._load_delivery_metrics()
+        # Confirmed sends remain visible in this process even when durable
+        # metrics storage is temporarily unavailable. Pending deltas are
+        # merged into the next successful atomic write.
+        self._pending_delivery_metrics = self._empty_delivery_metrics()
         # Serialize the cooldown check and provider request as one operation.
         # Otherwise concurrent callers can all pass the check before one
         # receives a 429 and establishes the shared cooldown.
@@ -159,10 +163,22 @@ class TwitchChatSender:
             return empty
         return dict(raw)
 
-    def _persist_delivery_metrics(self, status: str) -> None:
+    def _record_pending_delivery_metric(self, status: str) -> None:
+        if status not in self._pending_delivery_metrics:
+            return
+        if (self._pending_delivery_metrics["attempts"] < 2147483647
+                and self._pending_delivery_metrics[status] < 2147483647):
+            self._pending_delivery_metrics["attempts"] += 1
+            self._pending_delivery_metrics[status] += 1
+
+    def _persist_delivery_metrics(self, status: str) -> bool:
         path = self._delivery_metrics_path
         if path is None:
-            return
+            return False
+        # Record the authoritative provider result before attempting I/O. If
+        # persistence fails, delivery_health still reports the confirmed send
+        # and a later successful write can merge this pending delta.
+        self._record_pending_delivery_metric(status)
         temporary = None
         lock_descriptor = None
         try:
@@ -175,12 +191,11 @@ class TwitchChatSender:
                 raise OSError("Delivery metrics lock is not a regular file.")
             os.fchmod(lock_descriptor, 0o600)
             fcntl.flock(lock_descriptor, fcntl.LOCK_EX)
-            # Read the latest committed aggregate only after acquiring the
-            # cross-worker lock, then apply this single delivery delta.
+            # Merge this worker's unsaved confirmed deliveries with the latest
+            # committed aggregate only after acquiring the cross-worker lock.
             merged = self._load_delivery_metrics()
-            if merged["attempts"] < 2147483647 and merged[status] < 2147483647:
-                merged["attempts"] += 1
-                merged[status] += 1
+            for key, value in self._pending_delivery_metrics.items():
+                merged[key] = min(2147483647, merged[key] + value)
             descriptor, temporary = tempfile.mkstemp(
                 prefix=".twitch-chat-metrics-", suffix=".tmp", dir=path.parent,
             )
@@ -193,12 +208,13 @@ class TwitchChatSender:
             os.replace(temporary, path)
             temporary = None
             self._delivery_metrics = merged
-        except BaseException:
-            # Telemetry persistence is strictly best-effort. Filesystem,
-            # locking, serializers and platform adapters may fail; none may
-            # replace an already determined delivery result, including when
-            # a host adapter raises a process-level exception.
-            pass
+            self._pending_delivery_metrics = self._empty_delivery_metrics()
+            return True
+        except Exception:
+            # Ordinary telemetry I/O failures must not alter a confirmed
+            # provider delivery. BaseException subclasses such as
+            # KeyboardInterrupt/SystemExit are deliberately allowed through.
+            return False
         finally:
             if temporary is not None:
                 try:
@@ -225,7 +241,10 @@ class TwitchChatSender:
             latest = self._load_delivery_metrics()
             if latest["attempts"] >= self._delivery_metrics["attempts"]:
                 self._delivery_metrics = latest
-            return dict(self._delivery_metrics)
+            reported = dict(self._delivery_metrics)
+            for key, value in self._pending_delivery_metrics.items():
+                reported[key] = min(2147483647, reported[key] + value)
+            return reported
 
     def send_chat(self, message: OutboundMessage) -> DeliveryResult:
         with self._send_lock:
