@@ -233,10 +233,11 @@ _PROCESS_BOOT_ID = secrets.token_hex(16)
 def _transaction_guard(marker_path: str | Path):
     """Serialize coordinated recovery transactions across backend processes.
 
-    The OS file lock is re-entrant within the owning thread. Continuation
-    currently calls the public preview operation while already holding this
-    transaction guard; opening and flocking the same lock file a second time
-    would deadlock even though the in-process transaction lock is an RLock.
+    Nested acquisition by the owning thread reuses the already-held OS lock.
+    Continuation calls the public preview operation while already holding this
+    guard; opening and flocking the same lock file a second time would deadlock
+    even though the in-process transaction lock is an RLock. Other threads and
+    processes still contend on the OS lock.
     """
     target = Path(marker_path)
     lock_key = os.path.normcase(os.path.abspath(os.fspath(target)))
