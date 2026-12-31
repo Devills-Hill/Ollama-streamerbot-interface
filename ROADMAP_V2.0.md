@@ -1,3 +1,10 @@
+### Restore the full pytest suite after focused Twitch sender verification — December 31, 2026
+
+- Dell1 CI job `55fa595ce182a7b7581992346f25be85` passed the focused EventSub identity and chat-sender batch: 69 passed, 7,895 deselected.
+- Inspection of `pytest.ini` showed the temporary `-k "TwitchEventSubBoundIdentityTests or TwitchChatSenderTests"` filter was still active. This meant recent green CI runs were not full-suite verification.
+- Removed the temporary filter while retaining the bounded failure cap and concise tracebacks. The next Dell1 run must exercise the complete repository test suite; do not treat the focused pass as an MVP/full-suite gate.
+- Status: full-suite gate restored on `develop`; queue and triage the complete run next.
+
 ### Fix sender regression batch: token fixture, invalid reply IDs and readable drop reasons — December 31, 2026
 
 - Focused Dell1 run at `77bc22d` reported 66 passed and 3 failures:
