@@ -4042,3 +4042,10 @@
 - Dell1 CI job `24407d53df504a26d5db436ecb7cfc7b` at revision `d4437aecbbd29a9f48afc340dbff31080f78baa2` stopped after **1,217 passed, 1 failed** in `NativeActionTriggerRouterTests.test_chat_message_required_roles_match_authoritative_twitch_roles`.
 - The synthetic role event omitted the authenticated Twitch broadcaster `account_id`, while the production role projection intentionally requires the envelope account to match the channel/broadcaster identity. Added `account_id="100"` to the valid role fixture; production authorization checks remain strict.
 - Test fixture correction committed to `develop`; a fresh full-suite run is required.
+
+
+### Founder badge role-filter fixture correction — December 31, 2026
+
+- Dell1 CI job `9b618f7985d81c28fc3649e060f1c76a` at revision `db8dfcdc243fe4badf3d14856d62b2e19741098c` stopped after **1,280 passed, 1 failed** in `NativeActionTriggerRouterTests.test_twitch_founder_badge_satisfies_subscriber_role_filters`.
+- The synthetic Twitch role event omitted the authenticated broadcaster `account_id`; role-based matching intentionally fails closed unless the normalized account identity matches the channel identity. Added `account_id="100"` to the fixture without relaxing production checks.
+- Regression fixture commit: `4ffc578020786910e580eb830890e4b525167177`. A new full-suite CI run is required.
