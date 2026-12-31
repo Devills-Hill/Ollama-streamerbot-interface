@@ -1617,7 +1617,7 @@ def normalize_vip_notification(frame: dict[str, Any], *, broadcaster_user_id: st
     data["user_id"] = event["user_id"]
     occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"))
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
-        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=data["user_id"],
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
         occurred_at=occurred_at, delivery_id=delivery_id, data=data)
 
 
