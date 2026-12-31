@@ -546,6 +546,7 @@ class CoordinatedRecoveryResolutionTests(CoordinatedRecoveryPreviewTests):
         self.assertTrue(finished.is_set())
         self.assertEqual(errors, [])
 
+    @unittest.skipUnless(os.name == "posix", "tests POSIX flock contention semantics")
     def test_transaction_guard_still_serializes_distinct_threads(self):
         import threading
         from coordinated_recovery import _transaction_guard
