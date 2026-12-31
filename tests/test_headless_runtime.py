@@ -4816,12 +4816,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
             return_value=(False, "not_a_command")
         )
-        bot_status = {
-            "connected": True, "user_id": "52669597", "login": "devills_hill",
-        }
+        def unavailable_bot_status():
+            raise OSError("token store temporarily unavailable")
+
         runtime.native_twitch_adapter = SimpleNamespace(
             _websocket=SimpleNamespace(bot_user_id="52669597"),
-            oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: bot_status)),
+            oauth=SimpleNamespace(store=SimpleNamespace(status=unavailable_bot_status)),
         )
 
         runtime._handle_event({
