@@ -1426,6 +1426,22 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertFalse(adapter._redemption_status_store.has_delivery("eventsub-status-retry"))
             self.assertNotIn("eventsub-status-retry", adapter._pending_redemption_deliveries)
 
+    def test_adapter_identity_mismatch_is_a_terminal_admission_rejection(self):
+        from provider_contracts import EventAdmissionOutcome
+        with tempfile.TemporaryDirectory() as root:
+            received = []
+            adapter = self.make_adapter(root, callback=received.append, broadcaster_user_id="123")
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.chat.message",
+                channel_id="123", account_id="different-account", actor_id="viewer-1",
+                occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-wrong-account",
+                data={"broadcaster_user_id": "123", "message": "hello", "user_id": "viewer-1"},
+            )
+            self.assertIs(
+                adapter._receive_normalized_event(event), EventAdmissionOutcome.REJECTED,
+            )
+            self.assertEqual(received, [])
+
     def test_false_runtime_admission_propagates_chat_rejection_for_retry(self):
         with tempfile.TemporaryDirectory() as root:
             attempts = []
