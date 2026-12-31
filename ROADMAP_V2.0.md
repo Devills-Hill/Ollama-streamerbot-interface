@@ -1,3 +1,12 @@
+### Restore socket-close failure-class diagnostics in EventSub shutdown state — December 31, 2026
+
+- Static runtime-source inspection found a second literal escaped-newline defect in `twitch_eventsub.py`: the `socket_close_error_types` mapping entry was accidentally swallowed by its preceding comment.
+- The existing regression `TwitchEventSubRetiredSocketCleanupTests.test_independent_socket_close_failures_remain_visible_across_retries` asserts this field and verifies independent failure classes remain visible as sockets are retried.
+- Replaced the literal `\\n` sequences with real source newlines so the diagnostics field is included in the returned shutdown snapshot. This is a real state-reporting fix, not a test relaxation.
+- Status: production fix committed; current full-suite run is still in progress.
+
+
+
 ### Repair dispatch-gate inspect rate-window calculation — December 31, 2026
 
 - Dell1 CI for revision `81e1a57f18aa42de00ff1230baf4fb4cdd062948`: **2,177 passed, 1 failed** in `DispatchGateTests.test_inspect_accounts_for_profile_and_user_capacity_without_mutating`.
