@@ -223,6 +223,7 @@ except ImportError:  # pragma: no cover - POSIX
     msvcrt = None
 
 _TRANSACTION_LOCK = threading.RLock()
+_TRANSACTION_LOCAL = threading.local()
 _TRANSACTION_MAX_BYTES = 16 * 1024
 _TRANSACTION_STATES = {"applying", "completed", "failed"}
 _PROCESS_BOOT_ID = secrets.token_hex(16)
@@ -230,8 +231,28 @@ _PROCESS_BOOT_ID = secrets.token_hex(16)
 
 @contextmanager
 def _transaction_guard(marker_path: str | Path):
-    """Serialize coordinated recovery transactions across backend processes."""
+    """Serialize coordinated recovery transactions across backend processes.
+
+    The OS file lock is re-entrant within the owning thread. Continuation
+    currently calls the public preview operation while already holding this
+    transaction guard; opening and flocking the same lock file a second time
+    would deadlock even though the in-process transaction lock is an RLock.
+    """
     target = Path(marker_path)
+    lock_key = os.path.normcase(os.path.abspath(os.fspath(target)))
+    held = getattr(_TRANSACTION_LOCAL, "held", None)
+    if held is None:
+        held = {}
+        _TRANSACTION_LOCAL.held = held
+    existing = held.get(lock_key)
+    if existing is not None:
+        existing["depth"] += 1
+        try:
+            yield
+        finally:
+            existing["depth"] -= 1
+        return
+
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     lock_path = target.with_name(target.name + ".lock")
     flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
@@ -254,16 +275,24 @@ def _transaction_guard(marker_path: str | Path):
             msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
         else:  # pragma: no cover - unsupported platform
             raise OSError("No supported coordinated recovery process-lock primitive.")
+        held[lock_key] = {"fd": fd, "depth": 1}
         try:
             yield
         finally:
-            if fcntl is not None:
-                fcntl.flock(fd, fcntl.LOCK_UN)
-            elif msvcrt is not None:  # pragma: no cover - Windows
-                os.lseek(fd, 0, os.SEEK_SET)
-                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-    finally:
-        os.close(fd)
+            held.pop(lock_key, None)
+            try:
+                if fcntl is not None:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+                elif msvcrt is not None:  # pragma: no cover - Windows
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+            finally:
+                os.close(fd)
+    except BaseException:
+        # If setup failed before ownership was recorded, close the descriptor.
+        if held.get(lock_key, {}).get("fd") != fd:
+            os.close(fd)
+        raise
 
 
 def _write_transaction_marker(path: str | Path, document: dict) -> None:
