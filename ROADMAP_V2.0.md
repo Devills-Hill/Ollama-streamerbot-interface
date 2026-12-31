@@ -1,3 +1,11 @@
+### Read the installed archive digest for assessment fixtures — December 31, 2026
+
+- Dell1 CI for revision `48e6dc1e4ad783a1dc92ecf3ce26216178a99542`: **1,934 passed, 1 failed** in the assessment-filter fixture. The test derived `archive_sha256` from a fresh export, but export can advance its `exported_at` timestamp and therefore produce a new digest rather than the digest of the installed archive that the listing API validates against.
+- Updated both archive assessment fixtures to read the digest from the installed configured archive file itself, matching the API's trust boundary and preventing time-dependent snapshot mismatch.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Assessment-filter test uses complete archive-bound audit metadata — December 31, 2026
 
 - Dell1 CI for revision `28f4dbf57f4b2c980bff2a871af64432cf8ab4df`: **1,934 passed, 1 failed**. The assessment-filter test returned only an unsupported free-form `reviewed` value; the archive history API correctly requires a recognized outcome plus full audit metadata bound to the archive digest.
