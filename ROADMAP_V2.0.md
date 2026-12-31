@@ -1,3 +1,10 @@
+### Decouple history pagination bounds from configured retention — December 31, 2026
+
+- Dell1 CI reached **2,067 passed, 1 failed** in `test_failed_retention_write_preserves_live_limit`.
+- Root cause: `snapshot()` rejected its default 100-record page when the store's configured retention limit was below 100. The dashboard also requests a 100-record page explicitly, so a valid low-retention configuration could break history reads.
+- Treat page size and offset as bounded query parameters (`MAX_RECORDS`), independent of the retention cap; the persisted record count naturally limits returned rows. Added a regression test with retention set to two and a 100-record page request.
+- Status: production fix and focused regression committed to `develop`; full-suite verification pending.
+
 ### Assert fail-closed dedupe parsing preserves malformed evidence — December 31, 2026
 
 - Dell1 CI for revision `3dd18018aa2d278253fc9e720c55430863625dbc`: **2,064 passed, 1 failed** in `DurableDispatchDedupeStoreTests.test_store_rejects_unknown_top_level_schema_fields`.

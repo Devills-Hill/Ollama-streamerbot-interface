@@ -230,9 +230,13 @@ class CommandRedeemHistoryStore:
 
     def snapshot(self, *, profile_id: str | None = None, limit: int = 100,
                  offset: int = 0, outcome: str | None = None) -> dict[str, Any]:
-        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= self.max_records:
+        # Page size and offset are query bounds, not retention settings.
+        # A caller may request the normal 100-record page even when retention
+        # is configured below 100; the persisted record set naturally bounds
+        # the number of results returned.
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_RECORDS:
             raise ValueError("History limit is outside the supported range.")
-        if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= self.max_records:
+        if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= MAX_RECORDS:
             raise ValueError("History offset is outside the supported range.")
         if profile_id is not None and (type(profile_id) is not str or len(profile_id) > 200):
             raise ValueError("Profile identity is invalid.")

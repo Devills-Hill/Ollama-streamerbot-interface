@@ -227,6 +227,18 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
                 store.snapshot()
             self.assertEqual(store.max_records, 10)
 
+    def test_snapshot_page_size_is_independent_of_retention_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = CommandRedeemHistoryStore(Path(directory) / "history.json", max_records=10)
+            profile = {"kind": "command", "id": "command:one"}
+            store.append(profile, "event-1", "admitted")
+            store.set_retention(2, expected_revision=store.snapshot()["revision"])
+            snapshot = store.snapshot(limit=100)
+            self.assertEqual(snapshot["retention_limit"], 2)
+            self.assertEqual(snapshot["limit"], 100)
+            self.assertEqual(len(snapshot["records"]), 1)
+
+
     def test_failed_retention_write_preserves_live_limit(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as directory:
