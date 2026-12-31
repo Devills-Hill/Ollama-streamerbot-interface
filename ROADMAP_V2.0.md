@@ -3911,3 +3911,9 @@
 - The second hand-built cheer fixture also omitted the authenticated broadcaster `account_id` required by the production envelope validation. Added the matching account ID; no production checks were relaxed.
 - Test-only commit: `1beea23ef9332083e2b3cb7ee43a3c529f517640`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Twitch shoutout subscription identity and scope correction
+- Full CI run `ec27d5ba236151f7660fd34d8d95dcab` reached 1,774 passing tests before exposing an incomplete anonymous-cheer fixture; the fixture omitted the authenticated broadcaster `account_id`. Corrected the fixture without weakening production identity validation.
+- Shoutout subscription token selection now requires the token store's authenticated `user_id` to equal the broadcaster/moderator identity in the EventSub condition. It accepts either `moderator:read:shoutouts` or `moderator:manage:shoutouts`, as Twitch documents, and no longer silently falls back to a token with unknown identity or insufficient scope.
+- Added regression coverage for manage-only authorization and rejection of a correctly scoped token belonging to another Twitch user. Full suite verification is pending.
