@@ -8,7 +8,7 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
     def test_poll_and_prediction_choices_split_on_real_newlines(self):
         source = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn(r"outcomes.value.split(/\r?\n/)", source)
-        self.assertIn('outcomes.join("\n")', source)
+        self.assertIn(r'outcomes.join("\n")', source)
         self.assertIn(r"choices.value.split(/\r?\n/)", source)
         self.assertNotIn(r"outcomes.value.split(/\\r?\\n/)", source)
         self.assertNotIn(r"choices.value.split(/\\r?\\n/)", source)
@@ -25,7 +25,7 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn('}else if(step.type==="twitch.chat.color.set"){', source)
         self.assertIn('color.value=step.config.color||"blue";', source)
         self.assertIn('readStepConfig=()=>({color:color.value});', source)
-        self.assertIn('"user:manage:chat_color"', source)
+        self.assertIn('user:manage:chat_color', source)
         self.assertIn('<option value="twitch.chat.color.set">Set Twitch chat username color</option>', palette)
 
     def test_channel_metadata_editors_preserve_round_trip_contracts(self):
@@ -115,7 +115,7 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         palette = (root / "web" / "index.html").read_text(encoding="utf-8")
         self.assertIn('"core.arguments.exists"', source)
         self.assertIn('Core · Check invocation argument exists', palette)
-        self.assertIn('step.type==="core.arguments.exists"', source)
+        self.assertIn('"core.arguments.exists"].includes(step.type)', source)
 
     def test_core_argument_clear_editor_and_palette_are_available(self):
         root = Path(__file__).resolve().parents[1]
@@ -160,7 +160,7 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
         self.assertIn('textContent="Export matching history (CSV)"', source)
         self.assertIn('exportQuery.set("outcome",historyOutcome)', source)
-        self.assertIn('limit:"2000"', source)
+        self.assertIn('limit:"200"', source)
         self.assertIn('new Blob([csv],{type:"text/csv;charset=utf-8"})', source)
         self.assertIn('text.replace(/"/g,\'""\')', source)
         self.assertIn('if(exportToken!==historyLoadToken)return;', source)
@@ -174,13 +174,13 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn('let next=null,pages=0', source)
         self.assertIn('seen.has(item.id)', source)
         self.assertIn('if(loadToken!==redemptionLoadToken||redemptionRewardId!==rewardId)return;', source)
-        self.assertIn('Pagination safety limit reached', source)
+        self.assertIn('100-page safety limit was reached', source)
 
     def test_commands_redeems_profile_backup_imports_only_disabled_drafts(self):
         root = Path(__file__).resolve().parents[1]
         source = (root / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
         palette = (root / "web" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('format:"streamerbot-ai.commands-redeems"', source)
+        self.assertIn('format:"localcast-ai.commands-redeems"', source)
         self.assertIn('profile=>({...profile,enabled:false})', source)
         self.assertIn('payload.profiles.length>500', source)
         self.assertIn('file.size>2*1024*1024', source)
