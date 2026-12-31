@@ -1,3 +1,12 @@
+### Membership backup round-trip fixture uses identity-key contract — December 31, 2026
+
+- Dell1 CI for revision `165871419ef6779cc28d6849173348a0c4446ae7`: **1,945 passed, 1 failed** in `BackupManagerTests.test_backup_restore_round_trips_viewer_membership_groups`.
+- The test supplied optional display labels to `remove_member()` and `contains()`, whose contract accepts only the provider-qualified identity key fields. Labels are retained by `add_member()` but are not part of membership-key operations.
+- Updated the test to use a stripped provider/platform/account/user identity for remove and contains, while preserving labels in the stored member record and backup/restore assertions.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Repair backup publication capability guard — December 31, 2026
 
 - Dell1 CI for revision `13c2e4e89a0897cc00d460a3682a57c991a02443`: **1,940 passed, 1 failed** in `BackupManagerTests.test_backup_contains_app_data_manifest_and_excludes_backup_folder`.
