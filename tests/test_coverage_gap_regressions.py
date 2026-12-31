@@ -1337,8 +1337,9 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("anonymous=true", details)
         self.assertNotIn("CHEERER (user; never substitute broadcaster){", details)
         other_source = event_context_from_data(payload, "Cheer", "OtherProvider")
-        self.assertNotIn("CHEERER=unknown", other_source)
-        self.assertIn("DEVILLS HILL", other_source)
+        self.assertIn("OPAQUE EVENT: OtherProvider.Cheer", other_source)
+        self.assertNotIn("DEVILLS HILL", other_source)
+        self.assertNotIn("bits=50", other_source)
 
     def test_twitch_chat_slow_mode_changed_is_opaque(self):
         payload = {
