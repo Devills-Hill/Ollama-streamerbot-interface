@@ -340,15 +340,18 @@ class BackupManagerTests(unittest.TestCase):
                 "login": "viewer", "display_name": "Viewer",
             }
             store.add_member("regulars", identity)
+            member_key = {key: identity[key] for key in (
+                "provider", "platform", "account_id", "user_id",
+            )}
 
             snapshot = create_backup(root)
-            store.remove_member("regulars", identity)
-            self.assertFalse(store.contains("regulars", identity))
+            store.remove_member("regulars", member_key)
+            self.assertFalse(store.contains("regulars", member_key))
 
             restored = restore_backup(root, snapshot["filename"])
             self.assertTrue(restored["restored"])
             recovered = MembershipGroupStore(groups_path)
-            self.assertTrue(recovered.contains("regulars", identity))
+            self.assertTrue(recovered.contains("regulars", member_key))
             self.assertEqual(recovered.list_groups()[0]["member_count"], 1)
 
 
