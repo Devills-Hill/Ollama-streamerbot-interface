@@ -92,7 +92,7 @@ def test_twitch_raid_action_is_available_and_has_explicit_target_editor():
     assert 'else if(step.type==="twitch.raid.create")' in app
     assert 'readStepConfig=()=>({user_id:target.value.trim()})' in app
     assert 'channel:manage:raids' in app
-    assert 'ambiguous outcomes must be checked on Twitch before any manual retry.' in app
+    assert 'A timeout is ambiguous, so check Twitch before retrying.' in app
 
 
 def test_twitch_pinned_chat_actions_are_available_and_have_editors():
@@ -122,8 +122,8 @@ def test_chat_send_editor_only_advertises_the_native_twitch_transport():
 def test_twitch_reward_redemption_editor_exposes_redeemer_identity_filters_and_preview_data():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
     assert 'field("Redeemer Twitch user ID (exact)","user_id","text","",32)' in app
-    assert 'field("Redeemer login (exact)","user_login")' in app
-    assert 'field("Redeemer display name (exact)","user_name")' in app
+    assert 'field("Redeemer login (exact)","user_login","text","",25)' in app
+    assert 'field("Redeemer display name (exact)","user_name","text","",25)' in app
     assert '"user_id","user_login","user_name"].forEach(key=>' in app
     assert 'user_id:config.user_id||"sample-viewer-id"' in app
     assert 'user_login:config.user_login||"sample_viewer"' in app
@@ -205,9 +205,8 @@ def test_twitch_channel_points_reward_and_redemption_management_editors_are_disc
         assert f'value="{action}"' in html
         for fragment in fragments:
             assert fragment in app
-    assert '"twitch.channel_points.reward.create":{purpose:' in app
-    assert '"twitch.channel_points.reward.update":{purpose:' in app
-    assert '"twitch.channel_points.redemption.update":{purpose:' in app
+    assert 'Requires channel:manage:redemptions' in app
+    assert 'Use {{rewardId}} and {{redemptionId}} to target the redemption that fired the Twitch trigger.' in app
 
 def test_twitch_redemption_trigger_preview_uses_twitch_provider_for_native_matching():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
@@ -235,7 +234,7 @@ def test_core_variable_decrement_is_available_and_round_trips_editor_configurati
     assert 'step.type==="core.variables.decrement"?"Decrement amount":step.type==="core.variables.multiply"' in app
     assert 'step.type==="core.variables.decrement"?"Decrement by":step.type==="core.variables.multiply"' in app
     assert '"core.variables.decrement":{purpose:"Decrements a numeric execution variable."' in app
-    assert 'type==="core.variables.decrement")config={name:value||"counter",amount:1}' in app
+    assert 'type==="core.variables.increment"||type==="core.variables.decrement"||type==="core.variables.multiply"||type==="core.variables.divide"||type==="core.variables.modulo")config={name:value||"counter",amount:1}' in app
 
 
 def test_core_variable_multiply_is_available_in_dashboard_editor():
@@ -246,7 +245,7 @@ def test_core_variable_multiply_is_available_in_dashboard_editor():
     assert 'step.type==="core.variables.multiply"?"Multiply amount":step.type==="core.variables.divide"' in app
     assert 'step.type==="core.variables.multiply"?"Multiply by":step.type==="core.variables.divide"' in app
     assert '"core.variables.multiply":{purpose:"Multiplies a numeric execution variable."' in app
-    assert 'type==="core.variables.multiply")config={name:value||"counter",amount:1}' in app
+    assert 'type==="core.variables.increment"||type==="core.variables.decrement"||type==="core.variables.multiply"||type==="core.variables.divide"||type==="core.variables.modulo")config={name:value||"counter",amount:1}' in app
 
 
 def test_core_variable_divide_is_available_in_dashboard_editor():
@@ -257,7 +256,7 @@ def test_core_variable_divide_is_available_in_dashboard_editor():
     assert 'step.type==="core.variables.divide"?"Division amount":step.type==="core.variables.modulo"' in app
     assert 'step.type==="core.variables.divide"?"Divide by":step.type==="core.variables.modulo"' in app
     assert '"core.variables.divide":{purpose:"Divides a numeric execution variable."' in app
-    assert 'type==="core.variables.divide")config={name:value||"counter",amount:1}' in app
+    assert 'type==="core.variables.increment"||type==="core.variables.decrement"||type==="core.variables.multiply"||type==="core.variables.divide"||type==="core.variables.modulo")config={name:value||"counter",amount:1}' in app
 
 
 def test_core_variable_modulo_is_available_in_dashboard_editor():
