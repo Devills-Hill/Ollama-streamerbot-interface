@@ -12292,7 +12292,7 @@ class TwitchCharityAmountPrecisionRuntimeTests(unittest.TestCase):
         return NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.charity_campaign.progress", channel_id="100",
             account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
-            delivery_id=delivery, data={"broadcaster_user_id":"100",
+            delivery_id=delivery, data={"broadcaster_user_id":"100","campaign_id":"campaign-123",
                 "current_amount":{"value":2500,"decimal_places":current_decimals,"currency":"USD"},
                 "target_amount":{"value":10000,"decimal_places":target_decimals,"currency":"USD"}})
 
