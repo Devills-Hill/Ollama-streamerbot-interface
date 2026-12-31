@@ -4017,3 +4017,12 @@
 - Added the authenticated broadcaster account identity to the synthetic event. Production exactly-once and identity validation remain unchanged.
 - Test commit: `7b1e2c3be1d700a96b8f0151b3653dede5e34727`.
 - Status: fixture corrected; fresh full-suite rerun pending.
+
+
+### Twitch chat broadcaster identity filters — December 31, 2026
+
+- Dell1 full-suite run `6173844929c7a7ed49f8afc363a777d3` on revision `67de62fb2e03195aa10ae87d0b82e7896c8b6a34` reached **1,890 passed, 1 failed** at `NativeTwitchCheerPayloadTests.test_runtime_chat_channel_scope_supplies_broadcaster_identity`.
+- The existing chat trigger allow-list rejected the documented `broadcaster_user_id` filter as an unsupported config key, so a valid broadcaster-scoped chat trigger with a role filter never reached the matcher. Added the filter to chat-message and chat-command contracts and bind it to the event's broadcaster payload, channel and authenticated account IDs.
+- Tightened role-badge authority so role-filtered chat events also require the normalized authenticated `account_id` to equal the broadcaster. This prevents a channel/payload identity from being accepted under a different authenticated account.
+- Production commit: `7130aa22610330299c6030cf414228b4a57a1fb7`.
+- Status: IMPLEMENTED — focused and full-suite verification pending.
