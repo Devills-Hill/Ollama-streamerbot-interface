@@ -163,7 +163,7 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn('limit:"200"', source)
         self.assertIn('new Blob([csv],{type:"text/csv;charset=utf-8"})', source)
         self.assertIn('text.replace(/"/g,\'""\')', source)
-        self.assertIn('if(exportToken!==historyLoadToken)return;', source)
+        self.assertIn('if(exportToken!==historyLoadToken||!historyIsCurrent())return;', source)
 
     def test_twitch_redemption_export_walks_all_cursor_pages_safely(self):
         source = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
