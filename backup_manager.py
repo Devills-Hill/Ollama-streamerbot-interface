@@ -1158,6 +1158,25 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                         # than allowing a cleanup guard failure to silently
                         # replace the primary restore outcome.
                         stage_cleanup_error = error
+                if (stage_cleanup_error is None and stage_name is not None
+                        and data_fd >= 0 and stage_fd >= 0):
+                    try:
+                        if os.listdir(stage_fd):
+                            raise RuntimeError("Restore staging directory is not empty after cleanup.")
+                        current_stage = os.stat(
+                            stage_name, dir_fd=data_fd, follow_symlinks=False,
+                        )
+                        if (not stat.S_ISDIR(current_stage.st_mode)
+                                or stage_identity is None
+                                or (current_stage.st_dev, current_stage.st_ino) != stage_identity):
+                            raise RuntimeError("Restore staging directory was replaced before cleanup.")
+                        os.rmdir(stage_name, dir_fd=data_fd)
+                        os.fsync(data_fd)
+                    except FileNotFoundError:
+                        # The successful commit path already removed this directory.
+                        pass
+                    except Exception as error:
+                        stage_cleanup_error = error
                 # Preserve any rollback directory that may contain original data.
                 if rollback_fd >= 0:
                     try:
