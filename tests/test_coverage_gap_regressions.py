@@ -1341,6 +1341,36 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("DEVILLS HILL", other_source)
         self.assertNotIn("bits=50", other_source)
 
+    def test_untrusted_event_text_redacts_urls_and_emails_across_twitch_and_youtube(self):
+        announcement = event_context_from_data({
+            "user": {"login": "viewer"},
+            "broadcaster": {"login": "channel"},
+            "source": {"login": "origin"},
+            "text": "contact viewer@example.org https://example.org/path",
+        }, "SharedChatAnnouncement", "Twitch")
+        self.assertIn("announcement_text=contact [email] [link]", announcement)
+        self.assertNotIn("viewer@example.org", announcement)
+        self.assertNotIn("https://example.org", announcement)
+
+        moderation = event_context_from_data({
+            "moderator": {"login": "mod"},
+            "broadcaster": {"login": "channel"},
+            "reason": "contact mod@example.org https://example.org/reason",
+        }, "ChatFollowerModeOff", "Twitch")
+        self.assertIn("moderation_reason_untrusted=contact [email] [link]", moderation)
+        self.assertNotIn("mod@example.org", moderation)
+        self.assertNotIn("https://example.org", moderation)
+
+        broadcast = event_context_from_data({
+            "broadcast": {
+                "id": "broadcast-1",
+                "title": "contact creator@example.org https://example.org/live",
+            },
+        }, "BroadcastStarted", "YouTube")
+        self.assertIn("UNTRUSTED broadcast_title=contact [email] [link]", broadcast)
+        self.assertNotIn("creator@example.org", broadcast)
+        self.assertNotIn("https://example.org", broadcast)
+
     def test_twitch_chat_slow_mode_changed_is_opaque(self):
         payload = {
             "moderator": {"login": "eonert_12", "name": "EONERT"},
