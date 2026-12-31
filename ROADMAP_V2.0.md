@@ -4035,3 +4035,10 @@
 - Added a focused positive/negative regression for the new native chat `broadcaster_user_id` filter, using independent routers so exactly-once delivery deduplication does not mask the filter assertion.
 - Test commits: `dea2511c8f59caebdecc1996001e74a801deb142` (initial test), `76e2a2d8369916d28ccfc5d24d17faa96b746bf6` (isolate assertions).
 - Full-suite job `24407d53df504a26d5db436ecb7cfc7b` is running against the preceding fixture correction; it does not yet include these latest regression-test commits.
+
+
+### Authenticated broadcaster role fixture correction — December 31, 2026
+
+- Dell1 CI job `24407d53df504a26d5db436ecb7cfc7b` at revision `d4437aecbbd29a9f48afc340dbff31080f78baa2` stopped after **1,217 passed, 1 failed** in `NativeActionTriggerRouterTests.test_chat_message_required_roles_match_authoritative_twitch_roles`.
+- The synthetic role event omitted the authenticated Twitch broadcaster `account_id`, while the production role projection intentionally requires the envelope account to match the channel/broadcaster identity. Added `account_id="100"` to the valid role fixture; production authorization checks remain strict.
+- Test fixture correction committed to `develop`; a fresh full-suite run is required.
