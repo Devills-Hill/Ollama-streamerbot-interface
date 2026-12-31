@@ -13666,10 +13666,13 @@ class TwitchAutoModNormalizedPayloadCompletenessTests(unittest.TestCase):
                         else "twitch.automod.message.update")
         return NativeActionTriggerRouter().route(event, [action("automod-complete", trigger_type)])
 
-    def test_hold_requires_all_normalized_fields(self):
+    def test_hold_requires_all_required_normalized_fields(self):
         complete = self._data()
         self.assertEqual(len(self._route("automod.message.hold", complete)), 1)
-        for missing in complete:
+        without_held_at = dict(complete)
+        without_held_at.pop("held_at")
+        self.assertEqual(len(self._route("automod.message.hold", without_held_at)), 1)
+        for missing in (key for key in complete if key != "held_at"):
             data = dict(complete)
             data.pop(missing)
             with self.subTest(missing=missing):
