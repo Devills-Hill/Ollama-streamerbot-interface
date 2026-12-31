@@ -180,7 +180,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "userName": "viewer", "message": "hello",
             "description": "contact private@example.com or visit https://example.com",
             "ignored": {"amount": 5},
-        }, "Follow")
+        }, "Follow", "Twitch")
         self.assertIn("userName=viewer", details)
         self.assertIn("[email]", details)
         self.assertIn("[link]", details)
