@@ -1,3 +1,9 @@
+### Suppress Twitch bot echoes by authenticated stable user identity — December 31, 2026
+
+- Critical-path review found that native Twitch chat echo suppression depended on a configurable login string, even though EventSub normalization already carries both the authenticated bot user ID and the chatter user ID. A stale configured login could therefore let the bot's own sent message pass addressed-chat trigger evaluation and feed back into the LLM.
+- The runtime now drops a Twitch chat event when its normalized chatter ID equals the bot ID pinned to the active EventSub client. This check occurs before activity, transcript, viewer-memory, command and generation side effects; it does not rely on login casing or configuration.
+- Added a regression using a stale configured login and matching authenticated IDs. The full Dell1 suite for the previous revision `9e40749` completed with **3,149 passed, 30 failed**; those 30 failures are still confined to the event-policy test module and remain open. The new regression is queued for the next run.
+
 ### Correct normalized Twitch EventSub identity shapes and warning/VIP event routing — December 31, 2026
 
 - A documentation-to-runtime comparison found a material integration defect: the provider adapter emits normalized nested identities as `userId`, `userLogin`, and `userName`, while many event-context helpers only read `id`, `login`, and `name`. Updated 92 identity extraction loops to accept both naming conventions with output-field deduplication and the same login/control-character validation.
