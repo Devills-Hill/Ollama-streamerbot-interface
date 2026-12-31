@@ -802,3 +802,7 @@
 - Root cause: the sanitizer used `" ".join(generator).split()`, producing a list after `split()`; the caller then concatenated that list to a string, raising `TypeError` on Twitch's HTTP-200 rejected-message acknowledgement.
 - Corrected the order to remove invalid surrogate characters, replace control characters with spaces, collapse whitespace, and return a string. This preserves readable bounded diagnostics without raising while handling Helix policy drops.
 - Status: production fix committed to `develop`; focused and full-suite verification pending. No live Twitch send was performed.
+
+
+- Follow-up CI for revision `009fa785b09018dab74b1bedbf9495e3b01fc710`: **68 passed, 1 failed**. The sanitizer now returned a string, but the diagnostic could exceed the existing 256-character delivery-detail contract (384 characters in the regression).
+- Capped the sanitized Helix message excerpt at 160 characters, keeping the complete delivery detail within its bounded diagnostic contract. Corrected and committed the implementation on `develop`; focused verification is pending.
