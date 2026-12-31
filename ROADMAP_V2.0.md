@@ -1,3 +1,10 @@
+### Align dashboard cache-bust regression with final asset version — December 31, 2026
+
+- The subsequent wording refinement correctly advanced the served asset cache key to `20261231-admission-outcome-2`; updated the UI contract assertion to match the final version.
+- Status: test fixture aligned; full-suite verification pending.
+
+
+
 ### Name the Twitch health metric as an admission outcome, not only a retry — December 31, 2026
 
 - The new outcome field now covers initial terminal rejection as well as retry attempts, so the dashboard row label was refined from “EventSub last retry outcome” to “EventSub last admission outcome”. This avoids describing a first-attempt terminal rejection as though it had been retried.
