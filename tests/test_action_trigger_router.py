@@ -2487,7 +2487,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
     def test_cheer_trigger_filters_exact_cheerer_identity(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.cheer",
-            channel_id="123", actor_id="456", occurred_at="2026-12-27T12:00:00Z",
+            channel_id="123", account_id="123", actor_id="456", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="cheer-identity", data={
                 "broadcaster_user_id": "123", "bits": 250, "message": "great stream",
                 "user_id": "456", "user_login": "cheerer", "user_name": "Cheerer",
