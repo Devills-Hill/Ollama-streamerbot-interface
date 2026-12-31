@@ -6637,7 +6637,7 @@ class TwitchEventSubWebSocketClient:
                 return result
             self._subscribe_optional(
                 "shoutouts", getattr(subscription_client_for_scope({"moderator:read:shoutouts", "moderator:manage:shoutouts"}), "subscribe_shoutouts", None),
-                result, reconciliation_client=subscription_client_for_scope("moderator:read:shoutouts"),
+                result, reconciliation_client=subscription_client_for_scope({"moderator:read:shoutouts", "moderator:manage:shoutouts"}),
                 desired_specs=[{"type": kind, "version": SHOUTOUT_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id,
                                   "moderator_user_id": self.broadcaster_user_id},
