@@ -23,15 +23,15 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
         # Bootstrap the configured external archive from a separate verified
         # source journal; the configured journal must never admit keyed work
         # before its external tombstone archive has been installed.
-        source = ActionInvocationJournal(runtime / "source-invocations.json", max_records=1)
+        source = ActionInvocationJournal(runtime / "source-invocations.json", max_records=4)
         record_completed(source, "job-one", "action-one", "provider:one")
+        record_completed(source, "job-two", "action-two", "provider:two")
         exported = source.export_idempotency_archive()
         journal = ActionInvocationJournal(
             runtime / "invocations.json", max_records=1,
             idempotency_archive_path=archive_path,
         )
         journal.bootstrap_configured_idempotency_archive(exported)
-        record_completed(journal, "job-two", "action-two", "provider:two")
         record_completed(journal, "job-three", "action-three", "provider:three")
         return journal
 
@@ -143,8 +143,9 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             journal = self._configured_journal(Path(directory))
             first = journal.list_archive_only_invocations(limit=1)
-            journal.record("job-four", "action-four", "default", "completed",
-                           idempotency_key="provider:four")
+            journal.record("job-four", "action-four", "default", "pending")
+            journal.record("job-four", "action-four", "default", "running")
+            journal.record("job-four", "action-four", "default", "completed")
             with self.assertRaisesRegex(ValueError, "changed while browsing"):
                 journal.list_archive_only_invocations(
                     limit=1, offset=1, expected_snapshot=first["snapshot_token"]
