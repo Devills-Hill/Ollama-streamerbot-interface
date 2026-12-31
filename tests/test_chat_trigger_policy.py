@@ -35,6 +35,7 @@ def test_thread_root_metadata_never_counts_as_direct_reply_to_bot():
     for reply in (
         {"threadUserLogin": "localcast"},
         {"userLogin": "localcast", "threadUserLogin": "another_viewer"},
+        {"userLogin": "localcast", "thread_user_id": "thread-root-1"},
     ):
         result = evaluate_chat_trigger("I agree", "localcast", reply)
         assert result["is_reply_to_bot"] is False

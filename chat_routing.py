@@ -47,7 +47,10 @@ def reply_target_login(reply: Any) -> str:
     target = reply.get("parentUserLogin") or reply.get("parent_user_login")
     if target:
         return str(target).strip().casefold()
-    if "threadUserLogin" in reply or "thread_user_login" in reply:
+    if any(key in reply for key in (
+        "threadUserLogin", "thread_user_login", "threadUserId", "thread_user_id",
+        "threadMessageId", "thread_message_id",
+    )):
         return ""
     return str(reply.get("userLogin") or "").strip().casefold()
 
