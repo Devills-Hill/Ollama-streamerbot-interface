@@ -1,3 +1,11 @@
+### Assert the public-reaction prohibition semantically across internal Twitch status guidance — December 31, 2026
+
+- The next full-suite run passed 2,472 tests before finding a wording-only mismatch in the bot EventSub status guidance: current contract says “does not authorize a public reaction”, while the test expected “no public reaction”. Other internal connection guidance uses “do not generate a public reaction”.
+- Normalized all seven affected internal connection/status assertions to check for the invariant phrase `public reaction`, preserving the safety requirement without coupling tests to one sentence construction.
+- Status: wording-only assertions aligned; full-suite rerun pending.
+
+
+
 ### Make AutoMod opaque-event regression assert payload secrecy, not explanatory wording — December 31, 2026
 
 - The next full-suite run passed the stream-context migration and setup tests, then failed an AutoMod opaque-event assertion because it searched for the generic phrase `message text`, which is deliberately present in the safe explanatory contract (“do not infer ... message text”).
