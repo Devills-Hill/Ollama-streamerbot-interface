@@ -13535,16 +13535,19 @@ class TwitchStreamMarkerUnicodeParityRegressionTests(unittest.TestCase):
     def test_stream_marker_description_matches_eventsub_control_policy(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
         self.assertTrue(matches_trigger(trigger, self._event(description="Moment\u007f")))
-        self.assertFalse(matches_trigger(trigger, self._event(description="Moment\ud800")))
+        with self.assertRaisesRegex(ValueError, "invalid Unicode surrogate"):
+            self._event(description="Moment\ud800")
 
     def test_stream_marker_url_rejects_unpaired_surrogate(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
-        self.assertFalse(matches_trigger(trigger, self._event(url="https://example.com/\ud800")))
+        with self.assertRaisesRegex(ValueError, "invalid Unicode surrogate"):
+            self._event(url="https://example.com/\ud800")
 
     def test_stream_marker_id_matches_eventsub_unicode_policy(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
         self.assertTrue(matches_trigger(trigger, self._event(id="marker\u007f")))
-        self.assertFalse(matches_trigger(trigger, self._event(id="marker\ud800")))
+        with self.assertRaisesRegex(ValueError, "invalid Unicode surrogate"):
+            self._event(id="marker\ud800")
 
     def test_stream_marker_user_name_matches_eventsub_unicode_policy(self):
         trigger = {"type": "channel.stream_marker", "config": {}}
