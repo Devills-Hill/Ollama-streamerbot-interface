@@ -763,10 +763,17 @@ def preview_coordinated_recovery_continuation(
             try:
                 current_archive = audit_store.export_archive(trusted)
                 current_verification = audit_store.verify_checkpoint(trusted)
+                # export_archive() includes a fresh exported_at timestamp in
+                # its digest, so its archive_sha256 is not stable across exports.
+                # Compare the verified chain identity instead: exact trusted
+                # sequence and head, with the checkpoint still current.
                 audit_matches = (
-                    current_archive.get("archive_sha256") == target["archive_sha256"]
+                    current_archive.get("record_count") == trusted["sequence"]
+                    and current_archive.get("head") == trusted["head"]
                     and current_verification.get("matched") is True
+                    and current_verification.get("checkpoint_is_current") is True
                     and current_verification.get("current_sequence") == trusted["sequence"]
+                    and current_verification.get("current_head") == trusted["head"]
                 )
             except Exception:
                 audit_matches = False
