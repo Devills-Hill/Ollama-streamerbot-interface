@@ -177,6 +177,7 @@ from headless_event_policy import (
     scene_name_from_event as extract_headless_scene_name,
     stable_event_key as build_headless_stable_event_key,
     event_reaction_guidance as build_headless_event_reaction_guidance,
+    event_reaction_is_allowed as is_headless_event_reaction_allowed,
     event_reaction_output_is_safe as validate_headless_event_reaction_output,
     event_reaction_cooldown_key,
     event_reaction_cooldown_seconds,
@@ -3626,6 +3627,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log(
                 f"Event reaction skipped for {source}.{event_type}: this event is not enabled under React "
                 f"(enabled for source: {', '.join(str(name) for name in enabled_events) or 'none'})."
+            )
+            return
+        if not is_headless_event_reaction_allowed(source, event_type):
+            self._log(
+                f"Event reaction skipped for {source}.{event_type}: trusted event policy forbids public reactions."
             )
             return
         category = self._event_category(event_type)
