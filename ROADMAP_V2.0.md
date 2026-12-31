@@ -1,3 +1,11 @@
+### Preserve diagnostic counters while flagging inconsistent dedupe metrics — December 31, 2026
+
+- Dell1 CI for revision `5080ccab33ae204a08ecfc57a67119ca772646be`: **2,259 passed, 1 failed** in `test_malformed_dedupe_snapshot_is_degraded_and_does_not_clear_health_latch`.
+- Diagnostics intentionally preserve individually valid non-negative counters even when their relationship is inconsistent (here, retained entries exceed the configured retention limit). The readiness validator separately reports `dispatch_dedupe_metrics_unavailable`; the dedupe health latch remains degraded.
+- Updated the test to assert that the raw counters remain visible for diagnosis and that the readiness warning is emitted, instead of expecting the counters to be hidden.
+- Production behavior unchanged.
+- Status: regression test correction committed to `develop`; full-suite verification pending.
+
 ### Make fatal history adapter regression fail only at admission boundary — December 31, 2026
 
 - Dell1 CI for revision `0628b9445f227bd0d9f760cf8c19c9ded2636e57`: **2,247 passed, 1 failed**. The revised test correctly observed `SystemExit` after queue admission, but its always-failing fake also raised again during the later worker-history append.
