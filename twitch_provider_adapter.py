@@ -5079,8 +5079,13 @@ class NativeTwitchProviderAdapter:
         if credentials is None:
             raise ConnectionError("Twitch application credentials are unavailable.")
 
-        def lookup(oauth, required_scope: str, endpoint: str, *,
+        def lookup(oauth, required_scope: str | tuple[str, ...], endpoint: str, *,
                    expected_user_id: str | None = None) -> bool:
+            required_scopes = ((required_scope,) if isinstance(required_scope, str)
+                               else required_scope)
+            if (not isinstance(required_scopes, tuple) or not required_scopes
+                    or any(not isinstance(scope, str) or not scope for scope in required_scopes)):
+                raise PermissionError("The required Twitch role authorization is unavailable.")
             if oauth is None:
                 raise PermissionError("The required Twitch role authorization is unavailable.")
             status = oauth.store.status()
@@ -5090,7 +5095,7 @@ class NativeTwitchProviderAdapter:
                     or status.get("connected") is not True
                     or not isinstance(scopes, list)
                     or any(not isinstance(scope, str) for scope in scopes)
-                    or required_scope not in scopes
+                    or not any(scope in scopes for scope in required_scopes)
                     or not isinstance(token_user_id, str)
                     or re.fullmatch(r"[0-9]{1,32}", token_user_id) is None
                     or (expected_user_id is not None and token_user_id != expected_user_id)):
@@ -5144,7 +5149,7 @@ class NativeTwitchProviderAdapter:
                 return True
         if permission == "moderator":
             if lookup(
-                self.broadcaster_oauth, "moderation:read",
+                self.broadcaster_oauth, ("moderation:read", "channel:manage:moderators"),
                 "https://api.twitch.tv/helix/moderation/moderators",
                 expected_user_id=self.broadcaster_user_id,
             ):
