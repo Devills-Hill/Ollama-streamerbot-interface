@@ -5794,6 +5794,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         text, reply, chatter = parse_headless_chat_payload(data)
         if not isinstance(chatter, dict) or not text:
             return
+        # The authenticated bot's stable Twitch user ID is stronger than a
+        # configurable login string. Ignore the bot's own EventSub echo even
+        # when the configured login is stale or differs from the OAuth login.
+        if isinstance(meta, dict) and meta.get("provider") == "twitch":
+            bot_user_id = data.get("bot_user_id")
+            chatter_user_id = data.get("user_id")
+            if (isinstance(bot_user_id, str) and bot_user_id
+                    and isinstance(chatter_user_id, str) and chatter_user_id
+                    and bot_user_id == chatter_user_id):
+                return
         # The normalized EventSub payload keeps message fragments and the
         # incoming message ID in the provider's message object. Bind that
         # object locally for both trigger parsing and threaded reply metadata.
