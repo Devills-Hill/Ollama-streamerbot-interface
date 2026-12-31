@@ -1,3 +1,11 @@
+### Preserve harmless “mail” text in the now-redacted Twitch Cheer regression — December 31, 2026
+
+- The redaction fix now masks the actual email address in Cheer text. The next run reached the old exact-output assertion and showed the sanitizer correctly preserves the ordinary word `mail` before replacing the address.
+- Updated the expected text to `Great stream! [link] mail [email]`; the email itself is still required to be absent.
+- Status: privacy fix remains; fixture now reflects the full sanitized string; full-suite rerun pending.
+
+
+
 ### Fix broken raw-regex escaping in untrusted event-text redaction — December 31, 2026
 
 - The full-suite run reached the Twitch Cheer context regression and exposed a genuine privacy defect, not merely a stale expectation: the cheer event's email-redaction regex used doubled backslashes inside a raw Python regex, so an address such as `test@example.org` was emitted verbatim. URL redaction worked in this path, but email redaction did not.
