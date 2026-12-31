@@ -8659,7 +8659,7 @@ class TwitchModeratorVipMembershipContextTests(unittest.TestCase):
             with self.subTest(event_type=event_type):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type=event_type,
-                    channel_id="100", account_id="100", actor_id="200",
+                    channel_id="100", account_id="100", actor_id=None,
                     occurred_at="2026-12-27T12:00:00Z",
                     delivery_id="membership-" + event_type.replace(".", "-"),
                     data={
@@ -8683,7 +8683,7 @@ class TwitchModeratorVipMembershipContextTests(unittest.TestCase):
     def test_membership_event_rejects_channel_mismatch(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.moderator.add",
-            channel_id="999", account_id="999", actor_id="200",
+            channel_id="999", account_id="999", actor_id=None,
             occurred_at=None, delivery_id="membership-channel-mismatch",
             data={"broadcaster_user_id": "100", "user_id": "200",
                   "user_name": "Viewer", "user_login": "viewer"},
