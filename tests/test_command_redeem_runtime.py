@@ -387,7 +387,10 @@ class DispatchGateTests(unittest.TestCase):
     def test_noncanonical_or_non_scalar_actor_identity_is_rejected(self):
         gate = DispatchGate()
         configured = profile(per_user_cooldown_seconds=2)
-        for user_id in (" alice", "alice ", "alice\\n", "alice\\x7f", "alice\\ud800"):
+        for user_id in (
+            " alice", "alice ", "alice" + chr(10), "alice" + chr(127),
+            "alice" + chr(0xD800),
+        ):
             with self.subTest(user_id=repr(user_id)):
                 self.assertEqual(
                     gate.evaluate(configured, {"user_id": user_id}, now=1)[1],
