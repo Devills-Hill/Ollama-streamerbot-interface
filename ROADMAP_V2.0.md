@@ -1,3 +1,10 @@
+### Assert the current unified reload path after safe retry — December 31, 2026
+
+- Dell1 CI reached **2,208 passed, 1 failed** in `test_retry_action_uses_existing_safe_retry_endpoint`.
+- The dashboard now uses one unified `load()` refresh, which reloads profile state, dispatch health, and the returned dispatch-history snapshot; the test still expected removed `loadProfiles()` and `loadHistory()` helpers.
+- Updated the source-contract test to verify the current successful-retry status, unified reload, and history snapshot refresh. The retry endpoint and UI behavior are unchanged.
+- Status: test correction committed to `develop`; full-suite verification pending.
+
 ### Align handler-failure guidance assertion with dashboard wording — December 31, 2026
 
 - Dell1 CI reached **2,207 passed, 1 failed** in `test_history_explains_outcomes_and_only_marks_live_safe_candidates_retryable`.
