@@ -15081,6 +15081,21 @@ def stable_event_key(
 
 
 
+def event_reaction_is_allowed(source: str, event_type: str) -> bool:
+    """Enforce explicit non-reaction instructions in the trusted event policy."""
+    guidance = event_reaction_guidance(source, event_type, None)
+    normalized = guidance.casefold()
+    forbidden = (
+        "no public reaction is authorized",
+        "do not create a public reaction",
+        "do not generate a public reaction",
+        "never generate a public reaction",
+        "does not authorize a public reaction",
+        "no public reaction or side effect is authorized",
+    )
+    return not any(phrase in normalized for phrase in forbidden)
+
+
 def event_reaction_cooldown_key(source: str, event_type: str) -> str:
     """Return an independent cooldown identity for this exact source/event pair."""
     return f"{str(source or '').casefold()}/{str(event_type or '').casefold()}"
