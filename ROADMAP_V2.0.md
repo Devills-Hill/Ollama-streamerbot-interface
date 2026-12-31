@@ -1,3 +1,12 @@
+### Remove false moderator-grant dependency from reward role lookup — December 31, 2026
+
+- Follow-up review found the role lookup still had a stale guard requiring `_moderation_oauth` to exist even after the request was corrected to use the broadcaster's `moderation:read` token. This incorrectly blocked moderator-role reward checks when only the correctly authorized broadcaster grant was connected.
+- Removed that unrelated precondition. Regression test now proves the moderator role lookup succeeds with the broadcaster grant and no separate moderator OAuth grant, and verifies the request's bearer token and broadcaster ID.
+- The separate moderator OAuth grant remains used for moderator-scoped EventSub/action operations; it is no longer treated as authorization for Helix Get Moderators.
+- Status: IMPLEMENTED — pending Dell1 CI verification.
+
+
+
 ### Shoutout timestamp regression fixture — December 31, 2026
 
 - Dell1 CI for revision `b4ce8bb3b49ad110bf9a112f760a27867eb1f3c5`: **1,904 passed, 1 failed**. The failing RFC3339-offset test used the EventSub wire name as the Native Action trigger type and omitted the broadcaster/channel and moderator identities required by the normalized shoutout contract.
