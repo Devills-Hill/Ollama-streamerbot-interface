@@ -1,3 +1,11 @@
+### Check the exact untrusted duration payload rather than the safe phrase “wait duration” — December 31, 2026
+
+- The next full-suite run reached the revised opaque slow-mode-on test and correctly returned only its safe explanation, but the assertion searched for the generic word `duration`, which is part of the explanation “wait duration”.
+- Narrowed the assertion to the actual payload token `duration=99`; this still verifies the supplied value is not leaked while allowing the contract's explanatory wording.
+- Status: assertion refined; full-suite rerun pending.
+
+
+
 ### Align Twitch ChatSlowModeOn tests with its unpublished WebSocket schema — December 31, 2026
 
 - The next full-suite run passed 2,503 tests before reaching stale `ChatSlowModeOn` coverage. The event's reviewed production contract is explicitly opaque because Twitch publishes no WebSocket payload schema; the tests still expected moderator/broadcaster identity and Action-trigger fields to be interpreted as event payload.
