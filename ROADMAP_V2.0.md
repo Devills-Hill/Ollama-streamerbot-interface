@@ -1,3 +1,10 @@
+### Exercise actual invalid bytes and surrogate identity in history tests — December 31, 2026
+
+- Dell1 CI reached **2,068 passed, 1 failed** in `test_history_append_rejects_surrogate_delivery_identity`.
+- The test used a double-escaped surrogate sequence, which is ordinary backslash text rather than a Python surrogate code point. The adjacent invalid-UTF-8 fixture likewise wrote printable `\\xff` text rather than a non-UTF-8 byte.
+- Replaced both with explicit values (`chr(0xD800)` and `bytes([0xFF])`) so the tests exercise the production validation paths they name.
+- Status: fixture correction committed to `develop`; full-suite verification pending.
+
 ### Decouple history pagination bounds from configured retention — December 31, 2026
 
 - Dell1 CI reached **2,067 passed, 1 failed** in `test_failed_retention_write_preserves_live_limit`.

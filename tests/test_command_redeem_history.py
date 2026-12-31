@@ -263,7 +263,7 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
     def test_history_invalid_utf8_fails_with_value_error(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.json"
-            path.write_bytes(b"\\xff")
+            path.write_bytes(bytes([0xFF]))
             path.chmod(0o600)
             with self.assertRaises(ValueError):
                 CommandRedeemHistoryStore(path).snapshot()
@@ -326,7 +326,7 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
             store = CommandRedeemHistoryStore(Path(directory) / "history.json")
             with self.assertRaises(ValueError):
                 store.append({"kind": "command", "id": "command:one"},
-                             "bad-\\ud800-id", "admitted")
+                             "bad-" + chr(0xD800) + "-id", "admitted")
 
 
 if __name__ == "__main__":
