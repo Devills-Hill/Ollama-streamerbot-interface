@@ -1,3 +1,11 @@
+### Update all Native Twitch dashboard cache-bust assertions together — December 31, 2026
+
+- The final asset version change also supersedes three older `native-twitch-health.js` cache-key assertions in the existing recovery-worker, revocation and reconciliation UI contract tests.
+- Updated every assertion to the served `20261231-admission-outcome-2` version so the full web UI test group validates the actual asset URL rather than obsolete historical versions.
+- Status: UI test assertions aligned; full-suite verification pending.
+
+
+
 ### Report adapter-level identity mismatches as terminal EventSub rejection — December 31, 2026
 
 - A final pass over the adapter callback boundary found that _receive_normalized_event() returned None for invalid event objects, provider/platform mismatches, or broadcaster/account mismatches. EventSub treats None as accepted, so these events were silently counted as admitted despite never reaching the runtime queue.
