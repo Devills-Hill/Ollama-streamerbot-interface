@@ -1608,7 +1608,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_broadcaster_badge_is_not_granted_to_another_chatter(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="100", actor_id="200",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-29T12:00:00Z", delivery_id="false-broadcaster-badge",
             data={
                 "text": "hello", "roles": ["broadcaster"],
