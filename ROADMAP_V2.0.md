@@ -1,3 +1,11 @@
+### Migrate stream-context tests to the normalized provider-event contract — December 31, 2026
+
+- The next full-suite run passed the setup overview regression and exposed stale stream-context fixtures. `classify_stream_event()` and `event_context_summary()` now explicitly consume `NormalizedEvent`, but the coverage test still passed legacy `SimpleNamespace(source, event_type, parsed_timestamp)` objects.
+- Updated the test to construct valid `NormalizedEvent` instances with provider/platform identity and normalized timestamps/data. No production compatibility shim was added; the typed contract remains the required boundary.
+- Status: fixture migration committed to `develop`; full-suite rerun pending.
+
+
+
 ### Correct setup overview test's duplicate hardware argument — December 31, 2026
 
 - The next full-suite run passed the Twitch event-context regression and reached the setup wizard coverage test. It failed before exercising setup logic because the fixture passed an empty sixth positional argument (already bound to `hardware`) and also supplied `hardware=`, causing Python's “multiple values for argument 'hardware'” TypeError.
