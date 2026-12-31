@@ -1,3 +1,11 @@
+### Correct event-context regression to provide its required provider identity — December 31, 2026
+
+- After the recovery marker fixes, the full suite progressed to `test_headless_event_policy_covers_routes_categories_context_and_cooldowns` and failed because its direct `event_context_from_data()` fixture omitted the required source argument. The helper correctly returned its opaque-event fallback when source identity was absent.
+- Updated the test call to pass the explicit `Twitch` source, preserving the intended sanitization assertions without weakening the production rule that provider-specific facts are not extracted from unscoped payloads.
+- Status: fixture correction committed to `develop`; full-suite rerun pending.
+
+
+
 ### Assert adapter binds the production sender to the EventSub bot account — December 31, 2026
 
 - Extended the adapter connect regression to verify the sender's bot identity binding is invoked with the same validated bot user ID used to establish the EventSub session.
