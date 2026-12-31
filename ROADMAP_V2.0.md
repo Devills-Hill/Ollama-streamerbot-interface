@@ -1,3 +1,9 @@
+### Make EventSub subscription contract failures field-classifiable without exposing IDs — December 31, 2026
+
+- Split the generic `create_contract` diagnostic into bounded categories for subscription identity, enabled status, type, version, condition, and WebSocket transport/session mismatches.
+- Added regression coverage for condition and transport mismatches, including a check that account IDs are not exposed in the error message. This will make the next live raid/redemption recovery attempt actionable if Twitch returns a contract shape that differs from the requested one.
+- Request semantics and fail-closed acceptance remain unchanged; full-suite verification pending.
+
 ### Exercise process-control propagation at the worker-loop boundary — December 31, 2026
 
 - Dell1 CI for revision `1c57a141489ff659819c5f7833d76d0e98a0056c`: **2,369 passed, 1 failed** in `test_worker_does_not_swallow_process_control_exceptions`.

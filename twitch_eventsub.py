@@ -2959,22 +2959,30 @@ class TwitchEventSubSubscriptionClient:
                 error = TwitchEventSubError("Twitch returned an invalid subscription response.")
                 error.safe_diagnostic = "create_response"
                 raise error from None
-            if (not _safe_eventsub_text(subscription_id, maximum=256)
-                    or status != "enabled" or kind != expected_type
-                    or not isinstance(accepted_version, str)
-                    or accepted_version != body.get("version")
-                    or not isinstance(accepted_condition, dict)
+            contract_failure = None
+            if not _safe_eventsub_text(subscription_id, maximum=256):
+                contract_failure = "create_contract_identity"
+            elif status != "enabled":
+                contract_failure = "create_contract_status"
+            elif kind != expected_type:
+                contract_failure = "create_contract_type"
+            elif (not isinstance(accepted_version, str)
+                    or accepted_version != body.get("version")):
+                contract_failure = "create_contract_version"
+            elif (not isinstance(accepted_condition, dict)
                     or not _validate_eventsub_condition_account_ids(
                         _normalized_eventsub_condition(expected_type, accepted_condition)
                     )
                     or _normalized_eventsub_condition(expected_type, accepted_condition)
-                        != _normalized_eventsub_condition(expected_type, body.get("condition", {}))
-                    or accepted_method != "websocket"
-                    or accepted_session != session_id):
+                        != _normalized_eventsub_condition(expected_type, body.get("condition", {}))):
+                contract_failure = "create_contract_condition"
+            elif accepted_method != "websocket" or accepted_session != session_id:
+                contract_failure = "create_contract_transport"
+            if contract_failure is not None:
                 error = TwitchEventSubError(
                     "Twitch did not enable the exact requested EventSub subscription contract."
                 )
-                error.safe_diagnostic = "create_contract"
+                error.safe_diagnostic = contract_failure
                 raise error
             return {"subscription_id": subscription_id, "status": status,
                     "session_id": accepted_session, "type": expected_type}

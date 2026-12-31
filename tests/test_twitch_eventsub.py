@@ -235,6 +235,41 @@ class FakeSession:
 
 
 
+class TwitchEventSubCreateContractDiagnosticTests(unittest.TestCase):
+    def test_create_contract_failure_identifies_only_the_safe_mismatch_category(self):
+        from twitch_eventsub import TwitchEventSubError
+        body = {
+            "type": "channel.raid", "version": "1",
+            "condition": {"to_broadcaster_user_id": "52669597"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }
+        cases = (
+            ("condition", {"to_broadcaster_user_id": "99999999"},
+             {"method": "websocket", "session_id": "session-1"},
+             "create_contract_condition"),
+            ("transport", {"to_broadcaster_user_id": "52669597"},
+             {"method": "websocket", "session_id": "other-session"},
+             "create_contract_transport"),
+        )
+        for _name, condition, transport, expected_reason in cases:
+            with self.subTest(reason=expected_reason):
+                response = FakeResponse(payload={"data": [{
+                    "id": "sub-safe", "status": "enabled",
+                    "type": "channel.raid", "version": "1",
+                    "condition": condition, "transport": transport,
+                }]})
+                client = TwitchEventSubSubscriptionClient(
+                    "client-id", FakeTokenProvider(), session=FakeSession(response),
+                )
+                with self.assertRaises(TwitchEventSubError) as raised:
+                    client._create_subscription(
+                        body, expected_type="channel.raid", session_id="session-1",
+                    )
+                self.assertEqual(raised.exception.safe_diagnostic, expected_reason)
+                self.assertNotIn("52669597", str(raised.exception))
+                self.assertTrue(response.closed)
+
+
 class TwitchEventSubDocumentedEmptyConditionTests(unittest.TestCase):
     def test_create_accepts_documented_empty_optional_condition_fields(self):
         cases = (
