@@ -13417,7 +13417,7 @@ class TwitchModeratorVipEnvelopeIdentityTests(unittest.TestCase):
                 trigger = {"type": event_type, "config": {}}
                 self.assertTrue(matches_trigger(trigger, self._event(event_type)))
                 self.assertFalse(matches_trigger(
-                    trigger, self._event(event_type, actor_id="200")))
+                    trigger, self._event(event_type, actor_id="999")))
 
 
     def test_moderator_and_vip_reject_explicit_null_event_type_filter(self):
