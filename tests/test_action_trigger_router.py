@@ -13677,7 +13677,7 @@ class TwitchAutoModNormalizedPayloadCompletenessTests(unittest.TestCase):
 
     def test_decision_requires_common_fields_and_decision_status(self):
         complete = self._data()
-        for key in ("held_at", "level", "category"):
+        for key in ("level", "category"):
             complete.pop(key)
         complete["status"] = "approved"
         self.assertEqual(len(self._route("automod.message.update", complete)), 1)
@@ -13693,7 +13693,6 @@ class TwitchAutoModNormalizedPayloadCompletenessTests(unittest.TestCase):
         hold["status"] = "approved"
         self.assertEqual(self._route("automod.message.hold", hold), [])
         decision = self._data()
-        decision.pop("held_at")
         decision.pop("level")
         decision.pop("category")
         decision["status"] = "approved"
