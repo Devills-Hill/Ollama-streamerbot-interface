@@ -1,3 +1,11 @@
+### Name the Twitch health metric as an admission outcome, not only a retry — December 31, 2026
+
+- The new outcome field now covers initial terminal rejection as well as retry attempts, so the dashboard row label was refined from “EventSub last retry outcome” to “EventSub last admission outcome”. This avoids describing a first-attempt terminal rejection as though it had been retried.
+- Bumped the asset cache key and updated the UI contract test.
+- Status: dashboard wording committed to `develop`; full-suite verification pending.
+
+
+
 ### Cover typed retry-to-admission lifecycle in EventSub regression tests — December 31, 2026
 
 - Added the complementary transient-outcome test: an initial `EventAdmissionOutcome.RETRY` is retained in the pending FIFO, then the same delivery is admitted exactly once when the callback returns `ACCEPTED` on retry.
