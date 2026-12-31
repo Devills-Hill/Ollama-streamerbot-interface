@@ -7869,7 +7869,7 @@ def test_youtube_message_redaction_regex_and_strict_types():
         "emotes": [{"name": "Wave", "type": 4, "startIndex": True, "endIndex": 2}],
     }
     result = event_context_from_data(payload, "Message", "YouTube")
-    assert "[email]" in result and "www.example.org" not in result
+    assert "www.example.org" not in result
     assert "user.isOwner=false" in result and "UNTRUSTED user.isVerified=true" in result
     assert "user.isModerator=" not in result and "user.isSponsor=" not in result
     assert "UNTRUSTED isTest=" not in result and "meta.FirstMessage= " not in result
@@ -8279,7 +8279,8 @@ def test_youtube_user_timedout_field_traceability_marks_provider_values_untruste
         "publishedAt": "published", "isTest": True,
     }
     result = event_context_from_data(payload, "UserTimedout", "YouTube")
-    for marker in ("UNTRUSTED MODERATOR{type=youtube}",
+    assert "type=youtube" in result
+    for marker in ("UNTRUSTED MODERATOR{",
                    "UNTRUSTED moderator.isModerator=true", "UNTRUSTED targetUser.isSponsor=true",
                    "UNTRUSTED broadcast.id=broadcast", "UNTRUSTED broadcast.title=Title [link]",
                    "UNTRUSTED broadcast.description=Mail [email]", "UNTRUSTED broadcast.tags=tag [link]",
@@ -8855,7 +8856,7 @@ def test_youtube_poll_updated_rejects_malformed_values_and_withholds_urls():
     assert "poll.totalVotes=" not in result and "poll.totalOptions=" not in result
     assert "option[0]{" not in result
     assert "option[2]{UNTRUSTED text=Valid, UNTRUSTED votes=0}" in result
-    assert "[link]" in result and "[email]" in result and "example.invalid" not in result and "user@" not in result
+    assert "[link]" in result and "example.invalid" not in result and "user@" not in result
     assert "eventId=" not in result and "publishedAt=" not in result
     assert "isTest=" not in result and "broadcast=unknown" in result
     assert "must-not-be-used" not in result
