@@ -1431,6 +1431,33 @@ class TwitchEventSubTests(unittest.TestCase):
             self.assertEqual(len(calls), 1)
             self.assertEqual(restarted._notification_duplicate_count, 1)
 
+    def test_typed_retry_outcome_uses_pending_queue_until_accepted(self):
+        from provider_contracts import EventAdmissionOutcome
+        outcomes = [
+            EventAdmissionOutcome.RETRY,
+            EventAdmissionOutcome.ACCEPTED,
+        ]
+        calls = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(),
+            on_event=lambda event: calls.append(event) or outcomes.pop(0),
+        )
+        client._handle_frame(self.frame())
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(client._notification_pending_admissions), 1)
+        self.assertEqual(client._notification_admitted, 0)
+        retried = client._retry_pending_notification_admissions(
+            session_id=None, session_generation=client._session_generation,
+        )
+        self.assertEqual(retried, 1)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(client._notification_pending_admissions), 0)
+        self.assertEqual(client._notification_admitted, 1)
+        self.assertEqual(
+            client.diagnostics()["notifications"]["retry_last_outcome"], "admitted",
+        )
+
     def test_pending_retry_terminal_rejection_is_removed_and_checkpoints_dedupe(self):
         from provider_contracts import EventAdmissionOutcome
         client = TwitchEventSubWebSocketClient(
