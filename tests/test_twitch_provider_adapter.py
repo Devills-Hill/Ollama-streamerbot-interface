@@ -6436,6 +6436,12 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
                 "storage_status": "ready", "storage_pending": True,
             })
 
+            # Terminal rejections are not backpressure and must remain visible
+            # as a distinct, bounded health outcome rather than "unknown".
+            adapter._websocket.diagnostics.return_value["notifications"]["retry_last_outcome"] = "terminal_rejection"
+            admission = adapter.runtime_health()["notification_admission"]
+            self.assertEqual(admission["retry_last_outcome"], "terminal_rejection")
+
     def test_diagnostics_fail_closed_on_unhashable_state_and_shutdown_values(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = NativeTwitchProviderAdapter(
