@@ -1,3 +1,12 @@
+### Correct remaining Subscriber Mode Off guidance assertion — December 31, 2026
+
+- Full-suite job `083c04f1978c5abc4c19f26431ffe3ff` failed at 2,506 passed / 1 failed. The remaining failure was a second null-payload Subscriber Mode Off test whose lowercase assertion was not the assertion corrected in the preceding commit.
+- Updated the exact null-payload test to match the production sentence's capitalization, `Do not generate a public reaction`. This is a test-only wording correction; no production behavior was changed.
+- Two expected thread-exit warnings are emitted by tests deliberately raising `SystemExit` to verify fatal worker exits are not swallowed; they are not the failing assertion.
+- Status: exact failure corrected; full-suite rerun pending.
+
+
+
 ### Correct case-sensitive assertion for Subscriber Mode Off opaque guidance — December 31, 2026
 
 - The next full-suite run again passed 2,505 tests before one case-sensitive expectation mismatch in the Subscriber Mode Off opaque-event regression. Production guidance explicitly ends with `Do not generate a public reaction.`; this assertion used lowercase `do`.
