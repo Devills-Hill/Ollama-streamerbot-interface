@@ -1,3 +1,10 @@
+### Correct malformed dedupe snapshot regression to match fail-closed diagnostics — December 31, 2026
+
+- Dell1 CI for revision `14fa100f3597a83780475ee2a898afe45d75fc9f`: **2,259 passed, 1 failed**. The test incorrectly expected individually valid counters from a structurally inconsistent snapshot to remain visible.
+- Production intentionally rejects the whole snapshot when `retained > retention_limit`, suppresses all counters from that malformed snapshot, and reports `dedupe_status=degraded`. Readiness therefore emits `dispatch_dedupe_degraded`, not the separate metrics warning (which applies when published metrics are malformed).
+- Corrected the test to assert this fail-closed contract. Production behavior unchanged.
+- Status: regression correction committed to `develop`; full-suite verification pending.
+
 ### Latch history degradation before propagating process-control exceptions — December 31, 2026
 
 - Dell1 CI for revision `01e3512cfe083d3f66210f39eac23abc1e9aebee`: **2,313 passed, 1 failed** in `test_process_control_exception_from_history_write_is_not_swallowed`.
