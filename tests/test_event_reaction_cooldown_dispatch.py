@@ -15,9 +15,9 @@ class EventReactionCooldownDispatchTests(unittest.TestCase):
             "bot_login": "localcastbot",
             "stream_url": "ws://host.docker.internal:8080/",
             "event_reactions_enabled": True,
-            "stream_events_json": '{"Twitch":["UpcomingAd"]}',
-            "event_response_events_json": '{"Twitch":["UpcomingAd"]}',
-            "event_reaction_cooldowns_json": '{"Twitch":{"UpcomingAd":900}}',
+            "stream_events_json": '{"Twitch":["StreamOnline"]}',
+            "event_response_events_json": '{"Twitch":["StreamOnline"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"StreamOnline":900}}',
             "offline_mode": False,
         }
         runtime = HeadlessChatbotRuntime(
@@ -32,21 +32,21 @@ class EventReactionCooldownDispatchTests(unittest.TestCase):
         generated = "A quick break for the humans."
         with patch.object(runtime, "_generate_event_reaction", return_value=generated) as generate, \
              patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: delivered.set() or True):
-            runtime._maybe_react_to_event("Twitch", "UpcomingAd", runtime.session_generation, {})
+            runtime._maybe_react_to_event("Twitch", "StreamOnline", runtime.session_generation, {})
             self.assertTrue(delivered.wait(timeout=2), "first event reaction did not complete")
-            runtime._maybe_react_to_event("twitch", "upcomingad", runtime.session_generation, {})
+            runtime._maybe_react_to_event("twitch", "streamonline", runtime.session_generation, {})
 
-        generate.assert_called_once_with(settings, "Twitch", "UpcomingAd", {})
-        self.assertGreater(runtime.event_reaction_last_by_key["twitch/upcomingad"], 0)
+        generate.assert_called_once_with(settings, "Twitch", "StreamOnline", {})
+        self.assertGreater(runtime.event_reaction_last_by_key["twitch/streamonline"], 0)
         self.assertEqual(runtime.event_reaction_in_flight, set())
         self.assertTrue(any("event cooldown has" in line for line in runtime.snapshot()["recent_logs"]))
 
     def test_failed_delivery_does_not_consume_cooldown_or_block_retry(self):
         settings = {
             "event_reactions_enabled": True,
-            "stream_events_json": '{"Twitch":["UpcomingAd"]}',
-            "event_response_events_json": '{"Twitch":["UpcomingAd"]}',
-            "event_reaction_cooldowns_json": '{"Twitch":{"UpcomingAd":900}}',
+            "stream_events_json": '{"Twitch":["StreamOnline"]}',
+            "event_response_events_json": '{"Twitch":["StreamOnline"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"StreamOnline":900}}',
             "offline_mode": False,
         }
         runtime = HeadlessChatbotRuntime(
@@ -68,12 +68,38 @@ class EventReactionCooldownDispatchTests(unittest.TestCase):
         with patch.object(runtime, "_generate_event_reaction", return_value="A quick break for the humans.") as generate:
             with patch.object(runtime, "_send_runtime_message", return_value=False):
                 with patch("headless_runtime.threading.Thread", InlineThread):
-                    runtime._maybe_react_to_event("Twitch", "UpcomingAd", runtime.session_generation, {})
-                    runtime._maybe_react_to_event("Twitch", "UpcomingAd", runtime.session_generation, {})
+                    runtime._maybe_react_to_event("Twitch", "StreamOnline", runtime.session_generation, {})
+                    runtime._maybe_react_to_event("Twitch", "StreamOnline", runtime.session_generation, {})
 
         self.assertEqual(generate.call_count, 2, "a failed delivery must remain eligible for retry")
         self.assertEqual(runtime.event_reaction_last_by_key, {})
         self.assertEqual(runtime.event_reaction_in_flight, set())
+
+    def test_opaque_upcoming_ad_cannot_trigger_public_reaction_even_if_enabled(self):
+        settings = {
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["UpcomingAd"]}',
+            "event_response_events_json": '{"Twitch":["UpcomingAd"]}',
+            "offline_mode": False,
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="localcast-event-opaque-policy-")),
+        )
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        with patch.object(runtime, "_generate_event_reaction") as generate:
+            runtime._maybe_react_to_event("Twitch", "UpcomingAd", runtime.session_generation, {})
+
+        generate.assert_not_called()
+        self.assertEqual(runtime.event_reaction_last_by_key, {})
+        self.assertEqual(runtime.event_reaction_in_flight, set())
+        self.assertTrue(any(
+            "trusted event policy forbids public reactions" in line
+            for line in runtime.snapshot()["recent_logs"]
+        ))
 
     def test_saved_cooldown_is_read_again_for_each_new_event(self):
         settings = {
