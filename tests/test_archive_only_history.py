@@ -14,6 +14,7 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
         runtime = root / "runtime"
         runtime.mkdir(mode=0o700)
         archive_path = root / "external" / "idempotency-archive.json"
+        archive_path.parent.mkdir(mode=0o700)
         def record_completed(journal, job_id, action_id, key):
             journal.record(job_id, action_id, "default", "pending", idempotency_key=key)
             journal.record(job_id, action_id, "default", "running", idempotency_key=key)
