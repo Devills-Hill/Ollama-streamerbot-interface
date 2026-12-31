@@ -1,3 +1,13 @@
+### Prevent derived recovery status fields from corrupting durable transaction markers — December 31, 2026
+
+- The next full-suite run passed the former deadlock and unstable-export-digest cases, then exposed a marker schema regression in `test_continuation_repairs_only_outbox_when_audit_chain_is_exact`.
+- Root cause: `read_coordinated_recovery_transaction()` returns the durable marker plus a derived `restart_required` API field. The continuation and resolution-finalization workflows then rewrote that read-model dictionary verbatim, persisting the derived field into a marker whose schema explicitly rejects unknown keys. The recovery operation could complete its component work but leave its transaction marker unreadable.
+- Both write paths now remove `restart_required` before updating and atomically persisting the marker. The reader continues to expose the derived field to diagnostics without changing the durable schema.
+- Existing continuation and resolution-finalization tests assert that the marker remains readable and retains the expected component state after the write.
+- Status: production marker-integrity fix committed to `develop`; full-suite rerun pending.
+
+
+
 ### Pin Twitch Helix chat sends to the EventSub bot identity — December 31, 2026
 
 - Found an identity drift gap in the integrated send path: the EventSub adapter pins its WebSocket `user_id` condition to the bot account observed at connect time, but the Helix sender previously accepted any subsequently connected bot OAuth user ID. Re-authorizing the bot token as a different account could therefore make replies come from a new identity while EventSub and self-echo suppression still referred to the old one.
