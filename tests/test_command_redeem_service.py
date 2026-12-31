@@ -1893,8 +1893,13 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
     def test_fatal_history_store_failure_propagates_after_queue_admission(self):
         class FatalHistoryStore:
+            def __init__(self):
+                self.calls = 0
+
             def append(self, *_args):
-                raise SystemExit("history adapter failure")
+                self.calls += 1
+                if self.calls == 1:
+                    raise SystemExit("history adapter failure")
 
         service = NativeDispatchService(history_store=FatalHistoryStore())
         profile = valid_profile()

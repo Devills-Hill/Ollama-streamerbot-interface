@@ -1,3 +1,10 @@
+### Make fatal history adapter regression fail only at admission boundary — December 31, 2026
+
+- Dell1 CI for revision `0628b9445f227bd0d9f760cf8c19c9ded2636e57`: **2,247 passed, 1 failed**. The revised test correctly observed `SystemExit` after queue admission, but its always-failing fake also raised again during the later worker-history append.
+- Changed the fake adapter to raise only on its first append. The test can now verify the initial process-control exception propagates, the already-admitted event is subsequently handled, and the durable delivery claim prevents a duplicate.
+- Production behavior unchanged.
+- Status: focused test correction committed to `develop`; full-suite verification pending.
+
 ### Preserve process-control propagation after accepted dispatch admission — December 31, 2026
 
 - Dell1 CI for revision `c9dc0095887411c5e45c62f6777aaa9aca8ac625`: **2,247 passed, 1 failed** in `test_fatal_history_store_failure_does_not_hide_accepted_admission`.
