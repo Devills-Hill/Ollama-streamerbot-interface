@@ -9,14 +9,19 @@ The browser dashboard is served by the Python backend from `web/`. Static assets
 - `assets/css/app.css` — dashboard shell, workspace components and responsive rules.
 - `assets/css/settings-search.css` — sole owner of the search-field dropdown, ranked result rows, button/hover styling, focus states, explicit hidden-state handling and final responsive top-banner geometry; the dropdown is nested in `.header-search`.
 - `assets/js/ui-core.js` — shared status/assistive-technology announcements and the keyboard-operable confirmation dialog used for consequential actions.
-- `assets/js/event-guidance.js` — Streamer.bot event descriptions and default reaction suggestions.
+- `assets/js/event-guidance.js` — native Twitch event descriptions and default reaction guidance.
 - `assets/js/settings-search.js` — global settings/workspace search, result ranking, keyboard navigation and direct workspace navigation.
 - `assets/js/dashboard-live.js` — live CPU, DRAM and GPU telemetry cards, bounded 30-second history and SVG graph rendering.
+- `assets/js/native-twitch-health.js` — read-only EventSub transport, notification admission, chat delivery and redemption recovery health panel.
+- `assets/js/command-redeem-health.js` — read-only Commands & Redeems dispatch queue/worker health panel.
+- `assets/js/twitch-recovery.js` — native Twitch subscription and redemption recovery controls.
 - `assets/js/model-manager.js` — model discovery, GGUF downloads, active-model selection and per-model inference overrides.
-- `assets/js/event-subscriptions.js` — Streamer.bot event catalogue, subscription/reaction controls, per-event guidance and source-level bulk actions.
+- `assets/js/event-subscriptions.js` — native Twitch event catalogue, listening/reaction controls, per-event guidance and source-level bulk actions.
 - `assets/js/app.js` — dashboard controller, API calls, workspace rendering and feature interactions; delegates telemetry rendering to `dashboard-live.js`.
+- `assets/js/profile-backup.js` — profile backup/export/import UI.
+- `assets/js/commands-redeems.js` — authenticated Commands & Redeems profile editor and workflow controls.
 
-Scripts are classic scripts and intentionally load in dependency order: shared UI helpers, event guidance, settings search, live telemetry, model management, event subscriptions, then the main dashboard controller. The controller injects the API/status dependencies into the model and event modules and workspace-navigation callbacks into the search module. This preserves the existing global controller and DOM contracts while keeping feature state inside its owning module. Docker already copies the complete `web/` directory, so no additional image build instruction is required.
+Scripts are classic scripts and intentionally load in the order declared by `index.html`: shared UI helpers, native Twitch event guidance, settings search, live telemetry, native Twitch health, Commands & Redeems health, Twitch recovery, model management, native Twitch event subscriptions, the main dashboard controller, profile backup, then the Commands & Redeems editor. The controller injects API/status dependencies into feature modules and workspace-navigation callbacks into search. Health/recovery modules expose their own `window.LocalCast*` APIs; the profile-backup and Commands & Redeems modules attach their workspace controls after the main controller is available. This preserves the existing global controller and DOM contracts while keeping feature state inside its owning module. Docker already copies the complete `web/` directory, so no additional image build instruction is required.
 
 ## UI-02 stylesheet consolidation record
 
