@@ -34,15 +34,15 @@ class EventReactionCooldownDispatchTests(unittest.TestCase):
              patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: delivered.set() or True):
             runtime._maybe_react_to_event("Twitch", "StreamOnline", runtime.session_generation, {})
             self.assertTrue(delivered.wait(timeout=2), "first event reaction did not complete")
+            for _ in range(100):
+                if not runtime.event_reaction_in_flight:
+                    break
+                threading.Event().wait(0.01)
+            self.assertEqual(runtime.event_reaction_in_flight, set())
             runtime._maybe_react_to_event("twitch", "streamonline", runtime.session_generation, {})
 
         generate.assert_called_once_with(settings, "Twitch", "StreamOnline", {})
         self.assertGreater(runtime.event_reaction_last_by_key["twitch/streamonline"], 0)
-        for _ in range(100):
-            if not runtime.event_reaction_in_flight:
-                break
-            threading.Event().wait(0.01)
-        self.assertEqual(runtime.event_reaction_in_flight, set())
         self.assertTrue(any("event cooldown has" in line for line in runtime.snapshot()["recent_logs"]))
 
     def test_failed_delivery_does_not_consume_cooldown_or_block_retry(self):
