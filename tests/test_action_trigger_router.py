@@ -1612,19 +1612,14 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             occurred_at="2026-12-29T12:00:00Z", delivery_id="chat-broadcaster-filter",
             data={"text": "hello", "user_id": "200", "broadcaster_user_id": "100"},
         )
-        router = NativeActionTriggerRouter()
-        self.assertEqual(len(router.route(event, [
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [
             action("correct-channel", "chat.message",
                    config={"broadcaster_user_id": "100"}),
         ])), 1)
-        self.assertEqual(router.route(event, [
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
             action("wrong-channel", "chat.message",
                    config={"broadcaster_user_id": "999"}),
         ]), [])
-        self.assertEqual(router.route(event, [
-            action("untrusted-provider", "chat.message",
-                   config={"broadcaster_user_id": "100"}),
-        ]), []) if False else None
 
     def test_broadcaster_badge_is_not_granted_to_another_chatter(self):
         event = NormalizedEvent(
