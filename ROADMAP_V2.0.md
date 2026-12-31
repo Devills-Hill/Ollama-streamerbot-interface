@@ -1,3 +1,11 @@
+### Correct setup overview test's duplicate hardware argument — December 31, 2026
+
+- The next full-suite run passed the Twitch event-context regression and reached the setup wizard coverage test. It failed before exercising setup logic because the fixture passed an empty sixth positional argument (already bound to `hardware`) and also supplied `hardware=`, causing Python's “multiple values for argument 'hardware'” TypeError.
+- Removed the redundant positional placeholder so the test exercises the current `build_setup_overview(data_dir, settings, llama, runtime, capabilities, hardware=..., obs=...)` API.
+- Status: fixture correction committed to `develop`; full-suite rerun pending.
+
+
+
 ### Update event-context sanitization regression to a documented Twitch chat contract — December 31, 2026
 
 - The previous fixture used `Twitch.Follow` with legacy generic fields (`userName`, `description`) and expected generic extraction. The current reviewed follow contract intentionally accepts only its documented `targetUser`/broadcaster fields, so it correctly returned unknown identities rather than trusting the legacy aliases.
