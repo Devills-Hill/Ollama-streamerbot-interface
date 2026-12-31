@@ -1,3 +1,10 @@
+### Set private permissions in malformed dedupe-store fixture — December 31, 2026
+
+- Dell1 CI reached **2,049 passed, 1 failed** in `DurableDispatchDedupeStoreTests.test_boolean_schema_version_is_rejected`.
+- The test wrote a malformed JSON store with the platform's default file mode (typically `0644`), so the production reader correctly rejected unsafe permissions before reaching the intended boolean-schema assertion.
+- Set the fixture file to `0600` so the test isolates schema validation while retaining the production fail-closed permission check.
+- Status: fixture correction committed to `develop`; full-suite verification pending.
+
 ### Keep threaded chatter identity separate from direct reply target — December 31, 2026
 
 - Dell1 CI reached **2,038 passed, 1 failed** in `test_thread_root_metadata_never_counts_as_direct_reply_to_bot`.

@@ -139,6 +139,7 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
             path.write_text(json.dumps({
                 "schema_version": True, "revision": 0, "fingerprints": []
             }))
+            path.chmod(0o600)
             store = DurableDispatchDedupeStore(path)
             with self.assertRaises(ValueError):
                 store.claim("event")
