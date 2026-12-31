@@ -1,3 +1,11 @@
+### Align anonymous Twitch Cheer identity assertion with explicit actor-label contract — December 31, 2026
+
+- Full-suite job `e861ce0b713efb2a0f0de3b6772968a3` failed at 2,512 passed / 1 failed. The production context correctly renders anonymous/missing cheerer identity as `CHEERER (user; never substitute broadcaster)=unknown (anonymous)`; the test still expected the earlier shorter label `CHEERER=unknown`.
+- Updated the exact expected phrase while retaining broadcaster-channel context and cross-provider isolation checks. No production code change.
+- Status: fixture expectation corrected; full-suite rerun pending.
+
+
+
 ### Correct remaining Subscriber Mode Off guidance assertion — December 31, 2026
 
 - Full-suite job `083c04f1978c5abc4c19f26431ffe3ff` failed at 2,506 passed / 1 failed. The remaining failure was a second null-payload Subscriber Mode Off test whose lowercase assertion was not the assertion corrected in the preceding commit.
