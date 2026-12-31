@@ -1,3 +1,11 @@
+### Join the exact worker that raises a process-control exception in regression test — December 31, 2026
+
+- Tightened the worker-exit regression synchronization further: capture the exact consumer thread that injects `SystemExit` and join it directly before asserting the remaining sibling count. The previous bounded diagnostics polling was valid but less deterministic than waiting for the worker whose terminal state the test is measuring.
+- This remains a test-only change; production worker lifecycle and diagnostics are unchanged.
+- Status: synchronization refinement committed; full-suite verification pending.
+
+
+
 ### Verify terminal EventSub rejection survives process restart — December 31, 2026
 
 - Extended the terminal-admission regression beyond the in-memory duplicate cache: the first socket now writes the rejected delivery to its configured history file, and a newly constructed socket using that same history file suppresses the repeated delivery without invoking the runtime callback.
