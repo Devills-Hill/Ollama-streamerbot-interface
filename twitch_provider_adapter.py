@@ -2868,6 +2868,7 @@ class NativeTwitchProviderAdapter:
                     if isinstance(notifications.get("retry_last_outcome"), str)
                     and notifications.get("retry_last_outcome") in {
                         "idle", "admitted", "backpressured", "callback_error",
+                        "terminal_rejection",
                     } else "unknown"
                 ),
                 "retry_last_attempt_at": (
