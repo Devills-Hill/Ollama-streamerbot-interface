@@ -111,6 +111,7 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "dedupe.json"
             path.write_text(json.dumps({"schema_version": 1, "revision": 0, "fingerprints": ["bad"]}))
+            path.chmod(0o600)
             store = DurableDispatchDedupeStore(path)
             with self.assertRaises(ValueError):
                 store.claim("event")
@@ -119,6 +120,7 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "dedupe.json"
             path.write_text("[" * 1500 + "0" + "]" * 1500, encoding="utf-8")
+            path.chmod(0o600)
             store = DurableDispatchDedupeStore(path)
             with self.assertRaises(ValueError):
                 store.claim("event")
@@ -129,6 +131,7 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "dedupe.json"
             path.write_bytes(b"\\xff")
+            path.chmod(0o600)
             store = DurableDispatchDedupeStore(path)
             with self.assertRaises(ValueError):
                 store.claim("event")
@@ -151,6 +154,7 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
             path.write_text(json.dumps({
                 "schema_version": 1, "revision": (1 << 63), "fingerprints": []
             }))
+            path.chmod(0o600)
             with self.assertRaises(ValueError):
                 store.claim("overflow")
 
@@ -174,6 +178,7 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
                 '{"schema_version":1,"schema_version":1,'
                 '"revision":0,"fingerprints":[]}'
             )
+            path.chmod(0o600)
             store = DurableDispatchDedupeStore(path)
             with self.assertRaises(ValueError):
                 store.claim("event")
@@ -185,6 +190,7 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
                 "schema_version": 1, "revision": 0, "fingerprints": [],
                 "unexpected_metadata": "must not be retained",
             }), encoding="utf-8")
+            path.chmod(0o600)
             store = DurableDispatchDedupeStore(path)
             with self.assertRaises(ValueError):
                 store.claim("event")

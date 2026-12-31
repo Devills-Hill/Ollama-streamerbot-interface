@@ -1,3 +1,9 @@
+### Make all malformed dedupe fixtures satisfy the private-file precondition — December 31, 2026
+
+- The next Dell1 run reached **2,054 passed, 1 failed** in `test_corrupt_store_fails_closed`; its fixture, like the other malformed-store fixtures, wrote files with default `0644` permissions.
+- Applied `0600` to corrupt JSON, deeply nested JSON, invalid UTF-8, duplicate-key, unknown-field and out-of-range revision fixtures. This ensures each test reaches its intended parser/schema assertion instead of being short-circuited by the production permission guard. The separate unsafe-permission test remains deliberately `0644`.
+- Status: fixture corrections committed to `develop`; full-suite verification pending.
+
 ### Exercise actual control and surrogate characters in dedupe identity tests — December 31, 2026
 
 - Dell1 CI reached **2,051 passed, 1 failed** in `test_claim_and_release_reject_noncanonical_or_non_utf8_identities`.
