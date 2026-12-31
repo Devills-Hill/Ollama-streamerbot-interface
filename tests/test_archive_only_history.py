@@ -161,7 +161,9 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             journal = self._configured_journal(Path(directory))
             state = {"outcome": "outcome_unknown"}
-            archive_sha256 = journal.export_idempotency_archive()["sha256"]
+            archive_sha256 = json.loads(
+                journal.idempotency_archive_path.read_text(encoding="utf-8")
+            )["sha256"]
             def lookup(keys):
                 return {
                     hashlib.sha256(key.encode("utf-8")).hexdigest(): {
@@ -260,7 +262,9 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
     def test_assessment_filter_uses_one_snapshot_for_membership_and_page(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = self._configured_journal(Path(directory))
-            archive_sha256 = journal.export_idempotency_archive()["sha256"]
+            archive_sha256 = json.loads(
+                journal.idempotency_archive_path.read_text(encoding="utf-8")
+            )["sha256"]
             def lookup(keys):
                 return {
                     hashlib.sha256("provider:one".encode("utf-8")).hexdigest(): {
