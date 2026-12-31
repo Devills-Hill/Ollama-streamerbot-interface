@@ -2471,7 +2471,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
     def test_cheer_trigger_matches_bit_range_and_message_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.cheer",
-            channel_id="123", actor_id="456", occurred_at="2026-12-27T12:00:00Z",
+            channel_id="123", account_id="123", actor_id="456", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="cheer-delivery", data={
                 "broadcaster_user_id": "123", "user_id": "456",
                 "user_login": "cheerer", "user_name": "Cheerer",
