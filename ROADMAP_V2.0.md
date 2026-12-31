@@ -3977,3 +3977,11 @@
 - Updated the test to use a fresh router for each independent match/mismatch assertion. This preserves and explicitly documents the production exactly-once behaviour; no production code was relaxed.
 - Test commit: `89c052d21c320bc4435c25cde56bbd8af24ba126`.
 - Status: fixture corrected; rerun against latest develop pending.
+
+
+### Native chat command token-count assertion — December 31, 2026
+
+- Dell1 full-suite run `346f72cd158c7bf16ed04b7cb8c0323a` at revision `22dbfafca68494f3b847b69d2e8fa68fda24bd12` reached **1,875 passed, 1 failed** in `NativeTwitchChatCommandPayloadTests.test_command_trigger_reads_canonical_eventsub_message_field`.
+- The production tokenizer correctly returned three whitespace-delimited tokens for `play Daft Punk` (`play`, `Daft`, `Punk`); the test incorrectly expected two. The assertion now reflects the documented shell-style tokenization. The configured minimum of two remains unchanged, and the original full argument string remains intact.
+- Test commit: `7e4878207300902bfd89e2811d8650a454bc310f`.
+- Status: assertion corrected; fresh full-suite verification pending.
