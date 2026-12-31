@@ -79,7 +79,7 @@ class DiagnosticsTests(unittest.TestCase):
                     capabilities=malformed,
                     data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 )
-                self.assertEqual(result["components"]["native_provider_capabilities"]["state"], "unknown")
+                self.assertEqual(result["components"]["native_provider_capabilities"]["state"], "unavailable")
                 self.assertEqual(result["components"]["native_provider_capabilities"]["endpoints"], {})
 
     def test_diagnostics_gpu_source_rejects_unrecognized_metadata(self):
