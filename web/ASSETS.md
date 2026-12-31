@@ -14,7 +14,7 @@ The browser dashboard is served by the Python backend from `web/`. Static assets
 - `assets/js/dashboard-live.js` — live CPU, DRAM and GPU telemetry cards, bounded 30-second history and SVG graph rendering.
 - `assets/js/native-twitch-health.js` — read-only EventSub transport, notification admission, chat delivery and redemption recovery health panel.
 - `assets/js/command-redeem-health.js` — read-only Commands & Redeems dispatch queue/worker health panel.
-- `assets/js/twitch-recovery.js` — native Twitch subscription and redemption recovery controls.
+- `assets/js/twitch-recovery.js` — read-only native Twitch redemption recovery diagnostics and checkpoint history.
 - `assets/js/model-manager.js` — model discovery, GGUF downloads, active-model selection and per-model inference overrides.
 - `assets/js/event-subscriptions.js` — native Twitch event catalogue, listening/reaction controls, per-event guidance and source-level bulk actions.
 - `assets/js/app.js` — dashboard controller, API calls, workspace rendering and feature interactions; delegates telemetry rendering to `dashboard-live.js`.
