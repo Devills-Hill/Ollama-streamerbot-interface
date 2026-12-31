@@ -38,6 +38,10 @@ class EventReactionCooldownDispatchTests(unittest.TestCase):
 
         generate.assert_called_once_with(settings, "Twitch", "StreamOnline", {})
         self.assertGreater(runtime.event_reaction_last_by_key["twitch/streamonline"], 0)
+        for _ in range(100):
+            if not runtime.event_reaction_in_flight:
+                break
+            threading.Event().wait(0.01)
         self.assertEqual(runtime.event_reaction_in_flight, set())
         self.assertTrue(any("event cooldown has" in line for line in runtime.snapshot()["recent_logs"]))
 
