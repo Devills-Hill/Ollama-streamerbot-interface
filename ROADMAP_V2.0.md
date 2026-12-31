@@ -1,3 +1,11 @@
+### AutoMod hold timestamp optionality regression test — December 31, 2026
+
+- Dell1 CI for revision `0fa9ee47536faaf554c5f435f0c435c2a74dd91f`: **1,920 passed, 1 failed**. The AutoMod hold completeness test treated `held_at` as a required normalized field, but the matcher only requires the common identity/message envelope plus `level` and `category`; `held_at` is optional context for this event.
+- Updated the test to verify the hold still routes without `held_at` and to reject omissions of the actual required fields. No production behavior changed.
+- Status: fixture/expectation correction committed; full-suite verification pending.
+
+
+
 ### Support both documented Get Moderators scopes — December 31, 2026
 
 - Extended the broadcaster-owned moderator-role lookup to accept either Twitch-documented scope for Helix Get Moderators: `moderation:read` or `channel:manage:moderators`. The token must still belong to the broadcaster, and the request continues to fail closed without a valid broadcaster identity.
