@@ -1,3 +1,12 @@
+### Report adapter-level identity mismatches as terminal EventSub rejection — December 31, 2026
+
+- A final pass over the adapter callback boundary found that _receive_normalized_event() returned None for invalid event objects, provider/platform mismatches, or broadcaster/account mismatches. EventSub treats None as accepted, so these events were silently counted as admitted despite never reaching the runtime queue.
+- Changed this trust-boundary guard to return EventAdmissionOutcome.REJECTED, ensuring invalid identity envelopes are durably deduplicated and reflected in the rejected counter rather than falsely counted as admitted or retried.
+- Added a regression proving a cross-account normalized chat event is terminally rejected before the runtime callback.
+- Status: production fix and test committed to develop; full-suite verification pending.
+
+
+
 ### Enable bounded pytest thread-stack diagnostics for stalled tests — December 31, 2026
 
 - The Dell1 full-suite run is still active with no progress beyond 29%, so a test-level hang cannot be identified from the runner's quiet progress dots alone.
