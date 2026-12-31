@@ -1,3 +1,10 @@
+### Import JSON in legacy roll-key migration regression — December 31, 2026
+
+- Dell1 CI reached **2,129 passed, 1 failed** in `test_retry_migrates_legacy_case_sensitive_roll_key`.
+- The regression referenced `json.dumps` without importing `json`; this was a test-only `NameError`.
+- Added the missing test import. Production random-roll migration behavior is unchanged.
+- Status: test correction committed to `develop`; full-suite verification pending.
+
 ### Accept both unreadable and schema-invalid profile diagnostics in regression — December 31, 2026
 
 - Dell1 CI reached **2,121 passed, 1 failed** in `test_profile_store_rejects_ambiguous_and_nonstandard_json`.

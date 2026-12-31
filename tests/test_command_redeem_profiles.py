@@ -1,4 +1,5 @@
 """Tests for native command/redeem profile validation and response RNG."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
