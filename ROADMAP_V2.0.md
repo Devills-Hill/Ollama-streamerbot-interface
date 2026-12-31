@@ -1,3 +1,11 @@
+### Restore current chat-history and display-identity regression contracts — December 31, 2026
+
+- Full-suite Dell1 job `bc5766ad88b586851fc4a178d6d4ab67` completed at revision `d277f149ee2e3f499323605719c31846f293d107`: **2,831 passed, 30 failed** (bounded at 30 failures).
+- Triage confirmed the transcript decoder correctly rejects records without a valid finite timestamp; three tests were supplying timestamp-free records. Updated fixtures to match the persisted JSONL schema.
+- The chat-history entry builder correctly bounds the final rendered content to 1,000 characters, including the username prefix. Updated the assertion to verify the actual output bound.
+- Found one genuine display-quality defect: when Twitch supplies a login but no display-name field, the fallback display label was derived from the lowercased normalized login. Preserve the original login casing for display while keeping the comparison/login identity case-folded.
+- Added the full-suite failure count and triage to the roadmap. Other failures remain open; no broad pass is claimed.
+
 ### Restore the full pytest suite after focused Twitch sender verification — December 31, 2026
 
 - Dell1 CI job `55fa595ce182a7b7581992346f25be85` passed the focused EventSub identity and chat-sender batch: 69 passed, 7,895 deselected.
