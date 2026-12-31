@@ -248,6 +248,24 @@ def _twitch_chat_bits(data: Mapping[str, Any]) -> Any:
     return None
 
 
+def _is_valid_twitch_identity_filter_config(config: Mapping[str, Any],
+                                                id_key: str, login_key: str,
+                                                name_key: str | None = None) -> bool:
+    """Validate configured identity filter values without requiring event-side fields."""
+    if id_key in config and not _is_twitch_user_id(config[id_key]):
+        return False
+    if login_key in config and (
+            not isinstance(config[login_key], str)
+            or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[login_key], flags=re.ASCII)):
+        return False
+    if name_key is not None and name_key in config and (
+            not isinstance(config[name_key], str)
+            or not config[name_key].strip() or len(config[name_key]) > 100
+            or any(ord(char) < 32 or ord(char) == 127 for char in config[name_key])):
+        return False
+    return True
+
+
 def _matches_twitch_identity_filter(config: Mapping[str, Any], event: NormalizedEvent,
                                     id_key: str, login_key: str,
                                     name_key: str | None = None) -> bool:
@@ -847,18 +865,28 @@ class NativeActionTriggerRouter:
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
                     "broadcaster_user_name"):
                 return False
-            directional_identity_filters = (
-                (
+            all_directional_identity_filters = (
+                ("to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name"),
+                ("from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name"),
+                ("moderator_user_id", "moderator_user_login", "moderator_user_name"),
+            )
+            active_directional_filters = (
+                {
                     ("to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name"),
                     ("moderator_user_id", "moderator_user_login", "moderator_user_name"),
-                )
+                }
                 if event.event_type == "channel.shoutout.create"
-                else (
+                else {
                     ("from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name"),
-                )
+                }
             )
-            for id_key, login_key, name_key in directional_identity_filters:
-                if not _matches_twitch_identity_filter(config, event, id_key, login_key, name_key):
+            for id_key, login_key, name_key in all_directional_identity_filters:
+                if not _is_valid_twitch_identity_filter_config(
+                        config, id_key, login_key, name_key):
+                    return False
+                if ((id_key, login_key, name_key) in active_directional_filters
+                        and not _matches_twitch_identity_filter(
+                            config, event, id_key, login_key, name_key)):
                     return False
             for key in ("minimum_viewers", "maximum_viewers"):
                 value = config.get(key)
