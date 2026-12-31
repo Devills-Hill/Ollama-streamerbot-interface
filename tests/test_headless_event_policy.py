@@ -3669,7 +3669,7 @@ def test_twitch_shared_chat_community_sub_gift_keeps_gifter_recipients_and_chann
         assert withheld not in result
     guidance = event_reaction_guidance("Twitch", "SharedChatCommunitySubGift", payload)
     assert "data.user is the nullable community gift giver" in guidance
-    assert "never substitute either channel or a recipient for a missing gifter".casefold() in guidance
+    assert "never substitute either channel or a recipient for a missing gifter" in guidance.casefold()
 
 
 def test_twitch_shared_chat_community_sub_gift_null_roles_validation_and_source_isolation():
