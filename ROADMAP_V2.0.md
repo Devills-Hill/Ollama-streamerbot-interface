@@ -1,3 +1,12 @@
+### Preserve redemption exactly-once commit semantics with typed admission outcomes — December 31, 2026
+
+- Cross-module review of the new admission result contract found a follow-on defect in `NativeTwitchProviderAdapter._receive_normalized_event()`: the redemption path recognized only the literal boolean `False` as backpressure. A typed `EventAdmissionOutcome.RETRY` is deliberately falsey but is not the `False` singleton, so the adapter would incorrectly commit the redemption status/delivery marker even though the runtime had not queued the event.
+- Updated redemption admission to propagate both legacy `False` and typed `RETRY` without committing state, and to release the in-memory reservation on terminal `REJECTED` without recording the redemption as processed. Only accepted/legacy-success outcomes cross the durable status commit boundary.
+- Added regression coverage for typed retry followed by successful admission, and for terminal rejection leaving both redemption status and delivery marker untouched.
+- Status: production fix and tests committed to `develop`; full-suite verification pending.
+
+
+
 ### Synchronize fatal-worker diagnostic test with thread termination — December 31, 2026
 
 - Dell1 CI for revision `3cef1a40fce689422f55966ee3e9b4fc743d3448`: **2,348 passed, 1 failed** in `test_successful_sibling_dispatch_does_not_mask_fatal_worker_exit`.
