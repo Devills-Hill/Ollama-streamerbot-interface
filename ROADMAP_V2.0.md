@@ -1,3 +1,12 @@
+### Correct source-isolation and moderation-redaction regression contracts — December 31, 2026
+
+- The bounded CI run `ba21c51e1782dc4b3d46922e8e072286` completed 2,597 tests and reported 30 failures. The first four were stale cross-provider tests that still expected identity extraction from unknown source/event pairs (`OtherProvider.GiftBomb`, `Follow`, `FirstWord` and `CustomPowerUpRedemption`). Updated them to require opaque handling and no identity leakage.
+- A new redaction test used `ChatFollowerModeOff`, which is not the schema-backed Twitch timeout event and does not expose a moderation reason. Corrected the fixture to `Twitch.UserTimedOut`, the event whose documented contract includes the untrusted moderator-supplied reason.
+- No production code was changed in this correction. The actual regex privacy fix remains covered by the Twitch Cheer and timeout regression cases.
+- Status: five test-contract corrections committed; next bounded run will expose the next set of failures.
+
+
+
 ### Bound full-suite CI diagnostics and remove per-test watchdog thread pressure — December 31, 2026
 
 - Dell1 CI run `db10e8db71842a647ef00f6c6ed40dda` at `c920e76` reached 3,762 passed / 888 failed before pytest aborted with `RuntimeError: unable to start watchdog thread` inside pytest's faulthandler plugin. The repository config had `faulthandler_timeout = 60`, which starts a watchdog thread for each test; in the resource-limited runner this prevented pytest from completing a useful failure report.
