@@ -4065,3 +4065,11 @@
 - Root cause was a contradictory test fixture: the Twitch moderator/VIP normalizer correctly sets `NormalizedEvent.actor_id` to the membership subject's `user_id`, while the test supplied no actor for its purported valid case and then mislabeled that same subject ID as unexpected. Aligned the valid fixture with `actor_id="200"` and changed the negative assertion to a genuinely mismatched actor ID. Production identity validation remains unchanged.
 - Fixture commits: `af6ba5cf610b43dda334d3de2cb5abe0ed1673dc`, `f4335033bbde678c8b8e3771e8d27208616f3e39`.
 - Status: focused and full-suite verification pending.
+
+
+### Twitch Native Actions — moderator/VIP trigger contract regression
+
+- Corrected the moderator/VIP membership identity regression fixture to use the documented native trigger families (`channel.moderator` and `channel.vip`) while retaining event-specific add/remove payloads.
+- The previous fixture incorrectly used wire event names (`channel.moderator.add`, etc.) as trigger types. Those are EventSub event names, not the action trigger identifiers in `EVENT_TRIGGER_TYPES`.
+- Kept production event routing and identity validation unchanged; regression still verifies broadcaster account binding and rejects mismatched affected-user identities.
+- Focused and full-suite CI rerun required after this correction.
