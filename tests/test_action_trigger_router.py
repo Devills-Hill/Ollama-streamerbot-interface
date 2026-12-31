@@ -12736,6 +12736,8 @@ class TwitchSubscriptionLifecycleWithoutTierTests(unittest.TestCase):
                     "broadcaster_user_name": "Channel",
                     "user_id": "300", "user_login": "viewer", "user_name": "Viewer",
                 }
+                if event_type in {"channel.subscribe", "channel.subscription.end"}:
+                    payload["is_gift"] = False
                 if event_type == "channel.subscription.message":
                     payload.update({
                         "cumulative_months": 2, "duration_months": 1,
