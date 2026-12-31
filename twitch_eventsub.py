@@ -6407,7 +6407,8 @@ class TwitchEventSubWebSocketClient:
             # Twitch requires the user token's identity to match moderator_user_id.
             # A scope match on a different moderator account is not sufficient.
             # Shoutout subscriptions accept either read or manage permission.
-            accepted_scopes = frozenset(required_scopes)
+            accepted_scopes = (frozenset({required_scopes}) if isinstance(required_scopes, str)
+                              else frozenset(required_scopes))
             for candidate in (
                     self.moderator_subscription_client,
                     self.broadcaster_subscription_client):
@@ -6549,8 +6550,8 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
-                "shield_mode", getattr(subscription_client_for_scope("moderator:read:shield_mode"), "subscribe_shield_mode", None),
-                result, reconciliation_client=subscription_client_for_scope("moderator:read:shield_mode"),
+                "shield_mode", getattr(subscription_client_for_scope({"moderator:read:shield_mode", "moderator:manage:shield_mode"}), "subscribe_shield_mode", None),
+                result, reconciliation_client=subscription_client_for_scope({"moderator:read:shield_mode", "moderator:manage:shield_mode"}),
                 desired_specs=[{"type": kind, "version": SHIELD_MODE_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id,
                                   "moderator_user_id": self.broadcaster_user_id},
@@ -6579,8 +6580,8 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
-                "warnings", getattr(subscription_client_for_scope("moderator:read:warnings"), "subscribe_warnings", None),
-                result, reconciliation_client=subscription_client_for_scope("moderator:read:warnings"),
+                "warnings", getattr(subscription_client_for_scope({"moderator:read:warnings", "moderator:manage:warnings"}), "subscribe_warnings", None),
+                result, reconciliation_client=subscription_client_for_scope({"moderator:read:warnings", "moderator:manage:warnings"}),
                 desired_specs=[{"type": kind, "version": WARNING_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id, "moderator_user_id": self.broadcaster_user_id},
                     "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(WARNING_EVENT_TYPES)],
@@ -6589,8 +6590,8 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
-                "unban_requests", getattr(subscription_client_for_scope("moderator:read:unban_requests"), "subscribe_unban_requests", None),
-                result, reconciliation_client=subscription_client_for_scope("moderator:read:unban_requests"),
+                "unban_requests", getattr(subscription_client_for_scope({"moderator:read:unban_requests", "moderator:manage:unban_requests"}), "subscribe_unban_requests", None),
+                result, reconciliation_client=subscription_client_for_scope({"moderator:read:unban_requests", "moderator:manage:unban_requests"}),
                 desired_specs=[{"type": kind, "version": UNBAN_REQUEST_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id, "moderator_user_id": self.broadcaster_user_id},
                     "transport": {"method": "websocket", "session_id": session_id}}
@@ -6600,8 +6601,8 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
-                "suspicious_users", getattr(subscription_client_for_scope("moderator:read:suspicious_users"), "subscribe_suspicious_users", None),
-                result, reconciliation_client=subscription_client_for_scope("moderator:read:suspicious_users"),
+                "suspicious_users", getattr(subscription_client_for_scope({"moderator:read:suspicious_users", "moderator:manage:suspicious_users"}), "subscribe_suspicious_users", None),
+                result, reconciliation_client=subscription_client_for_scope({"moderator:read:suspicious_users", "moderator:manage:suspicious_users"}),
                 desired_specs=[{"type": kind, "version": SUSPICIOUS_USER_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id, "moderator_user_id": self.broadcaster_user_id},
                     "transport": {"method": "websocket", "session_id": session_id}}
