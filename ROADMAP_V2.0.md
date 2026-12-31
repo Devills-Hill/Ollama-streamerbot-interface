@@ -3919,3 +3919,11 @@
 - Added regression coverage for manage-only authorization and rejection of a correctly scoped token belonging to another Twitch user. Full suite verification is pending.
 
 - Follow-up CI run `25b100bbfcfd1dfb68bf75f2ec72099e` stopped at 1,845 passed, 1 failed in the charity amount precision test. The valid test event omitted the now-required `campaign_id`; completed that fixture while preserving the production campaign-identity check. The run was pinned before the latest scope changes, so a fresh full-suite run is required.
+
+
+### Community subscription gift notice flag parity — December 31, 2026
+
+- Dell1 full-suite run `02c135fe595756bceebb1a24b6fce291` at revision `85712266c8f5b38abdf605cbf54801f337966f83` reached **1,864 passed, 1 failed**. The failing regression test showed `community_sub_gift` was exposed as both `isCommunityGift` and `isGift`.
+- Root cause: notice-type mapping correctly selected the specific `isCommunityGift` flag, but a later redundant branch unconditionally added the generic `isGift` flag to every gift-notice subtype. Removed that duplicate assignment; the specific notice-type mapping remains the single source of semantic classification.
+- Production commit: `7ad6a29520f09690d95f0b6b2855f274d49d9ad9`.
+- Status: IMPLEMENTED — focused and full-suite verification pending.
