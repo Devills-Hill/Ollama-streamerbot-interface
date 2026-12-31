@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from command_redeem_profiles import (
-    EventRollStore, generate_random_values, render_template,
+    EventRollStore, ProfileStore, generate_random_values, render_template,
     validate_profile, validate_rng_sources,
 )
 

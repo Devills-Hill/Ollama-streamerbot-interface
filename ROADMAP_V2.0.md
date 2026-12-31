@@ -1,3 +1,10 @@
+### Import ProfileStore in directory-fsync durability regression — December 31, 2026
+
+- Dell1 CI reached **2,118 passed, 1 failed** in `test_profile_store_directory_fsync_failure_reports_uncertain_durability_after_commit`.
+- The test instantiated `ProfileStore` without importing it; adjacent tests used local imports, hiding the missing module-level name.
+- Added the missing test import. Production profile-store durability behavior is unchanged.
+- Status: test correction committed to `develop`; full-suite verification pending.
+
 ### Compare normalized random-value settings in migration preview tests — December 31, 2026
 
 - Dell1 CI reached **2,092 passed, 1 failed** in `test_preview_maps_only_discovered_targets_and_preserves_settings_disabled`.
