@@ -1,3 +1,11 @@
+### Archive history snapshot fixture reserves an ordinary journal slot — December 31, 2026
+
+- Dell1 CI for revision `342e740f243ada418af6fae1eee88f13439e423e`: **1,932 passed, 1 failed**. The snapshot invalidation case attempted to append a non-keyed invocation to a one-record journal already holding a non-evictable idempotency tombstone; the journal correctly refused to evict the keyed record.
+- Increased the configured fixture journal capacity to two records. The idempotency admission quota remains one keyed record, while the second slot permits the ordinary invocation used to test snapshot invalidation. Production capacity policy is unchanged.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Archive-only history fixture respects bounded idempotency quota — December 31, 2026
 
 - Dell1 CI for revision `de5e3ec80ce5452ba305398153b0bdb56f07e18a`: **1,928 passed, 1 failed**. The fixture tried to add three keyed records to a configured journal with `max_records=1`; its 75% idempotency quota intentionally permits only one current keyed admission.
