@@ -1,3 +1,11 @@
+### Assert adapter binds the production sender to the EventSub bot account — December 31, 2026
+
+- Extended the adapter connect regression to verify the sender's bot identity binding is invoked with the same validated bot user ID used to establish the EventSub session.
+- This covers the integration seam as well as the sender's direct account-drift rejection test.
+- Status: focused adapter assertion committed; full-suite verification pending.
+
+
+
 ### Prevent derived recovery status fields from corrupting durable transaction markers — December 31, 2026
 
 - The next full-suite run passed the former deadlock and unstable-export-digest cases, then exposed a marker schema regression in `test_continuation_repairs_only_outbox_when_audit_chain_is_exact`.
