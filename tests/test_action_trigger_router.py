@@ -6012,7 +6012,7 @@ class TwitchModeratorRoleActionTriggerTests(unittest.TestCase):
     def test_moderator_role_trigger_filters_lifecycle_and_user(self):
         def event(event_type, delivery):
             return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
-                channel_id="100", account_id="100", actor_id="789",
+                channel_id="100", account_id="100", actor_id=None,
                 occurred_at="2026-12-27T03:00:00Z", delivery_id=delivery,
                 data={"broadcaster_user_id": "100", "user_id": "789",
                       "user_login": "newmod", "user_name": "NewMod"})
@@ -6030,7 +6030,7 @@ class TwitchVIPRoleActionTriggerTests(unittest.TestCase):
     def test_vip_role_trigger_matches_add_and_remove_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.vip.add", channel_id="100", account_id="100",
-            actor_id="790", occurred_at="2026-12-27T03:30:00Z", delivery_id="vip-add-1",
+            actor_id=None, occurred_at="2026-12-27T03:30:00Z", delivery_id="vip-add-1",
             data={"broadcaster_user_id": "100", "user_id": "790",
                   "user_login": "newvip", "user_name": "NewVIP"})
         definition = [action("vip-added", "channel.vip", config={
@@ -7419,7 +7419,8 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
         for event_type, trigger_type, id_key, login_key in cases:
             event = NormalizedEvent(provider="twitch", platform="twitch",
                 event_type=event_type, channel_id="100", account_id="100",
-                actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                actor_id=None if trigger_type in {"channel.moderator", "channel.vip"} else "200",
+                occurred_at="2026-12-27T12:00:00Z",
                 delivery_id=f"identity-{trigger_type}",
                 data={"broadcaster_user_id": "100", id_key: "200", login_key: "SomeUser"})
             router = NativeActionTriggerRouter()
@@ -8630,7 +8631,8 @@ class TwitchModeratorVipDisplayNameFilterTests(unittest.TestCase):
                     data["moderator_user_login"] = "SomeUser"
                 event = NormalizedEvent(provider="twitch", platform="twitch",
                     event_type=event_type, channel_id="100", account_id="100",
-                    actor_id=identity_id, occurred_at="2026-12-27T12:00:00Z",
+                    actor_id=None if not is_shield else identity_id,
+                    occurred_at="2026-12-27T12:00:00Z",
                     delivery_id="display-" + trigger_type, data=data)
                 router = NativeActionTriggerRouter()
                 self.assertEqual(len(router.route(event, [action("match", trigger_type,
@@ -10561,7 +10563,7 @@ class TwitchModeratorVipShieldPayloadRegressionTests(unittest.TestCase):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type=f"{trigger_type}.{suffix}", channel_id=channel_id,
-            account_id="100", actor_id=payload.get("user_id"),
+            account_id="100", actor_id=None,
             occurred_at="2026-12-27T12:00:00Z",
             delivery_id="membership-payload-validation", data=payload,
         )
