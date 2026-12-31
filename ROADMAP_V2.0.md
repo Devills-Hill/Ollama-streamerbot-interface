@@ -3886,3 +3886,12 @@
 - Changed only the fixture actor to `300`, matching its existing `moderator_user_id`. The moderator display-name match/mismatch assertions and production validation are unchanged.
 - Test-only commit: `cb2a4a940767628ee3bd1391963bbf9c41927174`.
 - Status: IMPLEMENTED — NOT VERIFIED pending a new full-suite run.
+
+
+### Cheer authenticated broadcaster identity validation — December 31, 2026
+
+- Dell1 full-suite run `7b0a5775a9807865953d9694976fb00a` on revision `cebe2f34ee5ac460f4c9dcc91749b387c7d68c92` reached **1,842 passed, 1 failed** at `TwitchCheerIdentityParityTests.test_rejects_actor_and_account_identity_mismatches`.
+- The production cheer matcher bound the payload broadcaster ID to `channel_id` but did not also bind it to the authenticated `account_id`. An event envelope for a different authenticated account could therefore pass the cheer route if its channel and payload IDs agreed.
+- Added the missing account-to-broadcaster equality requirement. Existing regression assertion for an account mismatch now exercises the production guard; anonymous and identified cheer actor rules remain unchanged.
+- Production commit: `dbd5591b449de190c6ec9294b53659aefec861c4`.
+- Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite execution.
