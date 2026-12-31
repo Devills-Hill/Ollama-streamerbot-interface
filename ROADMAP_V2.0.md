@@ -1,3 +1,17 @@
+### Match Twitch EventSub conditions to documented Helix response normalization — December 31, 2026
+
+- Twitch's current EventSub reference documents that a raid subscription's returned condition includes an empty `from_broadcaster_user_id` when created with only `to_broadcaster_user_id`. Channel Points redemption subscription metadata likewise includes an empty `reward_id` when the request is channel-wide.
+- The adapter previously compared response and inventory conditions byte-for-byte with the request. This rejected valid Twitch-enabled subscriptions as `create_contract`, then treated the same valid inventory entries as missing and retried into HTTP 409 conflicts.
+- Normalize only those documented empty optional fields when validating create responses and reconciling inventory. Non-empty alternate raid identities and reward IDs remain distinct contracts.
+- Added regression tests for raid, redemption-add and redemption-update response validation and inventory matching, including a negative non-empty-field case.
+- Status: code-side fix prepared on `develop`; Dell1 CI and live Twitch recovery verification pending.
+
+### Correct backup descriptor test's patched function identity — December 31, 2026
+
+- The prior test fix registered the wrapper in `os.supports_dir_fd`, but used `patch.object(..., side_effect=...)`, which leaves a `MagicMock` installed as `os.open`. The production capability guard checks the installed function by identity, so the wrapper registration did not match.
+- Install the transparent wrapper directly with `new=checked_open`; the capability set and actual callable now agree. Production backup code is unchanged.
+- Status: code-side correction prepared on `develop`; Dell1 CI pending.
+
 ### Fix backup retention descriptor capability test instrumentation — December 31, 2026
 
 - Dell1 CI for revision `ac97542dfacfc829f435790f18041b430a983c50` reached **1,962 passed, 1 failed** in `BackupSchedulerTests.test_retention_directory_descriptor_is_close_on_exec`.

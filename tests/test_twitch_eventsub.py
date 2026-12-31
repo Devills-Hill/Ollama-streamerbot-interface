@@ -232,6 +232,94 @@ class FakeSession:
         return self.response
 
 
+
+
+
+class TwitchEventSubDocumentedEmptyConditionTests(unittest.TestCase):
+    def test_create_accepts_documented_empty_optional_condition_fields(self):
+        cases = (
+            ("channel.raid", {"to_broadcaster_user_id": "52669597"},
+             {"from_broadcaster_user_id": "", "to_broadcaster_user_id": "52669597"}),
+            ("channel.channel_points_custom_reward_redemption.add",
+             {"broadcaster_user_id": "52669597"},
+             {"broadcaster_user_id": "52669597", "reward_id": ""}),
+            ("channel.channel_points_custom_reward_redemption.update",
+             {"broadcaster_user_id": "52669597"},
+             {"broadcaster_user_id": "52669597", "reward_id": ""}),
+        )
+        for event_type, condition, returned_condition in cases:
+            with self.subTest(event_type=event_type):
+                response = FakeResponse(status=202, payload={"data": [{
+                    "id": "sub-normalized", "status": "enabled",
+                    "type": event_type, "version": "1",
+                    "condition": returned_condition,
+                    "transport": {"method": "websocket", "session_id": "session-1"},
+                }]})
+                client = TwitchEventSubSubscriptionClient(
+                    "client-id", FakeTokenProvider(), session=FakeSession(response),
+                )
+                result = client._create_subscription({
+                    "type": event_type, "version": "1", "condition": condition,
+                    "transport": {"method": "websocket", "session_id": "session-1"},
+                }, expected_type=event_type, session_id="session-1")
+                self.assertEqual(result["status"], "enabled")
+                self.assertTrue(response.closed)
+
+    def test_inventory_reconciliation_matches_documented_empty_optional_fields(self):
+        import twitch_eventsub
+
+        cases = (
+            ("channel.raid", {"to_broadcaster_user_id": "52669597"},
+             {"from_broadcaster_user_id": "", "to_broadcaster_user_id": "52669597"}),
+            ("channel.channel_points_custom_reward_redemption.add",
+             {"broadcaster_user_id": "52669597"},
+             {"broadcaster_user_id": "52669597", "reward_id": ""}),
+            ("channel.channel_points_custom_reward_redemption.update",
+             {"broadcaster_user_id": "52669597"},
+             {"broadcaster_user_id": "52669597", "reward_id": ""}),
+        )
+        for event_type, condition, returned_condition in cases:
+            with self.subTest(event_type=event_type):
+                desired = [{
+                    "type": event_type, "version": "1", "condition": condition,
+                    "transport": {"method": "websocket", "session_id": "session-1"},
+                }]
+                inventory = [{
+                    "id": "sub-existing", "type": event_type, "version": "1",
+                    "status": "enabled", "condition": returned_condition,
+                    "transport": {"method": "websocket", "session_id": "session-1"},
+                }]
+                result = twitch_eventsub.plan_subscription_reconciliation(
+                    desired, inventory, session_id="session-1",
+                )
+                self.assertEqual(len(result["matched"]), 1)
+                self.assertEqual(result["matched"][0]["subscription_id"], "sub-existing")
+                self.assertEqual(result["missing"], [])
+                self.assertEqual(result["stale"], [])
+
+    def test_nonempty_optional_condition_remains_a_distinct_subscription(self):
+        import twitch_eventsub
+
+        desired = [{
+            "type": "channel.raid", "version": "1",
+            "condition": {"to_broadcaster_user_id": "52669597"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }]
+        inventory = [{
+            "id": "outgoing-raid", "type": "channel.raid", "version": "1",
+            "status": "enabled",
+            "condition": {"from_broadcaster_user_id": "52669597",
+                          "to_broadcaster_user_id": ""},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }]
+        result = twitch_eventsub.plan_subscription_reconciliation(
+            desired, inventory, session_id="session-1",
+        )
+        self.assertEqual(result["matched"], [])
+        self.assertEqual(len(result["missing"]), 1)
+        self.assertEqual(len(result["stale"]), 0)
+
+
 class TwitchEventSubCreateRejectionDiagnosticTests(unittest.TestCase):
     def test_create_rejection_maps_provider_message_without_exposing_it(self):
         cases = (

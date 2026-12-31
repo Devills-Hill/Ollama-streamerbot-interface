@@ -111,7 +111,7 @@ class BackupSchedulerTests(unittest.TestCase):
             # identity. Advertise this transparent test wrapper as preserving
             # the real os.open dir_fd contract while it records the flags.
             supported_dir_fd = backup_scheduler.os.supports_dir_fd
-            with patch.object(backup_scheduler.os, "open", side_effect=checked_open), \
+            with patch.object(backup_scheduler.os, "open", new=checked_open), \
                  patch.object(backup_scheduler.os, "supports_dir_fd", supported_dir_fd | {checked_open}):
                 result = run_scheduled_backup_if_due(root, now=due)
 

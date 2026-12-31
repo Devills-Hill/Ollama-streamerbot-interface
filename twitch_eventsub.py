@@ -95,6 +95,26 @@ _TWITCH_REWARD_ID_PATTERN = re.compile(
 def _valid_twitch_reward_id(value: Any) -> bool:
     return type(value) is str and _TWITCH_REWARD_ID_PATTERN.fullmatch(value) is not None
 
+
+def _normalized_eventsub_condition(event_type: str, condition: dict[str, Any]) -> dict[str, Any]:
+    """Normalize documented empty optional fields returned by Twitch Helix.
+
+    Twitch includes the unused alternative raid identity and an empty reward_id
+    in subscription metadata even when those optional condition fields were
+    omitted from the create request. They are semantically absent, not a
+    different subscription contract.
+    """
+    normalized = dict(condition)
+    optional_empty_fields = {
+        RAID_EVENT_TYPE: ("from_broadcaster_user_id",),
+        REWARD_REDEMPTION_TYPE: ("reward_id",),
+        REWARD_REDEMPTION_UPDATE_TYPE: ("reward_id",),
+    }.get(event_type, ())
+    for field in optional_empty_fields:
+        if normalized.get(field) == "":
+            normalized.pop(field)
+    return normalized
+
 SHARED_CHAT_EVENT_TYPES = {"channel.shared_chat.begin", "channel.shared_chat.update", "channel.shared_chat.end"}
 SHARED_CHAT_EVENT_VERSION = "1"
 
@@ -2697,9 +2717,10 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
             raise ValueError("An EventSub desired transport contains unsupported fields.")
         if transport.get("session_id") != session_id:
             raise ValueError("An EventSub desired subscription targets another session.")
-        validate_condition(condition, "desired")
+        normalized_condition = _normalized_eventsub_condition(kind, condition)
+        validate_condition(normalized_condition, "desired")
         try:
-            condition_key = canonical(condition)
+            condition_key = canonical(normalized_condition)
         except (TypeError, ValueError):
             raise ValueError("An EventSub desired condition is not JSON-compatible.") from None
         key = (kind, version, condition_key, "websocket", session_id)
@@ -2735,9 +2756,10 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
             raise ValueError("An EventSub inventory record contains invalid metadata.")
         if record_session is not None and not _safe_eventsub_text(record_session, maximum=256):
             raise ValueError("An EventSub inventory session is invalid.")
-        validate_condition(condition, "inventory")
+        normalized_condition = _normalized_eventsub_condition(kind, condition)
+        validate_condition(normalized_condition, "inventory")
         try:
-            condition_key = canonical(condition)
+            condition_key = canonical(normalized_condition)
         except (TypeError, ValueError):
             raise ValueError("An EventSub inventory condition is not JSON-compatible.") from None
         if record_session != session_id or transport.get("method") != "websocket":
@@ -2942,8 +2964,11 @@ class TwitchEventSubSubscriptionClient:
                     or not isinstance(accepted_version, str)
                     or accepted_version != body.get("version")
                     or not isinstance(accepted_condition, dict)
-                    or not _validate_eventsub_condition_account_ids(accepted_condition)
-                    or accepted_condition != body.get("condition")
+                    or not _validate_eventsub_condition_account_ids(
+                        _normalized_eventsub_condition(expected_type, accepted_condition)
+                    )
+                    or _normalized_eventsub_condition(expected_type, accepted_condition)
+                        != _normalized_eventsub_condition(expected_type, body.get("condition", {}))
                     or accepted_method != "websocket"
                     or accepted_session != session_id):
                 error = TwitchEventSubError(
