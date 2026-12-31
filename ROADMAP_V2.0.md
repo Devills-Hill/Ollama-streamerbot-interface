@@ -1,3 +1,11 @@
+### Render terminal EventSub admission rejection distinctly in the Twitch dashboard — December 31, 2026
+
+- Extended the Native Twitch health panel's outcome labels so `terminal_rejection` is rendered as “Terminal rejection” rather than exposing the raw enum token. The dashboard continues to distinguish it from temporary backpressure and callback errors.
+- Updated the static asset cache-bust version and added a web UI contract regression covering the label, adapter projection and served asset version.
+- Status: dashboard, adapter health and regression changes committed to `develop`; full-suite verification pending.
+
+
+
 ### Preserve terminal rejection in the dashboard-facing Twitch health contract — December 31, 2026
 
 - The typed EventSub admission change introduced `retry_last_outcome="terminal_rejection"`, but `NativeTwitchProviderAdapter.runtime_health()` still allow-listed only the previous outcomes and converted the new value to `"unknown"`.
