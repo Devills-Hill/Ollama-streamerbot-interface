@@ -3,8 +3,9 @@
 - Native event reactions now retain a bounded in-memory record of schema-validated event facts and the exact public reaction after successful delivery.
 - Successful event reactions are also added to the conversation transcript, so subsequent addressed chat turns can see what LocalCast itself said.
 - Addressed replies receive recent event facts even when generic stream-topic memory is disabled. Prompt guidance tells the model to answer "what goal?" from supplied title/description/progress, admit when a field was not provided, acknowledge vague prior wording, and avoid defensiveness or tone-policing.
-- Event-reaction instructions favor calm, grounded wording and explicitly reject unrelated dramatic/violent imagery.
-- Status: **IMPLEMENTED — NOT VERIFIED**. Focused helper tests added; runtime integration and live Twitch follow-up still require execution.
+- Event-reaction instructions allow a distinctive, opinionated character voice rather than forced cheerfulness; addressed chat replies can show proportionate irritation, use ordinary profanity, and deliver brief playful comebacks when viewers deliberately insult the bot.
+- The personality rules distinguish casual profanity from direct hostility, prohibit slurs/protected-trait attacks and threats, and still require answering genuine questions and correcting mistakes. Event follow-ups retain factual context rather than letting banter obscure the answer.
+- Status: **IMPLEMENTED — NOT VERIFIED**. Focused event-context helper tests exist; prompt/runtime behavior, regression suite, and live Twitch interaction still require execution.
 
 ### Repair event-policy regression batch — December 31, 2026
 
