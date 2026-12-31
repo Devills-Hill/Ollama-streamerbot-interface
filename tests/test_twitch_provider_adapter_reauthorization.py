@@ -17,6 +17,9 @@ class FakeOAuth:
             "missing_required_scopes": [],
         }
 
+    def get_valid_access_token(self):
+        return "broadcaster-access-token"
+
 
 class FakeBotOAuth:
     def __init__(self):
@@ -26,6 +29,9 @@ class FakeBotOAuth:
             "user_id": "bot-1",
             "scopes": ["user:read:chat", "user:write:chat", "moderator:read:followers"],
         }
+
+    def get_valid_access_token(self):
+        return "bot-access-token"
 
 
 class FakeManagedWebSocket:
@@ -56,6 +62,18 @@ class BroadcasterGrantRestartTests(unittest.TestCase):
             broadcaster_oauth_client=broadcaster_oauth,
             websocket_client=websocket,
         )
+
+    def test_eventsub_subscription_clients_are_pinned_to_their_socket_users(self):
+        with tempfile.TemporaryDirectory() as root:
+            broadcaster = FakeOAuth()
+            websocket = FakeManagedWebSocket()
+            adapter = self.make_adapter(root, broadcaster, websocket)
+
+            adapter.connect()
+
+            self.assertEqual(adapter._subscription_client.expected_user_id, "bot-1")
+            self.assertEqual(adapter._broadcaster_subscription_client.expected_user_id, "channel-1")
+            adapter.disconnect()
 
     def test_revoked_broadcaster_grant_is_removed_before_restarted_worker(self):
         with tempfile.TemporaryDirectory() as root:
