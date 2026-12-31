@@ -13758,11 +13758,11 @@ class TwitchSubscriptionOptionalMetadataParityTests(unittest.TestCase):
             "duration_months": 1, "streak_months": 2,
         }
 
-    def _route(self, data):
+    def _route(self, data, event_type="channel.subscription.message"):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.subscription.message", channel_id="100",
+            event_type=event_type, channel_id="100",
             account_id="100", actor_id="200", occurred_at="2026-12-29T12:00:00Z",
-            delivery_id="subscription-optional-metadata", data=data)
+            delivery_id=f"subscription-optional-metadata-{event_type}", data=data)
         return NativeActionTriggerRouter().route(event, [
             action("subscription", "channel.subscription"),
         ])
@@ -13776,11 +13776,17 @@ class TwitchSubscriptionOptionalMetadataParityTests(unittest.TestCase):
                 self.assertEqual(self._route(data), [])
 
     def test_optional_boolean_metadata_rejects_non_boolean_values(self):
-        for field in ("is_free_trial", "is_prime", "gifter_is_sub_tenure"):
+        cases = (
+            ("is_free_trial", "channel.subscribe", {"is_gift": False}),
+            ("is_prime", "channel.subscribe", {"is_gift": False}),
+            ("gifter_is_sub_tenure", "channel.subscription.gift", {"is_anonymous": False}),
+        )
+        for field, event_type, extra in cases:
             data = self._data()
+            data.update(extra)
             data[field] = "false"
-            with self.subTest(field=field):
-                self.assertEqual(self._route(data), [])
+            with self.subTest(field=field, event_type=event_type):
+                self.assertEqual(self._route(data, event_type), [])
 
     def test_gifter_identity_is_all_or_none_and_tenure_requires_identity(self):
         data = self._data()
