@@ -12905,7 +12905,9 @@ class NativeTwitchChatCommandPayloadTests(unittest.TestCase):
             data={"message": "!song play", "user_id": "200",
                   "user_login": "Viewer_One", "user_name": "Viewer One"},
         )
-        router = NativeActionTriggerRouter()
+        # Each route call models an independent delivery. Reuse of the same
+        # delivery ID on one router is intentionally suppressed by exactly-once
+        # admission and must not be used to test multiple filter configurations.
         for config in (
             {"command": "!song", "user_id": "200"},
             {"command": "!song", "user_login": "viewer_one"},
@@ -12914,6 +12916,7 @@ class NativeTwitchChatCommandPayloadTests(unittest.TestCase):
              "user_name": "VIEWER ONE"},
         ):
             with self.subTest(config=config):
+                router = NativeActionTriggerRouter()
                 self.assertEqual(len(router.route(event, [
                     action("identity-match", "chat.command", config=config),
                 ])), 1)
@@ -12923,6 +12926,7 @@ class NativeTwitchChatCommandPayloadTests(unittest.TestCase):
             {"command": "!song", "user_name": "Someone Else"},
         ):
             with self.subTest(config=config):
+                router = NativeActionTriggerRouter()
                 self.assertEqual(router.route(event, [
                     action("identity-miss", "chat.command", config=config),
                 ]), [])
