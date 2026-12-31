@@ -1,3 +1,12 @@
+### Update event-context sanitization regression to a documented Twitch chat contract — December 31, 2026
+
+- The previous fixture used `Twitch.Follow` with legacy generic fields (`userName`, `description`) and expected generic extraction. The current reviewed follow contract intentionally accepts only its documented `targetUser`/broadcaster fields, so it correctly returned unknown identities rather than trusting the legacy aliases.
+- Reworked the sanitization assertions around the documented `Twitch.ChatMessage` contract, supplying its `user`, `broadcaster` and `text` fields. The test still verifies email and URL redaction and now explicitly asserts that missing source/event identity produces an opaque event instead of the obsolete “no details” fallback.
+- This is a fixture/expectation correction; the stricter production trust boundary remains unchanged.
+- Status: regression aligned with the documented Twitch event contract; fresh full-suite verification pending.
+
+
+
 ### Correct event-context regression to provide its required provider identity — December 31, 2026
 
 - After the recovery marker fixes, the full suite progressed to `test_headless_event_policy_covers_routes_categories_context_and_cooldowns` and failed because its direct `event_context_from_data()` fixture omitted the required source argument. The helper correctly returned its opaque-event fallback when source identity was absent.
