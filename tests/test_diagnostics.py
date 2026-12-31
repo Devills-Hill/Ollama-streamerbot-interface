@@ -516,6 +516,9 @@ class DiagnosticsTests(unittest.TestCase):
                         "oldest_running_age_seconds": 310.0,
                     }],
                 }}},
+                llama={"connected": True, "reachable": True, "state": "ready"},
+                capabilities={},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
             issue = next(item for item in result["issues"]
                          if item["title"] == "Native Actions queue work is stalled")
