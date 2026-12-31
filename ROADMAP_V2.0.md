@@ -1,3 +1,12 @@
+### Pin Twitch Helix chat sends to the EventSub bot identity — December 31, 2026
+
+- Found an identity drift gap in the integrated send path: the EventSub adapter pins its WebSocket `user_id` condition to the bot account observed at connect time, but the Helix sender previously accepted any subsequently connected bot OAuth user ID. Re-authorizing the bot token as a different account could therefore make replies come from a new identity while EventSub and self-echo suppression still referred to the old one.
+- Added a one-way bot-identity binding to the sender. The adapter binds it to the validated EventSub bot user ID before starting transport; the sender checks the pin before HTTP dispatch and retains its existing post-refresh identity recheck. A changed account now fails closed and requires rebuilding the provider adapter/session.
+- Added a regression proving the original bot can send, a re-authorized different account is rejected without another HTTP request, and the identity binding cannot be changed in place.
+- Status: production identity pin and focused regression committed to `develop`; full-suite verification pending.
+
+
+
 ### Fix coordinated recovery false mismatch after successful audit restoration — December 31, 2026
 
 - The re-entrant transaction guard removed the 29% deadlock, allowing the suite to reach the previously blocked test. The next failure exposed a second, independent recovery defect.
