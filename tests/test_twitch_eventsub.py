@@ -13769,10 +13769,11 @@ class TwitchEventSubRevocationIndexImportTests(unittest.TestCase):
 class TwitchEventSubPerFamilyAuthorizationSelectionTests(unittest.TestCase):
     def test_each_moderator_family_uses_a_token_that_has_its_scope(self):
         class ScopeStore:
-            def __init__(self, scopes):
+            def __init__(self, scopes, user_id="100"):
                 self._scopes = list(scopes)
+                self._user_id = user_id
             def status(self):
-                return {"connected": True, "scopes": self._scopes}
+                return {"connected": True, "user_id": self._user_id, "scopes": self._scopes}
         class ScopeClient(FakeSubscriptionClient):
             def __init__(self, scopes):
                 super().__init__()
@@ -13809,3 +13810,53 @@ class TwitchEventSubPerFamilyAuthorizationSelectionTests(unittest.TestCase):
             "shoutouts", "moderator_roles",
         ):
             self.assertIs(selected[family], broadcaster)
+
+    def test_shoutouts_accept_manage_scope_when_read_scope_is_absent(self):
+        class ScopeStore:
+            def status(self):
+                return {"connected": True, "user_id": "100",
+                        "scopes": ["moderator:manage:shoutouts"]}
+        broadcaster = FakeSubscriptionClient()
+        broadcaster.token_provider = type("TokenProvider", (), {})()
+        broadcaster.token_provider.store = ScopeStore()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="100", bot_user_id="100",
+            subscription_client=broadcaster,
+            broadcaster_subscription_client=broadcaster,
+            moderator_subscription_client=None,
+            broadcaster_only=True, on_event=lambda event: True,
+        )
+        captured = []
+        client._subscribe_optional = lambda name, callback, result, **kwargs: captured.append(
+            (name, kwargs.get("reconciliation_client"))
+        )
+        client._publish_broadcaster_subscription_health = lambda *_args: {
+            "status": "enabled", "reason": "",
+        }
+        client._subscribe("manage-scope-session")
+        self.assertIs(dict(captured)["shoutouts"], broadcaster)
+
+    def test_shoutouts_reject_scope_from_a_different_twitch_user(self):
+        class ScopeStore:
+            def status(self):
+                return {"connected": True, "user_id": "999",
+                        "scopes": ["moderator:manage:shoutouts"]}
+        wrong_identity = FakeSubscriptionClient()
+        wrong_identity.token_provider = type("TokenProvider", (), {})()
+        wrong_identity.token_provider.store = ScopeStore()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="100", bot_user_id="100",
+            subscription_client=wrong_identity,
+            broadcaster_subscription_client=wrong_identity,
+            moderator_subscription_client=None,
+            broadcaster_only=True, on_event=lambda event: True,
+        )
+        captured = []
+        client._subscribe_optional = lambda name, callback, result, **kwargs: captured.append(
+            (name, kwargs.get("reconciliation_client"))
+        )
+        client._publish_broadcaster_subscription_health = lambda *_args: {
+            "status": "partial", "reason": "authorization_identity",
+        }
+        client._subscribe("wrong-identity-session")
+        self.assertIsNone(dict(captured)["shoutouts"])
