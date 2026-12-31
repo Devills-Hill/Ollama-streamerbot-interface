@@ -47,7 +47,15 @@ def build_migration_preview(
     """Validate explicit old->discovered identity mappings without changing storage."""
     if not isinstance(mappings, list) or not mappings or len(mappings) > 2000:
         raise ValueError("Provide between 1 and 2,000 explicit migration mappings.")
-    by_source = {(item["kind"], item["id"].casefold()): item for item in profiles}
+    if not isinstance(profiles, list) or len(profiles) > MAX_PROFILES:
+        raise ValueError("The stored profile collection is invalid.")
+    by_source = {}
+    for item in profiles:
+        normalized_source = validate_profile(item)
+        key = (normalized_source["kind"], normalized_source["id"].casefold())
+        if key in by_source:
+            raise ValueError("Stored profile identities must be unique.")
+        by_source[key] = normalized_source
     sources: set[tuple[str, str]] = set()
     targets: set[tuple[str, str]] = set()
     planned: list[dict[str, Any]] = []

@@ -1,3 +1,10 @@
+### Normalize migration preview inputs before reading legacy scope metadata — December 31, 2026
+
+- Dell1 CI reached **2,092 passed, 1 failed** in `test_preview_maps_only_discovered_targets_and_preserves_settings_disabled`.
+- The preview helper assumed every caller had already passed profiles through `ProfileStore`; the public pure helper test (and potential direct callers) supplied a valid raw legacy profile without derived `identity_scope`.
+- Normalize and validate the bounded source profile collection at the preview boundary, reject duplicate stable identities, then derive the migration plan from normalized profiles. This makes raw legacy and persisted profile inputs follow the same validation contract.
+- Status: production hardening committed to `develop`; full-suite verification pending.
+
 ### Re-derive account identity metadata during legacy profile migration — December 31, 2026
 
 - Dell1 CI reached **2,089 passed, 1 failed** in `test_apply_creates_application_backup_and_profile_checkpoint_then_rolls_back`.
