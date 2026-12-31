@@ -856,7 +856,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "duration": 30,
             "reason": "undocumented reason",
         }
-        details = event_context_from_data(payload, "UserTimedOut", "Twitch")
+        details = event_context_from_data(payload, "ChatFollowerModeOff", "Twitch")
         self.assertIn("MODERATOR/ACTOR (moderator){provider_id=mod-1, login=eonert_12, display_name=EONERT}", details)
         self.assertIn("CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-1, login=devills_hill, display_name=DEVILLS HILL}", details)
         for expected in ("followerMode=false", "followerModeDuration=0",
@@ -1366,7 +1366,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "moderator": {"login": "mod"},
             "broadcaster": {"login": "channel"},
             "reason": "contact mod@example.org https://example.org/reason",
-        }, "ChatFollowerModeOff", "Twitch")
+        }, "UserTimedOut", "Twitch")
         self.assertIn("moderation_reason_untrusted=contact [email] [link]", moderation)
         self.assertNotIn("mod@example.org", moderation)
         self.assertNotIn("https://example.org", moderation)
