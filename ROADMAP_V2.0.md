@@ -1,3 +1,11 @@
+### Correct safe-retry expiry test to distinguish independent grants — December 31, 2026
+
+- Dell1 CI for revision `03eb98df525186e9cc467d7a876756aeab0ee263`: **2,233 passed, 1 failed** in `test_dispatch_retry_cleanup_does_not_evict_an_expired_inflight_grant`.
+- The test creates a second, valid `rng_unavailable` retry grant while asserting that a different expired-but-in-flight grant is retained. After releasing the in-flight marker, it incorrectly expected the entire retry list to be empty.
+- Updated the assertion to verify the expired grant is removed and counted exactly once while the independent new retry grant remains available.
+- Production behavior unchanged; this strengthens the regression around per-delivery grant ownership and expiry cleanup.
+- Status: test correction committed to `develop`; full-suite verification pending.
+
 ### Assert safe-retry candidate refresh in action finalizer — December 31, 2026
 
 - Dell1 CI reached **2,208 passed, 1 failed** in `test_retry_action_uses_existing_safe_retry_endpoint`.

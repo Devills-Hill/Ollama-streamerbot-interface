@@ -3171,7 +3171,14 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
         service._safe_retry_inflight.remove("expired-but-inflight")
         with patch("command_redeem_service.time.monotonic", return_value=now + 2):
-            self.assertEqual(service.safe_retry_candidates(), [])
+            candidates = service.safe_retry_candidates()
+            self.assertEqual(
+                [item["provider_event_id"] for item in candidates],
+                ["new-rng-failure"],
+            )
+            self.assertNotIn("expired-but-inflight", [
+                item["provider_event_id"] for item in candidates
+            ])
             self.assertEqual(service.diagnostics_snapshot()["safe_retry_expired_total"], 1)
 
     def test_safe_retry_delivery_rejects_concurrent_replay_of_same_grant(self):
