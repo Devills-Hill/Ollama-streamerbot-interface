@@ -856,7 +856,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "duration": 30,
             "reason": "undocumented reason",
         }
-        details = event_context_from_data(payload, "ChatFollowerModeOff", "Twitch")
+        details = event_context_from_data(payload, "UserTimedOut", "Twitch")
         self.assertIn("MODERATOR/ACTOR (moderator){provider_id=mod-1, login=eonert_12, display_name=EONERT}", details)
         self.assertIn("CHANNEL BROADCASTER (context only; not the moderator){provider_id=channel-1, login=devills_hill, display_name=DEVILLS HILL}", details)
         for expected in ("followerMode=false", "followerModeDuration=0",
@@ -995,7 +995,9 @@ class CoverageGapRegressionTests(unittest.TestCase):
         }
         other_source = event_context_from_data(payload, "GiftBomb", "OtherProvider")
         self.assertNotIn("GIFT-BOMB GIFTER", other_source)
-        self.assertIn("eonert_12", other_source)
+        self.assertIn("OPAQUE EVENT: OtherProvider.GiftBomb", other_source)
+        self.assertNotIn("eonert_12", other_source)
+        self.assertNotIn("devills_hill", other_source)
 
     def test_twitch_follow_separates_followed_user_from_broadcaster(self):
         payload = {
@@ -1042,7 +1044,9 @@ class CoverageGapRegressionTests(unittest.TestCase):
         }
         other_source = event_context_from_data(payload, "Follow", "OtherProvider")
         self.assertNotIn("FOLLOWED USER", other_source)
-        self.assertIn("eonert_12", other_source)
+        self.assertIn("OPAQUE EVENT: OtherProvider.Follow", other_source)
+        self.assertNotIn("eonert_12", other_source)
+        self.assertNotIn("devills_hill", other_source)
 
     def test_twitch_first_word_separates_sender_from_channel_and_reply_author(self):
         payload = {
@@ -1117,7 +1121,9 @@ class CoverageGapRegressionTests(unittest.TestCase):
         }
         other_source = event_context_from_data(payload, "FirstWord", "OtherProvider")
         self.assertNotIn("CHAT MESSAGE SENDER", other_source)
-        self.assertIn("eonert_12", other_source)
+        self.assertIn("OPAQUE EVENT: OtherProvider.FirstWord", other_source)
+        self.assertNotIn("eonert_12", other_source)
+        self.assertNotIn("devills_hill", other_source)
 
     def test_twitch_custom_power_up_redemption_separates_redeemer_and_channel(self):
         payload = {
@@ -1201,7 +1207,9 @@ class CoverageGapRegressionTests(unittest.TestCase):
             self.assertNotIn(invalid, details)
         other_source = event_context_from_data(payload, "CustomPowerUpRedemption", "OtherProvider")
         self.assertNotIn("CUSTOM POWER-UP REDEEMER", other_source)
-        self.assertIn("eonert_12", other_source)
+        self.assertIn("OPAQUE EVENT: OtherProvider.CustomPowerUpRedemption", other_source)
+        self.assertNotIn("eonert_12", other_source)
+        self.assertNotIn("devills_hill", other_source)
 
 
     def test_twitch_coin_cheer_is_opaque_and_silent(self):
