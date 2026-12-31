@@ -1,4 +1,4 @@
-/* Read-only native Twitch transport and recovery worker health panel. */
+/* Native Twitch transport and recovery health panel with a bounded operator retry control. */
 window.LocalCastTwitchHealth = (() => {
  let inFlight = false;
  let refreshRequested = false;
