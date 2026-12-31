@@ -1,3 +1,10 @@
+### Align character audit regression with privacy-preserving identifier hashing — December 31, 2026
+
+- Dell1 CI reached **2,010 passed, 1 failed** in `CharacterLibraryAuditEventTests.test_all_character_library_actions_are_accepted_by_audit_log`.
+- Production audit sanitization intentionally replaces raw `character_id` values with a stable truncated SHA-256 `character_id_hash`; the regression test still expected the raw identifier, contrary to the audit privacy contract.
+- Updated the assertion to verify the exact hash and verify that the raw identifier is absent. Production audit behavior is unchanged.
+- Status: fixture correction committed to `develop`; full-suite verification pending.
+
 ### Complete backup scheduler concurrency fixture setup — December 31, 2026
 
 - Dell1 CI advanced past the descriptor capability regression and reported **1,966 passed, 1 failed** in `test_schedule_save_cannot_overwrite_running_backup_completion`.

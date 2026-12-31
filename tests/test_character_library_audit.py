@@ -1,5 +1,6 @@
 """Regression coverage for approved dashboard audit events."""
 import json
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,7 +28,9 @@ class CharacterLibraryAuditEventTests(unittest.TestCase):
                     webapp.append_audit_event(event, {"character_id": "a1b2c3d4e5f6"})
             records = [json.loads(line) for line in audit_file.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([record["event"] for record in records], list(events))
-        self.assertTrue(all(record["metadata"]["character_id"] == "a1b2c3d4e5f6" for record in records))
+        expected_hash = hashlib.sha256(b"a1b2c3d4e5f6").hexdigest()[:16]
+        self.assertTrue(all(record["metadata"]["character_id_hash"] == expected_hash for record in records))
+        self.assertTrue(all("character_id" not in record["metadata"] for record in records))
 
     def test_unknown_audit_event_remains_rejected(self):
         with self.assertRaisesRegex(ValueError, "Unsupported audit event"):
