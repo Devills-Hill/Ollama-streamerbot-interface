@@ -257,6 +257,7 @@ def _transaction_guard(marker_path: str | Path):
     lock_path = target.with_name(target.name + ".lock")
     flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(lock_path, flags, 0o600)
+    closed = False
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
@@ -287,10 +288,12 @@ def _transaction_guard(marker_path: str | Path):
                     os.lseek(fd, 0, os.SEEK_SET)
                     msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
             finally:
+                closed = True
                 os.close(fd)
     except BaseException:
-        # If setup failed before ownership was recorded, close the descriptor.
-        if held.get(lock_key, {}).get("fd") != fd:
+        # Setup failures occur before the guarded body is entered; the normal
+        # body-finalizer already closes the descriptor for every yielded path.
+        if not closed:
             os.close(fd)
         raise
 
