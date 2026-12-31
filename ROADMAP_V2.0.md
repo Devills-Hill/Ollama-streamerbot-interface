@@ -1,3 +1,12 @@
+### Fix malformed subscription optional-boolean admission — December 31, 2026
+
+- Dell1 CI for revision `643cae4d0af31fc1a1320f1840985cbdc1495a78`: **1,924 passed, 1 failed** in `TwitchSubscriptionOptionalMetadataParityTests.test_optional_boolean_metadata_rejects_non_boolean_values`.
+- Root cause was a real production bug: the invalid-type check used `continue` inside a nested `for optional_flag` loop, which continued only that inner loop and did not reject the event. Malformed `is_free_trial`, `is_prime` or `gifter_is_sub_tenure` values could therefore pass admission.
+- Replaced the nested loop with a single `any(...)` guard whose `continue` correctly exits the outer subscription-event processing path. Regression tests exercise the fields on their corresponding subscription/gift EventSub subtypes.
+- Status: production fix committed; full-suite verification pending.
+
+
+
 ### Subscription optional-boolean subtype fixture correction — December 31, 2026
 
 - Dell1 CI for revision `703eaac19038d00ca4b859b298ca8e7da41b22ec`: **1,924 passed, 1 failed**. The optional-boolean test placed `is_free_trial`, `is_prime` and `gifter_is_sub_tenure` on a `channel.subscription.message` event, where those subtype-specific flags are not consumed.
