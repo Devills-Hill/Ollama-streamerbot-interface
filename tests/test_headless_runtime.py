@@ -7245,6 +7245,39 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+    def test_native_provider_intake_distinguishes_terminal_rejection_from_backpressure(self):
+        from types import SimpleNamespace
+        from provider_contracts import EventAdmissionOutcome, NormalizedEvent, ProviderIdentity
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.native_twitch_adapter = SimpleNamespace(
+            identity=ProviderIdentity(provider="twitch", platform="twitch", account_id="channel-1"),
+        )
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            occurred_at=None, delivery_id="delivery-admission-outcome",
+            data={"user_id": "viewer-1"},
+        )
+        try:
+            runtime.stop_event.set()
+            terminal = runtime.queue_normalized_provider_event(event)
+            self.assertIs(terminal, EventAdmissionOutcome.REJECTED)
+            self.assertFalse(terminal)
+            runtime.stop_event.clear()
+            runtime.event_queue = queue.Queue(maxsize=1)
+            runtime.event_queue.put_nowait(({"source": "Twitch"}, runtime.session_generation))
+            runtime._event_overflow_capacity = 0
+            backpressured = runtime.queue_normalized_provider_event(event)
+            self.assertIs(backpressured, EventAdmissionOutcome.RETRY)
+            self.assertFalse(backpressured)
+        finally:
+            runtime._discard_queued_events()
+            runtime.native_action_service.shutdown()
+
     def test_native_runtime_intake_rejects_cross_account_and_unscoped_events(self):
         from types import SimpleNamespace
         from provider_contracts import NormalizedEvent, ProviderIdentity
