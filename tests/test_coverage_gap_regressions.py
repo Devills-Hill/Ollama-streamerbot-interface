@@ -1332,7 +1332,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "anonymous": True, "bits": 50,
         }
         details = event_context_from_data(payload, "Cheer", "Twitch")
-        self.assertIn("CHEERER=unknown", details)
+        self.assertIn("CHEERER (user; never substitute broadcaster)=unknown (anonymous)", details)
         self.assertIn("DEVILLS HILL", details)
         self.assertIn("anonymous=true", details)
         self.assertNotIn("CHEERER (user; never substitute broadcaster){", details)
