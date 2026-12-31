@@ -1,3 +1,12 @@
+### Shoutout directional identity filters — December 31, 2026
+
+- Dell1 CI for revision `ccfd73f20d3879ad11ce8da9b2c2b86b7cfb3af0`: **1,926 passed, 1 failed** in `TwitchShoutoutDirectionalIdentityConfigurationTests.test_both_directional_filters_can_coexist_for_create_and_receive`.
+- Root cause: the matcher applied `to_broadcaster`, `from_broadcaster` and `moderator` identity filters to both shoutout subtypes. Twitch create events contain the target and moderator, while receive events contain the source broadcaster; applying absent opposite-direction fields made valid configuration combinations impossible.
+- Changed filtering to apply target + moderator filters only to `channel.shoutout.create`, and source filters only to `channel.shoutout.receive`. Corrected regression fixture actor IDs to match Twitch's event schema (moderator for create, source broadcaster for receive).
+- Status: production fix committed; full-suite verification pending.
+
+
+
 ### Fix malformed subscription optional-boolean admission — December 31, 2026
 
 - Dell1 CI for revision `643cae4d0af31fc1a1320f1840985cbdc1495a78`: **1,924 passed, 1 failed** in `TwitchSubscriptionOptionalMetadataParityTests.test_optional_boolean_metadata_rejects_non_boolean_values`.
