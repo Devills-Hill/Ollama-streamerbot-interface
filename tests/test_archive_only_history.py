@@ -160,17 +160,24 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
     def test_assessment_changes_invalidate_archive_history_snapshot(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = self._configured_journal(Path(directory))
-            state = {"outcome": "reviewed"}
+            state = {"outcome": "outcome_unknown"}
+            archive_sha256 = journal.export_idempotency_archive()["sha256"]
             def lookup(keys):
                 return {
-                    hashlib.sha256(key.encode("utf-8")).hexdigest():
-                    {"assessment": state["outcome"], "audit_sequence": 1}
+                    hashlib.sha256(key.encode("utf-8")).hexdigest(): {
+                        "assessment": state["outcome"],
+                        "archive_sha256": archive_sha256,
+                        "audit_sequence": 1,
+                        "audit_hash": "a" * 64,
+                        "recorded_at": "2026-12-26T00:00:00Z",
+                        "assertion_verified": False,
+                    }
                     for key in keys if key == "provider:one"
                 }
             first = journal.list_archive_only_invocations(
                 limit=1, assessment_lookup=lookup
             )
-            state["outcome"] = "dismissed"
+            state["outcome"] = "operator_reports_completed"
             with self.assertRaisesRegex(ValueError, "changed while browsing"):
                 journal.list_archive_only_invocations(
                     limit=1, offset=1, expected_snapshot=first["snapshot_token"],
