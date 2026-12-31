@@ -10,12 +10,14 @@ from provider_contracts import NormalizedEvent
 
 def event(source, event_type, data=None):
     return NormalizedEvent(
-        timestamp=None,
-        parsed_timestamp=datetime(2026, 12, 3, tzinfo=timezone.utc),
-        source=source,
+        provider=source,
+        platform=source,
         event_type=event_type,
+        channel_id=None,
+        actor_id=None,
+        occurred_at=None,
+        delivery_id=None,
         data=data or {},
-        raw={"private": "raw payload must never appear"},
     )
 
 
