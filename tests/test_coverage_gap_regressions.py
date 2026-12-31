@@ -1195,8 +1195,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
         }
         details = event_context_from_data(payload, "CustomPowerUpRedemption", "Twitch")
         self.assertIn("CUSTOM POWER-UP REDEEMER (user; never substitute broadcaster){login=eonert_12, display_name=EONERT}", details)
-        self.assertIn("userCounter=-1", details)
-        for invalid in ("counter=", "customPowerUp.bits=",
+        for invalid in ("counter=", "userCounter=-1", "customPowerUp.bits=",
                         "customPowerUp.maxPerStream=", "userInputRequired=",
                         "persistCounter="):
             self.assertNotIn(invalid, details)
