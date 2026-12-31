@@ -1,3 +1,10 @@
+### Preserve process-control exception propagation in dispatch permission tests — December 31, 2026
+
+- Dell1 CI reached **2,176 passed, 1 failed** in `test_fatal_permission_resolver_errors_fail_closed_in_reserve_and_inspect`.
+- The production gate intentionally catches ordinary authorization exceptions and denies dispatch, but allows process-control exceptions such as `SystemExit` to propagate to the runtime shutdown boundary. The test incorrectly expected `SystemExit` to be swallowed.
+- Changed the fail-closed test to raise `RuntimeError` and added explicit coverage that `SystemExit` propagates from both reserve and inspect. Production behavior is unchanged.
+- Status: test correction committed to `develop`; full-suite verification pending.
+
 ### Normalize the second case-variant retry fixture — December 31, 2026
 
 - Dell1 CI for revision `cf098704f989beac17ab4ff229e91c4b249f1177`: **2,133 passed, 1 failed** in `CommandRedeemProfileTests.test_retry_reuses_roll_when_profile_identity_casing_changes`.

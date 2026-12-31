@@ -592,22 +592,31 @@ class DispatchGateTests(unittest.TestCase):
                                             permission_resolver=broken)[1],
                          "permission_unverified")
 
-    def test_fatal_permission_resolver_errors_fail_closed_in_reserve_and_inspect(self):
+    def test_permission_resolver_errors_fail_closed_in_reserve_and_inspect(self):
         gate = DispatchGate()
-        def fatal(*_):
-            raise SystemExit("sensitive resolver detail")
+        def broken(*_):
+            raise RuntimeError("sensitive resolver detail")
         p = profile(permission="moderator")
         self.assertEqual(
-            gate.reserve(p, {}, permission_resolver=fatal),
+            gate.reserve(p, {}, permission_resolver=broken),
             (False, "permission_unverified", None),
         )
         self.assertEqual(
-            gate.inspect(p, {}, permission_resolver=fatal),
+            gate.inspect(p, {}, permission_resolver=broken),
             (False, "permission_unverified"),
         )
         # A failed authorization lookup must not reserve cooldown/rate capacity.
         self.assertEqual(gate.evaluate(
             profile(), {}, now=1), (True, "accepted"))
+
+    def test_process_control_exceptions_from_permission_resolver_propagate(self):
+        gate = DispatchGate()
+        def stopping(*_):
+            raise SystemExit("shutdown")
+        p = profile(permission="moderator")
+        for operation in (gate.reserve, gate.inspect):
+            with self.subTest(operation=operation.__name__), self.assertRaisesRegex(SystemExit, "shutdown"):
+                operation(p, {}, permission_resolver=stopping)
 
 
     def test_oversized_integer_timestamps_fail_closed_without_raising(self):
