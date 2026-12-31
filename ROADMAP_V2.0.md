@@ -1,8 +1,8 @@
-### Moderator/VIP membership actor contract — December 31, 2026
+### Moderator/VIP membership identity validation — December 31, 2026
 
 - Dell1 full-suite run `bd204661884590e713f7cb5b20477241` reached **1,899 passed, 1 failed** in `TwitchModeratorVipEnvelopeIdentityTests.test_moderator_and_vip_membership_events_reject_unexpected_actor`.
-- Root cause: Twitch moderator/VIP membership EventSub notifications identify the affected account through `user_id`; they do not carry a separate actor identity. The normalizer correctly leaves `actor_id` unset, but the native-action projection incorrectly required it to equal the affected user, suppressing the projected identity fields.
-- Corrected the projection to require an absent actor while validating broadcaster/account/channel scope and the affected user ID. Corrected test fixtures to model the actual normalized contract and to use the generic Native Action trigger types (`channel.moderator` / `channel.vip`), not EventSub wire names.
+- Root cause: the matcher accepted moderator/VIP membership events without binding their broadcaster, authenticated account, channel and affected-user identities. This allowed a mismatched normalized actor to match even though the downstream action projection would later suppress identity fields.
+- Added fail-closed envelope validation at trigger matching: broadcaster, channel and authenticated account must agree, the affected user ID must be valid, and normalized `actor_id` must equal that user ID. The normalizer's actor mapping is retained. Tests now use the generic Native Action trigger types (`channel.moderator` / `channel.vip`) rather than EventSub wire names.
 - Status: IMPLEMENTED — pending Dell1 CI verification.
 
 
