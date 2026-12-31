@@ -12,6 +12,21 @@ from typing import Any, Protocol, runtime_checkable
 import re
 
 CONTRACT_VERSION = 1
+
+
+class EventAdmissionOutcome(Enum):
+    """Distinguish transient queue backpressure from terminal event rejection."""
+
+    ACCEPTED = "accepted"
+    RETRY = "retry"
+    REJECTED = "rejected"
+
+    def __bool__(self) -> bool:
+        # Preserve the historical bool callback contract for integrations
+        # that only test whether an event was admitted.
+        return self is EventAdmissionOutcome.ACCEPTED
+
+
 MAX_ID = 256
 MAX_EVENT_TYPE = 96
 MAX_TEXT = 4096
