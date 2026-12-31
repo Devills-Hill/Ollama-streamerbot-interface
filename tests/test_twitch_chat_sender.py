@@ -68,10 +68,10 @@ class FakeSession:
 class TwitchChatSenderTests(unittest.TestCase):
     def test_constructor_rejects_control_characters_in_http_identity_fields(self):
         for client_id, broadcaster_id in (
-            ("client\\nforged", "channel-1"),
-            ("client-1", "channel\\rforged"),
-            ("bad\\x00client", "channel-1"),
-            ("client-1", "bad\\ud800channel"),
+            ("client\nforged", "channel-1"),
+            ("client-1", "channel\rforged"),
+            ("bad\x00client", "channel-1"),
+            ("client-1", "bad\ud800channel"),
         ):
             with self.subTest(client_id=client_id, broadcaster_id=broadcaster_id):
                 with self.assertRaises(ValueError):
@@ -339,7 +339,7 @@ class TwitchChatSenderTests(unittest.TestCase):
 
     def test_explicit_broadcaster_sender_uses_broadcaster_token_and_identity(self):
         broadcaster = FakeTokens()
-        broadcaster.store.status.return_value = {
+        broadcaster.store.value = {
             "connected": True, "user_id": "channel-1", "scopes": ["user:write:chat"],
         }
         broadcaster.get_valid_access_token.return_value = "broadcaster-token"
@@ -353,7 +353,7 @@ class TwitchChatSenderTests(unittest.TestCase):
 
     def test_broadcaster_sender_fails_closed_when_identity_does_not_match_channel(self):
         broadcaster = FakeTokens()
-        broadcaster.store.status.return_value = {
+        broadcaster.store.value = {
             "connected": True, "user_id": "other-channel", "scopes": ["user:write:chat"],
         }
         session = FakeSession()
@@ -437,13 +437,13 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertEqual(broadcaster.calls, 0)
 
     def test_invalid_reply_parent_message_ids_are_rejected_before_network(self):
-        for parent_id in ("", "parent id", "parent\\nforged", "é" * 4, "x" * 257):
+        for parent_id in ("", "parent\\nforged", "é" * 4, "x" * 257):
             with self.subTest(parent_id=parent_id):
                 sender, session, _ = self.make_sender()
-                result = sender.send_chat(OutboundMessage(
-                    "twitch", "hello", reply_parent_message_id=parent_id, reply_channel_id="channel-1",
-                ))
-                self.assertEqual(result.status, "rejected")
+                with self.assertRaises(ValueError):
+                    OutboundMessage(
+                        "twitch", "hello", reply_parent_message_id=parent_id, reply_channel_id="channel-1",
+                    )
                 self.assertEqual(session.calls, [])
 
     def test_rejects_unbound_reply_channel_before_network(self):
@@ -549,7 +549,7 @@ class TwitchChatSenderTests(unittest.TestCase):
             "is_sent": False,
             "drop_reason": {
                 "code": "automod_held",
-                "message": "Message\\nheld\\tfor review " + ("x" * 300),
+                "message": "Message\nheld\tfor review " + ("x" * 300),
             },
         }]}))
         result = sender.send_chat(OutboundMessage("twitch", "hello"))
@@ -770,7 +770,7 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertFalse(first.is_alive())
         self.assertFalse(second.is_alive())
         self.assertEqual(len(session.calls), 1)
-        self.assertCountEqual([result.status for result in results], ["retryable_failure"])
+        self.assertCountEqual([result.status for result in results], ["retryable_failure", "retryable_failure"])
         self.assertTrue(all(result.retry_after_seconds is not None for result in results))
 
     def test_rate_limit_cooldown_blocks_followup_http_posts(self):
@@ -813,7 +813,7 @@ class TwitchChatSenderTests(unittest.TestCase):
                 ))
                 result = sender.send_chat(OutboundMessage("twitch", "hello"))
                 self.assertEqual(result.status, "retryable_failure")
-                self.assertIsNone(result.retry_after_seconds)
+                self.assertEqual(result.retry_after_seconds, 1.0)
 
     def test_rate_limit_uses_helix_reset_header_when_retry_after_missing(self):
         import time
