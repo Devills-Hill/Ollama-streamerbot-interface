@@ -573,7 +573,7 @@ class TwitchChatSender:
                             for char in reason_message
                             if not 0xD800 <= ord(char) <= 0xDFFF
                         ).split()
-                    ).[:160]
+                    )[:160]
                     if safe_message:
                         detail += " " + safe_message
             return DeliveryResult("twitch", "twitch", "rejected", detail=detail)
