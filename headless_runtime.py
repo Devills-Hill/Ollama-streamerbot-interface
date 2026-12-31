@@ -4608,7 +4608,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     with self._lock:
                         self._overflow_admitted_events += 1
                     self._event_admission_lock.notify_all()
-                    return True
+                    return outcome(True)
 
                 remaining = deadline - time.monotonic()
                 if admission_timeout <= 0 or remaining <= 0:
