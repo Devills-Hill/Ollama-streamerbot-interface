@@ -9443,9 +9443,8 @@ def _twitch_warned_user_context(data: dict | None) -> str:
     ]
     reason = data.get("reason")
     if (isinstance(reason, str) and reason.strip()
-            and len(reason) <= 1000
-            and not any(ord(ch) < 32 or ord(ch) == 127 for ch in reason)):
-        clean = " ".join(reason.strip().split())[:240]
+            and not any(ord(ch) < 32 or ord(ch) == 127 for ch in reason[:1000])):
+        clean = " ".join(reason[:1000].strip().split())[:240]
         clean = re.sub(r"(?i)\bhttps?://\S+|\bwww\.\S+|\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[redacted]", clean)
         if clean:
             parts.append(f"reason(untrusted)={clean}")
