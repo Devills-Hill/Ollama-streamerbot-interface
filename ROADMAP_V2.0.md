@@ -1,3 +1,11 @@
+### Archive-only history fixture creates private archive directory — December 31, 2026
+
+- The next Dell1 run advanced to bootstrap and correctly rejected the fixture because the external archive parent directory did not exist. Production bootstrap intentionally pins an already-existing private directory rather than creating it implicitly.
+- Updated the test setup to create the external archive directory with mode `0700` before bootstrap, matching the runtime security contract.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Archive-only history fixture bootstraps before configured admissions — December 31, 2026
 
 - The next Dell1 run reached the same archive-only history test and exposed the next setup issue: a configured journal with an external idempotency archive correctly refuses keyed admissions until the archive has been installed. The fixture tried to write its first keyed invocation before bootstrapping that file.
