@@ -195,12 +195,13 @@ class BackupManagerTests(unittest.TestCase):
 
             original_replace = os.replace
 
-            def fail_snapshot_install(source, destination):
-                source_path = Path(source)
-                destination_path = Path(destination)
-                if source_path.parent.name.startswith(".restore-stage-") and destination_path.parent == root:
-                    raise OSError("simulated snapshot install failure")
-                return original_replace(source, destination)
+            def fail_snapshot_install(source, destination, **kwargs):
+                source_directory_fd = kwargs.get("src_dir_fd")
+                if source_directory_fd is not None:
+                    source_parent = os.readlink(f"/proc/self/fd/{source_directory_fd}")
+                    if Path(source_parent).name.startswith(".restore-stage-"):
+                        raise OSError("simulated snapshot install failure")
+                return original_replace(source, destination, **kwargs)
 
             with patch.object(backup_manager.os, "replace", side_effect=fail_snapshot_install):
                 with self.assertRaisesRegex(OSError, "simulated snapshot install failure"):
