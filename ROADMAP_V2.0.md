@@ -1,3 +1,11 @@
+### Verify terminal EventSub rejection survives process restart — December 31, 2026
+
+- Extended the terminal-admission regression beyond the in-memory duplicate cache: the first socket now writes the rejected delivery to its configured history file, and a newly constructed socket using that same history file suppresses the repeated delivery without invoking the runtime callback.
+- This verifies that permanent admission failures cannot re-enter the retry queue or replay after a process restart.
+- Status: durable-replay regression committed to `develop`; full-suite verification pending.
+
+
+
 ### Preserve redemption exactly-once commit semantics with typed admission outcomes — December 31, 2026
 
 - Cross-module review of the new admission result contract found a follow-on defect in `NativeTwitchProviderAdapter._receive_normalized_event()`: the redemption path recognized only the literal boolean `False` as backpressure. A typed `EventAdmissionOutcome.RETRY` is deliberately falsey but is not the `False` singleton, so the adapter would incorrectly commit the redemption status/delivery marker even though the runtime had not queued the event.
