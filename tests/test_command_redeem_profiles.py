@@ -403,7 +403,7 @@ class CommandRedeemProfileTests(unittest.TestCase):
             for document in documents:
                 path.write_text(document, encoding="utf-8")
                 path.chmod(0o600)
-                with self.subTest(document=document), self.assertRaisesRegex(ValueError, "unreadable"):
+                with self.subTest(document=document), self.assertRaisesRegex(ValueError, "unreadable|invalid"):
                     store.snapshot()
 
     def test_profile_store_rejects_oversized_document_before_json_parse(self):

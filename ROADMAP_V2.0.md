@@ -1,3 +1,10 @@
+### Accept both unreadable and schema-invalid profile diagnostics in regression — December 31, 2026
+
+- Dell1 CI reached **2,121 passed, 1 failed** in `test_profile_store_rejects_ambiguous_and_nonstandard_json`.
+- The fixture combines parse-level corruption (duplicate keys and nonstandard numeric constants, reported as unreadable) with structurally valid JSON that has invalid schema types (reported as invalid). The test incorrectly required every case to use the parse-error diagnostic.
+- Accept either documented safe diagnostic while still requiring every malformed document to fail closed.
+- Status: test expectation correction committed to `develop`; full-suite verification pending.
+
 ### Compare profile-store persistence against the returned document shape — December 31, 2026
 
 - Dell1 CI for revision `d310dd432706d70d5fdda140b3156f389a65974a`: **2,118 passed, 1 failed** in `CommandRedeemProfileTests.test_profile_store_directory_fsync_failure_reports_uncertain_durability_after_commit`.
