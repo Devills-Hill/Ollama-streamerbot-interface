@@ -1202,7 +1202,6 @@ class ActionInvocationJournal:
                 "records_removed": 0,
                 "storage_independence_verified": False,
             }
-        from action_recovery_audit import GENESIS
         with self._guard():
             journal = self._read()
             directory_fd = self._open_configured_idempotency_archive_directory()
@@ -1403,6 +1402,7 @@ class ActionInvocationJournal:
             raise ValueError("Archive history status filter is invalid.")
         if self.idempotency_archive_path is None:
             raise ValueError("No external idempotency archive is configured.")
+        from action_recovery_audit import GENESIS
         with self._guard():
             journal = self._read()
             directory_fd = self._open_configured_idempotency_archive_directory()
