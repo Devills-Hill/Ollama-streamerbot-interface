@@ -1507,7 +1507,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
         guidance = event_reaction_guidance("Twitch", "ChatSubscriberModeOff", payload)
         self.assertIn("no published WebSocket payload schema", guidance)
         self.assertIn("payload opaque and silent", guidance)
-        self.assertIn("do not generate a public reaction", guidance)
+        self.assertIn("Do not generate a public reaction", guidance)
 
     def test_twitch_chat_subscriber_mode_off_null_payload_stays_opaque_and_source_isolated(self):
         payload = {
