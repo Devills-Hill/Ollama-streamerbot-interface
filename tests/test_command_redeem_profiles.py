@@ -439,7 +439,7 @@ class CommandRedeemProfileTests(unittest.TestCase):
             self.assertEqual(saved["revision"], 1)
             persisted = ProfileStore(path).snapshot()
             self.assertEqual(persisted["revision"], 1)
-            self.assertEqual(persisted["profiles"], [saved])
+            self.assertEqual(persisted["profiles"], saved["profiles"])
 
     def test_profile_store_saves_with_revision_and_rejects_stale_editor(self):
         from command_redeem_profiles import ProfileStore
