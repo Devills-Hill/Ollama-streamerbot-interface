@@ -1,3 +1,13 @@
+### Reward moderator-role lookup OAuth contract — December 31, 2026
+
+- Audited the Helix role lookup against Twitch's current API reference. `GET /helix/moderation/moderators` requires a broadcaster-owned user token whose user ID matches `broadcaster_id`, with `moderation:read` or `channel:manage:moderators`. The separate moderator EventSub grant and `moderator:read:moderators` scope do not satisfy that Helix endpoint contract.
+- Fixed moderator reward-role resolution to use the broadcaster OAuth client, require the broadcaster identity, and require `moderation:read`. This scope is already an optional requested broadcaster scope. Missing scope, mismatched token identity, and API errors continue to fail closed.
+- Added regression assertions proving the Helix request uses the broadcaster token, not the separate moderator token.
+- Official Twitch reference: `https://dev.twitch.tv/docs/api/reference/moderation/#get-moderators`; scope reference: `https://dev.twitch.tv/docs/authentication/scopes/`.
+- Status: IMPLEMENTED — pending Dell1 CI verification.
+
+
+
 ### Chat moderation timestamp regression fixture — December 31, 2026
 
 - Dell1 CI for revision `ef1de2fdc7347c425aa31eb34cfab913f9b4f815`: **1,902 passed, 1 failed**. The failing RFC3339-offset test constructed a `channel.chat.user_message_hold` trigger instead of the implemented generic `channel.chat.message_moderation` trigger, and omitted the required broadcaster/user identity envelope and message fields.
