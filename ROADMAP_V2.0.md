@@ -1,3 +1,10 @@
+### Scope cross-thread file-lock contention test to POSIX flock semantics — December 31, 2026
+
+- Marked the direct same-process file-lock contention regression as POSIX-only because Windows uses the separate msvcrt locking primitive, whose same-process thread behavior differs. The production reentrant guard remains cross-platform; the same-thread and exception-cleanup tests still run on all platforms.
+- Status: platform-specific test scope committed.
+
+
+
 ### Bound the nested-exception lock cleanup regression — December 31, 2026
 
 - Moved the nested-exception and subsequent reacquisition sequence into a daemon thread with a bounded join. A future regression in reentrancy or unlock cleanup will now fail the test instead of hanging the entire pytest process.
