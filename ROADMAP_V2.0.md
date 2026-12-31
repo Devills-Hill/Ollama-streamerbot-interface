@@ -1,3 +1,10 @@
+### Complete stream-marker Unicode fixture alignment — December 31, 2026
+
+- Extended the stream-marker contract test correction to include the optional `user_name` field: unpaired surrogate code points are rejected when constructing `NormalizedEvent`, before trigger matching. Newline rejection remains a router-level validation.
+- Status: fixture correction committed; current CI run predates this final assertion update and must be rerun.
+
+
+
 ### Stream marker invalid-Unicode regression tests — December 31, 2026
 
 - Dell1 CI for revision `3e59f1a5ebefe8769f233af45e162f60b73e8000`: **1,906 passed, 1 failed**. The stream-marker tests attempted to construct a `NormalizedEvent` containing an unpaired UTF-16 surrogate and expected the router to reject it. The shared event contract correctly rejects such invalid Unicode earlier in `NormalizedEvent.__post_init__`, so the test was asserting at the wrong layer.
