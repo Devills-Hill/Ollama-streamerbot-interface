@@ -1,3 +1,10 @@
+### Bound the nested-exception lock cleanup regression — December 31, 2026
+
+- Moved the nested-exception and subsequent reacquisition sequence into a daemon thread with a bounded join. A future regression in reentrancy or unlock cleanup will now fail the test instead of hanging the entire pytest process.
+- Status: test hardening committed; full-suite rerun pending.
+
+
+
 ### Clarify transaction guard reentrancy versus OS file-lock ownership — December 31, 2026
 
 - Refined the guard docstring to make the security/concurrency contract precise: reentrancy is implemented by reusing the existing descriptor in the owning thread; the OS lock itself remains held, and other threads/processes still contend normally.
