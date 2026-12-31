@@ -1,3 +1,12 @@
+### Harden re-entrant transaction-lock descriptor cleanup on exceptions — December 31, 2026
+
+- Follow-up review of the re-entrant guard found an exception-path cleanup hazard: the inner finally closed the descriptor, then the outer exception handler could attempt to close the same descriptor again and mask the original failure with EBADF.
+- Added an explicit closed-state flag so setup failures close the descriptor once, while every yielded path is closed by the guard finalizer exactly once.
+- Added a nested-exception regression proving the original exception propagates and a subsequent transaction can acquire the same lock.
+- Status: cleanup hardening and test committed; full-suite rerun pending.
+
+
+
 ### Fix coordinated recovery's nested process-lock deadlock exposed by CI stack dump — December 31, 2026
 
 - The faulthandler-enabled Dell1 run identified the exact stall: `tests/test_coordinated_recovery.py::test_audit_replacement_marker_failure_is_detected_without_second_restore` blocked in `coordinated_recovery._transaction_guard()` at the second entry from `continue_coordinated_recovery()` into `preview_coordinated_recovery_continuation()`.
