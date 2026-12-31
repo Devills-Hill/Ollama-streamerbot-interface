@@ -134,7 +134,7 @@ from personality import PersonalityEngine
 from character_continuity import load_curiosity_context, read_curiosity_store_file
 from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twitch_event_to_runtime
 from provider_registry import ProviderRegistry
-from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage
+from provider_contracts import DeliveryResult, EventAdmissionOutcome, NormalizedEvent, OutboundMessage
 from twitch_credentials import read_twitch_credentials
 from twitch_user_oauth import REQUESTED_BROADCASTER_SCOPES, REQUESTED_MODERATOR_SCOPES, REQUIRED_BROADCASTER_SCOPES, TwitchUserOAuthClient
 from twitch_app_token import TwitchAppTokenProvider
@@ -4517,7 +4517,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _queue_event(self, event: dict[str, Any],
                      connection_generation: int | None = None,
-                     admission_timeout: float = 0.0) -> bool:
+                     admission_timeout: float = 0.0, *,
+                     report_outcome: bool = False) -> bool | EventAdmissionOutcome:
+        def outcome(accepted: bool, *, terminal: bool = False):
+            if not report_outcome:
+                return accepted
+            if accepted:
+                return EventAdmissionOutcome.ACCEPTED
+            return EventAdmissionOutcome.REJECTED if terminal else EventAdmissionOutcome.RETRY
+
         if (isinstance(admission_timeout, bool)
                 or not isinstance(admission_timeout, (int, float))
                 or not 0.0 <= admission_timeout <= 1.0):
@@ -4530,7 +4538,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with self._lock:
                 self._dropped_events += 1
             self._log("Runtime rejected an event with an invalid envelope.")
-            return False
+            return outcome(False, terminal=True)
         try:
             # Provider callbacks are a trust boundary. A JSON round-trip both
             # detaches ownership and rejects arbitrary Python objects/non-finite
@@ -4544,18 +4552,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 with self._lock:
                     self._dropped_events += 1
                 self._log("Runtime rejected an event exceeding the 256 KiB intake limit.")
-                return False
+                return outcome(False, terminal=True)
             event_snapshot = json.loads(encoded_event)
         except Exception as exc:
             with self._lock:
                 self._dropped_events += 1
             self._log(f"Runtime could not validate an incoming event ({type(exc).__name__}).")
-            return False
+            return outcome(False, terminal=True)
         if not isinstance(event_snapshot, dict):
             with self._lock:
                 self._dropped_events += 1
             self._log("Runtime rejected an event with an invalid JSON snapshot.")
-            return False
+            return outcome(False, terminal=True)
 
         deadline = time.monotonic() + float(admission_timeout)
         with self._event_admission_lock:
@@ -4582,7 +4590,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     return current
 
             if not generation_is_current():
-                return False
+                return outcome(False, terminal=True)
             item = (event_snapshot, generation)
 
             # A queued overflow item is older than every later arrival. Keep
@@ -4595,7 +4603,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             self._dropped_events += 1
                             self._overflow_dropped_events += 1
                         self._log("Runtime event queue and bounded overflow are full; one incoming event was rejected.")
-                        return False
+                        return outcome(False)
                     self._event_overflow.append(item)
                     with self._lock:
                         self._overflow_admitted_events += 1
@@ -4609,19 +4617,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             self._dropped_events += 1
                             self._overflow_dropped_events += 1
                         self._log("Runtime event queue and bounded overflow are full; one incoming event was rejected.")
-                        return False
+                        return outcome(False)
                     self._event_overflow.append(item)
                     with self._lock:
                         self._overflow_admitted_events += 1
                     self._event_admission_lock.notify_all()
-                    return True
+                    return outcome(True)
 
                 # Condition.wait releases admission ownership while the
                 # consumer dequeues. Revalidate generation after every wake:
                 # shutdown/restart may have invalidated this callback.
                 self._event_admission_lock.wait(remaining)
                 if not generation_is_current():
-                    return False
+                    return outcome(False, terminal=True)
 
             try:
                 self.event_queue.put_nowait(item)
@@ -4632,12 +4640,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     with self._lock:
                         self._dropped_events += 1
                         self._overflow_dropped_events += 1
-                    return False
+                    return outcome(False)
                 self._event_overflow.append(item)
                 with self._lock:
                     self._overflow_admitted_events += 1
             self._event_admission_lock.notify_all()
-            return True
+            return outcome(True)
 
     def _take_queued_event(
         self, *, timeout: float = 0.0,
@@ -4679,7 +4687,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with self._lock:
                 self._dropped_events += 1
             self._log("Runtime rejected a native provider event because no Twitch adapter is active.")
-            return False
+            return EventAdmissionOutcome.REJECTED
         if (
             event.provider != active_identity.provider
             or event.platform != active_identity.platform
@@ -4689,7 +4697,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with self._lock:
                 self._dropped_events += 1
             self._log("Runtime rejected a native provider event outside the active account scope.")
-            return False
+            return EventAdmissionOutcome.REJECTED
         runtime_event = normalized_twitch_event_to_runtime(event)
         # Mapping can invoke provider-specific validation and take time. Fence
         # admission again under the same lock used by adapter replacement so a
@@ -4699,14 +4707,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 with self._lock:
                     if self.native_twitch_adapter is not active_adapter:
                         self._stale_connection_events += 1
-                        return False
+                        return EventAdmissionOutcome.REJECTED
             # EventSub callbacks execute on the socket worker. Never make that
             # transport wait for local consumer capacity: a full primary queue
             # spills into bounded FIFO overflow; only exhaustion of both tiers
             # is reported as a rejected delivery and surfaced through diagnostics.
             return self._queue_event(
                 runtime_event, connection_generation=connection_generation,
-                admission_timeout=0.0,
+                admission_timeout=0.0, report_outcome=True,
             )
 
     def _is_current_runtime_event(self, generation: int) -> bool:
