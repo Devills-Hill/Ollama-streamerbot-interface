@@ -1,3 +1,11 @@
+### Remove shadowed EventSub timestamp tests and tighten membership filter regression — December 31, 2026
+
+- Removed a dead duplicate `TwitchRfc3339OffsetRoutingParityRegressionTests` class. Python had overwritten the first class with the second class of the same name, leaving three stale incomplete tests silently undiscovered.
+- Corrected the moderator/VIP explicit-null event-type-filter test to use the generic Native Action trigger types, so it actually exercises the intended configuration validation instead of trivially failing on an unknown trigger type.
+- Status: test cleanup committed; full-suite verification pending.
+
+
+
 ### Complete stream-marker Unicode fixture alignment — December 31, 2026
 
 - Extended the stream-marker contract test correction to include the optional `user_name` field: unpaired surrogate code points are rejected when constructing `NormalizedEvent`, before trigger matching. Newline rejection remains a router-level validation.
