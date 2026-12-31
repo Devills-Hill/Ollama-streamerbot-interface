@@ -5806,9 +5806,8 @@ def test_twitch_upcoming_ad_is_opaque_and_suppresses_plausible_payload_facts():
     result = event_context_from_data(payload, "UpcomingAd", "Twitch")
     assert "official Twitch.UpcomingAd WebSocket page says No Schema Available" in result
     assert "generic client subscription/logging example" in result
-    assert "generic client subscription/logging example" in result
     assert "Keep it opaque and silent" in result
-                    assert "do not infer" in result
+    assert "do not infer" in result
     for value in ("150", "minutes", "nextAdAt", "snoozesLeft", "fake-channel",
                   "fake-user", "2026-12-21", "injected message", "duration",
                   "schedule", "countdown"):
