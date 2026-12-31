@@ -1,3 +1,11 @@
+### Correct custom power-up counter boundary regression — December 31, 2026
+
+- Full-suite job `986d8747b79bdc5ed08343b27a2741cd` passed 2,521 tests before a custom power-up test expected the invalid value `userCounter=-1` to be included. The production context intentionally accepts only non-negative, bounded integer counters; negative values are omitted alongside booleans and non-integer configuration fields.
+- Moved `userCounter=-1` into the invalid-value assertions. This preserves the stricter production validation and corrects the contradictory test.
+- Status: fixture corrected; full-suite rerun pending.
+
+
+
 ### Make CI report the full failure set instead of stopping at the first test — December 31, 2026
 
 - The Dell1 runner's full-suite command inherited `pytest.ini`'s `-x` option, so each run stopped at the first failure after ~2,500 tests. This forced repeated full-suite runs just to expose the next independent stale assertion.
