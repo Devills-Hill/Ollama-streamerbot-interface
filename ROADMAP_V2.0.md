@@ -1,3 +1,9 @@
+### Extend control-character rejection to YouTube broadcast resource metadata — December 31, 2026
+
+- Dell1 full-suite run for revision `a2e3f72`: **3,079 passed, 30 failed**. The first 30 failures remained in the large event-policy module; unrelated repository suites passed.
+- The same normalization-before-validation defect was present in five YouTube broadcast resource helpers. Their bounded metadata sanitizer now rejects C0 control characters and DEL before normalization/redaction, so newline-bearing IDs, status fields and other resource metadata cannot be converted into apparently valid text.
+- The event-policy tests now distinguish documented broadcast-resource fields from human actor roles, and generic opaque events from source-specific WebSocket schemas. Remaining failures are being triaged against exact implementation contracts rather than weakening the production trust boundaries.
+
 ### Validate Twitch login syntax and reject control-bearing moderation reasons — December 31, 2026
 
 - Dell1 full-suite run for revision `d43a1e8`: **3,052 passed, 30 failed**. The first 30 failures remained in `tests/test_headless_event_policy.py`; the rest of the repository suite passed.
