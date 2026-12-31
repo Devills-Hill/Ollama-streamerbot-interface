@@ -13414,7 +13414,8 @@ class TwitchModeratorVipEnvelopeIdentityTests(unittest.TestCase):
         for event_type in ("channel.moderator.add", "channel.moderator.remove",
                            "channel.vip.add", "channel.vip.remove"):
             with self.subTest(event_type=event_type):
-                trigger = {"type": event_type, "config": {}}
+                trigger_type = "channel.moderator" if ".moderator." in event_type else "channel.vip"
+                trigger = {"type": trigger_type, "config": {}}
                 self.assertTrue(matches_trigger(trigger, self._event(event_type)))
                 self.assertFalse(matches_trigger(
                     trigger, self._event(event_type, actor_id="999")))
