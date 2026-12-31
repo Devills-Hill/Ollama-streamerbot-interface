@@ -1,3 +1,11 @@
+### Support both documented Get Moderators scopes — December 31, 2026
+
+- Extended the broadcaster-owned moderator-role lookup to accept either Twitch-documented scope for Helix Get Moderators: `moderation:read` or `channel:manage:moderators`. The token must still belong to the broadcaster, and the request continues to fail closed without a valid broadcaster identity.
+- Added regression coverage for the manage-scope alternative. The default OAuth request remains least-privilege with optional `moderation:read`; the higher-privilege manage scope is accepted only if already granted.
+- Status: IMPLEMENTED — pending Dell1 CI verification.
+
+
+
 ### AutoMod decision status optionality regression test — December 31, 2026
 
 - Dell1 CI for revision `b3bd10f81341305e5de37753e4042f06584a6741`: **1,918 passed, 1 failed**. The AutoMod decision test expected a missing `status` field to reject the event, but the router explicitly treats status as optional context for `automod.message.update`; only common identity/message fields are routing prerequisites.
