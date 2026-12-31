@@ -568,10 +568,12 @@ class TwitchChatSender:
                     detail += " Reason: " + code + "."
                 if isinstance(reason_message, str):
                     safe_message = " ".join(
-                        " " if ord(char) < 32 or ord(char) == 127 else char
-                        for char in reason_message
-                        if not 0xD800 <= ord(char) <= 0xDFFF
-                    ).split()
+                        "".join(
+                            " " if ord(char) < 32 or ord(char) == 127 else char
+                            for char in reason_message
+                            if not 0xD800 <= ord(char) <= 0xDFFF
+                        ).split()
+                    )
                     if safe_message:
                         detail += " " + safe_message
             return DeliveryResult("twitch", "twitch", "rejected", detail=detail)
