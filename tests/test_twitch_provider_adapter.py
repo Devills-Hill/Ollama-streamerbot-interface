@@ -2702,6 +2702,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.connect()
             self.assertEqual(socket.started, 1)
             self.assertTrue(adapter.is_connected)
+            adapter._chat_sender.bind_bot_identity.assert_called_once_with("bot-1")
             adapter.disconnect()
 
     def test_broadcaster_grant_uses_a_second_websocket_session(self):
