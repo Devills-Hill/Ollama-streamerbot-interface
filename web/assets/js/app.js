@@ -7225,44 +7225,47 @@ void initialiseDashboardAccess();
     };
    }else if(trigger.type==="chat.message"||trigger.type==="chat.command"){
     const draft={...trigger.config};
+    let fieldTarget=row;
     const field=(label,key,placeholder="")=>{
      const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=key==="command"?128:500;
      input.value=draft[key]===undefined?"":String(draft[key]);if(placeholder)input.placeholder=placeholder;
-     input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap);
+     input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);fieldTarget.append(wrap);
     };
-    field("Platform filter (optional)","platform");
-    field("Channel ID filter (optional)","channel_id");
-    field("Actor ID filter (optional)","actor_id");
-    if(trigger.type==="chat.message"){
-     for(const [label,key] of [["Message contains","message_contains"],["Message starts with","message_starts_with"],["Message ends with","message_ends_with"],["Message equals","message_equals"],["Message must not contain","message_not_contains"],["Twitch user ID","user_id"],["Twitch login","user_login"],["Twitch display name","user_name"]])field(label,key);
-     const numericField=(label,key,max)=>{const wrap=make("label",label);const input=make("input");input.type="number";input.min="0";input.max=String(max);input.step="1";input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});wrap.append(input);row.append(wrap)};
-     numericField("Minimum bits","minimum_bits",2147483647);numericField("Maximum bits","maximum_bits",2147483647);
-     numericField("Minimum message length","minimum_length",4096);numericField("Maximum message length","maximum_length",4096);
-     numericField("Minimum word count","minimum_words",2048);numericField("Maximum word count","maximum_words",2048);
-     const roleChoices=["broadcaster","moderator","vip","subscriber","founder"];
-     const rolePicker=(label,key)=>{const wrap=make("fieldset");const legend=make("legend",label);wrap.append(legend);roleChoices.forEach(role=>{const box=make("input");box.type="checkbox";box.checked=Array.isArray(draft[key])&&draft[key].includes(role);box.addEventListener("change",()=>{const selected=new Set(Array.isArray(draft[key])?draft[key]:[]);if(box.checked)selected.add(role);else selected.delete(role);draft[key]=roleChoices.filter(item=>selected.has(item))});const item=make("label",role);item.prepend(box);wrap.append(item)});row.append(wrap)};
-     rolePicker("Required viewer roles","required_roles");rolePicker("Excluded viewer roles","excluded_roles");
-     const first=make("input");first.type="checkbox";first.checked=draft.first_message===true;const firstLabel=make("label","First message only ");firstLabel.prepend(first);row.append(firstLabel);first.addEventListener("change",()=>{draft.first_message=first.checked});
-    }else{
-     field("Command token (for example !hello or ?hello)","command");
-     const aliasesWrap=make("label","Command aliases (comma-separated)");const aliasesInput=make("input");aliasesInput.type="text";aliasesInput.maxLength=500;aliasesInput.value=Array.isArray(draft.commands)?draft.commands.join(", "):"";aliasesInput.addEventListener("input",()=>{draft.commands=aliasesInput.value.split(",").map(value=>value.trim()).filter(Boolean)});aliasesWrap.append(aliasesInput);row.append(aliasesWrap);
+    if(trigger.type==="chat.command"){
+     field("Command token","command","e.g. !pp");
+     const advanced=make("details");advanced.className="native-trigger-advanced";
+     const summary=make("summary","Advanced options");advanced.append(summary);row.append(advanced);fieldTarget=advanced;
+     field("Platform filter (optional)","platform");
+     field("Channel ID filter (optional)","channel_id");
+     field("Actor ID filter (optional)","actor_id");
+     const aliasesWrap=make("label","Command aliases (comma-separated)");const aliasesInput=make("input");aliasesInput.type="text";aliasesInput.maxLength=500;aliasesInput.value=Array.isArray(draft.commands)?draft.commands.join(", "):"";aliasesInput.addEventListener("input",()=>{draft.commands=aliasesInput.value.split(",").map(value=>value.trim()).filter(Boolean)});aliasesWrap.append(aliasesInput);fieldTarget.append(aliasesWrap);
      for(const [label,key] of [["Twitch user ID","user_id"],["Twitch login","user_login"],["Twitch display name","user_name"]])field(label,key);
      const roleChoices=["broadcaster","moderator","vip","subscriber","founder"];
-     const rolePicker=(label,key)=>{const wrap=make("fieldset");const legend=make("legend",label);wrap.append(legend);roleChoices.forEach(role=>{const box=make("input");box.type="checkbox";box.checked=Array.isArray(draft[key])&&draft[key].includes(role);box.addEventListener("change",()=>{const selected=new Set(Array.isArray(draft[key])?draft[key]:[]);if(box.checked)selected.add(role);else selected.delete(role);draft[key]=roleChoices.filter(item=>selected.has(item))});const item=make("label",role);item.prepend(box);wrap.append(item)});row.append(wrap)};
-     rolePicker("Required viewer roles","required_roles");
-     rolePicker("Excluded viewer roles","excluded_roles");
+     const rolePicker=(label,key)=>{const wrap=make("fieldset");const legend=make("legend",label);wrap.append(legend);roleChoices.forEach(role=>{const box=make("input");box.type="checkbox";box.checked=Array.isArray(draft[key])&&draft[key].includes(role);box.addEventListener("change",()=>{const selected=new Set(Array.isArray(draft[key])?draft[key]:[]);if(box.checked)selected.add(role);else selected.delete(role);draft[key]=roleChoices.filter(item=>selected.has(item))});const item=make("label",role);item.prepend(box);wrap.append(item)});fieldTarget.append(wrap)};
+     rolePicker("Required viewer roles","required_roles");rolePicker("Excluded viewer roles","excluded_roles");
      field("Arguments contain (case-insensitive)","arguments_contains");
      field("Arguments equal (case-insensitive)","arguments_equals");
      field("Arguments start with","arguments_starts_with");
      field("Arguments end with","arguments_ends_with");
-     const numericField=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="number";input.min="0";input.max="2048";input.step="1";input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});wrap.append(input);row.append(wrap)};
-     numericField("Minimum argument count","minimum_arguments");
-     numericField("Maximum argument count","maximum_arguments");
-     numericField("Argument index (zero-based)","argument_index");
+     const numericField=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="number";input.min="0";input.max="2048";input.step="1";input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});wrap.append(input);fieldTarget.append(wrap)};
+     numericField("Minimum argument count","minimum_arguments");numericField("Maximum argument count","maximum_arguments");numericField("Argument index (zero-based)","argument_index");
      field("Argument at index equals (case-insensitive)","argument_equals");
      const sensitive=make("input");sensitive.type="checkbox";sensitive.checked=draft.case_sensitive===true;
-     const sensitiveLabel=make("label","Case-sensitive command matching ");sensitiveLabel.prepend(sensitive);row.append(sensitiveLabel);
+     const sensitiveLabel=make("label","Case-sensitive command matching ");sensitiveLabel.prepend(sensitive);fieldTarget.append(sensitiveLabel);
      sensitive.addEventListener("change",()=>{draft.case_sensitive=sensitive.checked});
+    }else{
+     field("Platform filter (optional)","platform");
+     field("Channel ID filter (optional)","channel_id");
+     field("Actor ID filter (optional)","actor_id");
+     for(const [label,key] of [["Message contains","message_contains"],["Message starts with","message_starts_with"],["Message ends with","message_ends_with"],["Message equals","message_equals"],["Message must not contain","message_not_contains"],["Twitch user ID","user_id"],["Twitch login","user_login"],["Twitch display name","user_name"]])field(label,key);
+     const numericField=(label,key,max)=>{const wrap=make("label",label);const input=make("input");input.type="number";input.min="0";input.max=String(max);input.step="1";input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});wrap.append(input);fieldTarget.append(wrap)};
+     numericField("Minimum bits","minimum_bits",2147483647);numericField("Maximum bits","maximum_bits",2147483647);
+     numericField("Minimum message length","minimum_length",4096);numericField("Maximum message length","maximum_length",4096);
+     numericField("Minimum word count","minimum_words",2048);numericField("Maximum word count","maximum_words",2048);
+     const roleChoices=["broadcaster","moderator","vip","subscriber","founder"];
+     const rolePicker=(label,key)=>{const wrap=make("fieldset");const legend=make("legend",label);wrap.append(legend);roleChoices.forEach(role=>{const box=make("input");box.type="checkbox";box.checked=Array.isArray(draft[key])&&draft[key].includes(role);box.addEventListener("change",()=>{const selected=new Set(Array.isArray(draft[key])?draft[key]:[]);if(box.checked)selected.add(role);else selected.delete(role);draft[key]=roleChoices.filter(item=>selected.has(item))});const item=make("label",role);item.prepend(box);wrap.append(item)});fieldTarget.append(wrap)};
+     rolePicker("Required viewer roles","required_roles");rolePicker("Excluded viewer roles","excluded_roles");
+     const first=make("input");first.type="checkbox";first.checked=draft.first_message===true;const firstLabel=make("label","First message only ");firstLabel.prepend(first);row.append(firstLabel);first.addEventListener("change",()=>{draft.first_message=first.checked});
     }
     readConfig=()=>{
      const messageKeys=["message_contains","message_starts_with","message_ends_with","message_equals","message_not_contains","user_id","user_login","user_name"];
@@ -9394,7 +9397,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
  byId("actions-trigger-search").addEventListener("input",renderTriggerCatalogue);
  byId("actions-trigger-category").addEventListener("change",renderTriggerCatalogue);
  byId("actions-trigger-type").addEventListener("change",renderTriggerCatalogue);
- byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+createDashboardId().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
+ byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;const type=byId("actions-trigger-type").value;const config=type==="chat.command"?{command:"!command",case_sensitive:false}:{};a.triggers.push({id:"trigger-"+createDashboardId().replaceAll("-","").slice(0,16),type,enabled:true,config});markDirty();renderDetail()});
  const subactionHelp={
   "twitch.user.profile":{purpose:"Looks up one Twitch account using the public Helix Get Users endpoint.",settings:"Enter a Twitch login in Step value. The profile object and ID, login, display name, broadcaster type, description, profile/offline image URLs and creation timestamp are written under the twitchUser variable prefix.",requirements:"Requires Native Twitch viewer lookup to be enabled and valid application credentials. This is a read-only network lookup; it is not available in offline-safe actions. Email and deprecated view counts are never requested."},
   "twitch.stream_marker.create":{purpose:"Creates a stream marker on the authenticated broadcaster live stream.",settings:"Optionally set broadcaster ID and a marker description up to 140 characters. Otherwise the triggering channel_id or broadcaster_id argument is used. Publishes twitchStreamMarkerCreated and twitchStreamMarkerOutcomeUnknown.",requirements:"Requires the matching broadcaster OAuth grant with channel:manage:broadcast. Never automatically retry an ambiguous marker creation."},
