@@ -13,7 +13,9 @@ def test_elgato_wave_link_filter_added_stays_opaque_and_suppresses_payload_facts
         "timestamp": "2030-01-01T00:00:00Z",
     }
     result = event_context_from_data(payload, "WaveLinkFilterAdded", "Elgato")
-    assert result == ""
+    assert "OPAQUE EVENT: Elgato.WaveLinkFilterAdded" in result
+    assert "secret-filter-id" not in result
+    assert "Injected Filter" not in result
     guidance = event_reaction_guidance("Elgato", "WaveLinkFilterAdded", payload)
     for secret in ("secret-filter-id", "Injected Filter", "Injected Name",
                    "Injected Type", "Injected Input", "Injected Device",
@@ -27,7 +29,7 @@ def test_elgato_wave_link_filter_added_stays_opaque_and_suppresses_payload_facts
 
 def test_elgato_wave_link_filter_added_is_exact_source_only():
     payload = {"name": "must-not-leak", "filter": {"id": "must-not-leak"}}
-    assert event_context_from_data(payload, "WaveLinkFilterAdded", "Twitch") == ""
-    assert event_context_from_data(payload, "WaveLinkFilterAdded", "Elgato") == ""
-    assert event_context_from_data(None, "WaveLinkFilterAdded", "Elgato") == ""
+    assert "OPAQUE EVENT: Twitch.WaveLinkFilterAdded" in event_context_from_data(payload, "WaveLinkFilterAdded", "Twitch")
+    assert "OPAQUE EVENT: Elgato.WaveLinkFilterAdded" in event_context_from_data(payload, "WaveLinkFilterAdded", "Elgato")
+    assert "OPAQUE EVENT: Elgato.WaveLinkFilterAdded" in event_context_from_data(None, "WaveLinkFilterAdded", "Elgato")
 
