@@ -1,3 +1,12 @@
+### Diagnose Dell1 full-suite stall with faulthandler-enabled rerun — December 31, 2026
+
+- Dell1 CI job `23c28775deb79385e7b5c335eb182e8b`, revision `183ebe5c2adcb0bfe4523fca3ec9122430e0aab8`, reached 29% and timed out at the 30-minute cap with no failure traceback; the quiet progress log did not identify the active test.
+- Added pytest's built-in `faulthandler_timeout = 60` in `pytest.ini` so a test that blocks for 60 seconds emits Python thread stacks to the existing CI log.
+- Started a new Dell1 full-suite run, job `07cab46c513e22e83aaf2ac7bf70a586`, revision `963c49e6289024240e9908a8c0a1be6d48dbcd2d`. The next result should identify the exact stalled test rather than repeating an opaque timeout.
+- Status: diagnostic rerun in progress; no full-suite pass claimed.
+
+
+
 ### Clarify Native Twitch health panel's bounded recovery action — December 31, 2026
 
 - The panel is primarily a read-only health view but also exposes an explicit, bounded retry action for pending redemption deliveries. Updated its source comment and asset inventory so they no longer describe the entire module as read-only.
