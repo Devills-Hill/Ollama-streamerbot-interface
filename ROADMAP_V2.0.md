@@ -4057,3 +4057,11 @@
 - The synthetic unbadged chatter event omitted normalized `account_id`. Viewer-role inference is intentionally permitted only when Twitch's authenticated broadcaster account, channel ID and payload broadcaster ID agree; an empty badge list alone must not grant viewer authority. Added `account_id="100"` to the valid fixture. Production fail-closed role validation is unchanged.
 - Test fixture commit: `d1e06c26ff3dd6da4e7f3d2cf0c244c2e7be098e`.
 - Status: fixture corrected; focused and full-suite verification pending.
+
+
+### Moderator/VIP membership actor fixture aligned with EventSub identity — December 31, 2026
+
+- Dell1 full-suite job `40eadc546c5ddad69709463a5dbdc101` at revision `c49ff4363c27cef6d42f3b1e2af1ee76535da839` stopped after **1,899 passed, 1 failed** in `TwitchModeratorVipEnvelopeIdentityTests.test_moderator_and_vip_membership_events_reject_unexpected_actor`.
+- Root cause was a contradictory test fixture: the Twitch moderator/VIP normalizer correctly sets `NormalizedEvent.actor_id` to the membership subject's `user_id`, while the test supplied no actor for its purported valid case and then mislabeled that same subject ID as unexpected. Aligned the valid fixture with `actor_id="200"` and changed the negative assertion to a genuinely mismatched actor ID. Production identity validation remains unchanged.
+- Fixture commits: `af6ba5cf610b43dda334d3de2cb5abe0ed1673dc`, `f4335033bbde678c8b8e3771e8d27208616f3e39`.
+- Status: focused and full-suite verification pending.
