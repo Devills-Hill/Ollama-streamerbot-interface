@@ -38,15 +38,18 @@ def is_eligible_chat_message(data: Any) -> bool:
 
 
 def reply_target_login(reply: Any) -> str:
-    """Return only an explicit direct reply target; never infer one from a thread root."""
+    """Return only a direct reply target, never the current author or thread root."""
     if not isinstance(reply, dict):
         return ""
-    # The direct recipient takes precedence. A thread-root author is not
-    # necessarily the recipient, so root metadata is never a fallback.
-    return str(
-        reply.get("userLogin") or reply.get("parentUserLogin")
-        or reply.get("parent_user_login") or ""
-    ).strip().casefold()
+    # Explicit parent identity is authoritative for both native EventSub and
+    # legacy payloads. In a threaded message, userLogin identifies the current
+    # chatter, not the message being replied to, so it must not be a fallback.
+    target = reply.get("parentUserLogin") or reply.get("parent_user_login")
+    if target:
+        return str(target).strip().casefold()
+    if "threadUserLogin" in reply or "thread_user_login" in reply:
+        return ""
+    return str(reply.get("userLogin") or "").strip().casefold()
 
 def message_fragments_mention_bot(fragments: Any, bot_login: str) -> bool:
     """Match Twitch's typed mention fragments, even when rendered text omits @login."""

@@ -41,6 +41,17 @@ def test_thread_root_metadata_never_counts_as_direct_reply_to_bot():
         assert result["should_trigger"] is False
 
 
+def test_threaded_reply_uses_explicit_parent_not_current_chatter_login():
+    result = evaluate_chat_trigger(
+        "I agree", "localcast",
+        {"userLogin": "localcast", "thread_user_login": "another_viewer",
+         "parent_user_login": "another_viewer"},
+    )
+    assert result["reply_login"] == "another_viewer"
+    assert result["is_reply_to_bot"] is False
+    assert result["should_trigger"] is False
+
+
 def test_eventsub_snake_case_reply_parent_login_triggers_case_insensitively():
     result = evaluate_chat_trigger(
         "thanks for the help", "LocalCastBot",
