@@ -1964,7 +1964,6 @@ class CoverageGapRegressionTests(unittest.TestCase):
                 {"connected": True},
                 {"connected": True},
                 {"connected": True},
-                {},
                 hardware={"hardware": {"cpu": {"model": "CPU", "logical_cores": 8},
                                        "gpu": {"available": True, "name": "GPU", "memory_mb": 8192}}},
                 obs={"configured": False, "connected": False},
