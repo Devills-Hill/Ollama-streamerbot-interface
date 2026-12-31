@@ -1,3 +1,11 @@
+### Enforce unknown-provider isolation in anonymous Twitch Cheer regression — December 31, 2026
+
+- Full-suite job `e591c30a36ff8c408bb2b86ef03a7f1c` failed at 2,512 passed / 1 failed. The Twitch event assertion now matches the explicit anonymous-cheerer label, but the same test still expected an unknown provider reusing the event name `Cheer` to expose broadcaster identity.
+- The current source/event trust boundary intentionally treats `OtherProvider.Cheer` as opaque and does not extract broadcaster, bits or nested identity aliases. Updated the cross-provider assertions to require the opaque marker and verify those payload facts are absent.
+- Status: fixture aligned with source isolation policy; full-suite rerun pending.
+
+
+
 ### Align anonymous Twitch Cheer identity assertion with explicit actor-label contract — December 31, 2026
 
 - Full-suite job `e861ce0b713efb2a0f0de3b6772968a3` failed at 2,512 passed / 1 failed. The production context correctly renders anonymous/missing cheerer identity as `CHEERER (user; never substitute broadcaster)=unknown (anonymous)`; the test still expected the earlier shorter label `CHEERER=unknown`.
