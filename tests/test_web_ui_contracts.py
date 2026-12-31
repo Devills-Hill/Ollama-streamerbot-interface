@@ -47,7 +47,7 @@ class WebUIContractTests(unittest.TestCase):
         source = (root / "web/assets/js/native-twitch-health.js").read_text(encoding="utf-8")
         adapter = (root / "twitch_provider_adapter.py").read_text(encoding="utf-8")
         self.assertIn('terminal_rejection: "Terminal rejection"', source)
-        self.assertIn('["EventSub last retry outcome", retryOutcome]', source)
+        self.assertIn('["EventSub last admission outcome", retryOutcome]', source)
         self.assertIn('"terminal_rejection"', adapter)
         index_html = (root / "web/index.html").read_text(encoding="utf-8")
         self.assertIn("native-twitch-health.js?v=20261231-admission-outcome-1", index_html)
