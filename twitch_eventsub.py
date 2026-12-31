@@ -1264,8 +1264,10 @@ def normalize_moderator_role_notification(frame: dict[str, Any], *, broadcaster_
         raise TwitchEventSubError("EventSub moderator role user identity is invalid.")
     data["user_id"] = event["user_id"]
     occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"))
+    # This notification identifies the affected moderator, not the actor
+    # who performed the change. Twitch schema has no actor field here.
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
-        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=data["user_id"],
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
         occurred_at=occurred_at, delivery_id=delivery_id, data=data)
 
 
