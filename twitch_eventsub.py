@@ -24,7 +24,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from provider_contracts import NormalizedEvent
+from provider_contracts import EventAdmissionOutcome, NormalizedEvent
 from twitch_http import read_bounded_json
 from twitch_user_oauth import TwitchUserOAuthTransientError
 
@@ -5582,10 +5582,9 @@ class TwitchEventSubWebSocketClient:
                         persist_admission = True
                         fatal_callback_error = exc
                     else:
-                        if admitted is False:
-                            # False is the callback's explicit no-admission signal. Keep
-                            # the event for a later queue-capacity window; unlike an
-                            # exception, this result guarantees no downstream side effect.
+                        if admitted is False or admitted is EventAdmissionOutcome.RETRY:
+                            # Explicit backpressure guarantees no downstream side
+                            # effect, so preserve the immutable delivery for retry.
                             self._notification_rejected += 1
                             # Preserve FIFO ownership: a full retry queue must not
                             # discard an older delivery that is already waiting.
@@ -5593,6 +5592,13 @@ class TwitchEventSubWebSocketClient:
                                 delivery_key, pending_event, delivery_fingerprint,
                                 subscription_type=subscription_type,
                             )
+                        elif admitted is EventAdmissionOutcome.REJECTED:
+                            # A terminal validation/scope/generation rejection is
+                            # not queue backpressure. Retrying it can never succeed
+                            # and can pin the oldest delivery ahead of valid chat.
+                            self._notification_rejected += 1
+                            self._notification_retry_last_outcome = "terminal_rejection"
+                            self._remember_notification_delivery(delivery_key, delivery_fingerprint)
                         else:
                             self._notification_admitted += 1
                             self._remember_notification_delivery(delivery_key, delivery_fingerprint)
@@ -8018,19 +8024,24 @@ class TwitchEventSubWebSocketClient:
                             batch_outcome = "callback_error"
                             raise
                         else:
-                            if admitted is False:
+                            if admitted is False or admitted is EventAdmissionOutcome.RETRY:
                                 self._notification_retry_last_outcome = "backpressured"
                                 batch_outcome = "backpressured"
                                 break
                             persist_outcome = True
                             self._notification_pending_admissions.pop(delivery_key, None)
-                            self._notification_admitted += 1
-                            self._notification_retry_admitted += 1
-                            self._notification_retry_last_success_at = retry_timestamp
-                            self._notification_retry_last_outcome = "admitted"
                             self._remember_notification_delivery(delivery_key, fingerprint)
-                            retried += 1
-                            batch_outcome = "admitted"
+                            if admitted is EventAdmissionOutcome.REJECTED:
+                                self._notification_rejected += 1
+                                self._notification_retry_last_outcome = "terminal_rejection"
+                                batch_outcome = "terminal_rejection"
+                            else:
+                                self._notification_admitted += 1
+                                self._notification_retry_admitted += 1
+                                self._notification_retry_last_success_at = retry_timestamp
+                                self._notification_retry_last_outcome = "admitted"
+                                retried += 1
+                                batch_outcome = "admitted"
                 except BaseException:
                     # Even an internal bookkeeping failure after removal must
                     # persist the partial terminal transition before propagating.
