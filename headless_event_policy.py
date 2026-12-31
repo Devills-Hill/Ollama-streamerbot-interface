@@ -54,18 +54,18 @@ def _watch_streak_event_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     user = identity("EVENT SUBJECT / STREAK OWNER", data.get("user"))
@@ -100,18 +100,18 @@ def _twitch_ad_run_event_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -145,18 +145,18 @@ def _twitch_announcement_event_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     def safe_text(value: object) -> str:
@@ -198,18 +198,18 @@ def _twitch_shared_chat_message_deleted_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -238,7 +238,7 @@ def _twitch_shared_chat_sub_gift_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
@@ -248,7 +248,7 @@ def _twitch_shared_chat_sub_gift_context(data: dict | None) -> str:
                     rendered.append(f"{output}={clean}")
         return f"{label}{{{', '.join(rendered)}}}" if rendered else f"{label}=unknown"
 
-    base_fields = (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type"))
+    base_fields = (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type"))
     parts = [
         identity("SHARED CHAT SUB GIFT GIVER (user)", data.get("user"), base_fields),
         identity("GIFT RECIPIENT (recipient; not the giver)", data.get("recipient"), base_fields),
@@ -304,7 +304,7 @@ def _twitch_shared_chat_sub_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
@@ -314,7 +314,7 @@ def _twitch_shared_chat_sub_context(data: dict | None) -> str:
                     rendered.append(f"{output}={clean}")
         return f"{label}{{{', '.join(rendered)}}}" if rendered else f"{label}=unknown"
 
-    base_fields = (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type"))
+    base_fields = (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type"))
     parts = [
         identity("SHARED CHAT SUBSCRIBER (user)", data.get("user"), base_fields),
         identity("BROADCASTER (receiving channel context only)", data.get("broadcaster"), base_fields),
@@ -364,18 +364,18 @@ def _twitch_shared_chat_session_begin_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -414,18 +414,18 @@ def _twitch_shared_chat_session_update_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -464,18 +464,18 @@ def _twitch_shared_chat_session_end_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -506,18 +506,18 @@ def _twitch_shared_chat_resub_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     user = data.get("user")
@@ -576,18 +576,18 @@ def _twitch_shared_chat_raid_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     user = data.get("user")
@@ -622,18 +622,18 @@ def _twitch_shared_chat_prime_paid_upgrade_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     user = data.get("user")
@@ -680,18 +680,18 @@ def _twitch_shared_chat_pay_it_forward_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     user = data.get("user")
@@ -737,18 +737,18 @@ def _twitch_shared_chat_gift_paid_upgrade_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -796,18 +796,18 @@ def _twitch_shared_chat_community_sub_gift_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     user = data.get("user")
@@ -863,18 +863,18 @@ def _twitch_shared_chat_announcement_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -911,18 +911,18 @@ def _twitch_automatic_reward_redemption_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -982,10 +982,10 @@ def _twitch_power_up_redemption_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             clean = clean_string(value.get(field), 100)
             if clean:
-                fields.append(f"{output}={clean}")
+                if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -1045,10 +1045,10 @@ def _twitch_custom_power_up_redemption_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             clean = clean_string(value.get(field), 100)
             if clean:
-                fields.append(f"{output}={clean}")
+                if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -1139,7 +1139,7 @@ def _youtube_new_sponsor_only_ended_context(data: dict | None) -> str:
         parts.append("MODERATOR=unknown")
     else:
         identity = []
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded(moderator.get(field), 100)
             if value is not None:
                 identity.append(f"{label}={value}")
@@ -1205,7 +1205,7 @@ def _youtube_new_sponsor_only_started_context(data: dict | None) -> str:
         parts.append("MODERATOR=unknown")
     else:
         identity = []
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded(moderator.get(field), 100)
             if value is not None:
                 identity.append(f"{label}={value}")
@@ -1528,7 +1528,7 @@ def _youtube_new_subscriber_context(data: dict | None) -> str:
         parts.append("USER=unknown")
     else:
         identity = []
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded(user.get(field), 100)
             if value is not None:
                 identity.append(f"{label}={value}")
@@ -1566,7 +1566,7 @@ def _youtube_new_sponsor_context(data: dict | None) -> str:
         parts.append("USER=unknown")
     else:
         identity = []
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded(user.get(field), 100)
             if value is not None:
                 identity.append(f"{label}={value}")
@@ -1648,7 +1648,7 @@ def _youtube_membership_gift_context(data: dict | None) -> str:
         parts.append("USER=unknown")
     else:
         identity = []
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded(user.get(field), 100)
             if value is not None:
                 identity.append(f"UNTRUSTED {label}={value}")
@@ -1722,7 +1722,7 @@ def _youtube_member_milestone_context(data: dict | None) -> str:
         parts.append("MEMBER=unknown")
     else:
         identity = []
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded(user.get(field), 100)
             if value is not None:
                 identity.append(f"UNTRUSTED {label}={value}")
@@ -1793,7 +1793,7 @@ def _youtube_jewels_gifted_context(data: dict | None) -> str:
         parts.append("USER=unknown")
     else:
         identity = []
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded(user.get(field), 100)
             if value is not None:
                 identity.append(f"UNTRUSTED {label}={value}")
@@ -1935,7 +1935,7 @@ def _youtube_message_context(data: dict | None) -> str:
         parts.append("CHAT USER=unknown")
     else:
         identity = []
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded(user.get(field), 100)
             if value is not None:
                 identity.append(f"UNTRUSTED {label}={value}")
@@ -2174,7 +2174,7 @@ def _youtube_super_chat_context(data: dict | None) -> str:
         parts.append("USER=unknown")
     else:
         identity = []
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded(user.get(field), 100)
             if value is not None:
                 identity.append(f"{label}={value}")
@@ -2249,7 +2249,7 @@ def _youtube_super_sticker_context(data: dict | None) -> str:
         parts.append("USER=unknown")
     else:
         identity = []
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded(user.get(field), 100)
             if value is not None:
                 identity.append(f"{label}={value}")
@@ -2325,7 +2325,7 @@ def _youtube_user_banned_context(data: dict | None) -> str:
             parts.append(f"{role}=unknown")
             continue
         identity = []
-        for key, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for key, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded(person.get(key), 100)
             if value is not None:
                 identity.append(f"{label}={value}")
@@ -3573,7 +3573,7 @@ def _kick_gift_subscription_context(data: dict | None) -> str:
             parts.append(f"{label}=unknown (invalid)")
             return
         fields = []
-        for field, name in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, name in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             if field not in person:
                 fields.append(f"{name}=unknown (missing)")
             elif person[field] is None:
@@ -3651,7 +3651,7 @@ def _kick_follow_context(data: dict | None) -> str:
     else:
         user = data["user"]
         identity = []
-        for key, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for key, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             if key not in user:
                 identity.append(f"{label}=unknown (missing)")
             elif user[key] is None:
@@ -3706,7 +3706,7 @@ def _kick_first_words_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown (invalid)"
         fields = []
-        for key, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for key, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(key)
             if raw is None:
                 continue
@@ -3787,7 +3787,7 @@ def _kick_chat_message_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown (invalid)"
         fields = []
-        for key, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for key, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(key)
             if isinstance(raw, str) and len(raw) <= 100 and raw.strip() and not any(ord(ch) < 32 for ch in raw):
                 fields.append(f"{output}={' '.join(raw.strip().split())}")
@@ -8025,7 +8025,7 @@ def _youtube_user_timedout_context(data: dict | None) -> str:
         if not isinstance(person, dict):
             return [f"{role}=unknown"]
         identity = []
-        for key, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for key, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded(person.get(key), 100)
             if value is not None:
                 identity.append(f"{label}={value}")
@@ -8280,7 +8280,7 @@ def _youtube_gift_membership_received_context(data: dict | None) -> str:
             parts.append(f"{label}=unknown (invalid)")
             return
         identity = []
-        for key, name in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for key, name in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             if key not in person or person[key] is None:
                 continue
             value = bounded(person[key], 100)
@@ -8511,18 +8511,18 @@ def _twitch_bits_badge_tier_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts.append(identity("BITS BADGE RECIPIENT (user)", data.get("user")))
@@ -8551,18 +8551,18 @@ def _twitch_blocked_terms_added_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts.append(identity("MODERATOR/ACTOR (moderator)", data.get("moderator")))
@@ -8595,18 +8595,18 @@ def _twitch_blocked_terms_deleted_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts.append(identity("MODERATOR/ACTOR (moderator)", data.get("moderator")))
@@ -8784,18 +8784,18 @@ def _twitch_permitted_terms_added_context(data: dict | None, event_label: str = 
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -8837,18 +8837,18 @@ def _twitch_pay_it_forward_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -8983,7 +8983,7 @@ def _twitch_raid_context(data: dict | None) -> str:
     raider = data.get("raider")
     identity_fields = []
     if isinstance(raider, dict):
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             value = clean_string(raider.get(field))
             if value:
                 identity_fields.append(f"{label}={value}")
@@ -9029,7 +9029,7 @@ def _twitch_raid_start_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return "unknown"
         fields = []
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             item = clean_string(value.get(field))
             if item:
                 fields.append(f"{label}={item}")
@@ -9072,7 +9072,7 @@ def _twitch_raid_send_context(data: dict | None) -> str:
     target = data.get("targetUser")
     identity_fields = []
     if isinstance(target, dict):
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             value = clean_string(target.get(field))
             if value:
                 identity_fields.append(f"{label}={value}")
@@ -9187,18 +9187,18 @@ def _twitch_modiversary_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -9241,18 +9241,18 @@ def _twitch_shield_mode_begin_context(data: dict | None) -> str:
         moderator_text = "MODERATOR (moderator; actor)=unknown"
     else:
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = moderator.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         moderator_text = f"MODERATOR (moderator; actor){{{', '.join(fields)}}}" if fields else "MODERATOR (moderator; actor)=unknown"
 
     parts = ["SHIELD MODE BEGIN", moderator_text]
@@ -9290,18 +9290,18 @@ def _twitch_unban_request_created_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -9347,18 +9347,18 @@ def _twitch_viewer_count_update_context(data: dict | None) -> str:
     identity = "BROADCASTER (channel context only)=unknown"
     if isinstance(broadcaster, dict):
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = broadcaster.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         if fields:
             identity = "BROADCASTER (channel context only){" + ", ".join(fields) + "}"
 
@@ -9385,18 +9385,18 @@ def _twitch_warning_acknowledged_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -9431,18 +9431,18 @@ def _twitch_warned_user_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -9477,18 +9477,18 @@ def _twitch_vip_removed_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -9517,18 +9517,18 @@ def _twitch_vip_added_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -9557,18 +9557,18 @@ def _twitch_user_untimedout_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -9598,18 +9598,18 @@ def _twitch_user_unbanned_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -9639,18 +9639,18 @@ def _twitch_user_timedout_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -9692,18 +9692,18 @@ def _twitch_user_banned_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -9746,18 +9746,18 @@ def _twitch_unban_request_denied_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -9791,18 +9791,18 @@ def _twitch_unban_request_approved_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -9886,7 +9886,7 @@ def _twitch_sub_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
@@ -9900,9 +9900,9 @@ def _twitch_sub_context(data: dict | None) -> str:
     broadcaster = data.get("broadcaster")
     parts = [
         identity("SUBSCRIBER (user; never substitute broadcaster)", user,
-                 (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type"))),
+                 (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type"))),
         identity("BROADCASTER (receiving channel context only)", broadcaster,
-                 (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type"))),
+                 (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type"))),
     ]
     if isinstance(user, dict):
         role = user.get("role")
@@ -9968,7 +9968,7 @@ def _twitch_stream_update_context(data: dict | None) -> str:
         parts.append("BROADCASTER (channel whose stream metadata changed)=unknown")
     else:
         identity = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded_text(broadcaster.get(field), 100)
             if value:
                 identity.append(f"{output}={value}")
@@ -10019,7 +10019,7 @@ def _twitch_stream_online_context(data: dict | None) -> str:
         parts.append("BROADCASTER (channel now live)=unknown")
     else:
         identity = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = bounded_text(broadcaster.get(field), 100)
             if value:
                 identity.append(f"{output}={value}")
@@ -10068,18 +10068,18 @@ def _twitch_stream_offline_context(data: dict | None) -> str:
     identity = "BROADCASTER (channel whose stream ended)=unknown"
     if isinstance(broadcaster, dict):
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = broadcaster.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         if fields:
             identity = f"BROADCASTER (channel whose stream ended){{{', '.join(fields)}}}"
 
@@ -10112,18 +10112,18 @@ def _twitch_shoutout_created_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -10156,18 +10156,18 @@ def _twitch_shield_mode_end_context(data: dict | None) -> str:
         moderator_text = "MODERATOR (moderator; actor)=unknown"
     else:
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = moderator.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         moderator_text = f"MODERATOR (moderator; actor){{{', '.join(fields)}}}" if fields else "MODERATOR (moderator; actor)=unknown"
 
     parts = ["SHIELD MODE END", moderator_text]
@@ -10192,18 +10192,18 @@ def _twitch_shared_modiversary_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     user = data.get("user")
@@ -10249,18 +10249,18 @@ def _twitch_shared_chat_user_untimedout_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -10289,18 +10289,18 @@ def _twitch_shared_chat_user_unbanned_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -10329,18 +10329,18 @@ def _twitch_shared_chat_user_timedout_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -10381,18 +10381,18 @@ def _twitch_shared_chat_user_banned_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -10432,18 +10432,18 @@ def _twitch_moderator_added_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -10474,18 +10474,18 @@ def _twitch_moderator_removed_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -10535,18 +10535,18 @@ def _twitch_whisper_context(data: dict | None) -> str:
     user = data.get("user")
     fields = []
     if isinstance(user, dict):
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name"), ("type", "type")):
             value = user.get(field)
             if (isinstance(value, str) and value.strip() and len(value.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(value) > 25 or not value.isascii()
                     or not value.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(value.strip().split())
                 if clean:
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
     sender = f"WHISPER SENDER (user){{{', '.join(fields)}}}" if fields else "WHISPER SENDER (user)=unknown"
     parts = ["PRIVATE TWITCH WHISPER EVENT", sender]
     created_at = data.get("createdAt")
@@ -10568,18 +10568,18 @@ def _twitch_bot_whisper_context(data: dict | None) -> str:
     user = data.get("user")
     fields = []
     if isinstance(user, dict):
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             value = user.get(field)
             if (isinstance(value, str) and value.strip() and len(value.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(value) > 25 or not value.isascii()
                     or not value.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(value.strip().split())
                 if clean:
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
     sender = f"WHISPER SENDER (user){{{', '.join(fields)}}}" if fields else "WHISPER SENDER (user)=unknown"
     return (
         "PRIVATE WHISPER EVENT: " + sender + "; whisperText and whisperId are deliberately withheld; "
@@ -10682,18 +10682,18 @@ def _twitch_chat_follower_mode_off_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts.append(identity("MODERATOR/ACTOR (moderator)", data.get("moderator")))
@@ -10729,18 +10729,18 @@ def _twitch_chat_message_deleted_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts.append(identity("MODERATOR/ACTOR (moderator)", data.get("moderator")))
@@ -10773,18 +10773,18 @@ def _twitch_chat_slow_mode_off_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts.append(identity("MODERATOR/ACTOR (moderator)", data.get("moderator")))
@@ -10828,18 +10828,18 @@ def _twitch_chat_unique_mode_off_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts.append(identity("MODERATOR/ACTOR (moderator)", data.get("moderator")))
@@ -10906,18 +10906,18 @@ def _twitch_chat_message_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -11006,18 +11006,18 @@ def _twitch_follow_event_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -11049,18 +11049,18 @@ def _twitch_gift_sub_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -11286,7 +11286,7 @@ def _twitch_goal_end_context(data: dict | None) -> str:
     broadcaster = data.get("broadcaster")
     if isinstance(broadcaster, dict):
         identity_fields = []
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             value = broadcaster.get(field)
             if isinstance(value, str) and value.strip() and len(value.strip()) <= 100:
                 clean = " ".join(value.strip().split())
@@ -11337,18 +11337,18 @@ def _twitch_resub_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         kind = value.get("type")
         if isinstance(kind, str) and kind.strip() and len(kind.strip()) <= 60:
             clean = " ".join(kind.strip().split())
@@ -11416,18 +11416,18 @@ def _twitch_reward_redemption_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         kind = value.get("type")
         if isinstance(kind, str) and kind.strip() and len(kind.strip()) <= 40:
             clean_kind = " ".join(kind.strip().split())
@@ -11495,18 +11495,18 @@ def _twitch_reward_redemption_updated_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         kind = value.get("type")
         if isinstance(kind, str) and kind.strip() and len(kind.strip()) <= 40:
             clean_kind = " ".join(kind.strip().split())
@@ -11562,18 +11562,18 @@ def _twitch_prime_paid_upgrade_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     user = data.get("user")
@@ -11631,7 +11631,7 @@ def _twitch_goal_progress_context(data: dict | None) -> str:
     broadcaster = data.get("broadcaster")
     if isinstance(broadcaster, dict):
         identity_fields = []
-        for field, label in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, label in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             value = broadcaster.get(field)
             if isinstance(value, str) and value.strip() and len(value.strip()) <= 100:
                 clean = " ".join(value.strip().split())
@@ -11682,18 +11682,18 @@ def _twitch_gift_paid_upgrade_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     anonymous = data.get("gifter_is_anonymous")
@@ -11758,18 +11758,18 @@ def _twitch_gift_bomb_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts = [
@@ -11842,18 +11842,18 @@ def _twitch_cheer_event_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     anonymous = data.get("anonymous")
@@ -11989,18 +11989,18 @@ def _twitch_chat_emote_mode_on_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts.append(identity("MODERATOR/ACTOR (moderator)", data.get("moderator")))
@@ -12032,18 +12032,18 @@ def _twitch_chat_cleared_context(data: dict | None) -> str:
         if not isinstance(value, dict):
             return f"{label}=unknown"
         fields = []
-        for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
+        for field, output in (("id", "provider_id"), ("userId", "provider_id"), ("login", "login"), ("userLogin", "login"), ("name", "display_name"), ("userName", "display_name")):
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
-                if field == "login" and (
+                if field in {"login", "userLogin"} and (
                     len(raw) > 25 or not raw.isascii()
                     or not raw.replace("_", "").isalnum()
                 ):
                     continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
-                    fields.append(f"{output}={clean}")
+                    if not any(item.startswith(f"{output}=") for item in fields): fields.append(f"{output}={clean}")
         return f"{label}{{{', '.join(fields)}}}" if fields else f"{label}=unknown"
 
     parts.append(identity("MODERATOR/ACTOR (moderator)", data.get("moderator")))
