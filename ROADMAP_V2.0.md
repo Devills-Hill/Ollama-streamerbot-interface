@@ -1,3 +1,17 @@
+### Align dashboard editor regressions with current Twitch and action-editor contracts — December 31, 2026
+
+- The bounded CI failure report identified several brittle dashboard assertions that no longer matched the current editor implementation:
+  - Raid start uses Twitch's documented broadcaster scope `channel:manage:raids`, not a nonexistent `moderator:manage:raids` scope.
+  - Redemption identity fields include explicit text type, placeholder and maximum-length parameters.
+  - Command argument filters and role gates are serialized through the current explicit editor helpers rather than one contiguous field-key list.
+  - Redemption lookup uses optional-field spreads so empty redemption/status/cursor filters are omitted; trigger previews now classify all `channel.*` event types as Twitch.
+  - Core numeric action editors use shared multi-operation input controls, and power is configured with `exponent`, not `amount`. Percentage-of, negate and square-root have editor branches but are not part of the current help-description map.
+- Updated only the stale assertions to verify the current implementation's real fields and behavior.
+- Twitch raid scope was checked against the current Twitch API reference: Start a raid requires a user token with `channel:manage:raids`, and the authenticated user must match `from_broadcaster_id`. citeturn867910search0turn867910search5
+- Status: dashboard regression contracts updated; next bounded run pending.
+
+
+
 ### Correct source-isolation and moderation-redaction regression contracts — December 31, 2026
 
 - The bounded CI run `ba21c51e1782dc4b3d46922e8e072286` completed 2,597 tests and reported 30 failures. The first four were stale cross-provider tests that still expected identity extraction from unknown source/event pairs (`OtherProvider.GiftBomb`, `Follow`, `FirstWord` and `CustomPowerUpRedemption`). Updated them to require opaque handling and no identity leakage.
