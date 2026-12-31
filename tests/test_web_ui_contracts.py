@@ -50,7 +50,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('["EventSub last admission outcome", retryOutcome]', source)
         self.assertIn('"terminal_rejection"', adapter)
         index_html = (root / "web/index.html").read_text(encoding="utf-8")
-        self.assertIn("native-twitch-health.js?v=20261231-admission-outcome-1", index_html)
+        self.assertIn("native-twitch-health.js?v=20261231-admission-outcome-2", index_html)
 
     def test_native_twitch_revocation_validation_matches_adapter_projection(self):
         root = Path(__file__).resolve().parents[1]
