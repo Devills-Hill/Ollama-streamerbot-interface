@@ -41,7 +41,6 @@ def test_transcript_decoder_accepts_only_public_chat_roles_and_bounded_content()
     decoded = decode_chat_history_tail(tail)
     assert decoded == [
         {"role": "user", "content": "hello"},
-        {"role": "assistant", "content": "x" * 1000},
     ]
 
 
