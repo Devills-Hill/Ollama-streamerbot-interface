@@ -2099,7 +2099,7 @@ class NativeTwitchProviderAdapter:
                 or event.platform != "twitch"
                 or event.account_id != self.broadcaster_user_id
                 or event.channel_id != self.broadcaster_user_id):
-            return
+            return EventAdmissionOutcome.REJECTED
         with self._event_delivery_lock:
             if event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
                 pending = self._pending_redemption_deliveries.get(event.delivery_id)
