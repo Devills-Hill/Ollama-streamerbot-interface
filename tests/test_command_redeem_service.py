@@ -1891,16 +1891,18 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(len(results), 2)
         self.assertEqual(service.diagnostics_snapshot()["history_status"], "degraded")
 
-    def test_fatal_history_store_failure_does_not_hide_accepted_admission(self):
+    def test_fatal_history_store_failure_propagates_after_queue_admission(self):
         class FatalHistoryStore:
             def append(self, *_args):
                 raise SystemExit("history adapter failure")
 
         service = NativeDispatchService(history_store=FatalHistoryStore())
         profile = valid_profile()
-        self.assertEqual(service.submit(
-            "history-fatal-admission", profile, {"kind": "command"}),
-            (True, "queued"))
+        # The durable claim and queue admission happen before the optional
+        # history append. A process-control exception must propagate, but it
+        # must not undo the already accepted event or permit a duplicate.
+        with self.assertRaises(SystemExit):
+            service.submit("history-fatal-admission", profile, {"kind": "command"})
         reached = []
         self.assertEqual(service.run_one(reached.append),
                          (True, "dispatched_to_handler"))

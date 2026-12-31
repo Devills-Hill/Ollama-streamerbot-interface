@@ -1,3 +1,11 @@
+### Preserve process-control propagation after accepted dispatch admission — December 31, 2026
+
+- Dell1 CI for revision `c9dc0095887411c5e45c62f6777aaa9aca8ac625`: **2,247 passed, 1 failed** in `test_fatal_history_store_failure_does_not_hide_accepted_admission`.
+- Production deliberately allows `SystemExit`/other process-control exceptions from an optional history adapter to propagate after queue admission; ordinary `Exception` failures are recorded without changing the admission result. This avoids swallowing process-control signals.
+- The test incorrectly expected a `SystemExit` to be swallowed. Reworked it to assert propagation while proving the event was already queued, processed exactly once, and remains deduplicated.
+- Production behavior unchanged; the regression now protects the intended ordering and shutdown semantics.
+- Status: test correction committed to `develop`; full-suite verification pending.
+
 ### Correct safe-retry expiry test to distinguish independent grants — December 31, 2026
 
 - Dell1 CI for revision `03eb98df525186e9cc467d7a876756aeab0ee263`: **2,233 passed, 1 failed** in `test_dispatch_retry_cleanup_does_not_evict_an_expired_inflight_grant`.
