@@ -1521,7 +1521,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertNotIn("subscriberOnly", details)
         guidance = event_reaction_guidance("Twitch", "ChatSubscriberModeOff", payload)
         self.assertIn("payload opaque and silent", guidance)
-        self.assertIn("do not generate a public reaction", guidance)
+        self.assertIn("Do not generate a public reaction", guidance)
         other_source = event_context_from_data(payload, "ChatSubscriberModeOff", "OtherProvider")
         self.assertIn("OPAQUE EVENT: OtherProvider.ChatSubscriberModeOff", other_source)
         self.assertNotIn("MODERATOR/ACTOR", other_source)
