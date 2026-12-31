@@ -342,7 +342,7 @@ class TwitchChatSenderTests(unittest.TestCase):
         broadcaster.store.value = {
             "connected": True, "user_id": "channel-1", "scopes": ["user:write:chat"],
         }
-        broadcaster.get_valid_access_token.return_value = "broadcaster-token"
+        broadcaster.token = "broadcaster-token"
         session = FakeSession()
         sender = TwitchChatSender("client-1", FakeTokens(), "channel-1",
                                   broadcaster_token_provider=broadcaster, session=session)
@@ -437,7 +437,7 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertEqual(broadcaster.calls, 0)
 
     def test_invalid_reply_parent_message_ids_are_rejected_before_network(self):
-        for parent_id in ("", "parent\\nforged", "é" * 4, "x" * 257):
+        for parent_id in ("", "parent\nforged", "parent\tforged", "x" * 257):
             with self.subTest(parent_id=parent_id):
                 sender, session, _ = self.make_sender()
                 with self.assertRaises(ValueError):
