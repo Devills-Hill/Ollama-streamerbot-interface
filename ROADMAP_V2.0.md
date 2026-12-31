@@ -1,3 +1,11 @@
+### Correct audit genesis import placement in archive export — December 31, 2026
+
+- Dell1 CI for revision `40733071eb3ae3dd0da0d40f74b34a954d36b929`: **1,936 passed, 1 failed**. The first export-schema patch placed the local `GENESIS` import in `export_idempotency_archive()` rather than `export_archive_only_history()`, leaving the new snapshot reference undefined.
+- Moved the import into the archive-only history export method that uses it. No schema or validation behavior changed.
+- Status: production correction committed; full-suite verification pending.
+
+
+
 ### Repair archive-only portable review export schema — December 31, 2026
 
 - Dell1 CI for revision `ee3834668a941c03f7ed11287a1a7dd2f1b3b601`: **1,936 passed, 1 failed** in `ArchiveOnlyHistorySnapshotTests.test_export_verification_distinguishes_portable_and_local_audit_boundaries`.
