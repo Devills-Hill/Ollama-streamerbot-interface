@@ -11,35 +11,22 @@ class DesktopRetirementTests(unittest.TestCase):
     def test_guided_desktop_installer_is_removed(self):
         self.assertFalse((ROOT / "install.sh").exists())
 
-    def test_legacy_desktop_entrypoint_refuses_to_launch(self):
-        source = (ROOT / "streamerbot_ai.py").read_text(encoding="utf-8")
-        self.assertIn("The LocalCast AI desktop interface has been retired.", source)
-        self.assertNotIn("App().mainloop()", source)
-        self.assertNotIn("import tkinter", source)
-        self.assertNotIn("from tkinter", source)
-        self.assertNotIn("class App(", source)
-        self.assertNotIn("class Tooltip(", source)
-        self.assertNotIn("ttk.", source)
-        self.assertNotIn("messagebox.", source)
-        self.assertNotIn("install the operating-system Tk package", source)
+    def test_legacy_desktop_entrypoint_has_been_removed(self):
+        self.assertFalse((ROOT / "streamerbot_ai.py").exists())
 
-    def test_legacy_module_is_only_a_retired_entrypoint_notice(self):
-        source = (ROOT / "streamerbot_ai.py").read_text(encoding="utf-8")
-        self.assertIn("The supported LocalCast AI application runs through webapp.py", source)
-        self.assertNotIn("class Chatbot", source)
-        self.assertNotIn("class Settings", source)
-        self.assertNotIn("import websocket", source)
-        self.assertNotIn("import requests", source)
+    def test_legacy_module_is_not_shipped(self):
+        self.assertFalse((ROOT / "streamerbot_ai.py").exists())
 
-    def test_readme_does_not_describe_the_legacy_module_as_a_runtime(self):
+    def test_readme_describes_the_legacy_launcher_as_removed(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("small retired-entrypoint notice", readme)
-        self.assertNotIn("retained temporarily as a headless runtime compatibility module", readme)
+        self.assertIn("The old desktop launcher has been removed", readme)
+        self.assertNotIn("retained only as a retired-entrypoint notice", readme)
 
-    def test_historical_audit_marks_compatibility_runtime_as_retired(self):
+    def test_historical_audit_marks_legacy_entrypoint_as_removed(self):
         audit = (ROOT / "docs" / "CODE_AUDIT_AND_COMPONENT_COMPLIANCE.md").read_text(encoding="utf-8")
-        self.assertIn("`streamerbot_ai.py` is now a notice-only retired entrypoint", audit)
-        self.assertNotIn("remains temporarily as a headless compatibility module", audit.split("\n\n", 1)[0])
+        header = audit.split("\n\n", 1)[0]
+        self.assertIn("legacy entrypoint have been removed", header)
+        self.assertNotIn("notice-only retired entrypoint", header)
 
     def test_production_python_sources_do_not_import_retired_module(self):
         import re
