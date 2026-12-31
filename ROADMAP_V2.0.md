@@ -1,3 +1,10 @@
+### Make cross-thread lock contention regression deterministic — December 31, 2026
+
+- Added an explicit “second thread started” barrier before asserting it cannot enter the guarded section. This removes scheduler timing as a false-positive path in the cross-thread serialization test.
+- Status: test synchronization tightened; full-suite verification pending.
+
+
+
 ### Verify re-entrant transaction guard preserves cross-thread exclusion — December 31, 2026
 
 - Added a complementary concurrency regression: nested acquisition in the same thread is re-entrant, but a distinct thread must remain blocked until the outer owner releases the OS file lock.
