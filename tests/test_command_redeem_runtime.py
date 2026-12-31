@@ -132,14 +132,16 @@ class DispatchGateTests(unittest.TestCase):
         self.assertEqual(context, expected)
         self.assertEqual(seen, [expected])
         inspect_context = {
-            "user_id": "alice", "metadata": {"roles": ["moderator"]},
+            "user_id": "alice",
+            "metadata": {"roles": ["moderator"], "source": {"verified": True}},
         }
         self.assertEqual(
             gate.inspect(p, inspect_context, permission_resolver=resolver, now=11),
             (False, "per_user_cooldown"),
         )
         self.assertEqual(inspect_context, {
-            "user_id": "alice", "metadata": {"roles": ["moderator"]},
+            "user_id": "alice",
+            "metadata": {"roles": ["moderator"], "source": {"verified": True}},
         })
 
     def test_handler_receives_a_top_level_context_copy(self):

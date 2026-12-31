@@ -1,3 +1,10 @@
+### Give inspection resolver the same nested context shape as dispatch resolver test — December 31, 2026
+
+- Dell1 CI reached **2,195 passed, 1 failed** in `test_permission_resolver_cannot_mutate_dispatch_identity_or_context`.
+- The resolver mutates `metadata.source.verified`, but the inspection fixture omitted the `source` mapping. That caused a `KeyError`, correctly converted to `permission_unverified`, before cooldown inspection.
+- Give the inspection fixture the same nested source object and assert it remains unchanged, so the test actually verifies deep-copy isolation and the expected per-user cooldown.
+- Status: test correction committed to `develop`; full-suite verification pending.
+
 ### Use actual control and surrogate characters in dispatch actor identity tests — December 31, 2026
 
 - Dell1 CI for revision `f170156e728ab14548be28a619bedf59bfd5e550`: **2,189 passed, 1 failed** in `DispatchGateTests.test_noncanonical_or_non_scalar_actor_identity_is_rejected`.
