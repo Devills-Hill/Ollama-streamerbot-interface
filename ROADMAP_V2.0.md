@@ -1,3 +1,11 @@
+### Extend adapter re-authorization fixtures for pinned EventSub identities — December 31, 2026
+
+- Updated adapter test OAuth doubles to implement the same token-provider contract as production OAuth clients.
+- Added an adapter-level assertion that the bot EventSub subscription client is pinned to the bot account ID and the broadcaster EventSub client is pinned to the broadcaster account ID after connect.
+- Status: adapter identity binding now has both unit-level and lifecycle-level regression coverage.
+
+
+
 ### Pin Twitch EventSub subscription clients to the WebSocket account identity — December 31, 2026
 
 - Runtime audit found a real re-authorization gap: the chat sender already pins its Helix token to the bot identity and re-checks it after refresh, but `TwitchEventSubSubscriptionClient` previously fetched whichever account token was currently stored without checking that the account still owned the active WebSocket session. Re-authorizing the bot or broadcaster OAuth store to a different account while a socket remained alive could therefore attempt inventory/reconciliation or optional subscription creation under the wrong identity.
