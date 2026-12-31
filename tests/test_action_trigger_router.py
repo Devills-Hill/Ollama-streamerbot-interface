@@ -13194,7 +13194,7 @@ class NativeTwitchChatFragmentActionContextTests(unittest.TestCase):
             channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-28T12:00:00Z", delivery_id="chat-fragments-oversized",
             data={"message": "hello", "user_id": "200",
-                  "message_data": {"fragments": [{"type": "text", "text": "x" * 17_000}]}},
+                  "message_data": {"fragments": [{"type": "text", "text": "x" * 9_000}]}},
         )
         matches = NativeActionTriggerRouter().route(event, [
             action("fragments-oversized", "chat.message"),
