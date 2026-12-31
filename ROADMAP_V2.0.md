@@ -1,3 +1,12 @@
+### Fix sender regression batch: token fixture, invalid reply IDs and readable drop reasons — December 31, 2026
+
+- Focused Dell1 run at `77bc22d` reported 66 passed and 3 failures:
+  - Broadcaster token test mocked a method as though it were a mock; changed fixture to configure the fake token provider's token.
+  - Reply-ID test used a literal backslash-n rather than an actual control character and treated non-ASCII text as invalid despite the shared contract allowing it. Changed cases to actual newline/tab and overlength values.
+  - Twitch drop-reason sanitization removed newline/tab characters, concatenating adjacent words. It now replaces control characters with spaces before whitespace normalization, preserving readable and bounded diagnostics.
+- The production sanitization fix improves operator-visible rejection reasons without exposing raw control characters. Rerun the focused sender/EventSub suite next.
+
+
 ### Verify EventSub identity pin and Twitch chat sender reliability as a focused batch — December 31, 2026
 
 - Dell1 CI job `ec961d8a0a4c9f9839fb124911ade255` passed all four new EventSub bound-identity regressions (4 passed, 7,960 deselected).
