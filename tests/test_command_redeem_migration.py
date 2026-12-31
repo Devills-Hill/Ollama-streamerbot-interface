@@ -8,7 +8,7 @@ from pathlib import Path
 from command_redeem_migration import (
     _write_private_atomic, apply_migration, build_migration_preview, rollback_migration,
 )
-from command_redeem_profiles import ProfileStore
+from command_redeem_profiles import ProfileStore, validate_profile
 
 
 def legacy_reward():
@@ -35,7 +35,7 @@ class CommandRedeemMigrationTests(unittest.TestCase):
             self.assertEqual(fsync.call_count, 2)
 
     def test_preview_maps_only_discovered_targets_and_preserves_settings_disabled(self):
-        source = legacy_reward()
+        source = validate_profile(legacy_reward())
         plan = build_migration_preview(
             [source],
             [{"kind": "redeem", "old_id": source["id"],
@@ -70,7 +70,7 @@ class CommandRedeemMigrationTests(unittest.TestCase):
             self.assertEqual(migrated["identity_scope"], "account_scoped")
 
     def test_preview_rejects_unverified_destination_and_duplicate_mapping(self):
-        source = legacy_reward()
+        source = validate_profile(legacy_reward())
         mapping = {"kind": "redeem", "old_id": source["id"],
                    "new_id": "twitch:12345:redeem:reward-1"}
         with self.assertRaises(ValueError):
