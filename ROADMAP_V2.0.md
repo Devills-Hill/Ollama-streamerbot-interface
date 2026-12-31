@@ -1,3 +1,11 @@
+### Shoutout timestamp regression fixture — December 31, 2026
+
+- Dell1 CI for revision `b4ce8bb3b49ad110bf9a112f760a27867eb1f3c5`: **1,904 passed, 1 failed**. The failing RFC3339-offset test used the EventSub wire name as the Native Action trigger type and omitted the broadcaster/channel and moderator identities required by the normalized shoutout contract.
+- Corrected the fixture to use the generic `channel.shoutout` trigger and a complete create-event envelope while retaining the timezone-offset timestamp assertion. No production validation was relaxed.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Reward redemption timestamp regression fixture — December 31, 2026
 
 - Dell1 CI for revision `09ff103336daff0d0f22aa0d663dda1bd978502e`: **1,903 passed, 1 failed**. The failing RFC3339-offset test used an incomplete synthetic reward redemption event (missing broadcaster/account/user identity, redemption ID, user fields, status and user input) despite the matcher correctly requiring the full normalized EventSub contract.
