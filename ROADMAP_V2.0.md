@@ -1,3 +1,11 @@
+### Run a focused Twitch EventSub and sender regression batch before the full suite — December 31, 2026
+
+- The latest full-suite batch still exposed unrelated dashboard, diagnostics and historical-test contract mismatches before reaching the newly added EventSub identity regressions.
+- Temporarily narrowed the Dell1 pytest batch to Twitch EventSub, provider re-authorization and chat-sender test modules. This verifies the changed identity binding and existing sender/transport contracts without masking the eventual full-suite run; the filter will be removed immediately after this focused check.
+- Status: focused Twitch regression run queued next; full-suite configuration will be restored afterward.
+
+
+
 ### Extend adapter re-authorization fixtures for pinned EventSub identities — December 31, 2026
 
 - Updated adapter test OAuth doubles to implement the same token-provider contract as production OAuth clients.
