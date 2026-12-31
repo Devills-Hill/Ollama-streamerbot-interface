@@ -1,3 +1,10 @@
+### Verify Twitch event-policy fixes and restore full test discovery — December 31, 2026
+
+- Targeted Dell1 run at revision `e9964b3`: **19 passed, 1,635 deselected** across Twitch Power Up redemption, Custom Power Up isolation, AdRun, UpcomingAd, StreamUpdate and reward-redemption event-policy tests.
+- The standard full-suite run at revision `a6b3f54` remains **3,220 passed, 30 failed**. The first Twitch failures were reduced to the one StreamUpdate guidance assertion and corrected; the subsequent focused run is green. Remaining full-suite failures are concentrated in YouTube/Crowd Control/custom-code/DonorDrive event-policy contracts and are still open.
+- The earlier native bot-echo regression remains verified separately: **1 passed, 380 deselected** at revision `5e6b2f2`, including the OAuth status-store outage scenario.
+- Restored `pytest.ini` to the standard full-suite configuration (`--maxfail=30`); no temporary filters remain. No live Twitch session was exercised.
+
 ### Continue schema-backed event-policy repairs — December 31, 2026
 
 - Full Dell1 run at `81757111`: **3,200 passed, 30 failed**. The remaining failures are concentrated in event-policy role/guidance wording, strict malformed-field handling, and a few undocumented-event isolation contracts.
