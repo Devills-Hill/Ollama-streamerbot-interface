@@ -71,7 +71,7 @@ def test_event_count_rejects_non_text_identifiers_without_stringifying_them():
 
     with pytest.raises(ValueError, match="source"):
         increment_event_type_count({}, ExplosiveString(), "Follow")
-    with pytest.raises(ValueError, match="event type"):
+    with pytest.raises(ValueError, match="(?i)event type"):
         increment_event_type_count({}, "Twitch", ExplosiveString())
 
 
