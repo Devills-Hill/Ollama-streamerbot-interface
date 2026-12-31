@@ -14990,7 +14990,7 @@ def event_context_from_data(
                 if after.casefold().startswith(lead + canonical.casefold()):
                     after = after[len(lead):]
                     break
-            result = "OPAQUE EVENT: " + canonical + " has no published WebSocket payload schema; " + after
+            result = "OPAQUE EVENT: " + canonical + " has no published WebSocket payload schema; ignore the entire data object; " + after
     return result
 
 
