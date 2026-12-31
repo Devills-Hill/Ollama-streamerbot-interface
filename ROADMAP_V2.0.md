@@ -1,3 +1,10 @@
+### Type and document the EventSub callback admission contract — December 31, 2026
+
+- Added the explicit callback return type to the WebSocket client constructor and documented the semantics of accepted, retryable and terminal outcomes at the transport boundary. This makes the queue contract visible at the component that consumes it.
+- Status: contract annotation committed; no runtime behavior change.
+
+
+
 ### Harden re-entrant transaction-lock descriptor cleanup on exceptions — December 31, 2026
 
 - Follow-up review of the re-entrant guard found an exception-path cleanup hazard: the inner finally closed the descriptor, then the outer exception handler could attempt to close the same descriptor again and mask the original failure with EBADF.
