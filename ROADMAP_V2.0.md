@@ -1,3 +1,12 @@
+### Synchronize fatal-worker diagnostic test with thread termination — December 31, 2026
+
+- Dell1 CI for revision `3cef1a40fce689422f55966ee3e9b4fc743d3448`: **2,348 passed, 1 failed** in `test_successful_sibling_dispatch_does_not_mask_fatal_worker_exit`.
+- The sibling completion marker is set by the healthy worker; it does not imply the separate worker that raised `SystemExit` has finished unwinding. The immediate diagnostics snapshot raced thread termination and briefly observed two live workers.
+- Updated the test to wait, with a bounded deadline, for both sibling completion and the diagnostics worker count to settle at one. Production worker supervision remains unchanged.
+- Status: test-only synchronization fix committed; full-suite verification pending.
+
+
+
 ### Distinguish terminal EventSub rejection from retryable queue backpressure — December 31, 2026
 
 - Runtime audit found a delivery-liveness defect at the Twitch EventSub callback boundary: `queue_normalized_provider_event()` returned the same boolean `False` for permanently invalid/stale/cross-account events and for temporary queue-capacity exhaustion. EventSub correctly interprets `False` as “no side effect; retain and retry,” so a permanently unadmittable event could remain at the head of the pending FIFO and block later valid chat indefinitely.
