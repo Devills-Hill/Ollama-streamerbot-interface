@@ -3927,3 +3927,11 @@
 - Root cause: notice-type mapping correctly selected the specific `isCommunityGift` flag, but a later redundant branch unconditionally added the generic `isGift` flag to every gift-notice subtype. Removed that duplicate assignment; the specific notice-type mapping remains the single source of semantic classification.
 - Production commit: `7ad6a29520f09690d95f0b6b2855f274d49d9ad9`.
 - Status: IMPLEMENTED — focused and full-suite verification pending.
+
+
+### Shoutout manage-only reconciliation client selection — December 31, 2026
+
+- Continued review found a second authorization-path defect in the shoutout subscription family: subscription creation selected a client with either documented `moderator:read:shoutouts` or `moderator:manage:shoutouts`, but reconciliation independently selected only a read-scope client.
+- A valid manage-only token could therefore be chosen for creation while the reconciliation client was `None`, causing the subscription family to be reported unavailable or not reconciled correctly. Aligned the reconciliation selector with the same accepted scope set used for subscription creation.
+- Production commit: `111e7051438bdd21ed68c7ce7792f876e5f0603d`.
+- Status: IMPLEMENTED — full-suite verification pending.
