@@ -2023,7 +2023,8 @@ def _youtube_broadcast_monitoring_ended_context(data: dict | None) -> str:
         return "YOUTUBE BROADCAST MONITORING ENDED; broadcast metadata unknown; no human actor is defined."
 
     def bounded(value: object, limit: int = 180) -> str | None:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return None
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
@@ -2069,7 +2070,8 @@ def _youtube_broadcast_monitoring_started_context(data: dict | None) -> str:
         return "YOUTUBE BROADCAST MONITORING STARTED; broadcast metadata unknown; no human actor is defined."
 
     def bounded(value: object, limit: int = 180) -> str | None:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return None
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
@@ -2113,7 +2115,8 @@ def _youtube_broadcast_started_context(data: dict | None) -> str:
         return "YOUTUBE BROADCAST STARTED; broadcast metadata unknown; no human actor is defined."
 
     def bounded(value: object, limit: int = 180) -> str | None:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return None
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
@@ -8121,7 +8124,8 @@ def _youtube_broadcast_updated_context(data: dict | None) -> str:
         return "YOUTUBE BROADCAST UPDATED; broadcast metadata unknown; no human actor is defined."
 
     def bounded(value: object, limit: int = 180) -> str | None:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return None
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
@@ -8175,7 +8179,8 @@ def _youtube_broadcast_ended_context(data: dict | None) -> str:
         return "YOUTUBE BROADCAST ENDED; broadcast metadata unknown; no human actor is defined."
 
     def bounded(value: object, limit: int = 180) -> str | None:
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
             return None
         clean = " ".join(value.strip().split())
         if not clean or any(ord(ch) < 32 for ch in clean):
