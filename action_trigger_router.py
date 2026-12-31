@@ -407,14 +407,14 @@ class NativeActionTriggerRouter:
         common_keys = {"platform", "channel_id", "account_id", "actor_id"}
         obs_keys = {"connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"}
         if trigger.get("type") == "chat.message":
-            allowed = common_keys | {"message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words", "user_id", "user_login", "user_name"}
+            allowed = common_keys | {"broadcaster_user_id", "message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "chat.command":
             allowed = common_keys | {
                 "command", "commands", "case_sensitive", "required_roles", "excluded_roles",
                 "arguments_contains", "arguments_equals", "arguments_starts_with", "arguments_ends_with",
                 "minimum_arguments", "maximum_arguments", "argument_index", "argument_equals",
                 "named_argument_equals", "named_argument_exists", "named_argument_defaults",
-                "positional_argument_defaults", "user_id", "user_login", "user_name",
+                "positional_argument_defaults", "broadcaster_user_id", "user_id", "user_login", "user_name",
             }
         elif trigger.get("type") == "custom.event":
             allowed = common_keys | {"event_name"}
@@ -535,6 +535,14 @@ class NativeActionTriggerRouter:
             allowed = common_keys
         if not isinstance(config, Mapping) or set(config) - allowed:
             return False
+        if trigger.get("type") in {"chat.message", "chat.command"} and "broadcaster_user_id" in config:
+            broadcaster_id = config["broadcaster_user_id"]
+            if (event.provider != "twitch"
+                    or not _is_twitch_user_id(broadcaster_id)
+                    or event.data.get("broadcaster_user_id") != broadcaster_id
+                    or event.channel_id != broadcaster_id
+                    or event.account_id != broadcaster_id):
+                return False
         # A present filter must be a meaningful value. Treating null/empty
         # values as an omitted filter can silently broaden a saved trigger.
         for key in ("platform", "channel_id", "account_id", "actor_id"):
@@ -1873,6 +1881,8 @@ class NativeActionTriggerRouter:
                     and event.actor_id == actor_id
                     and isinstance(event.channel_id, str)
                     and event.channel_id == broadcaster_id
+                    and isinstance(event.account_id, str)
+                    and event.account_id == broadcaster_id
                 )
                 if not identity_valid:
                     return False
