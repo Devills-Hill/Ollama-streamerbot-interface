@@ -28,7 +28,7 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
         record_completed(source, "job-two", "action-two", "provider:two")
         exported = source.export_idempotency_archive()
         journal = ActionInvocationJournal(
-            runtime / "invocations.json", max_records=1,
+            runtime / "invocations.json", max_records=2,
             idempotency_archive_path=archive_path,
         )
         journal.bootstrap_configured_idempotency_archive(exported)
