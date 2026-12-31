@@ -1,3 +1,10 @@
+### Do not let zero cooldown block on a backwards clock — December 31, 2026
+
+- Dell1 CI reached **2,179 passed, 1 failed** in `test_inspect_matches_reserve_after_clock_moves_backwards`.
+- Root cause: both reserve and inspect compared a negative elapsed time against a zero cooldown; `negative < 0` incorrectly returned `cooldown`, even though no cooldown was configured. This masked the intended rate-window decision.
+- Apply the cooldown comparison only when the configured cooldown is positive in both paths. Future-dated events still occupy the rate window, and positive cooldowns remain conservative across clock rollback.
+- Status: production fix committed to `develop`; full-suite verification pending.
+
 ### Restore socket-close failure-class diagnostics in EventSub shutdown state — December 31, 2026
 
 - Static runtime-source inspection found a second literal escaped-newline defect in `twitch_eventsub.py`: the `socket_close_error_types` mapping entry was accidentally swallowed by its preceding comment.

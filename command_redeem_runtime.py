@@ -135,7 +135,7 @@ class DispatchGate:
             if any(item[0] == profile_key for item in self._reservations.values()):
                 return False, "in_flight", None
             last = self._profile_last.get(profile_key)
-            if last is not None and timestamp - last[0] < cooldown:
+            if cooldown > 0 and last is not None and timestamp - last[0] < cooldown:
                 return False, "cooldown", None
             if user_key is not None:
                 user_last = self._user_last.get(user_key)
@@ -250,7 +250,7 @@ class DispatchGate:
             if any(item[0] == profile_key for item in self._reservations.values()):
                 return False, "in_flight"
             last = self._profile_last.get(profile_key)
-            if last is not None and timestamp - last[0] < cooldown:
+            if cooldown > 0 and last is not None and timestamp - last[0] < cooldown:
                 return False, "cooldown"
             if user_key is not None:
                 user_last = self._user_last.get(user_key)
