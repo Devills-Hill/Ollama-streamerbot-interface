@@ -4671,7 +4671,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def queue_normalized_provider_event(
         self, event: NormalizedEvent, *, connection_generation: int | None = None,
-    ) -> bool:
+    ) -> bool | EventAdmissionOutcome:
         """Translate a supported native event and report bounded-queue admission."""
         if not isinstance(event, NormalizedEvent):
             raise ValueError("A normalized provider event is required.")
