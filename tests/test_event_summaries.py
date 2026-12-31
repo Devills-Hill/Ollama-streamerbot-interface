@@ -56,22 +56,22 @@ class StreamEventClassificationTests(unittest.TestCase):
 
     def test_classifies_streamerbot_application_events(self):
         cases = (
-            ("Streamer.bot", "ActionAdded", "application"),
-            ("Streamer.bot", "ActionUpdated", "application"),
-            ("Streamer.bot", "ActionDeleted", "application"),
-            ("Streamer.bot", "CommandUpdated", "application"),
-            ("Streamer.bot", "Custom", "application"),
-            ("Streamer.bot", "RawAction", "application"),
-            ("Streamer.bot", "RawSubAction", "application"),
-            ("Streamer.bot", "ApplicationStarted", "application"),
-            ("Streamer.bot", "ApplicationStopped", "application"),
+            ("Application", "ActionAdded", "application"),
+            ("Application", "ActionUpdated", "application"),
+            ("Application", "ActionDeleted", "application"),
+            ("Application", "CommandUpdated", "application"),
+            ("Application", "Custom", "application"),
+            ("Application", "RawAction", "application"),
+            ("Application", "RawSubAction", "application"),
+            ("Application", "ApplicationStarted", "application"),
+            ("Application", "ApplicationStopped", "application"),
         )
         for source, event_type, expected in cases:
             with self.subTest(source=source, event_type=event_type):
                 self.assertEqual(classify_stream_event(event(source, event_type)), expected)
 
     def test_application_event_summary_excludes_names_and_payload_content(self):
-        summary = event_context_summary(event("Streamer.bot", "ActionUpdated", {
+        summary = event_context_summary(event("Application", "ActionUpdated", {
             "actionName": "Private automation",
             "commandName": "!secret",
             "userName": "private-viewer",
