@@ -1,3 +1,11 @@
+### AutoMod decision status optionality regression test — December 31, 2026
+
+- Dell1 CI for revision `b3bd10f81341305e5de37753e4042f06584a6741`: **1,918 passed, 1 failed**. The AutoMod decision test expected a missing `status` field to reject the event, but the router explicitly treats status as optional context for `automod.message.update`; only common identity/message fields are routing prerequisites.
+- Updated the test name and assertions to verify a decision routes both with and without optional status, while still rejecting missing required common fields. Production behavior unchanged.
+- Status: fixture/expectation correction committed; full-suite verification pending.
+
+
+
 ### AutoMod decision EventSub fixture correction — December 31, 2026
 
 - Dell1 CI for revision `3fabcbda7f1047d0a72203b2fa523cf8ccbf59cf`: **1,918 passed, 1 failed**. The AutoMod decision fixture incorrectly removed `held_at`, although the decision-event matcher requires the original held timestamp and only excludes hold-specific `level` and `category` fields.
