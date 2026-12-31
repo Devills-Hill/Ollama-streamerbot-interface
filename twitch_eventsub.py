@@ -106,7 +106,7 @@ def _normalized_eventsub_condition(event_type: str, condition: dict[str, Any]) -
     """
     normalized = dict(condition)
     optional_empty_fields = {
-        RAID_EVENT_TYPE: ("from_broadcaster_user_id",),
+        RAID_EVENT_TYPE: ("from_broadcaster_user_id", "to_broadcaster_user_id"),
         REWARD_REDEMPTION_TYPE: ("reward_id",),
         REWARD_REDEMPTION_UPDATE_TYPE: ("reward_id",),
     }.get(event_type, ())
