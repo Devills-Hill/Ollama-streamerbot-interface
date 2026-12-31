@@ -641,9 +641,8 @@ def test_crowd_control_coin_exchange_without_schema_is_opaque_and_silent():
     assert "OPAQUE EVENT: Crowd Control.CoinExchange" in result
     for phrase in (
         "no published WebSocket payload schema", "generic client subscription/logging example",
-        "not a payload contract", "official page supplies only a generic client subscription/logging example",
-         "ignore the entire data object",
-        "No public reaction is authorized",
+        "not a payload contract", "ignore the entire data object",
+        "do not authorize a public reaction",
     ):
         assert phrase in result
     for secret in ("injected-user", "Injected", "injected-broadcaster", "injected-actor",
@@ -1166,7 +1165,7 @@ def test_twitch_goal_begin_remains_opaque_and_source_scoped():
 
     guidance = event_reaction_guidance("Twitch", "GoalBegin")
     assert "no documented WebSocket payload schema" in guidance
-    assert "Do not generate a public reaction" in guidance
+    assert "do not generate a public reaction" in guidance
 
 
 
@@ -1268,7 +1267,7 @@ def test_twitch_goal_progress_uses_documented_goal_fields_and_keeps_broadcaster_
 
     guidance = event_reaction_guidance("Twitch", "GoalProgress")
     assert "channel context only" in guidance
-    assert "There is no documented human actor, contributor or target" in guidance
+    assert "Do not invent who contributed, a currency, completion reason or additional identity" in guidance
 
 
 
@@ -1288,7 +1287,7 @@ def test_twitch_guest_star_guest_update_without_schema_stays_opaque():
         assert value not in result
     guidance = event_reaction_guidance("Twitch", "GuestStarGuestUpdate")
     assert "no published WebSocket payload schema" in guidance
-    assert "Do not generate a public reaction" in guidance
+    assert "do not generate a public reaction" in guidance
     other_source = event_context_from_data(payload, "GuestStarGuestUpdate", "YouTube")
     assert "OPAQUE EVENT: Twitch.GuestStarGuestUpdate" not in other_source
 
@@ -1329,7 +1328,7 @@ def test_twitch_guest_star_session_begin_without_schema_stays_opaque():
     guidance = event_reaction_guidance("Twitch", "GuestStarSessionBegin")
     assert "no documented WebSocket payload schema" in guidance
     assert "trigger variables such as sessionId and startedAt are not WebSocket payload evidence" in guidance
-    assert "Do not generate a public reaction" in guidance
+    assert "do not generate a public reaction" in guidance
 
     other_source = event_context_from_data(payload, "GuestStarSessionBegin", "YouTube")
     assert "OPAQUE EVENT: Twitch.GuestStarSessionBegin" not in other_source
@@ -1482,7 +1481,7 @@ def test_twitch_hype_chat_without_schema_stays_opaque():
     guidance = event_reaction_guidance("Twitch", "HypeChat")
     assert "no documented WebSocket payload schema" in guidance
     assert "message content, amount, currency, hype level, tier" in guidance
-    assert "Do not generate a public reaction" in guidance
+    assert "do not generate a public reaction" in guidance
 
     other_source = event_context_from_data(payload, "HypeChat", "YouTube")
     assert "OPAQUE EVENT: Twitch.HypeChat" not in other_source
@@ -1513,7 +1512,7 @@ def test_twitch_hype_chat_level_without_schema_stays_opaque():
     guidance = event_reaction_guidance("Twitch", "HypeChatLevel")
     assert "no documented WebSocket payload schema" in guidance
     assert "message content, amount, currency, hype level, tier" in guidance
-    assert "Do not generate a public reaction" in guidance
+    assert "do not generate a public reaction" in guidance
 
     other_source = event_context_from_data(payload, "HypeChatLevel", "YouTube")
     assert "OPAQUE EVENT: Twitch.HypeChatLevel" not in other_source
@@ -1544,7 +1543,7 @@ def test_twitch_hype_train_end_without_schema_stays_opaque():
     guidance = event_reaction_guidance("Twitch", "HypeTrainEnd")
     assert "no documented WebSocket payload schema" in guidance
     assert "participant, contributor, Hype Train level, progress, goal, reward" in guidance
-    assert "Do not generate a public reaction" in guidance
+    assert "do not generate a public reaction" in guidance
 
     other_source = event_context_from_data(payload, "HypeTrainEnd", "YouTube")
     assert "OPAQUE EVENT: Twitch.HypeTrainEnd" not in other_source
@@ -1588,7 +1587,7 @@ def test_twitch_hype_train_level_up_without_schema_stays_opaque():
     guidance = event_reaction_guidance("Twitch", "HypeTrainLevelUp")
     assert "no documented WebSocket payload schema" in guidance
     assert "current or previous level, progress, duration, expiry, train type, top contributor" in guidance
-    assert "Do not generate a public reaction" in guidance
+    assert "do not generate a public reaction" in guidance
 
     other_source = event_context_from_data(payload, "HypeTrainLevelUp", "YouTube")
     assert "OPAQUE EVENT: Twitch.HypeTrainLevelUp" not in other_source
@@ -1633,7 +1632,7 @@ def test_twitch_hype_train_start_without_schema_stays_opaque():
     guidance = event_reaction_guidance("Twitch", "HypeTrainStart")
     assert "no documented WebSocket payload schema" in guidance
     assert "start time, train type, top contributor" in guidance
-    assert "Do not generate a public reaction" in guidance
+    assert "do not generate a public reaction" in guidance
 
     other_source = event_context_from_data(payload, "HypeTrainStart", "YouTube")
     assert "OPAQUE EVENT: Twitch.HypeTrainStart" not in other_source
@@ -1676,7 +1675,7 @@ def test_twitch_hype_train_update_without_schema_stays_opaque():
     guidance = event_reaction_guidance("Twitch", "HypeTrainUpdate")
     assert "no documented WebSocket payload schema" in guidance
     assert "current level, progress, duration, expiry, start time" in guidance
-    assert "Do not generate a public reaction" in guidance
+    assert "do not generate a public reaction" in guidance
 
     other_source = event_context_from_data(payload, "HypeTrainUpdate", "YouTube")
     assert "OPAQUE EVENT: Twitch.HypeTrainUpdate" not in other_source
@@ -1723,7 +1722,7 @@ def test_twitch_moderator_added_never_falls_back_between_nullable_roles():
         "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
     }
     result = event_context_from_data(payload, "ModeratorAdded", "Twitch")
-    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "MODERATOR ACTOR (moderator; who performed the change)=unknown" in result
     assert "NEW MODERATOR (targetUser" in result
     assert "login=new_mod" in result
     assert "login=devills_hill" in result
@@ -1745,7 +1744,7 @@ def test_twitch_moderator_added_rejects_malformed_identity_fields():
         "broadcaster": None,
     }
     result = event_context_from_data(payload, "ModeratorAdded", "Twitch")
-    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "MODERATOR ACTOR (moderator; who performed the change)=unknown" in result
     assert "NEW MODERATOR (targetUser" in result
     assert "login=new_mod" in result
     assert "CHANNEL BROADCASTER (context only; not either moderator role)=unknown" in result
@@ -1793,7 +1792,7 @@ def test_twitch_moderator_removed_never_falls_back_between_nullable_roles():
         "broadcaster": {"id": "channel-id", "login": "devills_hill", "name": "DEVILLS HILL"},
     }
     result = event_context_from_data(payload, "ModeratorRemoved", "Twitch")
-    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "MODERATOR ACTOR (moderator; who performed the change)=unknown" in result
     assert "REMOVED MODERATOR (targetUser" in result
     assert "login=former_mod" in result
     assert "login=devills_hill" in result
@@ -1814,7 +1813,7 @@ def test_twitch_moderator_removed_rejects_malformed_identity_fields():
         "broadcaster": None,
     }
     result = event_context_from_data(payload, "ModeratorRemoved", "Twitch")
-    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "MODERATOR ACTOR (moderator; who performed the change)=unknown" in result
     assert "REMOVED MODERATOR (targetUser" in result
     assert "login=former_mod" in result
     assert "CHANNEL BROADCASTER (context only; not either moderator role)=unknown" in result
@@ -2009,7 +2008,7 @@ def test_twitch_permitted_terms_added_keeps_null_identities_unknown():
         "Terms": None,
     }
     result = event_context_from_data(payload, "PermittedTermsAdded", "Twitch")
-    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "MODERATOR ACTOR (moderator; who performed the change)=unknown" in result
     assert "CHANNEL BROADCASTER (context only" in result
     assert "login=devills_hill" in result
     assert "termCount=unknown" in result
@@ -2025,7 +2024,7 @@ def test_twitch_permitted_terms_added_rejects_malformed_fields_and_term_arrays()
         "Terms": ["valid-looking", 123, None],
     }
     result = event_context_from_data(payload, "PermittedTermsAdded", "Twitch")
-    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "MODERATOR ACTOR (moderator; who performed the change)=unknown" in result
     assert "login=devills_hill" in result
     assert "createdAt=" not in result and "FromAutoMod=" not in result and "isTest=" not in result
     assert "termCount=unknown" in result
@@ -2072,7 +2071,7 @@ def test_twitch_permitted_terms_deleted_keeps_null_moderator_unknown():
     }
     result = event_context_from_data(payload, "PermittedTermsDeleted", "Twitch")
     assert "PERMITTED-TERMS-DELETED EVENT" in result
-    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "MODERATOR ACTOR (moderator; who performed the change)=unknown" in result
     assert "CHANNEL BROADCASTER (context only" in result
     assert "login=devills_hill" in result
     assert "termCount=unknown" in result
@@ -2088,7 +2087,7 @@ def test_twitch_permitted_terms_deleted_rejects_malformed_schema_values():
         "Terms": ["not-to-leak", 42],
     }
     result = event_context_from_data(payload, "PermittedTermsDeleted", "Twitch")
-    assert "MODERATOR ACTOR (moderator)=unknown" in result
+    assert "MODERATOR ACTOR (moderator; who performed the change)=unknown" in result
     assert "login=devills_hill" in result
     assert "createdAt=" not in result and "FromAutoMod=" not in result and "isTest=" not in result
     assert "termCount=unknown" in result
@@ -6678,7 +6677,7 @@ def test_youtube_broadcast_added_is_opaque_for_plausible_broadcast_and_action_fi
     guidance = event_reaction_guidance("YouTube", "BroadcastAdded", payload)
     assert "no published WebSocket payload schema" in guidance
     assert "entire data object as opaque" in guidance
-    assert "Do not generate a public reaction" in guidance
+    assert "do not generate a public reaction" in guidance
 
 
 def test_youtube_broadcast_added_is_payload_invariant_for_null_malformed_and_nested_values():
@@ -31033,7 +31032,7 @@ def test_twitch_chat_subscriber_mode_off_keeps_undocumented_payload_opaque_and_s
         assert secret not in result
     guidance = event_reaction_guidance("Twitch", "ChatSubscriberModeOff", payload)
     assert "no published WebSocket payload schema" in guidance
-    assert "Do not generate a public reaction" in guidance
+    assert "do not generate a public reaction" in guidance
 
 
 def test_twitch_chat_subscriber_mode_off_empty_and_malformed_payloads_remain_opaque():
@@ -31177,7 +31176,7 @@ def test_twitch_coin_cheer_is_opaque_and_suppresses_injected_payload_facts():
         "nested injected content",
     ):
         assert secret not in result
-    assert "Do not generate a public reaction" in result
+    assert "do not generate a public reaction" in result
     assert "Preserve all identities and facts as unknown" in result
 
 
@@ -31235,7 +31234,7 @@ def test_twitch_community_goal_contribution_keeps_injected_payload_facts_opaque(
     ):
         assert secret not in result
     assert "Preserve all identities and facts as unknown" in result
-    assert "Do not generate a public reaction" in result
+    assert "do not generate a public reaction" in result
 
 
 def test_twitch_community_goal_contribution_null_and_malformed_payloads_stay_opaque():
@@ -31301,7 +31300,7 @@ def test_twitch_community_goal_ended_keeps_injected_payload_facts_opaque():
     ):
         assert secret not in result
     assert "Preserve all identities and facts as unknown" in result
-    assert "Do not generate a public reaction" in result
+    assert "do not generate a public reaction" in result
 
 
 def test_twitch_community_goal_ended_null_and_malformed_payloads_stay_opaque():
