@@ -10537,9 +10537,15 @@ def _twitch_whisper_context(data: dict | None) -> str:
     if isinstance(user, dict):
         for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name"), ("type", "type")):
             value = user.get(field)
-            if isinstance(value, str) and value.strip() and len(value.strip()) <= 100:
+            if (isinstance(value, str) and value.strip() and len(value.strip()) <= 100
+                    and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
+                if field == "login" and (
+                    len(value) > 25 or not value.isascii()
+                    or not value.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(value.strip().split())
-                if clean and not any(ord(ch) < 32 for ch in clean):
+                if clean:
                     fields.append(f"{output}={clean}")
     sender = f"WHISPER SENDER (user){{{', '.join(fields)}}}" if fields else "WHISPER SENDER (user)=unknown"
     parts = ["PRIVATE TWITCH WHISPER EVENT", sender]
@@ -10564,9 +10570,15 @@ def _twitch_bot_whisper_context(data: dict | None) -> str:
     if isinstance(user, dict):
         for field, output in (("id", "provider_id"), ("login", "login"), ("name", "display_name")):
             value = user.get(field)
-            if isinstance(value, str) and value.strip() and len(value.strip()) <= 100:
+            if (isinstance(value, str) and value.strip() and len(value.strip()) <= 100
+                    and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
+                if field == "login" and (
+                    len(value) > 25 or not value.isascii()
+                    or not value.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(value.strip().split())
-                if clean and not any(ord(ch) < 32 for ch in clean):
+                if clean:
                     fields.append(f"{output}={clean}")
     sender = f"WHISPER SENDER (user){{{', '.join(fields)}}}" if fields else "WHISPER SENDER (user)=unknown"
     return (
