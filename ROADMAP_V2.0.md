@@ -1,3 +1,14 @@
+### Preserve confirmed Twitch chat outcomes when metrics storage fails — December 31, 2026
+
+- Sender audit found two concrete reliability issues:
+  - The metrics writer caught `BaseException`, swallowing `KeyboardInterrupt` and `SystemExit` after a confirmed public send. It now catches ordinary persistence exceptions only, allowing process-control signals to propagate.
+  - If durable metrics storage failed, the confirmed send result remained `sent` but the dashboard aggregate stayed at zero. Added bounded in-memory pending counters; health reports persisted counts plus pending confirmed deliveries, and the next successful atomic write merges and clears those pending deltas under the existing cross-process file lock.
+- Updated sender tests whose fixtures contradicted the current contracts: control characters are actual control characters, broadcaster OAuth state is set through its store value, concurrent cooldown callers each receive a retryable result, invalid reply IDs are rejected by `OutboundMessage` construction, and invalid HTTP-date `Retry-After` values use the documented one-second local fallback.
+- Updated the Helix drop-reason fixture to contain real newline/tab characters, matching JSON-decoded provider text.
+- Status: production delivery-metrics reporting and process-control behavior corrected; focused sender tests pending.
+
+
+
 ### Use valid Twitch numeric user IDs in EventSub identity-pin tests — December 31, 2026
 
 - The first focused run exposed a test-fixture error before exercising the new identity check: EventSub subscription conditions validate Twitch user IDs as numeric strings, but the new test used labels such as `bot-1` and `channel-1`.
