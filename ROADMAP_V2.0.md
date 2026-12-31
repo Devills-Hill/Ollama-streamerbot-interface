@@ -1,3 +1,10 @@
+### Continue schema-backed event-policy repairs — December 31, 2026
+
+- Full Dell1 run at `81757111`: **3,200 passed, 30 failed**. The remaining failures are concentrated in event-policy role/guidance wording, strict malformed-field handling, and a few undocumented-event isolation contracts.
+- Added the missing FirstWords user-role flag handling, ensured Twitch AdRun routes to an opaque event context instead of the legacy ad-requestor projection, and completed PollClosed total-vote extraction. Tightened Crowd Control no-schema handling and removed the forbidden timestamp field name from its opaque output.
+- Updated schema guidance for membership, sponsorship, Super Sticker, Super Chat, statistics, and YouTube message deletion; adjusted poll tests to require every retained provider field to be marked untrusted.
+- Full-suite verification remains pending.
+
 ### Close event-policy review findings — December 31, 2026
 
 - The last full Dell1 suite (revision `0b6cc7a`) reported **3,183 passed, 30 failed**. The failing tests identified precise contract gaps: UpcomingAd's static guidance mentioned a countdown, adjacent Twitch AdRun payloads could fall through to generic extraction, YouTube poll options could be partially retained when a present field had the wrong type, and several YouTube event guides/context strings lacked the role wording asserted by their schema contracts.
