@@ -12804,6 +12804,8 @@ class TwitchGenericSubscriptionEnvelopeTests(unittest.TestCase):
             "user_login": "viewer",
         }
         data.update(extra or {})
+        if subtype == "channel.subscription.end":
+            data.setdefault("is_gift", False)
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.subscription", channel_id="100",
