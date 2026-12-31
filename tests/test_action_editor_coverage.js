@@ -748,3 +748,18 @@ test("Native Twitch charity campaign lookup exposes broadcaster and output confi
   assert.match(editor, /campaign read permission/i);
   assert.match(editor, /\[0-9\]\{1,32\}/);
 });
+
+
+test("native action editor IDs work on non-secure LAN HTTP origins", () => {
+  const helperLine = dashboard.split("\\n").find(line => line.startsWith("const createDashboardId="));
+  assert.ok(helperLine, "dashboard ID helper should be defined before the action editor");
+  const insecureContextId = vm.runInNewContext(`${helperLine}; createDashboardId()`, {
+    window: { crypto: undefined }, Uint8Array, Math,
+  });
+  assert.match(insecureContextId, /^[0-9a-f]{32}$/);
+  const secureContextId = vm.runInNewContext(`${helperLine}; createDashboardId()`, {
+    window: { crypto: { getRandomValues: bytes => bytes.fill(0xab) } }, Uint8Array, Math,
+  });
+  assert.equal(secureContextId, "ab".repeat(16));
+  assert.doesNotMatch(dashboard, /crypto\\.randomUUID/);
+});
