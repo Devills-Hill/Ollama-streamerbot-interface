@@ -1,3 +1,11 @@
+### Correct case-sensitive assertion for Subscriber Mode Off opaque guidance — December 31, 2026
+
+- The next full-suite run again passed 2,505 tests before one case-sensitive expectation mismatch in the Subscriber Mode Off opaque-event regression. Production guidance explicitly ends with `Do not generate a public reaction.`; this assertion used lowercase `do`.
+- Corrected only the assertion capitalization. The payload remains opaque and silent; no production code was changed.
+- Status: fixture wording corrected; full-suite rerun pending.
+
+
+
 ### Check the exact untrusted duration payload rather than the safe phrase “wait duration” — December 31, 2026
 
 - The next full-suite run reached the revised opaque slow-mode-on test and correctly returned only its safe explanation, but the assertion searched for the generic word `duration`, which is part of the explanation “wait duration”.
