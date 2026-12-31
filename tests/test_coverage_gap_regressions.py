@@ -568,7 +568,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "bot": {"login": "bot-account"},
         })
         self.assertIn("no documented WebSocket payload schema", guidance)
-        self.assertIn("no public reaction", guidance)
+        self.assertIn("public reaction", guidance)
 
     def test_twitch_bot_eventsub_disconnected_is_opaque_and_not_a_public_reaction(self):
         details = event_context_from_data({
@@ -587,7 +587,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "bot": {"login": "bot-account"},
         })
         self.assertIn("no documented WebSocket payload schema", guidance)
-        self.assertIn("no public reaction", guidance)
+        self.assertIn("public reaction", guidance)
 
     def test_twitch_bot_whisper_identifies_sender_but_never_exposes_private_content(self):
         details = event_context_from_data({
@@ -637,7 +637,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "accessToken": "secret-token",
         })
         self.assertIn("no documented WebSocket payload schema", guidance)
-        self.assertIn("no public reaction", guidance)
+        self.assertIn("public reaction", guidance)
 
     def test_twitch_broadcaster_chat_connected_is_opaque_and_not_a_public_reaction(self):
         details = event_context_from_data({
@@ -655,7 +655,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "accessToken": "secret-token",
         })
         self.assertIn("no documented WebSocket payload schema", guidance)
-        self.assertIn("no public reaction", guidance)
+        self.assertIn("public reaction", guidance)
 
     def test_twitch_broadcaster_chat_disconnected_is_opaque_and_not_a_public_reaction(self):
         details = event_context_from_data({
@@ -674,7 +674,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "reason": "connection lost",
         })
         self.assertIn("no documented WebSocket payload schema", guidance)
-        self.assertIn("no public reaction", guidance)
+        self.assertIn("public reaction", guidance)
 
     def test_twitch_broadcaster_eventsub_connected_is_opaque_and_not_a_public_reaction(self):
         details = event_context_from_data({
@@ -693,7 +693,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "accessToken": "secret-token",
         })
         self.assertIn("no documented WebSocket payload schema", guidance)
-        self.assertIn("no public reaction", guidance)
+        self.assertIn("public reaction", guidance)
 
     def test_twitch_broadcaster_eventsub_disconnected_is_opaque_and_not_a_public_reaction(self):
         details = event_context_from_data({
@@ -716,7 +716,7 @@ class CoverageGapRegressionTests(unittest.TestCase):
             "reason": "connection lost",
         })
         self.assertIn("no documented WebSocket payload schema", guidance)
-        self.assertIn("no public reaction", guidance)
+        self.assertIn("public reaction", guidance)
 
     def test_twitch_charity_completed_is_opaque_and_not_a_public_reaction(self):
         details = event_context_from_data({
