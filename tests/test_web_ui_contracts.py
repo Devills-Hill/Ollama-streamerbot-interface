@@ -1027,12 +1027,6 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('"Pending delivery overflow (not retained): "+notificationCount("pending_admission_overflow")', self.app_js)
         self.assertIn('"Retry callbacks per socket turn: "+notificationCount("pending_admission_batch_size")', self.app_js)
 
-    def test_chat_command_trigger_has_a_simple_default_and_collapsed_advanced_options(self):
-        self.assertIn('type==="chat.command"?{command:"!command",case_sensitive:false}:{}', self.app_js)
-        self.assertIn('field("Command token","command","e.g. !pp")', self.app_js)
-        self.assertIn('make("summary","Advanced options")', self.app_js)
-        self.assertIn('fieldTarget=advanced', self.app_js)
-
 
 if __name__ == "__main__":
     unittest.main()

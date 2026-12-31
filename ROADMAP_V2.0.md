@@ -1,3 +1,10 @@
+### Simplify native chat command setup — December 31, 2026
+
+- Changed the Native Actions editor so adding a `chat.command` trigger starts with a usable `!command` token and exposes that token as the only required field. Optional aliases, identity/role filters, argument matching, and case sensitivity are grouped under a collapsed **Advanced options** section.
+- The trigger remains a native action trigger; no Streamer.bot dependency or separate command runtime was introduced.
+- Status: **IMPLEMENTED — NOT VERIFIED**. Commit `c95ca6c` contains the UI change. Dell1 pytest for that revision completed with **3,151 passed, 30 failed**; the failures were the existing `tests/test_headless_event_policy.py` failures and the run stopped at the configured 30-failure limit before the UI contract module's execution was established. No browser workflow or live Twitch command test has been performed.
+- A focused, early-discovery UI contract test has been added for the next run. Browser verification and live Twitch integration remain pending.
+
 ### Verify stable bot-echo guard and restore standard test discovery — December 31, 2026
 
 - Focused Dell1 run for `test_native_twitch_bot_echo_is_ignored_before_actions_and_commands`: **1 passed, 380 deselected**. The test deliberately makes the OAuth status-store read fail while the active EventSub socket retains the authenticated bot ID; the event is rejected before Native Actions and command/redeem dispatch.
