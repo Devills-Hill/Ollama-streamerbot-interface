@@ -5,7 +5,7 @@ from pathlib import Path
 def test_new_chat_command_trigger_starts_with_a_single_command_field():
     source = (Path(__file__).resolve().parents[1] / "web/assets/js/app.js").read_text(encoding="utf-8")
     assert 'type==="chat.command"?{command:"!command",case_sensitive:false}:{}' in source
-    assert 'field("Command token","command","e.g. !pp")' in source
+    assert 'field("Command token (for example !hello or ?hello)","command")' in source
 
 
 def test_chat_command_advanced_filters_are_hidden_by_default():
