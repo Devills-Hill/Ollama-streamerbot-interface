@@ -580,7 +580,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 self.calls.append(kwargs)
                 return "applied"
 
-        for status in ("unknown", "unfulfilled", "fulfilled", "canceled"):
+        for status in ("fulfilled", "canceled"):
             store = StatusStore()
             service = NativeDispatchService()
             context = {

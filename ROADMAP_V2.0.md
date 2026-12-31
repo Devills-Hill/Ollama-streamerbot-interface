@@ -1,3 +1,10 @@
+### Restrict redemption-update synchronization to final Twitch status transitions — December 31, 2026
+
+- Dell1 CI for revision `d24ae1738a0af70b652d1a5d14b2f157dbf2d503`: **2,362 passed, 1 failed** in `test_twitch_status_update_rejects_creation_status`.
+- Root cause: `sync_twitch_reward_status` accepted `unfulfilled` as a redemption *update*, even though Twitch documents the update event as a status change (for example, marked fulfilled or canceled); `unfulfilled` is the creation/add state. This allowed a malformed update notification to overwrite the redemption state.
+- Restricted update synchronization to the terminal statuses `fulfilled` and `canceled`. The durable status store continues to support all documented states for initial redemption records and legacy reconciliation; the EventSub update path now rejects creation/unknown states before storage.
+- Aligned the update-path regression to the terminal update statuses. Focused and full-suite verification pending.
+
 ### Correct malformed dedupe snapshot regression to match fail-closed diagnostics — December 31, 2026
 
 - Dell1 CI for revision `14fa100f3597a83780475ee2a898afe45d75fc9f`: **2,259 passed, 1 failed**. The test incorrectly expected individually valid counters from a structurally inconsistent snapshot to remain visible.

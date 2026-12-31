@@ -1126,7 +1126,7 @@ class NativeDispatchService:
             return False, "invalid_redemption_update"
         if updated_at and not _valid_rfc3339_timestamp(updated_at):
             return False, "invalid_redemption_update"
-        if type(status) is not str or status not in {"unknown", "unfulfilled", "fulfilled", "canceled"}:
+        if type(status) is not str or status not in {"fulfilled", "canceled"}:
             return False, "invalid_redemption_update"
         if type(broadcaster_id) is not str or not re.fullmatch(r"[0-9]{1,64}", broadcaster_id):
             return False, "account_identity_missing"
