@@ -260,7 +260,7 @@ class CommandRedeemProfileTests(unittest.TestCase):
 
     def test_retry_reuses_roll_when_profile_identity_casing_changes(self):
         profile = self.profile()
-        renamed_case = dict(profile, id="twitch:123456:command:PP")
+        renamed_case = self.profile(id="twitch:123456:command:PP")
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "rolls.json"
             store = EventRollStore(path)
