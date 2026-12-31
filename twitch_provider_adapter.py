@@ -3062,6 +3062,14 @@ class NativeTwitchProviderAdapter:
             self._websocket.broadcaster_subscription_client = None
             self._websocket.defer_broadcaster_optional = broadcaster_subscription_client is not None
 
+        # Keep Helix chat sends on the same bot identity as this EventSub
+        # session. The sender re-checks this pin both before and after token
+        # refresh, preventing a re-authorized different account from replying
+        # while the socket still subscribes under the previous bot user ID.
+        bind_bot_identity = getattr(self._chat_sender, "bind_bot_identity", None)
+        if callable(bind_bot_identity):
+            bind_bot_identity(bot_user_id)
+
         if broadcaster_subscription_client is not None:
             if self._broadcaster_websocket is None:
                 self._broadcaster_websocket = TwitchEventSubWebSocketClient(
