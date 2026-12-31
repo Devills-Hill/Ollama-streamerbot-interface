@@ -1,3 +1,11 @@
+### Bound full-suite CI diagnostics and remove per-test watchdog thread pressure — December 31, 2026
+
+- Dell1 CI run `db10e8db71842a647ef00f6c6ed40dda` at `c920e76` reached 3,762 passed / 888 failed before pytest aborted with `RuntimeError: unable to start watchdog thread` inside pytest's faulthandler plugin. The repository config had `faulthandler_timeout = 60`, which starts a watchdog thread for each test; in the resource-limited runner this prevented pytest from completing a useful failure report.
+- Removed the per-test faulthandler watchdog timeout and set a bounded diagnostic cap of 30 failures. This avoids spawning watchdog threads and returns actionable tracebacks before resource exhaustion. No tests are skipped and no production code is changed.
+- Status: CI diagnostics config updated; next run will expose the first 30 failure details for root-cause triage.
+
+
+
 ### Correct custom power-up counter boundary regression — December 31, 2026
 
 - Full-suite job `986d8747b79bdc5ed08343b27a2741cd` passed 2,521 tests before a custom power-up test expected the invalid value `userCounter=-1` to be included. The production context intentionally accepts only non-negative, bounded integer counters; negative values are omitted alongside booleans and non-integer configuration fields.
