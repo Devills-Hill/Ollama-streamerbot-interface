@@ -1,3 +1,10 @@
+### Preserve terminal checkpoint delivery history for coordinated recovery — December 31, 2026
+
+- Full-suite CI for revision `254aac5a36cfc43e7e6ae1ab1228b819a0e3fe0e` reached 2,411 passing tests before exposing a failure in `test_delivered_checkpoint_newer_than_anchor_is_rejected`.
+- Root cause: `RecoveryCheckpointOutbox.finish_attempt` only appended terminal delivery results to history when the pending slot had already changed. In the normal case, a successful delivery cleared the matching pending slot but silently discarded the delivered checkpoint from durable history. Coordinated recovery therefore could not detect delivered evidence newer than the independently pinned anchor.
+- Changed terminal handling so delivered/exhausted attempts are always recorded in history, including when the completed attempt still matches the pending slot. Existing bounded-history retention remains in effect.
+- The failing regression test already exercises the exact successful-delivery path. Full-suite verification of the fix is running on `a3b290561142eb9d9f5f5c79a752074a3c25f80e`.
+
 ### Make EventSub subscription contract failures field-classifiable without exposing IDs — December 31, 2026
 
 - Split the generic `create_contract` diagnostic into bounded categories for subscription identity, enabled status, type, version, condition, and WebSocket transport/session mismatches.
