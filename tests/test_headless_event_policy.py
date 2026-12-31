@@ -8280,6 +8280,7 @@ def test_youtube_user_timedout_field_traceability_marks_provider_values_untruste
     }
     result = event_context_from_data(payload, "UserTimedout", "YouTube")
     assert "type=youtube" in result
+    assert "type=youtube" in result
     for marker in ("UNTRUSTED MODERATOR{",
                    "UNTRUSTED moderator.isModerator=true", "UNTRUSTED targetUser.isSponsor=true",
                    "UNTRUSTED broadcast.id=broadcast", "UNTRUSTED broadcast.title=Title [link]",
