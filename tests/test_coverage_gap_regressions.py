@@ -177,15 +177,16 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertEqual(event_category("Follow"), "community")
         self.assertEqual(event_category("Unknown"), "other")
         details = event_context_from_data({
-            "userName": "viewer", "message": "hello",
-            "description": "contact private@example.com or visit https://example.com",
+            "user": {"id": "viewer-1", "login": "viewer", "name": "Viewer"},
+            "broadcaster": {"id": "channel-1", "login": "channel", "name": "Channel"},
+            "text": "hello; contact private@example.com or visit https://example.com",
             "ignored": {"amount": 5},
-        }, "Follow", "Twitch")
-        self.assertIn("userName=viewer", details)
+        }, "ChatMessage", "Twitch")
+        self.assertIn("login=viewer", details)
         self.assertIn("[email]", details)
         self.assertIn("[link]", details)
         self.assertNotIn("private@example.com", details)
-        self.assertEqual(event_context_from_data(None), "No additional event details were supplied.")
+        self.assertIn("OPAQUE EVENT: source or event type is missing", event_context_from_data(None))
         self.assertEqual(scene_name_from_event({"eventData": {"sceneName": "Starting Soon"}}), "Starting Soon")
         self.assertEqual(scene_name_from_event({"sceneName": "bad\nname"}), "bad name")
         first = headless_stable_event_key("Twitch", "Follow", {"eventId": "123"})
