@@ -431,6 +431,8 @@ class NativeDispatchService:
                 except Exception:
                     self._dedupe_error = True
                     dedupe_status = "degraded"
+                    # Do not publish counters from a malformed snapshot.
+                    dedupe_snapshot = None
         # Capture lifecycle state under its owning lock before taking the
         # diagnostics lock. Never nest these locks: worker paths may update
         # diagnostics after releasing the lifecycle lock.

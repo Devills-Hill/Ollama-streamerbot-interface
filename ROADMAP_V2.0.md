@@ -1,3 +1,10 @@
+### Suppress malformed durable-dedupe counters from diagnostics — December 31, 2026
+
+- Dell1 CI reached **2,259 passed, 1 failed** in `test_malformed_dedupe_snapshot_is_degraded_and_does_not_clear_health_latch`.
+- Root cause: `diagnostics_snapshot()` retained the malformed snapshot object after validation raised, then copied its invalid retained count into the response even while marking the store degraded.
+- Clear the snapshot reference on validation/read failure so diagnostics expose only `dedupe_status="degraded"` and do not publish untrusted counters. The health latch remains set.
+- Status: production fix committed to `develop`; full-suite verification pending.
+
 ### Preserve diagnostic counters while flagging inconsistent dedupe metrics — December 31, 2026
 
 - Dell1 CI for revision `5080ccab33ae204a08ecfc57a67119ca772646be`: **2,259 passed, 1 failed** in `test_malformed_dedupe_snapshot_is_degraded_and_does_not_clear_health_latch`.
