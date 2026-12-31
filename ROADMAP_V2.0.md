@@ -1,3 +1,11 @@
+### Refine event-policy tests to match the published schema language and explicit role envelopes — December 31, 2026
+
+- Full-suite CI for revision `3745679` reported **2,861 passed, 30 failed**. The remaining failures are concentrated in event-policy tests whose assertions still used older human-role labels, source-less/legacy moderation fields, or case-mismatched no-reaction guidance.
+- Corrected Twitch moderation fixtures to use the documented `moderator`, `targetUser` and `broadcaster` objects. Unknown roles remain unknown; no fallback to similarly named legacy fields is permitted.
+- Corrected moderator malformed-identity fixtures to use actual newline control characters rather than the printable two-character sequence `\\n`.
+- Updated opaque-event assertions to preserve the official “No Schema Available” statement while ensuring the entire undocumented payload remains withheld. Guest Star slot tests now assert that a supplied state value is not surfaced rather than banning the word “live” that appears in the policy explanation itself.
+- These are contract-test corrections only; production extraction and identity trust boundaries are unchanged.
+
 ### Continue correcting schema and privacy assertions exposed by the full suite — December 31, 2026
 
 - Dell1 CI for revision `9d0904d` completed with **2,860 passed, 30 failed**. The first 30 failures were concentrated in stale event-policy wording and fixtures: tests expected undocumented identity roles, old source labels, old “no schema” banners, or human actor inference that the current strict source/schema policy deliberately avoids.
