@@ -3915,5 +3915,5 @@
 
 ### Twitch shoutout subscription identity and scope correction
 - Full CI run `ec27d5ba236151f7660fd34d8d95dcab` reached 1,774 passing tests before exposing an incomplete anonymous-cheer fixture; the fixture omitted the authenticated broadcaster `account_id`. Corrected the fixture without weakening production identity validation.
-- Shoutout subscription token selection now requires the token store's authenticated `user_id` to equal the broadcaster/moderator identity in the EventSub condition. It accepts either `moderator:read:shoutouts` or `moderator:manage:shoutouts`, as Twitch documents, and no longer silently falls back to a token with unknown identity or insufficient scope.
+- Moderator-family subscription token selection now requires the token store's authenticated `user_id` to equal the broadcaster/moderator identity in the EventSub condition. It accepts documented read **or** manage alternatives for shoutouts, shield mode, warnings, unban requests and suspicious-user events; automod and moderator-role subscriptions retain their respective required scopes. It no longer silently falls back to a token with unknown identity or insufficient scope.
 - Added regression coverage for manage-only authorization and rejection of a correctly scoped token belonging to another Twitch user. Full suite verification is pending.
