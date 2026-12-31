@@ -59,7 +59,7 @@ window.LocalCastTwitchHealth = (() => {
    ["Notifications admitted", count(admission.admitted)],
    ["EventSub retry attempts", count(admission.retry_attempts)],
    ["EventSub retry admissions", count(admission.retry_admitted)],
-   ["EventSub last admission outcome", retryOutcome],
+   ["EventSub last retry outcome", retryOutcome],
    ["EventSub last retry attempt", formatRecoveryTime(admission.retry_last_attempt_at)],
    ["EventSub last retry success", formatRecoveryTime(admission.retry_last_success_at)],
    ["EventSub pending batch size", count(admission.pending_admission_batch_size)],
