@@ -1,3 +1,11 @@
+### Assessment-filter test uses complete archive-bound audit metadata — December 31, 2026
+
+- Dell1 CI for revision `28f4dbf57f4b2c980bff2a871af64432cf8ab4df`: **1,934 passed, 1 failed**. The assessment-filter test returned only an unsupported free-form `reviewed` value; the archive history API correctly requires a recognized outcome plus full audit metadata bound to the archive digest.
+- Updated the test lookup to return a supported outcome and complete audit metadata (`archive_sha256`, sequence, hash, timestamp, and `assertion_verified=False`).
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Archive assessment snapshot fixture matches verified audit schema — December 31, 2026
 
 - Dell1 CI for revision `671671bd6693eb5a272e1e4ab3582d44fd5939e6`: **1,933 passed, 1 failed**. The archive-history assessment test supplied only `assessment` and `audit_sequence`; the reader correctly requires a complete, archive-bound audit record including archive digest, audit hash, RFC3339 timestamp and an explicitly unverified assertion.
