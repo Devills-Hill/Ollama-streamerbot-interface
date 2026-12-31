@@ -1,3 +1,11 @@
+### Refresh dashboard asset inventory for Native Twitch and Commands & Redeems modules — December 31, 2026
+
+- Updated `web/ASSETS.md` to remove obsolete Streamer.bot descriptions and document the current Native Twitch event guidance/catalogue, EventSub health, Commands & Redeems health, subscription/redemption recovery, profile backup and Commands & Redeems editor modules.
+- Documented the actual classic-script load order from `web/index.html`, including which feature modules expose their own global API and which attach controls after the main dashboard controller.
+- Status: deployment-facing asset documentation committed; browser visual/keyboard acceptance remains a live operator check.
+
+
+
 ### Update all Native Twitch dashboard cache-bust assertions together — December 31, 2026
 
 - The final asset version change also supersedes three older `native-twitch-health.js` cache-key assertions in the existing recovery-worker, revocation and reconciliation UI contract tests.
