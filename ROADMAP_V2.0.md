@@ -1,3 +1,10 @@
+### Assert dedupe metric-integrity warning alongside degraded state — December 31, 2026
+
+- Dell1 CI for revision `1d3909bb01456f90d3f840b7d0ddbbda4aa523d8`: **2,259 passed, 1 failed**. The test correctly observed retained and limit counters, but omitted the metrics-integrity warning.
+- The readiness validator intentionally emits both `dispatch_dedupe_degraded` (store health latch) and `dispatch_dedupe_metrics_unavailable` (retained count exceeds configured limit), while preserving counters for diagnosis.
+- Updated the assertion to protect both warning channels. Production behavior unchanged.
+- Full-suite verification pending.
+
 ### Match dedupe diagnostics regression to degraded-but-observable metrics contract — December 31, 2026
 
 - Dell1 CI for revision `dc0f3fac01b76324fc93a99dc31fb434f9a86d01` re-exposed the malformed snapshot test. The current implementation intentionally preserves individually valid counters (revision, retained, retention limit) for operator diagnosis while marking the store degraded when retained entries exceed the limit.

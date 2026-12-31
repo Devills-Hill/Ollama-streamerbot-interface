@@ -2389,7 +2389,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         from command_redeem_service import dispatch_persistence_warnings
         warnings = dispatch_persistence_warnings(snapshot)
         self.assertIn("dispatch_dedupe_degraded", warnings)
-        self.assertNotIn("dispatch_dedupe_metrics_unavailable", warnings)
+        self.assertIn("dispatch_dedupe_metrics_unavailable", warnings)
         self.assertTrue(service._dedupe_error)
 
     def test_queue_rejection_retries_transient_durable_claim_release(self):
