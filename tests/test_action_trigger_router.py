@@ -13829,7 +13829,8 @@ class TwitchShoutoutDirectionalIdentityConfigurationTests(unittest.TestCase):
             })
         return NormalizedEvent(
             provider="twitch", platform="twitch", event_type=event_type,
-            channel_id="123", account_id="123", actor_id=None,
+            channel_id="123", account_id="123",
+            actor_id="222" if event_type == "channel.shoutout.create" else "789",
             occurred_at="2026-12-30T12:00:00Z",
             delivery_id="shoutout-direction-" + event_type.rsplit(".", 1)[-1],
             data=data,
