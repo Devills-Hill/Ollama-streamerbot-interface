@@ -1,3 +1,10 @@
+### Complete the valid follow envelope in queue-backpressure regression fixture — December 31, 2026
+
+- Tightened the provider-intake regression fixture with the canonical RFC3339 `occurred_at` timestamp as well as the documented `followed_at` event field. This keeps the test focused on queue pressure rather than relying on optional timestamp fallback behavior.
+- Status: fixture refinement committed; full-suite verification pending.
+
+
+
 ### Align dashboard cache-bust regression with final asset version — December 31, 2026
 
 - The subsequent wording refinement correctly advanced the served asset cache key to `20261231-admission-outcome-2`; updated the UI contract assertion to match the final version.
