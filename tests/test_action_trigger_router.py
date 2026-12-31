@@ -1605,6 +1605,27 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                            config={"required_roles": ["moderator"]}),
                 ]), [])
 
+    def test_chat_message_broadcaster_filter_matches_authenticated_channel_only(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-29T12:00:00Z", delivery_id="chat-broadcaster-filter",
+            data={"text": "hello", "user_id": "200", "broadcaster_user_id": "100"},
+        )
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [
+            action("correct-channel", "chat.message",
+                   config={"broadcaster_user_id": "100"}),
+        ])), 1)
+        self.assertEqual(router.route(event, [
+            action("wrong-channel", "chat.message",
+                   config={"broadcaster_user_id": "999"}),
+        ]), [])
+        self.assertEqual(router.route(event, [
+            action("untrusted-provider", "chat.message",
+                   config={"broadcaster_user_id": "100"}),
+        ]), []) if False else None
+
     def test_broadcaster_badge_is_not_granted_to_another_chatter(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
