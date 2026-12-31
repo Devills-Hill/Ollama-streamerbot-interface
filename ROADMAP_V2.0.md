@@ -1,3 +1,11 @@
+### Follow identity projection regression fixture — December 31, 2026
+
+- Dell1 CI for revision `6c9c08064296e7ab84988c8fab4d764977d42026`: **1,917 passed, 1 failed**. The follow projection regression fixture omitted Twitch's required `followed_at` field, so the router correctly rejected the incomplete event before projection.
+- Added a valid RFC3339 `followed_at` timestamp to the fixture; production validation remains unchanged.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Remove shadowed EventSub timestamp tests and tighten membership filter regression — December 31, 2026
 
 - Removed a dead duplicate `TwitchRfc3339OffsetRoutingParityRegressionTests` class. Python had overwritten the first class with the second class of the same name, leaving three stale incomplete tests silently undiscovered.
