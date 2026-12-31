@@ -315,7 +315,9 @@ def create_backup(data_dir: Path) -> dict:
     backup_root = _backup_root(data_dir)
     # All archive publication operations are relative to one pinned directory
     # descriptor. Do not silently fall back to raceable pathname operations.
-    # os.replace() shares os.rename()'s dir_fd implementation, but CPython\n    # advertises only os.rename in supports_dir_fd.\n    required_dir_fd = (os.open, os.stat, os.unlink, os.rename)
+    # os.replace() shares os.rename()'s dir_fd implementation, but CPython
+    # advertises only os.rename in supports_dir_fd.
+    required_dir_fd = (os.open, os.stat, os.unlink, os.rename)
     if any(operation not in os.supports_dir_fd for operation in required_dir_fd):
         raise RuntimeError("Backup publication requires descriptor-relative filesystem operations.")
     directory_flags = (
