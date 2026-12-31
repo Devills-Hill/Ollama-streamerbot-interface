@@ -1353,6 +1353,56 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-false-retry")["status"], "unfulfilled")
 
+    def test_explicit_admission_outcomes_preserve_redemption_commit_boundary(self):
+        from provider_contracts import EventAdmissionOutcome
+        with tempfile.TemporaryDirectory() as root:
+            outcomes = [EventAdmissionOutcome.RETRY, EventAdmissionOutcome.ACCEPTED]
+            attempts = []
+            def callback(event):
+                attempts.append(event)
+                return outcomes.pop(0)
+            adapter = self.make_adapter(root, callback=callback, broadcaster_user_id="123")
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption",
+                channel_id="123", account_id="123", actor_id="viewer-1",
+                occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-explicit-retry",
+                data={"redemption_id": "redemption-explicit-retry", "status": "unfulfilled",
+                      "reward": {"id": "456", "title": "Bonus", "cost": 100}},
+            )
+            self.assertIs(
+                adapter._receive_normalized_event(event), EventAdmissionOutcome.RETRY,
+            )
+            self.assertIsNone(adapter._redemption_status_store.get("123", "redemption-explicit-retry"))
+            self.assertFalse(adapter._redemption_status_store.has_delivery("eventsub-explicit-retry"))
+            self.assertNotIn("eventsub-explicit-retry", adapter._pending_redemption_deliveries)
+            self.assertIsNone(adapter._receive_normalized_event(event))
+            self.assertEqual(len(attempts), 2)
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-explicit-retry")["status"], "unfulfilled")
+
+    def test_terminal_admission_rejection_does_not_commit_redemption_status(self):
+        from provider_contracts import EventAdmissionOutcome
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(
+                root, callback=lambda _event: EventAdmissionOutcome.REJECTED,
+                broadcaster_user_id="123",
+            )
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption",
+                channel_id="123", account_id="123", actor_id="viewer-1",
+                occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-terminal-reject",
+                data={"redemption_id": "redemption-terminal-reject", "status": "unfulfilled",
+                      "reward": {"id": "456", "title": "Bonus", "cost": 100}},
+            )
+            self.assertIs(
+                adapter._receive_normalized_event(event), EventAdmissionOutcome.REJECTED,
+            )
+            self.assertIsNone(adapter._redemption_status_store.get("123", "redemption-terminal-reject"))
+            self.assertFalse(adapter._redemption_status_store.has_delivery("eventsub-terminal-reject"))
+            self.assertNotIn("eventsub-terminal-reject", adapter._pending_redemption_deliveries)
+
     def test_false_runtime_admission_does_not_persist_redemption_status_update(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(
