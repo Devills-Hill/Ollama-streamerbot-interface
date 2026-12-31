@@ -3952,3 +3952,11 @@
 - Added these optional scopes to the dedicated moderator authorization request set. They do not become required for connecting; subscription availability remains dependent on the actual granted scope and matching token identity.
 - Production commit: `e0ed980790a9bb947fb07af7729b7a06d753f353`.
 - Status: IMPLEMENTED — regression suite pending.
+
+
+### Generic subscription end-event fixture correction — December 31, 2026
+
+- Dell1 run `1d4f8896e510179d2e58694e3afd9fe2` at revision `02e907e73d2088581de6c57c501a1fde3017f8ae` reached **1,870 passed, 1 failed**. A second lifecycle fixture represented `channel.subscription.end` without Twitch's required `is_gift` boolean. Production validation correctly rejected it.
+- Updated the generic subscription test-event builder to default the required flag to `false` for end events; production validation remains unchanged.
+- Test commit: `7b8cee4a86b70de9cc94816efd23ead11c545a75`.
+- Status: fixture corrected; latest full-suite verification pending.
