@@ -6403,10 +6403,11 @@ class TwitchEventSubWebSocketClient:
                     "transport": {"method": "websocket", "session_id": session_id}}],
                 expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
             )
-        def subscription_client_for_scope(required_scope):
-            # A broadcaster and a separately authorized moderator may represent
-            # the same Twitch user but have different granted scopes. Select the
-            # token that actually carries this subscription's required scope.
+        def subscription_client_for_scope(required_scopes):
+            # Twitch requires the user token's identity to match moderator_user_id.
+            # A scope match on a different moderator account is not sufficient.
+            # Shoutout subscriptions accept either read or manage permission.
+            accepted_scopes = frozenset(required_scopes)
             for candidate in (
                     self.moderator_subscription_client,
                     self.broadcaster_subscription_client):
@@ -6415,13 +6416,20 @@ class TwitchEventSubWebSocketClient:
                 try:
                     token_provider = getattr(candidate, "token_provider", None)
                     store = getattr(token_provider, "store", None)
-                    status = store.status() if callable(getattr(store, "status", None)) else {}
-                    scopes = status.get("scopes") if isinstance(status, dict) else None
-                    if isinstance(scopes, list) and required_scope in scopes:
+                    status_method = getattr(store, "status", None)
+                    status = status_method() if callable(status_method) else {}
+                    if (type(status) is dict
+                            and status.get("user_id") == self.broadcaster_user_id
+                            and type(status.get("scopes")) is list
+                            and accepted_scopes.intersection(status["scopes"])):
                         return candidate
-                except BaseException:
+                except Exception:
+                    # An unreadable/expired token store is not authorization.
                     continue
-            return self.moderator_subscription_client or self.broadcaster_subscription_client
+            # Do not silently fall back to a token with unknown identity or
+            # insufficient permissions. _subscribe_optional records this family
+            # as unavailable and its health remains truthful.
+            return None
         if self.broadcaster_subscription_client is not None:
             reward_spec = {
                 "type": REWARD_REDEMPTION_TYPE, "version": "1",
@@ -6627,7 +6635,7 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
-                "shoutouts", getattr(subscription_client_for_scope("moderator:read:shoutouts"), "subscribe_shoutouts", None),
+                "shoutouts", getattr(subscription_client_for_scope({"moderator:read:shoutouts", "moderator:manage:shoutouts"}), "subscribe_shoutouts", None),
                 result, reconciliation_client=subscription_client_for_scope("moderator:read:shoutouts"),
                 desired_specs=[{"type": kind, "version": SHOUTOUT_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id,
