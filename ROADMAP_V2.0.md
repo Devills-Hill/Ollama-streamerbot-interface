@@ -1,3 +1,11 @@
+### Archive-only history fixture respects bounded idempotency quota — December 31, 2026
+
+- Dell1 CI for revision `de5e3ec80ce5452ba305398153b0bdb56f07e18a`: **1,928 passed, 1 failed**. The fixture tried to add three keyed records to a configured journal with `max_records=1`; its 75% idempotency quota intentionally permits only one current keyed admission.
+- Reworked the scenario to export two keys from a separate source journal, bootstrap those into the bounded configured journal, and admit one current keyed invocation. This produces the intended two archive-only entries without bypassing the quota. The snapshot invalidation test now uses a valid pending → running → completed transition for a non-keyed invocation.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Archive-only history fixture creates private archive directory — December 31, 2026
 
 - The next Dell1 run advanced to bootstrap and correctly rejected the fixture because the external archive parent directory did not exist. Production bootstrap intentionally pins an already-existing private directory rather than creating it implicitly.
