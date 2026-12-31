@@ -5645,6 +5645,24 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
                 "Bearer " + moderator.get_valid_access_token(),
             )
 
+    def test_moderator_role_lookup_accepts_manage_scope_alternative(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:manage:moderators"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            response = self.Response(200, {"data": [{"user_id": "viewer-1"}]})
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                self.assertTrue(adapter.resolve_reward_permission("moderator", "viewer-1"))
+            self.assertTrue(response.closed)
+
     def test_moderator_role_lookup_rejects_moderator_grant_and_wrong_broadcaster_identity(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
