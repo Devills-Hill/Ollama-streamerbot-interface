@@ -1,3 +1,11 @@
+### Archive-only history fixture bootstraps before configured admissions — December 31, 2026
+
+- The next Dell1 run reached the same archive-only history test and exposed the next setup issue: a configured journal with an external idempotency archive correctly refuses keyed admissions until the archive has been installed. The fixture tried to write its first keyed invocation before bootstrapping that file.
+- Reworked the fixture to build a verified source-journal export, instantiate the configured journal, bootstrap the export, and only then record additional invocations through valid pending → running → completed transitions. This now models the intended production bootstrap sequence.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Archive-only history test fixture follows invocation journal state machine — December 31, 2026
 
 - Dell1 CI for revision `7a8d065c24d4c4024a770a562692e042474886b8`: **1,928 passed, 1 failed** in `ArchiveOnlyHistorySnapshotTests.test_archive_history_pages_are_bound_to_verified_snapshot`.
