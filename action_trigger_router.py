@@ -847,10 +847,17 @@ class NativeActionTriggerRouter:
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
                     "broadcaster_user_name"):
                 return False
-            for id_key, login_key, name_key in (
+            directional_identity_filters = (
+                (
                     ("to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name"),
+                    ("moderator_user_id", "moderator_user_login", "moderator_user_name"),
+                )
+                if event.event_type == "channel.shoutout.create"
+                else (
                     ("from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name"),
-                    ("moderator_user_id", "moderator_user_login", "moderator_user_name")):
+                )
+            )
+            for id_key, login_key, name_key in directional_identity_filters:
                 if not _matches_twitch_identity_filter(config, event, id_key, login_key, name_key):
                     return False
             for key in ("minimum_viewers", "maximum_viewers"):
