@@ -501,10 +501,6 @@ class DiagnosticsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             result = build_diagnostics(
-                runtime={"running": True, "connected": True},
-                llama={"connected": True, "reachable": True, "state": "ready"},
-                capabilities={},
-                data_dir=root, model_dir=root,
                 runtime={"running": True, "connected": True, "native_actions": {"scheduler": {
                     "status": "running",
                     "worker_threads_alive": 2,
