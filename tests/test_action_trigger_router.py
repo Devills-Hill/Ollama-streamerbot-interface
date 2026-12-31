@@ -13056,6 +13056,7 @@ class NativeTwitchEventSubToNativeActionPipelineTests(unittest.TestCase):
             data={
                 "message": message["text"], "message_data": message,
                 "message_id": message["message_id"],
+                "broadcaster_user_id": runtime_data["broadcaster"]["userId"],
                 "user_id": user["userId"], "user_login": user["userLogin"],
                 "user_name": user["userName"], "roles": user["roles"],
                 "badges": user["badges"],
