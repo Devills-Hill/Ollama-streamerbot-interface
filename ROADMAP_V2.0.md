@@ -1,3 +1,12 @@
+### Import ProfileStore in the directory-fsync regression test — December 31, 2026
+
+- Dell1 CI for revision `f5cefc987b41e2522a13568cec7e8a064444cb9a`: **2,118 passed, 1 failed** in `CommandRedeemProfileTests.test_profile_store_directory_fsync_failure_reports_uncertain_durability_after_commit`.
+- The new test used `ProfileStore` without importing it; other tests in the same file use local imports. This was a test-only `NameError`, not a profile-store runtime defect.
+- Added the local import at the test boundary. No production code changed.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Import ProfileStore in directory-fsync durability regression — December 31, 2026
 
 - Dell1 CI reached **2,118 passed, 1 failed** in `test_profile_store_directory_fsync_failure_reports_uncertain_durability_after_commit`.
