@@ -12893,7 +12893,7 @@ class NativeTwitchChatCommandPayloadTests(unittest.TestCase):
         arguments = matches[0][1].arguments.snapshot()
         self.assertEqual(arguments["command"], "!song")
         self.assertEqual(arguments["arguments"], "play Daft Punk")
-        self.assertEqual(arguments["argumentCount"], 2)
+        self.assertEqual(arguments["argumentCount"], 3)
 
     def test_command_trigger_matches_twitch_viewer_identity_filters(self):
         event = NormalizedEvent(
