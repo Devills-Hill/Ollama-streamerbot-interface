@@ -1,3 +1,11 @@
+### Reward redemption timestamp regression fixture — December 31, 2026
+
+- Dell1 CI for revision `09ff103336daff0d0f22aa0d663dda1bd978502e`: **1,903 passed, 1 failed**. The failing RFC3339-offset test used an incomplete synthetic reward redemption event (missing broadcaster/account/user identity, redemption ID, user fields, status and user input) despite the matcher correctly requiring the full normalized EventSub contract.
+- Updated the fixture to preserve the timezone-offset assertion while supplying a complete normalized redemption envelope. No production validation was weakened.
+- Status: fixture correction committed; current branch includes subsequent moderator-role OAuth fix and tests. Full-suite verification pending.
+
+
+
 ### Reward moderator-role lookup OAuth contract — December 31, 2026
 
 - Audited the Helix role lookup against Twitch's current API reference. `GET /helix/moderation/moderators` requires a broadcaster-owned user token whose user ID matches `broadcaster_id`, with `moderation:read` or `channel:manage:moderators`. The separate moderator EventSub grant and `moderator:read:moderators` scope do not satisfy that Helix endpoint contract.
