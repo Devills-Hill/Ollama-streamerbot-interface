@@ -886,6 +886,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         first_started = threading.Event()
         allow_fatal_exit = threading.Event()
         completed = []
+        fatal_workers = []
         original_run_one = service.run_one
         first_call_lock = threading.Lock()
         first_call = [True]
@@ -895,6 +896,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 should_fail = first_call[0]
                 first_call[0] = False
             if should_fail:
+                fatal_workers.append(threading.current_thread())
                 first_started.set()
                 self.assertTrue(allow_fatal_exit.wait(2))
                 raise SystemExit("worker exited unexpectedly")
@@ -911,12 +913,11 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.submit(
             "worker-sibling-success", profile, {"kind": "command"}), (True, "queued"))
         allow_fatal_exit.set()
+        self.assertEqual(len(fatal_workers), 1)
+        fatal_workers[0].join(timeout=2)
+        self.assertFalse(fatal_workers[0].is_alive())
         deadline = time.monotonic() + 2
-        while time.monotonic() < deadline:
-            diagnostics = service.diagnostics_snapshot()
-            if ("worker-sibling-success" in completed
-                    and diagnostics["worker_count"] == 1):
-                break
+        while time.monotonic() < deadline and "worker-sibling-success" not in completed:
             time.sleep(0.01)
         self.assertIn("worker-sibling-success", completed)
         diagnostics = service.diagnostics_snapshot()
