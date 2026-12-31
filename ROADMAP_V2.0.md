@@ -4009,3 +4009,11 @@
 - Production commit: `653fd9bff4c03feb578531095d56966d7af3b003`.
 - Regression test commit: `65406abbcbf5f1b68d203bc570a60182570da675`.
 - Status: fix committed to develop; focused and full-suite rerun pending.
+
+
+### Native chat broadcaster-scope regression fixture — December 31, 2026
+
+- Dell1 full-suite run `13e771ee01adea78a5e0bd73087748dd` at revision `232b05214292998d3bcd23ee4722edacef9c2e48` reached **1,890 passed, 1 failed**. The failing broadcaster-scope test constructed a Twitch normalized event without its authenticated provider `account_id`, so the router correctly refused the provider-scoped delivery and role context.
+- Added the authenticated broadcaster account identity to the synthetic event. Production exactly-once and identity validation remain unchanged.
+- Test commit: `7b1e2c3be1d700a96b8f0151b3653dede5e34727`.
+- Status: fixture corrected; fresh full-suite rerun pending.
