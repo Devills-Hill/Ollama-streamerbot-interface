@@ -58,6 +58,11 @@ def _watch_streak_event_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -99,6 +104,11 @@ def _twitch_ad_run_event_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -139,6 +149,11 @@ def _twitch_announcement_event_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -187,6 +202,11 @@ def _twitch_shared_chat_message_deleted_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -218,6 +238,11 @@ def _twitch_shared_chat_sub_gift_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     rendered.append(f"{output}={clean}")
@@ -279,6 +304,11 @@ def _twitch_shared_chat_sub_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     rendered.append(f"{output}={clean}")
@@ -338,6 +368,11 @@ def _twitch_shared_chat_session_begin_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -383,6 +418,11 @@ def _twitch_shared_chat_session_update_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -428,6 +468,11 @@ def _twitch_shared_chat_session_end_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -465,6 +510,11 @@ def _twitch_shared_chat_resub_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -530,6 +580,11 @@ def _twitch_shared_chat_raid_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -571,6 +626,11 @@ def _twitch_shared_chat_prime_paid_upgrade_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -624,6 +684,11 @@ def _twitch_shared_chat_pay_it_forward_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -676,6 +741,11 @@ def _twitch_shared_chat_gift_paid_upgrade_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -730,6 +800,11 @@ def _twitch_shared_chat_community_sub_gift_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -792,6 +867,11 @@ def _twitch_shared_chat_announcement_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -835,6 +915,11 @@ def _twitch_automatic_reward_redemption_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -8425,6 +8510,11 @@ def _twitch_bits_badge_tier_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -8460,6 +8550,11 @@ def _twitch_blocked_terms_added_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -8499,6 +8594,11 @@ def _twitch_blocked_terms_deleted_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -8683,6 +8783,11 @@ def _twitch_permitted_terms_added_context(data: dict | None, event_label: str = 
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -8731,6 +8836,11 @@ def _twitch_pay_it_forward_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9076,6 +9186,11 @@ def _twitch_modiversary_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9125,6 +9240,11 @@ def _twitch_shield_mode_begin_context(data: dict | None) -> str:
             raw = moderator.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9169,6 +9289,11 @@ def _twitch_unban_request_created_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9221,6 +9346,11 @@ def _twitch_viewer_count_update_context(data: dict | None) -> str:
             raw = broadcaster.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9254,6 +9384,11 @@ def _twitch_warning_acknowledged_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9295,6 +9430,11 @@ def _twitch_warned_user_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9336,6 +9476,11 @@ def _twitch_vip_removed_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9371,6 +9516,11 @@ def _twitch_vip_added_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9406,6 +9556,11 @@ def _twitch_user_untimedout_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9442,6 +9597,11 @@ def _twitch_user_unbanned_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9478,6 +9638,11 @@ def _twitch_user_timedout_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9498,8 +9663,9 @@ def _twitch_user_timedout_context(data: dict | None) -> str:
     if isinstance(duration, int) and not isinstance(duration, bool):
         parts.append(f"duration={duration}")
     reason = data.get("reason")
-    if isinstance(reason, str) and reason.strip():
-        # Bound work before normalization and redaction; the result remains untrusted data.
+    if (isinstance(reason, str) and reason.strip()
+            and not any(ord(ch) < 32 or ord(ch) == 127 for ch in reason[:1000])):
+        # Reject control characters before normalization; the result remains untrusted data.
         clean = " ".join(reason[:1000].split())
         clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
         clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", clean)
@@ -9525,6 +9691,11 @@ def _twitch_user_banned_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9542,8 +9713,10 @@ def _twitch_user_banned_context(data: dict | None) -> str:
         if clean and not any(ord(ch) < 32 for ch in clean):
             parts.append(f"createdAt={clean}")
     reason = data.get("reason")
-    if isinstance(reason, str) and reason[:1000].strip():
-        # Bound untrusted input before normalization and redaction work.
+    if (isinstance(reason, str) and reason[:1000].strip()
+            and not any(ord(ch) < 32 or ord(ch) == 127 for ch in reason[:1000])):
+        # Reject control characters before normalization; they must not be
+        # converted into apparently ordinary moderation-reason text.
         clean = " ".join(reason[:1000].split())
         clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
         clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", clean)
@@ -9572,6 +9745,11 @@ def _twitch_unban_request_denied_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9612,6 +9790,11 @@ def _twitch_unban_request_approved_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9698,6 +9881,11 @@ def _twitch_sub_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     rendered.append(f"{output}={clean}")
@@ -9879,6 +10067,11 @@ def _twitch_stream_offline_context(data: dict | None) -> str:
             raw = broadcaster.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9918,6 +10111,11 @@ def _twitch_shoutout_created_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9957,6 +10155,11 @@ def _twitch_shield_mode_end_context(data: dict | None) -> str:
             raw = moderator.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -9988,6 +10191,11 @@ def _twitch_shared_modiversary_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -10040,6 +10248,11 @@ def _twitch_shared_chat_user_untimedout_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -10075,6 +10288,11 @@ def _twitch_shared_chat_user_unbanned_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -10110,6 +10328,11 @@ def _twitch_shared_chat_user_timedout_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -10130,8 +10353,9 @@ def _twitch_shared_chat_user_timedout_context(data: dict | None) -> str:
     if isinstance(duration, int) and not isinstance(duration, bool) and 0 <= duration <= 2_147_483_647:
         parts.append(f"timeout_duration_seconds={duration}")
     reason = data.get("reason")
-    if isinstance(reason, str) and reason.strip():
-        # Bound work before normalization and redaction; the result remains untrusted data.
+    if (isinstance(reason, str) and reason.strip()
+            and not any(ord(ch) < 32 or ord(ch) == 127 for ch in reason[:1000])):
+        # Reject control characters before normalization; the result remains untrusted data.
         clean = " ".join(reason[:1000].split())
         clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
         clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", clean)
@@ -10156,6 +10380,11 @@ def _twitch_shared_chat_user_banned_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -10202,6 +10431,11 @@ def _twitch_moderator_added_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -10239,6 +10473,11 @@ def _twitch_moderator_removed_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -10430,6 +10669,11 @@ def _twitch_chat_follower_mode_off_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -10472,6 +10716,11 @@ def _twitch_chat_message_deleted_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -10511,6 +10760,11 @@ def _twitch_chat_slow_mode_off_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -10561,6 +10815,11 @@ def _twitch_chat_unique_mode_off_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -10634,6 +10893,11 @@ def _twitch_chat_message_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -10729,6 +10993,11 @@ def _twitch_follow_event_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -10767,6 +11036,11 @@ def _twitch_gift_sub_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -11050,6 +11324,11 @@ def _twitch_resub_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -11124,6 +11403,11 @@ def _twitch_reward_redemption_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -11198,6 +11482,11 @@ def _twitch_reward_redemption_updated_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -11260,6 +11549,11 @@ def _twitch_prime_paid_upgrade_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -11375,6 +11669,11 @@ def _twitch_gift_paid_upgrade_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -11446,6 +11745,11 @@ def _twitch_gift_bomb_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -11525,6 +11829,11 @@ def _twitch_cheer_event_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -11667,6 +11976,11 @@ def _twitch_chat_emote_mode_on_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
@@ -11705,6 +12019,11 @@ def _twitch_chat_cleared_context(data: dict | None) -> str:
             raw = value.get(field)
             if (isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 100
                     and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)):
+                if field == "login" and (
+                    len(raw) > 25 or not raw.isascii()
+                    or not raw.replace("_", "").isalnum()
+                ):
+                    continue
                 clean = " ".join(raw.strip().split())
                 if clean and not any(ord(ch) < 32 for ch in clean):
                     fields.append(f"{output}={clean}")
