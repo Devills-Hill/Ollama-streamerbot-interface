@@ -1,3 +1,12 @@
+### Use actual control and surrogate characters in dispatch actor identity tests — December 31, 2026
+
+- Dell1 CI for revision `f170156e728ab14548be28a619bedf59bfd5e550`: **2,189 passed, 1 failed** in `DispatchGateTests.test_noncanonical_or_non_scalar_actor_identity_is_rejected`.
+- The test used double-escaped `\\n`, `\\x7f`, and `\\ud800` strings, which are printable backslash sequences and therefore valid actor IDs. The production canonical-identity validator correctly accepted them.
+- Replaced the fixtures with actual LF, DEL and surrogate code points using `chr()`. Production identity validation remains unchanged.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Do not let zero cooldown block on a backwards clock — December 31, 2026
 
 - Dell1 CI reached **2,179 passed, 1 failed** in `test_inspect_matches_reserve_after_clock_moves_backwards`.
