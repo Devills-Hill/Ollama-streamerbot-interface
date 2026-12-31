@@ -1,3 +1,10 @@
+### Match safe-retry dashboard bound assertion to renderer variable — December 31, 2026
+
+- Dell1 CI reached **2,206 passed, 1 failed** in `test_dashboard_renders_bounded_safe_retry_candidates`.
+- The renderer correctly caps the candidate array with `candidates.slice(0,100)`; the test expected the same expression with a different local variable name (`items`).
+- Updated the source-contract assertion to verify the actual bounded expression. Dashboard behavior is unchanged.
+- Status: test correction committed to `develop`; full-suite verification pending.
+
 ### Make prior-cooldown rollback test admit its temporary reservation legitimately — December 31, 2026
 
 - Dell1 CI reached **2,203 passed, 1 failed** in `test_release_restores_prior_committed_cooldown_and_rate_history`.
