@@ -1,3 +1,10 @@
+### Make Twitch bot-echo suppression independent of OAuth status-store availability — December 31, 2026
+
+- Deeper trace of native chat admission showed the first echo guard runs before Native Actions and Commands/Redeems, but it queried the OAuth status store for the bot ID. If that store was temporarily unavailable, it logged and continued; the later chat-handler check was too late to prevent an own-message command/action from being admitted.
+- Changed the early guard to use the bot user ID pinned to the active EventSub WebSocket, and reject a normalized event whose embedded bot ID disagrees with that active session. The token-status fallback is retained only for older adapter shapes without a pinned WebSocket identity and requires an explicitly connected token.
+- Removed the redundant late guard. The regression now simulates an OAuth status-store outage while the active WebSocket still has the bot identity, and asserts the event is rejected before Native Actions and command/redeem dispatch.
+- The full Dell1 suite for revision `54bc1b9` completed with **3,151 passed, 30 failed**; the failures remain in the event-policy test module. A run including this change is in progress.
+
 ### Suppress Twitch bot echoes by authenticated stable user identity — December 31, 2026
 
 - Critical-path review found that native Twitch chat echo suppression depended on a configurable login string, even though EventSub normalization already carries both the authenticated bot user ID and the chatter user ID. A stale configured login could therefore let the bot's own sent message pass addressed-chat trigger evaluation and feed back into the LLM.
