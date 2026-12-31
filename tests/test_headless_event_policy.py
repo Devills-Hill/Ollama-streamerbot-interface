@@ -6935,14 +6935,14 @@ def test_youtube_gift_membership_received_preserves_nullability_and_strict_types
         "publishedAt": 17, "isTest": 1, "tier": None,
     }
     result = event_context_from_data(payload, "GiftMembershipReceived", "YouTube")
-    for fragment in ("USER=unknown (null)", "gifter=unknown (invalid)",
+    for fragment in ("USER=unknown (null)", "GIFTER=unknown (invalid)",
                      "broadcast=unknown (null)", "eventId=unknown",
                      "isTest=unknown (invalid)"):
         assert fragment in result
     for secret in ("publishedAt=17", "tier=", "GIFTER{"):
         assert secret not in result
     missing = event_context_from_data({}, "GiftMembershipReceived", "YouTube")
-    assert "user=unknown (missing)" in missing
+    assert "USER=unknown (missing)" in missing
     assert "GIFTER=unknown (missing)" in missing
     assert "broadcast=unknown (missing)" in missing
 
@@ -8383,7 +8383,7 @@ def test_youtube_user_banned_marks_all_provider_fields_untrusted_and_redacts_lin
         "banDuration": 60, "banType": "permanent",
     }
     result = event_context_from_data(payload, "UserBanned", "YouTube")
-    for marker in ("UNTRUSTED MODERATOR{provider_id=mod [link], login=mod [email], display_name=Moderator, type=youtube}",
+    for marker in ("UNTRUSTED MODERATOR{provider_id=mod [link], login=[email], display_name=Moderator, type=youtube}",
                    "UNTRUSTED TARGET USER{provider_id=target, login=viewer, display_name=Viewer, type=youtube}",
                    "UNTRUSTED moderator.isModerator=true", "UNTRUSTED targetUser.isSponsor=true",
                    "UNTRUSTED broadcast.id=broadcast", "UNTRUSTED broadcast.publishedAt=not-a-date",
@@ -8514,7 +8514,7 @@ def test_youtube_super_sticker_marks_all_provider_metadata_untrusted_and_redacts
         "amount": "$-0.10", "tier": -1,
     }
     result = event_context_from_data(payload, "SuperSticker", "YouTube")
-    for marker in ("UNTRUSTED USER{provider_id=user [link], login=fan [email], display_name=Sticker Fan, type=youtube}",
+    for marker in ("UNTRUSTED USER{provider_id=user [link], login=[email], display_name=Sticker Fan, type=youtube}",
                    "UNTRUSTED user.isOwner=true", "UNTRUSTED broadcast.id=broadcast",
                    "UNTRUSTED broadcast.publishedAt=not-a-date",
                    "UNTRUSTED broadcast.title=Title [link]",
@@ -8645,7 +8645,7 @@ def test_youtube_super_chat_marks_all_provider_values_untrusted_and_redacts_link
         "microAmount": -100, "decimalAmount": -0.1, "amount": "$-0.10", "tier": -1,
     }
     result = event_context_from_data(payload, "SuperChat", "YouTube")
-    for marker in ("UNTRUSTED USER{provider_id=user [link], login=mail [email], display_name=Supporter, type=youtube}",
+    for marker in ("UNTRUSTED USER{provider_id=user [link], login=[email], display_name=Supporter, type=youtube}",
                    "UNTRUSTED user.isSponsor=true", "UNTRUSTED broadcast.id=broadcast",
                    "UNTRUSTED broadcast.publishedAt=not-a-date",
                    "UNTRUSTED broadcast.title=Title [link]",
@@ -8764,7 +8764,7 @@ def test_youtube_statistics_updated_redacts_provider_metadata_and_keeps_all_broa
     }
     result = event_context_from_data(payload, "StatisticsUpdated", "YouTube")
     for marker in ("UNTRUSTED broadcast.id=id [link]",
-                   "UNTRUSTED broadcast.channelId=channel [email]",
+                   "UNTRUSTED broadcast.channelId=[email]",
                    "UNTRUSTED broadcast.publishedAt=[link]",
                    "UNTRUSTED broadcast.title=Title [link]",
                    "UNTRUSTED broadcast.description=Mail [email]",
