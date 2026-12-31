@@ -1,3 +1,10 @@
+### Fix backup retention descriptor capability test instrumentation — December 31, 2026
+
+- Dell1 CI for revision `ac97542dfacfc829f435790f18041b430a983c50` reached **1,962 passed, 1 failed** in `BackupSchedulerTests.test_retention_directory_descriptor_is_close_on_exec`.
+- Root cause: the test replaced `os.open` with a tracking wrapper, but the scheduler correctly checks `os.supports_dir_fd` by function identity. The wrapper was not in that capability set, so the test itself made a supported operation appear unavailable.
+- Updated the test to explicitly register its transparent wrapper in the mocked capability set for the duration of the assertion. Production fail-closed capability checks are unchanged.
+- Status: test correction committed to `develop`; fresh Dell1 full-suite verification pending.
+
 ### Update restore rollback test for descriptor-relative moves — December 31, 2026
 
 - Dell1 CI for revision `5da05cda648166f6a0a1d385aeeaf6481daf716b`: **1,958 passed, 1 failed** in `BackupManagerTests.test_restore_rolls_back_original_data_if_snapshot_install_fails`.
