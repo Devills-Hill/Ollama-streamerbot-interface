@@ -13485,9 +13485,16 @@ class TwitchRfc3339OffsetRoutingParityRegressionTests(unittest.TestCase):
 
     def test_reward_redemption_accepts_timezone_offset(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
-        event = NormalizedEvent(platform="twitch", channel_id=None, actor_id=None, occurred_at=None, delivery_id="test-event-13185", provider="twitch", event_type="channel.reward_redemption",
+        event = NormalizedEvent(platform="twitch", channel_id="123", account_id="123",
+            actor_id="456", occurred_at=None, delivery_id="test-event-13185",
+            provider="twitch", event_type="channel.reward_redemption",
             data={"redeemed_at": "2026-12-27T13:00:00+01:00",
-                "reward": {"id": "12345", "cost": 100}})
+                "redemption_id": "redemption-1", "broadcaster_user_id": "123",
+                "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                "user_id": "456", "user_login": "viewer", "user_name": "Viewer",
+                "user_input": "", "status": "unfulfilled",
+                "reward": {"id": "12345", "title": "Reward",
+                    "prompt": "Redeem this reward", "cost": 100}})
         self.assertTrue(matches_trigger(trigger, event))
 
 
