@@ -3022,7 +3022,8 @@ class NativeTwitchProviderAdapter:
                     and isinstance(broadcaster_status.get("missing_required_scopes", []), list)
                     and not broadcaster_status.get("missing_required_scopes", [])):
                 broadcaster_subscription_client = TwitchEventSubSubscriptionClient(
-                    self.client_id, self.broadcaster_oauth
+                    self.client_id, self.broadcaster_oauth,
+                    expected_user_id=self.broadcaster_user_id,
                 )
         # The moderator grant is a separate OAuth token. It may share the
         # broadcaster socket only when it represents that same Twitch user;
@@ -3038,7 +3039,8 @@ class NativeTwitchProviderAdapter:
                     and isinstance(moderator_status.get("scopes"), list)
                     and all(isinstance(scope, str) for scope in moderator_status["scopes"])):
                 moderator_subscription_client = TwitchEventSubSubscriptionClient(
-                    self.client_id, self._moderation_oauth
+                    self.client_id, self._moderation_oauth,
+                    expected_user_id=self.broadcaster_user_id,
                 )
         self._moderator_subscription_client = moderator_subscription_client
         # A Twitch WebSocket session can only contain subscriptions created
@@ -3061,6 +3063,13 @@ class NativeTwitchProviderAdapter:
         else:
             self._websocket.broadcaster_subscription_client = None
             self._websocket.defer_broadcaster_optional = broadcaster_subscription_client is not None
+
+        # Bind every EventSub Helix subscription client to the identity
+        # that owns its WebSocket session. This prevents a re-authorized
+        # different account from creating subscriptions on an old session.
+        bind_subscription_identity = getattr(self._subscription_client, "bind_user_identity", None)
+        if callable(bind_subscription_identity):
+            bind_subscription_identity(bot_user_id)
 
         # Keep Helix chat sends on the same bot identity as this EventSub
         # session. The sender re-checks this pin both before and after token
