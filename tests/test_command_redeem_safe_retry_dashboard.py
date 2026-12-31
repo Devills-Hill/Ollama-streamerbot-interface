@@ -57,7 +57,7 @@ class SafeRetryDashboardTests(unittest.TestCase):
         self.assertIn('status("Safe retry queued ("+result.outcome+")', self.script)
         self.assertIn('await load()', self.script)
         self.assertIn('historyRecords=data.dispatch_history?.records||[]', self.script)
-        self.assertIn('finally{busy=false;renderSafeRetryCandidates(dispatchHealth?.safe_retry_candidates);}', self.script)
+        self.assertIn('finally{busy=false;await refreshSafeRetryCandidates();}', self.script)
 
 
 if __name__ == "__main__":

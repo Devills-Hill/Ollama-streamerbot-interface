@@ -1,3 +1,10 @@
+### Assert safe-retry candidate refresh in action finalizer — December 31, 2026
+
+- Dell1 CI reached **2,208 passed, 1 failed** in `test_retry_action_uses_existing_safe_retry_endpoint`.
+- The retry handler refreshes candidates from the dedicated safe-retry API in its `finally` block; the test still expected the earlier local-only renderer call.
+- Updated the assertion to verify the authoritative candidate refresh after both success and failure.
+- Status: test correction committed to `develop`; full-suite verification pending.
+
 ### Assert the current unified reload path after safe retry — December 31, 2026
 
 - Dell1 CI reached **2,208 passed, 1 failed** in `test_retry_action_uses_existing_safe_retry_endpoint`.
