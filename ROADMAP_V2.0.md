@@ -3968,3 +3968,12 @@
 - Root cause was an invalid synthetic EventSub envelope: the test marked a community gift anonymous but retained a non-null `user_id`, login, display name and normalized actor. Twitch's anonymous community-gift payload explicitly nulls those user identity fields. Updated the shared test builder to model that protocol contract; production validation remains strict.
 - Also aligned the OAuth scope contract assertions with the three manage scopes already requested for the documented warning, unban-request and suspicious-user permission alternatives.
 - Status: fixture and scope assertions corrected; fresh full-suite verification pending.
+
+
+### Chat command identity regression test isolation — December 31, 2026
+
+- Dell1 full-suite run `2212beb93561d130fda859bba4f39752` at revision `bd3a787214b6d5a96195f9507efb0d48aae19ecc` reached **1,874 passed, 1 failed** in `NativeTwitchChatCommandPayloadTests.test_command_trigger_matches_twitch_viewer_identity_filters`.
+- Root cause was test isolation, not a production identity-matching defect: the test reused one router and one EventSub delivery ID across multiple independent filter configurations. The router correctly enforces exactly-once delivery admission, so later route calls were suppressed as duplicates.
+- Updated the test to use a fresh router for each independent match/mismatch assertion. This preserves and explicitly documents the production exactly-once behaviour; no production code was relaxed.
+- Test commit: `89c052d21c320bc4435c25cde56bbd8af24ba126`.
+- Status: fixture corrected; rerun against latest develop pending.
