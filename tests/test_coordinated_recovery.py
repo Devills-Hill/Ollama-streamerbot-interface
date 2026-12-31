@@ -552,6 +552,7 @@ class CoordinatedRecoveryResolutionTests(CoordinatedRecoveryPreviewTests):
         marker = self.root / "cross-thread-transaction-marker.json"
         first_entered = threading.Event()
         release_first = threading.Event()
+        second_started = threading.Event()
         second_entered = threading.Event()
         errors = []
 
@@ -566,6 +567,7 @@ class CoordinatedRecoveryResolutionTests(CoordinatedRecoveryPreviewTests):
 
         def second_owner():
             try:
+                second_started.set()
                 with _transaction_guard(marker):
                     second_entered.set()
             except BaseException as error:
@@ -576,6 +578,7 @@ class CoordinatedRecoveryResolutionTests(CoordinatedRecoveryPreviewTests):
         first.start()
         self.assertTrue(first_entered.wait(1))
         second.start()
+        self.assertTrue(second_started.wait(1))
         self.assertFalse(second_entered.wait(0.1))
         release_first.set()
         first.join(timeout=2)
