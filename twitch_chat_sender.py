@@ -65,6 +65,10 @@ class TwitchChatSender:
             raise ValueError("A Twitch broadcaster user-token provider is required.")
         self.token_provider = token_provider
         self.broadcaster_token_provider = broadcaster_token_provider
+        # The provider adapter binds this to the bot identity used by its
+        # EventSub session. A later OAuth account switch must not silently
+        # make Helix replies originate from a different bot.
+        self._expected_bot_user_id: str | None = None
         self.broadcaster_user_id = broadcaster_user_id.strip()
         self.session = session or requests.Session()
         self._cooldown_lock = threading.Lock()
@@ -77,6 +81,18 @@ class TwitchChatSender:
         # Otherwise concurrent callers can all pass the check before one
         # receives a 429 and establishes the shared cooldown.
         self._send_lock = threading.Lock()
+
+    def bind_bot_identity(self, bot_user_id: str) -> None:
+        """Pin chat sends to the bot identity used by the active EventSub session."""
+        if (not isinstance(bot_user_id, str) or not bot_user_id.strip()
+                or len(bot_user_id) > 256 or not bot_user_id.isascii()
+                or any(ord(char) < 33 or ord(char) > 126 for char in bot_user_id)):
+            raise ValueError("A valid Twitch bot user ID is required.")
+        with self._send_lock:
+            if (self._expected_bot_user_id is not None
+                    and self._expected_bot_user_id != bot_user_id):
+                raise RuntimeError("Twitch chat sender is already bound to another bot identity.")
+            self._expected_bot_user_id = bot_user_id
 
     def cooldown_health(self) -> dict[str, object]:
         """Return bounded, identity-free diagnostics for the sender-wide cooldown."""
@@ -320,7 +336,9 @@ class TwitchChatSender:
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"Twitch {account_label} authorization metadata is unavailable.")
             sender_user_id = status.get("user_id")
             scopes = status.get("scopes")
-            expected_user_id = None if bot_identity else self.broadcaster_user_id
+            expected_user_id = (
+                self._expected_bot_user_id if bot_identity else self.broadcaster_user_id
+            )
             if (status.get("connected") is not True or not isinstance(sender_user_id, str)
                     or not sender_user_id.strip() or len(sender_user_id) > 256
                     or (expected_user_id is not None and sender_user_id != expected_user_id)):
