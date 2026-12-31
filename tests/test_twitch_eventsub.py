@@ -1399,22 +1399,37 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(client._notification_callback_errors, 0)
 
     def test_terminal_event_rejection_is_deduplicated_without_pending_retry(self):
+        import tempfile
+        from pathlib import Path
         from provider_contracts import EventAdmissionOutcome
-        calls = []
-        client = TwitchEventSubWebSocketClient(
-            broadcaster_user_id="channel-1", bot_user_id="bot-1",
-            subscription_client=object(),
-            on_event=lambda event: calls.append(event) or EventAdmissionOutcome.REJECTED,
-        )
-        frame = self.frame()
-        client._handle_frame(frame)
-        self.assertEqual(client._notification_admitted, 0)
-        self.assertEqual(client._notification_rejected, 1)
-        self.assertEqual(client._notification_callback_errors, 0)
-        self.assertEqual(len(client._notification_pending_admissions), 0)
-        client._handle_frame(frame)
-        self.assertEqual(len(calls), 1)
-        self.assertEqual(client._notification_duplicate_count, 1)
+        with tempfile.TemporaryDirectory() as root:
+            calls = []
+            history_path = Path(root) / "eventsub-history.json"
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=object(),
+                on_event=lambda event: calls.append(event) or EventAdmissionOutcome.REJECTED,
+                history_path=history_path,
+            )
+            frame = self.frame()
+            client._handle_frame(frame)
+            self.assertEqual(client._notification_admitted, 0)
+            self.assertEqual(client._notification_rejected, 1)
+            self.assertEqual(client._notification_callback_errors, 0)
+            self.assertEqual(len(client._notification_pending_admissions), 0)
+            self.assertTrue(history_path.is_file())
+
+            # The terminal rejection is a durable delivery decision, not just
+            # an in-memory cache entry; a restarted socket must suppress it.
+            restarted = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=object(),
+                on_event=lambda event: calls.append(event) or EventAdmissionOutcome.ACCEPTED,
+                history_path=history_path,
+            )
+            restarted._handle_frame(frame)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(restarted._notification_duplicate_count, 1)
 
     def test_pending_retry_terminal_rejection_is_removed_and_checkpoints_dedupe(self):
         from provider_contracts import EventAdmissionOutcome
