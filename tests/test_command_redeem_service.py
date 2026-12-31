@@ -557,7 +557,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 self.calls.append(kwargs)
                 return "applied"
 
-        for status in (["fulfilled"], {"status": "fulfilled"}, None, "pending"):
+        for status in (["fulfilled"], {"status": "fulfilled"}, None, "pending", "unknown", "unfulfilled"):
             with self.subTest(status=status):
                 store = StatusStore()
                 service = NativeDispatchService()
@@ -572,7 +572,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
 
 
-    def test_reward_status_sync_persists_all_documented_statuses(self):
+    def test_reward_status_sync_persists_only_terminal_update_statuses(self):
         class StatusStore:
             def __init__(self):
                 self.calls = []

@@ -1,3 +1,9 @@
+### Tighten redemption-update contract regression coverage — December 31, 2026
+
+- Extended the Twitch redemption update validation tests to explicitly reject both `unknown` and `unfulfilled` update states, while preserving them in the durable store's broader state model for initial/reconciled redemption records.
+- Renamed the update-path success test to describe its actual contract: only terminal update statuses (`fulfilled`, `canceled`) are persisted through EventSub update synchronization.
+- The production restriction is already committed in `dc0f3fac`; this follow-up makes the regression boundary explicit.
+
 ### Restrict redemption-update synchronization to final Twitch status transitions — December 31, 2026
 
 - Dell1 CI for revision `d24ae1738a0af70b652d1a5d14b2f157dbf2d503`: **2,362 passed, 1 failed** in `test_twitch_status_update_rejects_creation_status`.
