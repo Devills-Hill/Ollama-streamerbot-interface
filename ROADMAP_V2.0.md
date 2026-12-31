@@ -1,3 +1,10 @@
+### Chat moderation timestamp regression fixture — December 31, 2026
+
+- Dell1 CI for revision `ef1de2fdc7347c425aa31eb34cfab913f9b4f815`: **1,902 passed, 1 failed**. The failing RFC3339-offset test constructed a `channel.chat.user_message_hold` trigger instead of the implemented generic `channel.chat.message_moderation` trigger, and omitted the required broadcaster/user identity envelope and message fields.
+- Corrected the test to retain its timestamp-offset assertion while using a valid Native Action trigger and normalized Twitch chat-moderation envelope. No production behavior was relaxed.
+- Status: fixture correction committed; full-suite verification pending.
+
+
 ### Moderator/VIP membership actor identity — December 31, 2026
 
 - Dell1 full-suite run `bd204661884590e713f7cb5b20477241` reached **1,899 passed, 1 failed** in `TwitchModeratorVipEnvelopeIdentityTests.test_moderator_and_vip_membership_events_reject_unexpected_actor`.
