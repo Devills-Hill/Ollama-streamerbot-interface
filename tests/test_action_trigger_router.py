@@ -13675,14 +13675,17 @@ class TwitchAutoModNormalizedPayloadCompletenessTests(unittest.TestCase):
             with self.subTest(missing=missing):
                 self.assertEqual(self._route("automod.message.hold", data), [])
 
-    def test_decision_requires_common_fields_and_decision_status(self):
+    def test_decision_requires_common_fields_and_treats_status_as_optional_context(self):
         complete = self._data()
         for key in ("level", "category"):
             complete.pop(key)
         complete["status"] = "approved"
         self.assertEqual(len(self._route("automod.message.update", complete)), 1)
+        without_status = dict(complete)
+        without_status.pop("status")
+        self.assertEqual(len(self._route("automod.message.update", without_status)), 1)
         for missing in ("broadcaster_user_login", "moderator_user_name", "user_login",
-                        "message_id", "message", "status"):
+                        "message_id", "message"):
             data = dict(complete)
             data.pop(missing)
             with self.subTest(missing=missing):
