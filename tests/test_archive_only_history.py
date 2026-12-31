@@ -14,21 +14,24 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
         runtime = root / "runtime"
         runtime.mkdir(mode=0o700)
         archive_path = root / "external" / "idempotency-archive.json"
-        journal = ActionInvocationJournal(
-            runtime / "invocations.json", max_records=1,
-            idempotency_archive_path=archive_path,
-        )
-
-        def record_completed(job_id, action_id, key):
+        def record_completed(journal, job_id, action_id, key):
             journal.record(job_id, action_id, "default", "pending", idempotency_key=key)
             journal.record(job_id, action_id, "default", "running", idempotency_key=key)
             journal.record(job_id, action_id, "default", "completed", idempotency_key=key)
 
-        record_completed("job-one", "action-one", "provider:one")
-        exported = journal.export_idempotency_archive()
+        # Bootstrap the configured external archive from a separate verified
+        # source journal; the configured journal must never admit keyed work
+        # before its external tombstone archive has been installed.
+        source = ActionInvocationJournal(runtime / "source-invocations.json", max_records=1)
+        record_completed(source, "job-one", "action-one", "provider:one")
+        exported = source.export_idempotency_archive()
+        journal = ActionInvocationJournal(
+            runtime / "invocations.json", max_records=1,
+            idempotency_archive_path=archive_path,
+        )
         journal.bootstrap_configured_idempotency_archive(exported)
-        record_completed("job-two", "action-two", "provider:two")
-        record_completed("job-three", "action-three", "provider:three")
+        record_completed(journal, "job-two", "action-two", "provider:two")
+        record_completed(journal, "job-three", "action-three", "provider:three")
         return journal
 
     def test_portable_checkpoint_must_match_its_later_chain_prefix(self):
