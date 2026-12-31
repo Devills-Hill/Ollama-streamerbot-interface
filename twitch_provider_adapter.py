@@ -5143,8 +5143,6 @@ class NativeTwitchProviderAdapter:
             ):
                 return True
         if permission == "moderator":
-            if self._moderation_oauth is None:
-                raise PermissionError("Moderator role authorization is unavailable.")
             if lookup(
                 self.broadcaster_oauth, "moderation:read",
                 "https://api.twitch.tv/helix/moderation/moderators",
