@@ -1,3 +1,11 @@
+### Use valid Twitch numeric user IDs in EventSub identity-pin tests — December 31, 2026
+
+- The first focused run exposed a test-fixture error before exercising the new identity check: EventSub subscription conditions validate Twitch user IDs as numeric strings, but the new test used labels such as `bot-1` and `channel-1`.
+- Corrected the synthetic IDs to numeric Twitch-shaped values (`200` bot, `100` broadcaster). The production identity binding is unchanged.
+- Status: fixture corrected; rerun the identity-pin class in isolation next.
+
+
+
 ### Run a focused Twitch EventSub and sender regression batch before the full suite — December 31, 2026
 
 - The latest full-suite batch still exposed unrelated dashboard, diagnostics and historical-test contract mismatches before reaching the newly added EventSub identity regressions.
