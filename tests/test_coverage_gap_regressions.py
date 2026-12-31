@@ -1226,12 +1226,13 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("ordinary Cheer schema", guidance)
         self.assertIn("do not generate a public reaction", guidance)
 
-    def test_twitch_coin_cheer_other_source_does_not_inherit_opaque_contract(self):
+    def test_twitch_coin_cheer_other_source_remains_opaque(self):
         payload = {"user": {"login": "provider_user", "name": "Provider User"},
                    "message": "provider payload"}
         details = event_context_from_data(payload, "CoinCheer", "OtherProvider")
-        self.assertNotIn("OPAQUE EVENT: Twitch.CoinCheer", details)
-        self.assertIn("provider_user", details)
+        self.assertIn("OPAQUE EVENT: OtherProvider.CoinCheer", details)
+        self.assertNotIn("provider_user", details)
+        self.assertNotIn("provider payload", details)
 
     def test_twitch_community_goal_contribution_is_opaque_and_silent(self):
         payload = {
@@ -1254,12 +1255,13 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("do not infer contributor", guidance)
         self.assertIn("do not generate a public reaction", guidance)
 
-    def test_twitch_community_goal_contribution_other_source_does_not_inherit_opaque_contract(self):
+    def test_twitch_community_goal_contribution_other_source_remains_opaque(self):
         payload = {"user": {"login": "provider_user", "name": "Provider User"},
                    "message": "provider payload"}
         details = event_context_from_data(payload, "CommunityGoalContribution", "OtherProvider")
-        self.assertNotIn("OPAQUE EVENT: Twitch.CommunityGoalContribution", details)
-        self.assertIn("provider_user", details)
+        self.assertIn("OPAQUE EVENT: OtherProvider.CommunityGoalContribution", details)
+        self.assertNotIn("provider_user", details)
+        self.assertNotIn("provider payload", details)
 
     def test_twitch_community_goal_ended_is_opaque_and_silent(self):
         payload = {
@@ -1284,12 +1286,13 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("legacy trigger variables", guidance)
         self.assertIn("do not generate a public reaction", guidance)
 
-    def test_twitch_community_goal_ended_other_source_does_not_inherit_opaque_contract(self):
+    def test_twitch_community_goal_ended_other_source_remains_opaque(self):
         payload = {"user": {"login": "provider_user", "name": "Provider User"},
                    "message": "provider payload"}
         details = event_context_from_data(payload, "CommunityGoalEnded", "OtherProvider")
-        self.assertNotIn("OPAQUE EVENT: Twitch.CommunityGoalEnded", details)
-        self.assertIn("provider_user", details)
+        self.assertIn("OPAQUE EVENT: OtherProvider.CommunityGoalEnded", details)
+        self.assertNotIn("provider_user", details)
+        self.assertNotIn("provider payload", details)
 
     def test_twitch_cheer_separates_cheerer_from_channel_and_extracts_documented_facts(self):
         payload = {
