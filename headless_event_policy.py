@@ -15897,6 +15897,13 @@ def event_reaction_guidance(
             "was raided or that it sent a raid. Describe only the neutral raid activity supported by "
             "the supplied details; do not invent a raider, destination, or direction."
         )
+    if str(source or "").strip().casefold() == "twitch" and name in {"rewardcreated", "rewarddeleted", "rewardupdated"}:
+        return (
+            f"Twitch.{readable.title().replace(' ', '')} has no matching source-specific WebSocket event contract. "
+            "Keep the payload opaque; do not infer a reward, redeemer, broadcaster, creator, moderator, "
+            "reward title/cost, redemption identifier, input, timestamp or status from undocumented fields "
+            "or Action trigger variables. No public reaction or reward action is authorized."
+        )
     if any(x in name for x in ("cheer", "bits")):
         return "For this " + category + " cheer event, thank the chatter and acknowledge only the supplied Bits amount."
     if any(x in name for x in ("superchat", "supersticker", "donation", "donordrive", "kofi", "tip", "patreon", "fourthwall", "streamlabs", "tipeee", "treatstream")):
