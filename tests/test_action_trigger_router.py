@@ -13391,7 +13391,7 @@ class TwitchGuestStarEnvelopeIdentityTests(unittest.TestCase):
         self.assertFalse(matches_trigger(trigger, self._event()))
 
 class TwitchModeratorVipEnvelopeIdentityTests(unittest.TestCase):
-    def _event(self, event_type="channel.moderator.add", *, account_id="100", actor_id=None):
+    def _event(self, event_type="channel.moderator.add", *, account_id="100", actor_id="200"):
         return NormalizedEvent(
             provider="twitch", platform="twitch", event_type=event_type,
             channel_id="100", account_id=account_id, actor_id=actor_id,
