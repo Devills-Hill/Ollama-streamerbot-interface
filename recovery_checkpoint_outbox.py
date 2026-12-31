@@ -498,7 +498,11 @@ class RecoveryCheckpointOutbox:
             pending = self._document["pending"]
             if pending is not None and pending["checkpoint"]["checkpoint_id"] == inflight_id:
                 self._document["pending"] = None if entry["state"] in {"delivered", "exhausted"} else entry
-            elif entry["state"] in {"delivered", "exhausted"}:
+            if entry["state"] in {"delivered", "exhausted"}:
+                # A terminal result belongs in durable history even when the
+                # completed attempt still matches the current pending slot.
+                # The previous elif silently discarded normal successful
+                # deliveries, losing the evidence used by recovery and dedupe.
                 self._document["history"].append(entry)
                 if len(self._document["history"]) > MAX_HISTORY:
                     delivered_entries = [
