@@ -1428,7 +1428,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_valid_unbadged_chatter_matches_viewer_role_filter(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="100", actor_id="200",
+            channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="viewer-role-filter",
             data={
                 "text": "hello", "roles": [], "user_id": "200",
