@@ -1,3 +1,11 @@
+### Keep unknown-provider Twitch slow-mode event pairs opaque in regression tests — December 31, 2026
+
+- The next full-suite run passed 2,500 tests and exposed one stale cross-provider expectation. The test assumed an unknown provider reusing the Twitch-only `ChatSlowModeChanged` event name would fall back to generic identity extraction.
+- The current policy intentionally keeps unknown source/event pairs opaque and does not recursively extract payload aliases. Updated the test to assert the `OtherProvider.ChatSlowModeChanged` opaque contract and that its supplied identity/message are not surfaced.
+- Status: fixture expectation aligned with the strict source/event trust boundary; full-suite rerun pending.
+
+
+
 ### Preserve non-sensitive text around redacted URLs and email in Twitch chat regression — December 31, 2026
 
 - The next full-suite run passed 2,472 tests and reached the detailed Twitch chat-context fixture. The sanitizer correctly replaced the URL and email but retained the harmless words `mail me`; the expected string had accidentally omitted those words.
