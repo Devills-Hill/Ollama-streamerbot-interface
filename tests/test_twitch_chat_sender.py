@@ -300,6 +300,19 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertTrue(call["stream"])
         self.assertTrue(session.response.closed)
 
+    def test_bound_bot_identity_rejects_reauthorized_different_account(self):
+        sender, session, tokens = self.make_sender()
+        sender.bind_bot_identity("bot-1")
+        self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, "sent")
+        self.assertEqual(len(session.calls), 1)
+        tokens.store.value["user_id"] = "bot-2"
+        result = sender.send_chat(OutboundMessage("twitch", "hello again"))
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertIn("does not match the channel", result.detail)
+        self.assertEqual(len(session.calls), 1)
+        with self.assertRaises(RuntimeError):
+            sender.bind_bot_identity("bot-3")
+
     def test_sender_identity_change_during_token_refresh_blocks_http_send(self):
         class ReconnectedTokens(FakeTokens):
             def get_valid_access_token(self):
