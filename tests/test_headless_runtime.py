@@ -7278,6 +7278,9 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             terminal = runtime.queue_normalized_provider_event(invalid_scope_event)
             self.assertIs(terminal, EventAdmissionOutcome.REJECTED)
             self.assertFalse(terminal)
+            accepted = runtime.queue_normalized_provider_event(valid_event)
+            self.assertIs(accepted, EventAdmissionOutcome.ACCEPTED)
+            runtime._discard_queued_events()
             runtime.event_queue = queue.Queue(maxsize=1)
             runtime.event_queue.put_nowait(({"source": "Twitch"}, runtime.session_generation))
             runtime._event_overflow_capacity = 0
