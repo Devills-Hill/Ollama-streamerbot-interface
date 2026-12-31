@@ -1,3 +1,10 @@
+### Correct read-only Twitch recovery asset description — December 31, 2026
+
+- Verified `twitch-recovery.js` only reads `/api/v1/twitch/eventsub/diagnostics`; its previous asset inventory description incorrectly called it a controls module. Updated the description to identify it as a read-only redemption recovery diagnostics/checkpoint-history panel. Retry controls remain documented under the Native Twitch health module.
+- Status: documentation corrected.
+
+
+
 ### Refresh dashboard asset inventory for Native Twitch and Commands & Redeems modules — December 31, 2026
 
 - Updated `web/ASSETS.md` to remove obsolete Streamer.bot descriptions and document the current Native Twitch event guidance/catalogue, EventSub health, Commands & Redeems health, subscription/redemption recovery, profile backup and Commands & Redeems editor modules.
