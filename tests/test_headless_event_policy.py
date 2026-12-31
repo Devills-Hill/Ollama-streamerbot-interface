@@ -1386,7 +1386,7 @@ def test_twitch_guest_star_settings_update_uses_only_documented_settings_and_no_
         "privateSetting": "must-not-be-used",
     }
     result = event_context_from_data(payload, "GuestStarSettingsUpdate", "Twitch")
-    assert "createdAt (untrusted string; not date-validated)=2026-12-21T18:00:00Z" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
     assert "groupLayout=tiled" in result
     assert "slotCount=4" in result
     for field in (
@@ -1702,7 +1702,7 @@ def test_twitch_moderator_added_keeps_actor_target_and_broadcaster_distinct():
     assert "CHANNEL BROADCASTER (context only" in result
     assert "login=devills_hill" in result
     assert "wrong_person" not in result
-    assert "createdAt (untrusted string; not date-validated)=2026-12-21T18:00:00Z" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
 
     guidance = event_reaction_guidance("Twitch", "ModeratorAdded")
     assert "data.moderator is the actor" in guidance
@@ -1772,7 +1772,7 @@ def test_twitch_moderator_removed_keeps_actor_target_and_broadcaster_distinct():
     assert "CHANNEL BROADCASTER (context only" in result
     assert "login=devills_hill" in result
     assert "wrong_person" not in result
-    assert "createdAt (untrusted string; not date-validated)=2026-12-21T18:00:00Z" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
 
     guidance = event_reaction_guidance("Twitch", "ModeratorRemoved")
     assert "data.moderator is the actor" in guidance
@@ -1846,7 +1846,7 @@ def test_twitch_modiversary_keeps_anniversary_subject_and_broadcaster_distinct()
     assert "CHANNEL BROADCASTER (context only" in result
     assert "login=devills_hill" in result
     assert "months=36" in result
-    assert "createdAt (untrusted string; not date-validated)=2026-12-21T18:00:00Z" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
     for withheld in ("untrusted visible message", "untrusted system message", "untrusted part",
                      "private-message-id", "wrong_person", "monthsSubscribed"):
         assert withheld not in result
@@ -1917,7 +1917,7 @@ def test_twitch_pay_it_forward_keeps_forwarder_original_gifter_and_broadcaster_d
     assert "CHANNEL BROADCASTER (context only" in result and "login=devills_hill" in result
     assert "user.monthsSubscribed=18" in result and "user.role=1" in result
     assert "user.subscribed=true" in result and "user.subscriptionTier=1000" in result
-    assert "createdAt (untrusted string; not date-validated)=2026-12-21T18:00:00Z" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
     for withheld in ("untrusted system message", "private-message-id", "wrong_person", "example.invalid"):
         assert withheld not in result
 
@@ -4327,7 +4327,7 @@ def test_twitch_shield_mode_begin_keeps_moderator_as_only_documented_person():
     }
     result = event_context_from_data(payload, "ShieldModeBegin", "Twitch")
     assert "MODERATOR (moderator; actor){provider_id=mod-id, login=mod_login, display_name=Moderator, type=user}" in result
-    assert "createdAt (untrusted string; not date-validated)=2026-12-21T18:00:00Z" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
     assert "startedAt=2026-12-21T17:59:30Z" in result
     assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
     for withheld in ("not_a_moderator", "target-id", "must_not_be_imported", "duration"):
@@ -4349,7 +4349,7 @@ def test_twitch_shield_mode_begin_null_moderator_and_strict_metadata():
     }
     result = event_context_from_data(payload, "ShieldModeBegin", "Twitch")
     assert "MODERATOR (moderator; actor)=unknown" in result
-    assert "createdAt (untrusted string; not date-validated)=2026-12-21T18:00:00Z" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
     assert "startedAt=" not in result
     assert "isSharedChatHost=false" in result and "isTest=true" in result
     assert "isInSharedChat=" not in result and "isFromSharedChatGuest=" not in result
@@ -4380,7 +4380,7 @@ def test_twitch_shared_modiversary_keeps_subject_and_channel_contexts_distinct()
     assert "SHARED CHAT SOURCE (origin channel context only){provider_id=source-id" in result
     assert "user.role=1" in result and "user.subscribed=true" in result
     assert "user.monthsSubscribed=24" in result and "months=36" in result
-    assert "createdAt (untrusted string; not date-validated)=2026-12-21T18:00:00Z" in result
+    assert "createdAt=2026-12-21T18:00:00Z" in result
     assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
     for withheld in ("untrusted visible message", "untrusted system message", "untrusted part",
                      "private-message-id", "private-source-message-id", "example.invalid", "wrong_person"):
