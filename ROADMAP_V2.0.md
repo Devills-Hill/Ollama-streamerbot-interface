@@ -1,3 +1,11 @@
+### Preserve non-sensitive text around redacted URLs and email in Twitch chat regression — December 31, 2026
+
+- The next full-suite run passed 2,472 tests and reached the detailed Twitch chat-context fixture. The sanitizer correctly replaced the URL and email but retained the harmless words `mail me`; the expected string had accidentally omitted those words.
+- Updated the exact expected sanitized text to `Hello chat! [link] mail me [email]`. The test still checks sender/broadcaster/reply identity separation and private content exclusion.
+- Status: fixture expectation corrected; full-suite rerun pending.
+
+
+
 ### Assert the public-reaction prohibition semantically across internal Twitch status guidance — December 31, 2026
 
 - The next full-suite run passed 2,472 tests before finding a wording-only mismatch in the bot EventSub status guidance: current contract says “does not authorize a public reaction”, while the test expected “no public reaction”. Other internal connection guidance uses “do not generate a public reaction”.
