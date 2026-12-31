@@ -1,3 +1,11 @@
+### Assert all three provider admission outcomes explicitly — December 31, 2026
+
+- Extended the headless runtime admission regression to assert the successful queue path returns `EventAdmissionOutcome.ACCEPTED` as well as the existing terminal `REJECTED` and temporary `RETRY` cases.
+- This locks the three-state contract at the runtime boundary rather than relying only on boolean truthiness.
+- Status: focused assertion committed; full-suite verification pending.
+
+
+
 ### Diagnose Dell1 full-suite stall with faulthandler-enabled rerun — December 31, 2026
 
 - Dell1 CI job `23c28775deb79385e7b5c335eb182e8b`, revision `183ebe5c2adcb0bfe4523fca3ec9122430e0aab8`, reached 29% and timed out at the 30-minute cap with no failure traceback; the quiet progress log did not identify the active test.
