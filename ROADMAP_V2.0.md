@@ -794,3 +794,11 @@
 
 
 
+
+
+### Fix Twitch Helix drop-reason sanitization — December 31, 2026
+
+- Dell1 focused sender CI for revision `1c2343604790dbd2fbe4f9f3226abea9bbdcb6cb`: **68 passed, 1 failed** in `TwitchChatSenderTests.test_rejected_acknowledgement_exposes_sanitized_helix_drop_reason`.
+- Root cause: the sanitizer used `" ".join(generator).split()`, producing a list after `split()`; the caller then concatenated that list to a string, raising `TypeError` on Twitch's HTTP-200 rejected-message acknowledgement.
+- Corrected the order to remove invalid surrogate characters, replace control characters with spaces, collapse whitespace, and return a string. This preserves readable bounded diagnostics without raising while handling Helix policy drops.
+- Status: production fix committed to `develop`; focused and full-suite verification pending. No live Twitch send was performed.
