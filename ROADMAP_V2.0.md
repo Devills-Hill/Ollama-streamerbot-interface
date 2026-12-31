@@ -2,7 +2,7 @@
 
 - Dell1 CI reached **2,038 passed, 1 failed** in `test_thread_root_metadata_never_counts_as_direct_reply_to_bot`.
 - The compatibility parser treated `userLogin` as a direct reply target even when thread-root metadata was present. In threaded messages that field can identify the current chatter; only an explicit parent login can establish a reply-to-bot trigger.
-- Updated reply-target resolution to prefer explicit parent fields and ignore the chatter fallback whenever thread-root metadata is present. Added a regression test covering both parent and thread identity.
+- Kept the shared reply-target parser's existing compatibility contract, and applied the stricter rule specifically at the AI trigger boundary: when thread-root metadata exists, only explicit parent fields can trigger a bot reply. Added regression coverage for parent and thread identity.
 - Status: production fix and focused tests committed to `develop`; full-suite verification pending.
 
 ### Align character audit regression with privacy-preserving identifier hashing — December 31, 2026
