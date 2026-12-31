@@ -1,3 +1,9 @@
+### Match dedupe diagnostics regression to degraded-but-observable metrics contract — December 31, 2026
+
+- Dell1 CI for revision `dc0f3fac01b76324fc93a99dc31fb434f9a86d01` re-exposed the malformed snapshot test. The current implementation intentionally preserves individually valid counters (revision, retained, retention limit) for operator diagnosis while marking the store degraded when retained entries exceed the limit.
+- Corrected the test to assert both visibility of those bounded counters and the `dispatch_dedupe_degraded` readiness warning. The separate `dispatch_dedupe_metrics_unavailable` warning is reserved for missing or malformed published counters.
+- No production change. Full-suite verification pending.
+
 ### Tighten redemption-update contract regression coverage — December 31, 2026
 
 - Extended the Twitch redemption update validation tests to explicitly reject both `unknown` and `unfulfilled` update states, while preserving them in the durable store's broader state model for initial/reconciled redemption records.

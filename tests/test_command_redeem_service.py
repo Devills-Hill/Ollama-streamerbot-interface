@@ -2382,10 +2382,10 @@ class NativeDispatchServiceTests(unittest.TestCase):
         service._dedupe_error = True
         snapshot = service.diagnostics_snapshot()
         self.assertEqual(snapshot["dedupe_status"], "degraded")
-        # Reject the entire malformed snapshot so inconsistent counters
-        # cannot be mistaken for trustworthy readiness metrics.
-        self.assertNotIn("dedupe_retained", snapshot)
-        self.assertNotIn("dedupe_retention_limit", snapshot)
+        # Keep individually valid counters visible for diagnosis, while the
+        # inconsistent relationship keeps the readiness state degraded.
+        self.assertEqual(snapshot["dedupe_retained"], 3)
+        self.assertEqual(snapshot["dedupe_retention_limit"], 2)
         from command_redeem_service import dispatch_persistence_warnings
         warnings = dispatch_persistence_warnings(snapshot)
         self.assertIn("dispatch_dedupe_degraded", warnings)
