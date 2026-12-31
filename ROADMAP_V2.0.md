@@ -1,3 +1,11 @@
+### Preserve terminal rejection in the dashboard-facing Twitch health contract — December 31, 2026
+
+- The typed EventSub admission change introduced `retry_last_outcome="terminal_rejection"`, but `NativeTwitchProviderAdapter.runtime_health()` still allow-listed only the previous outcomes and converted the new value to `"unknown"`.
+- Added `terminal_rejection` to the bounded health contract and extended the adapter health regression to verify it reaches the dashboard-facing snapshot unchanged.
+- Status: reporting fix and regression committed to `develop`; full-suite verification pending.
+
+
+
 ### Join the exact worker that raises a process-control exception in regression test — December 31, 2026
 
 - Tightened the worker-exit regression synchronization further: capture the exact consumer thread that injects `SystemExit` and join it directly before asserting the remaining sibling count. The previous bounded diagnostics polling was valid but less deterministic than waiting for the worker whose terminal state the test is measuring.
