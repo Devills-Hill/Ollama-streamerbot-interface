@@ -10,14 +10,15 @@ def normalize_bot_login(value: Any) -> str:
 
 def normalize_chat_identity(chatter: dict[str, Any], data: dict[str, Any]) -> tuple[str, str]:
     """Return normalized account login and display label from the native Twitch event envelope."""
-    login = str(
+    raw_login = str(
         chatter.get("userLogin") or chatter.get("login") or data.get("username")
         or chatter.get("userName") or ""
-    ).strip().casefold()
+    ).strip()
+    login = raw_login.casefold()
     display = str(
         chatter.get("userName") or chatter.get("name") or chatter.get("displayName")
-        or chatter.get("display_name") or login or "Viewer"
-    ).strip() or login or "Viewer"
+        or chatter.get("display_name") or raw_login or "Viewer"
+    ).strip() or raw_login or "Viewer"
     return login, display
 
 
