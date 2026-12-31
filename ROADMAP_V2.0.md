@@ -1,3 +1,12 @@
+### Archive-only history test fixture follows invocation journal state machine — December 31, 2026
+
+- Dell1 CI for revision `7a8d065c24d4c4024a770a562692e042474886b8`: **1,928 passed, 1 failed** in `ArchiveOnlyHistorySnapshotTests.test_archive_history_pages_are_bound_to_verified_snapshot`.
+- The archive-history fixture attempted to create terminal journal records directly with `status="completed"`; the journal correctly requires new records to begin as `pending` and transition through `running` before completion.
+- Updated the test helper to record the valid pending → running → completed lifecycle for each archive entry. No production code change.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Validate inactive shoutout filter configuration without cross-direction matching — December 31, 2026
 
 - Dell1 CI for revision `e4c2137a6ae68993fbb7d886a17d7cea62ff4fa0`: **1,841 passed, 1 failed** in `TwitchShoutoutDisplayNameFilterTests.test_display_name_filters_reject_mismatch_missing_and_invalid_values`.
