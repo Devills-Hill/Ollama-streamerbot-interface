@@ -260,14 +260,21 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
     def test_assessment_filter_uses_one_snapshot_for_membership_and_page(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = self._configured_journal(Path(directory))
+            archive_sha256 = journal.export_idempotency_archive()["sha256"]
             def lookup(keys):
                 return {
-                    hashlib.sha256("provider:one".encode("utf-8")).hexdigest():
-                    {"assessment": "reviewed"}
+                    hashlib.sha256("provider:one".encode("utf-8")).hexdigest(): {
+                        "assessment": "outcome_unknown",
+                        "archive_sha256": archive_sha256,
+                        "audit_sequence": 1,
+                        "audit_hash": "b" * 64,
+                        "recorded_at": "2026-12-26T00:00:00Z",
+                        "assertion_verified": False,
+                    }
                 }
             page = journal.list_archive_only_invocations(
                 limit=10, assessment_filter="assessed", assessment_lookup=lookup
             )
             self.assertEqual([item["idempotency_key"] for item in page["records"]],
                              ["provider:one"])
-            self.assertEqual(page["records"][0]["operator_assessment"]["assessment"], "reviewed")
+            self.assertEqual(page["records"][0]["operator_assessment"]["assessment"], "outcome_unknown")
