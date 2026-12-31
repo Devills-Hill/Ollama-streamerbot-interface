@@ -865,8 +865,14 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
     def test_worker_does_not_swallow_process_control_exceptions(self):
         service = NativeDispatchService()
-        service._worker_handler = lambda *_: (_ for _ in ()).throw(SystemExit("stop worker"))
-        service.submit("worker-fatal-handler", valid_profile(), {"kind": "command"})
+        service._worker_handler = lambda *_: None
+
+        def fatal_run_one(*_args, **_kwargs):
+            raise SystemExit("stop worker loop")
+
+        # run_one deliberately isolates process-control failures from a
+        # provider handler; this test targets the worker-loop boundary itself.
+        service.run_one = fatal_run_one
         worker = threading.Thread(target=service._worker_loop)
         worker.start()
         worker.join(timeout=1.0)

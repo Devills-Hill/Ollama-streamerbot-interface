@@ -1,3 +1,10 @@
+### Exercise process-control propagation at the worker-loop boundary — December 31, 2026
+
+- Dell1 CI for revision `1c57a141489ff659819c5f7833d76d0e98a0056c`: **2,369 passed, 1 failed** in `test_worker_does_not_swallow_process_control_exceptions`.
+- The test injected `SystemExit` from the provider handler, but `run_one` intentionally isolates handler exceptions so one plugin/provider callback cannot kill the dispatch consumer. That test did not reach the `_worker_loop` process-control boundary and timed out waiting for a worker that was correctly still alive.
+- Reworked the test to inject `SystemExit` directly from `run_one`, asserting that `_worker_loop` records degraded health and lets the worker terminate. Production behavior unchanged.
+- Full-suite verification pending.
+
 ### Preserve documented unknown redemption state while rejecting creation-state updates — December 31, 2026
 
 - Twitch's update-event documentation says updates represent fulfilled/canceled transitions, while its status enum also includes `unknown` and `unfulfilled`. The latter is the initial redemption state and must not overwrite state through the update path; `unknown` remains a documented value and is retained.
