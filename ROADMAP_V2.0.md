@@ -1,3 +1,11 @@
+### Archive assessment snapshot fixture matches verified audit schema — December 31, 2026
+
+- Dell1 CI for revision `671671bd6693eb5a272e1e4ab3582d44fd5939e6`: **1,933 passed, 1 failed**. The archive-history assessment test supplied only `assessment` and `audit_sequence`; the reader correctly requires a complete, archive-bound audit record including archive digest, audit hash, RFC3339 timestamp and an explicitly unverified assertion.
+- Updated the fixture to provide the complete validated audit metadata and use one of the supported assessment outcomes. The test still changes the assessment between pages to prove snapshot invalidation.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Archive history snapshot fixture reserves an ordinary journal slot — December 31, 2026
 
 - Dell1 CI for revision `342e740f243ada418af6fae1eee88f13439e423e`: **1,932 passed, 1 failed**. The snapshot invalidation case attempted to append a non-keyed invocation to a one-record journal already holding a non-evictable idempotency tombstone; the journal correctly refused to evict the keyed record.
