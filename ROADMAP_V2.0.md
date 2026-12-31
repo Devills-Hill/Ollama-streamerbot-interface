@@ -1,3 +1,13 @@
+### Pin Twitch EventSub subscription clients to the WebSocket account identity — December 31, 2026
+
+- Runtime audit found a real re-authorization gap: the chat sender already pins its Helix token to the bot identity and re-checks it after refresh, but `TwitchEventSubSubscriptionClient` previously fetched whichever account token was currently stored without checking that the account still owned the active WebSocket session. Re-authorizing the bot or broadcaster OAuth store to a different account while a socket remained alive could therefore attempt inventory/reconciliation or optional subscription creation under the wrong identity.
+- Added an optional immutable `expected_user_id` binding to EventSub subscription clients. Bound clients validate the stored connected account before and after token acquisition; mismatch or unreadable identity fails closed before Helix network I/O. Rebinding to a different identity is rejected.
+- The adapter now binds its bot subscription client to the authenticated bot ID and constructs broadcaster/moderator subscription clients pinned to the broadcaster ID. This matches Twitch's user-token ownership rules and the existing separate-socket design.
+- Added regressions for pre-refresh account mismatch, identity change during refresh, same-account success, and attempted client rebinding.
+- Status: production identity pin and focused tests committed to `develop`; bounded full-suite run pending.
+
+
+
 ### Correct remaining dashboard, retirement and diagnostics test contracts — December 31, 2026
 
 - The next triage batch identified stale UI assertions after the dashboard's modular editor updates:
