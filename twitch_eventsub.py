@@ -19,7 +19,7 @@ from collections import OrderedDict
 from datetime import datetime, timezone
 import threading
 import time
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import urlsplit
 
 import requests
@@ -3623,7 +3623,8 @@ class TwitchEventSubWebSocketClient:
 
     def __init__(self, *, broadcaster_user_id: str, bot_user_id: str,
                  subscription_client: TwitchEventSubSubscriptionClient,
-                 on_event, broadcaster_subscription_client=None,
+                 on_event: Callable[[NormalizedEvent], bool | EventAdmissionOutcome | None],
+                 broadcaster_subscription_client=None,
                  on_status=None, websocket_factory=None,
                  clock=None, sleeper=None, history_path=None,
                  broadcaster_only=False, defer_broadcaster_optional=False,
