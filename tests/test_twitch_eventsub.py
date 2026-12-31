@@ -297,6 +297,40 @@ class TwitchEventSubDocumentedEmptyConditionTests(unittest.TestCase):
                 self.assertEqual(result["missing"], [])
                 self.assertEqual(result["stale"], [])
 
+    def test_inventory_reader_accepts_documented_empty_optional_condition_fields(self):
+        cases = (
+            ("channel.raid", {"from_broadcaster_user_id": "",
+                              "to_broadcaster_user_id": "52669597"}),
+            ("channel.channel_points_custom_reward_redemption.add",
+             {"broadcaster_user_id": "52669597", "reward_id": ""}),
+            ("channel.channel_points_custom_reward_redemption.update",
+             {"broadcaster_user_id": "52669597", "reward_id": ""}),
+        )
+        for event_type, condition in cases:
+            with self.subTest(event_type=event_type):
+                class InventorySession:
+                    def __init__(self):
+                        self.response = FakeResponse(status=200, payload={
+                            "data": [{
+                                "id": "sub-existing", "type": event_type,
+                                "version": "1", "status": "enabled",
+                                "condition": condition,
+                                "transport": {
+                                    "method": "websocket", "session_id": "session-1",
+                                },
+                            }],
+                            "pagination": {},
+                        })
+                    def get(self, url, **kwargs):
+                        return self.response
+
+                client = TwitchEventSubSubscriptionClient(
+                    "client-id", FakeTokenProvider(), session=InventorySession(),
+                )
+                inventory = client.list_subscriptions(subscription_type=event_type)
+                self.assertEqual(len(inventory), 1)
+                self.assertEqual(inventory[0]["condition"], condition)
+
     def test_nonempty_optional_condition_remains_a_distinct_subscription(self):
         import twitch_eventsub
 

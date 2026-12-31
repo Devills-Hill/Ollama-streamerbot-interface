@@ -3073,7 +3073,9 @@ class TwitchEventSubSubscriptionClient:
                         if not isinstance(condition, dict):
                             diagnostic_stage = "inventory_record_condition_shape"
                             raise ValueError
-                        condition_failure = _eventsub_condition_failure(condition)
+                        condition_failure = _eventsub_condition_failure(
+                            _normalized_eventsub_condition(item.get("type"), condition)
+                        )
                         if condition_failure is not None:
                             diagnostic_stage = "inventory_" + condition_failure
                             raise ValueError
