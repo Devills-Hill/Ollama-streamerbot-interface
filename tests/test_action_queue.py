@@ -1246,7 +1246,19 @@ class QueueFailureIsolationTests(unittest.TestCase):
             self.assertTrue(scheduler.cancel(cancelled_id))
             scheduler.resume()
             self.assertTrue(completed.wait(2))
-            jobs = {item["id"]: item for item in scheduler.snapshot(include_completed=True)["jobs"]}
+            # The runner signals from inside the callable, just before the
+            # worker commits its terminal state. Wait for scheduler finalization
+            # rather than treating the callable's event as a completion signal.
+            deadline = time.monotonic() + 2
+            jobs = {}
+            while time.monotonic() < deadline:
+                jobs = {
+                    item["id"]: item
+                    for item in scheduler.snapshot(include_completed=True)["jobs"]
+                }
+                if jobs.get(good_id, {}).get("status") == "completed":
+                    break
+                time.sleep(0.005)
             self.assertEqual(jobs[failed_id]["status"], "failed")
             self.assertEqual(jobs[timed_out_id]["status"], "timed_out")
             self.assertEqual(jobs[cancelled_id]["status"], "cancelled")
