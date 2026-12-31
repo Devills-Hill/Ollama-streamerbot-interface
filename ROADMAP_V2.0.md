@@ -1,3 +1,11 @@
+### Verify EventSub identity pin and Twitch chat sender reliability as a focused batch — December 31, 2026
+
+- Dell1 CI job `ec961d8a0a4c9f9839fb124911ade255` passed all four new EventSub bound-identity regressions (4 passed, 7,960 deselected).
+- Expanded the focused batch to include the full Twitch chat sender test class, covering cooldown serialization, reply identity, OAuth selection, delivery acknowledgements and durable metrics failure handling.
+- Status: sender reliability changes are queued for focused verification; full suite remains a separate required gate.
+
+
+
 ### Preserve confirmed Twitch chat outcomes when metrics storage fails — December 31, 2026
 
 - Sender audit found two concrete reliability issues:
