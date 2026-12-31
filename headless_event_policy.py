@@ -966,6 +966,10 @@ def _twitch_power_up_redemption_context(data: dict | None) -> str:
     import re
     if not isinstance(data, dict):
         return "POWER-UP REDEEMER (user; never substitute broadcaster)=unknown; CHANNEL BROADCASTER (context only; not the redeemer)=unknown."
+    # A customPowerUp object belongs to the separate CustomPowerUpRedemption
+    # event. Never project its user or input into the standard PowerUp event.
+    if "customPowerUp" in data:
+        return "POWER-UP REDEEMER (user; never substitute broadcaster)=unknown; CHANNEL BROADCASTER (context only; not the redeemer)=unknown."
 
     def clean_string(value: object, limit: int = 160) -> str:
         if (not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
