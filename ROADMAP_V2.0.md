@@ -4049,3 +4049,11 @@
 - Dell1 CI job `9b618f7985d81c28fc3649e060f1c76a` at revision `db8dfcdc243fe4badf3d14856d62b2e19741098c` stopped after **1,280 passed, 1 failed** in `NativeActionTriggerRouterTests.test_twitch_founder_badge_satisfies_subscriber_role_filters`.
 - The synthetic Twitch role event omitted the authenticated broadcaster `account_id`; role-based matching intentionally fails closed unless the normalized account identity matches the channel identity. Added `account_id="100"` to the fixture without relaxing production checks.
 - Regression fixture commit: `4ffc578020786910e580eb830890e4b525167177`. A new full-suite CI run is required.
+
+
+### Unbadged viewer-role fixture authenticated broadcaster binding — December 31, 2026
+
+- Dell1 full-suite job `f2a05b0e6aada21c7baa6caec6d40ecf` at revision `2b504c5606a1f18da6f82c2682033d2fe7ac16a5` stopped after **1,287 passed, 1 failed** in `NativeActionTriggerRouterTests.test_valid_unbadged_chatter_matches_viewer_role_filter`.
+- The synthetic unbadged chatter event omitted normalized `account_id`. Viewer-role inference is intentionally permitted only when Twitch's authenticated broadcaster account, channel ID and payload broadcaster ID agree; an empty badge list alone must not grant viewer authority. Added `account_id="100"` to the valid fixture. Production fail-closed role validation is unchanged.
+- Test fixture commit: `d1e06c26ff3dd6da4e7f3d2cf0c244c2e7be098e`.
+- Status: fixture corrected; focused and full-suite verification pending.
