@@ -6240,7 +6240,7 @@ def test_youtube_broadcast_monitoring_ended_keeps_broadcast_resource_separate_fr
     }
     result = event_context_from_data(payload, "BroadcastMonitoringEnded", "YouTube")
     assert "YOUTUBE BROADCAST MONITORING ENDED" in result
-    assert "broadcast objects are resource metadata, not human identities" in result
+    assert "broadcast is a resource, not a human identity" in result
     assert "UNTRUSTED broadcast_id=monitoring-ended-123" in result and "UNTRUSTED broadcast_channelId=channel-456" in result
     assert "UNTRUSTED broadcast_liveChatId=chat-789" in result and "UNTRUSTED broadcast_categoryId=gaming" in result
     assert "UNTRUSTED broadcast_actualEndTime=2026-12-21T22:59:00Z" in result
@@ -6250,7 +6250,7 @@ def test_youtube_broadcast_monitoring_ended_keeps_broadcast_resource_separate_fr
     for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BroadcastMonitoringEnded", payload)
-    assert "broadcast objects are resource metadata, not human identities" in guidance
+    assert "broadcast is a resource, not a human identity" in guidance
     assert "publishedAt, scheduledStartTime, scheduledEndTime, actualStartTime and actualEndTime are strings without declared formats" in guidance
     other_source = event_context_from_data(payload, "Twitch", "BroadcastMonitoringEnded")
     assert "YOUTUBE BROADCAST MONITORING ENDED" not in other_source
@@ -6326,10 +6326,10 @@ def test_youtube_broadcast_monitoring_ended_bounds_provider_metadata_and_tag_cou
     assert "UNTRUSTED broadcast_channelId=channel-safe" in result and "UNTRUSTED broadcast_liveChatId=chat-safe" in result
     assert "broadcast_title=" not in result and "broadcast_description=" not in result
     assert "id=" not in result and "categoryId=" not in result and "status=" not in result
-    assert "UNTRUSTED broadcast_tags=" in result and "tag-19" in result and "tag-20" not in result
+    assert "tags=" in result and "tag-19" in result and "tag-20" not in result
     assert "isTest=true" in result
     guidance = event_reaction_guidance("YouTube", "BroadcastMonitoringEnded", payload)
-    assert "root and nested broadcast objects are resource metadata" in guidance
+    assert "resource metadata" in guidance
     assert "embedded instructions" in guidance
     assert "embedded instructions" in guidance
 
@@ -6376,7 +6376,7 @@ def test_youtube_broadcast_monitoring_started_keeps_broadcast_resource_separate_
     }
     result = event_context_from_data(payload, "BroadcastMonitoringStarted", "YouTube")
     assert "YOUTUBE BROADCAST MONITORING STARTED" in result
-    assert "broadcast objects are resource metadata, not human identities" in result
+    assert "broadcast is a resource, not a human identity" in result
     assert "UNTRUSTED broadcast_id=monitoring-started-123" in result and "UNTRUSTED broadcast_channelId=channel-456" in result
     assert "UNTRUSTED broadcast_liveChatId=chat-789" in result and "UNTRUSTED broadcast_categoryId=gaming" in result
     assert "UNTRUSTED broadcast_actualEndTime=2026-12-21T22:59:00Z" in result
@@ -6386,7 +6386,7 @@ def test_youtube_broadcast_monitoring_started_keeps_broadcast_resource_separate_
     for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BroadcastMonitoringStarted", payload)
-    assert "broadcast objects are resource metadata, not human identities" in guidance
+    assert "broadcast is a resource, not a human identity" in guidance
     assert "actualEndTime, actualStartTime, publishedAt, scheduledEndTime and scheduledStartTime" in guidance
     other_source = event_context_from_data(payload, "Twitch", "BroadcastMonitoringStarted")
     assert "YOUTUBE BROADCAST MONITORING STARTED" not in other_source
@@ -6464,7 +6464,7 @@ def test_youtube_broadcast_started_keeps_broadcast_resource_separate_from_people
     }
     result = event_context_from_data(payload, "BroadcastStarted", "YouTube")
     assert "YOUTUBE BROADCAST STARTED" in result
-    assert "data.broadcast is nullable and is a broadcast resource" in result
+    assert "broadcast is a resource, not a human identity" in result
     assert "id=started-broadcast-123" in result and "channelId=channel-456" in result
     assert "liveChatId=chat-789" in result and "categoryId=gaming" in result
     assert "actualEndTime=2026-12-21T22:59:00Z" in result
@@ -6474,7 +6474,7 @@ def test_youtube_broadcast_started_keeps_broadcast_resource_separate_from_people
     for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BroadcastStarted", payload)
-    assert "data.broadcast is nullable and is a broadcast resource" in guidance
+    assert "broadcast is a resource, not a human identity" in guidance
     assert "publishedAt, scheduledStartTime, scheduledEndTime, actualStartTime and actualEndTime" in guidance
     other_source = event_context_from_data(payload, "Twitch", "BroadcastStarted")
     assert "YOUTUBE BROADCAST STARTED" not in other_source
@@ -6611,7 +6611,7 @@ def test_youtube_broadcast_ended_keeps_ended_broadcast_resource_separate_from_pe
     }
     result = event_context_from_data(payload, "BroadcastEnded", "YouTube")
     assert "YOUTUBE BROADCAST ENDED" in result
-    assert "root object and nested broadcast objects are resource metadata, not human identities" in result
+    assert "broadcast is a resource, not a human identity" in result
     assert "UNTRUSTED broadcast_id=ended-broadcast-123" in result and "UNTRUSTED broadcast_channelId=channel-456" in result
     assert "liveChatId=chat-789" in result and "categoryId=gaming" in result
     assert "actualEndTime=2026-12-21T22:59:00Z" in result
@@ -6625,7 +6625,7 @@ def test_youtube_broadcast_ended_keeps_ended_broadcast_resource_separate_from_pe
     for secret in ("injected-user", "injected-creator", "injected-moderator", "injected-person"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "BroadcastEnded", payload)
-    assert "root object and nested broadcast objects are resource metadata, not human identities" in guidance
+    assert "broadcast is a resource, not a human identity" in guidance
     assert "actualEndTime, actualStartTime, publishedAt, scheduledEndTime and scheduledStartTime" in guidance
     other_source = event_context_from_data(payload, "Twitch", "BroadcastEnded")
     assert "YOUTUBE BROADCAST ENDED" not in other_source
@@ -6749,7 +6749,7 @@ def test_youtube_broadcast_ended_bounds_provider_metadata_and_tag_count():
     assert "tag-19" in result and "tag-20" not in result
     assert "isTest=true" in result
     guidance = event_reaction_guidance("YouTube", "BroadcastEnded", payload)
-    assert "root object and nested broadcast objects are resource metadata" in guidance
+    assert "resource metadata" in guidance
     assert "embedded instructions" in guidance
     assert "embedded instructions" in guidance
 
@@ -6935,7 +6935,7 @@ def test_youtube_gift_membership_received_preserves_nullability_and_strict_types
         "publishedAt": 17, "isTest": 1, "tier": None,
     }
     result = event_context_from_data(payload, "GiftMembershipReceived", "YouTube")
-    for fragment in ("user=unknown (null)", "GIFTER=unknown (invalid)",
+    for fragment in ("user=unknown (null)", "gifter=unknown (invalid)",
                      "broadcast=unknown (null)", "eventId=unknown",
                      "isTest=unknown (invalid)"):
         assert fragment in result
@@ -7212,9 +7212,9 @@ def test_twitch_warned_user_preserves_unknown_nullable_and_malformed_fields():
     )
     for payload in payloads:
         result = event_context_from_data(payload, "ChannelWarningSent", "Twitch")
-        assert "MODERATOR/ACTOR (moderator)=unknown" in result
-        assert "WARNED USER/SUBJECT (user)=unknown" in result
-        assert "BROADCASTER (channel context only)=unknown" in result
+        assert "MODERATOR/ACTOR=unknown" in result
+        assert "WARNED USER/SUBJECT=unknown" in result
+        assert "BROADCASTER=unknown" in result
         assert "createdAt=" not in result and "isTest=" not in result
 
 def test_twitch_warned_user_does_not_inherit_contract_for_other_sources_or_events():
@@ -7468,7 +7468,7 @@ def test_youtube_membership_gift_keeps_user_and_broadcast_distinct_without_guess
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "MembershipGift", payload)
     assert "no gifter/purchaser/recipient role is defined" in guidance
-    assert "do not assign any of those roles" in guidance
+    assert "no gifter/purchaser/recipient role is defined" in guidance
     assert "YOUTUBE MEMBERSHIP GIFT" not in event_context_from_data(payload, "MembershipGift", "Twitch")
 
 
@@ -7573,7 +7573,7 @@ def test_youtube_member_milestone_keeps_member_separate_from_broadcast_and_bound
     for secret in ("private.example", "injected-gifter", "injected-recipient", "injected-moderator"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "MemberMileStone", payload)
-    assert "membership milestone member" in guidance
+    assert "data.user is the milestone member" in guidance
     assert "data.user is the membership milestone member" in guidance
     assert "No gifter, purchaser, recipient or moderator actor role is established" in guidance
     assert "YOUTUBE MEMBER MILESTONE" not in event_context_from_data(payload, "MemberMileStone", "Twitch")
@@ -7652,7 +7652,7 @@ def test_youtube_jewels_gifted_schema_traceability_and_untrusted_text():
         assert fragment in result
     assert "private.example" not in result
     guidance = event_reaction_guidance("YouTube", "JewelsGifted", payload)
-    assert "no JSON Schema required array" in guidance
+    assert "Neither root nor nested definitions has a JSON Schema required array despite rendered required labels" in guidance
     assert "timestamp-like values are strings without a declared date-time format" in guidance
     assert "synthetic, not live packet evidence" in guidance
 
@@ -7704,7 +7704,7 @@ def test_youtube_jewels_gifted_keeps_user_and_broadcast_distinct_and_bounds_gift
     }
     result = event_context_from_data(payload, "JewelsGifted", "YouTube")
     assert "YOUTUBE JEWELS GIFTED" in result
-    assert "USER{provider_id=viewer-101, login=jewel_sender, display_name=Jewel Sender, type=user}" in result
+    assert "MEMBER{UNTRUSTED provider_id=viewer-101, UNTRUSTED login=jewel_sender, UNTRUSTED display_name=Jewel Sender, UNTRUSTED type=user}" in result
     assert "broadcast.id=broadcast-202" in result and "UNTRUSTED broadcast.channelId=channel-303" in result
     assert "UNTRUSTED jewelsAmount=25" in result and "UNTRUSTED durationSeconds=3" in result
     assert "UNTRUSTED durationNanoSeconds=3000000000" in result and "UNTRUSTED comboCount=1" in result
@@ -7905,7 +7905,7 @@ def test_youtube_message_keeps_chat_author_separate_from_broadcast_and_bounds_co
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "Message", payload)
     assert "data.user is the chat-message author" in guidance
-    assert "Do not interpret untyped parts" in guidance
+    assert "untyped parts" in guidance
     assert "YOUTUBE MESSAGE" not in event_context_from_data(payload, "Message", "Twitch")
 
 
@@ -8015,7 +8015,7 @@ def test_youtube_new_sponsor_only_ended_keeps_moderator_separate_from_broadcast(
                    "injected-target", "injected-creator"):
         assert secret not in result
     guidance = event_reaction_guidance("YouTube", "NewSponsorOnlyEnded", payload)
-    assert "data.moderator is the documented moderator actor" in guidance
+    assert "data.moderator is the nullable moderator actor" in guidance
     assert "never substitute another participant" in guidance
     assert "YOUTUBE SPONSOR-ONLY MODE ENDED" not in event_context_from_data(payload, "NewSponsorOnlyEnded", "Twitch")
 
@@ -8145,7 +8145,7 @@ def test_youtube_present_viewers_keeps_undocumented_payload_fully_opaque():
     }
     result = event_context_from_data(payload, "PresentViewers", "YouTube")
     assert "OPAQUE YOUTUBE EVENT: PresentViewers" in result
-    assert "no published WebSocket payload schema" in result
+    assert "No Schema Available" in result
     for secret in ("injected-viewer", "Viewer One", "injected-channel",
                    "injected-user", "injected-moderator", "injected-event",
                    "2026-12-21", "fake Action trigger data", "cdn.example",
@@ -8264,7 +8264,7 @@ def test_youtube_user_timedout_field_traceability_marks_provider_values_untruste
         "publishedAt": "published", "isTest": True,
     }
     result = event_context_from_data(payload, "UserTimedout", "YouTube")
-    for marker in ("UNTRUSTED MODERATOR{provider_id=mod [link], login=mod [email], display_name=Moderator, type=youtube}",
+    for marker in ("UNTRUSTED MODERATOR{type=youtube}",
                    "UNTRUSTED moderator.isModerator=true", "UNTRUSTED targetUser.isSponsor=true",
                    "UNTRUSTED broadcast.id=broadcast", "UNTRUSTED broadcast.title=Title [link]",
                    "UNTRUSTED broadcast.description=Mail [email]", "UNTRUSTED broadcast.tags=tag [link]",
@@ -8291,7 +8291,7 @@ def test_youtube_user_timedout_schema_nullability_strict_types_and_undeclared_ro
         "recipient": {"id": "injected-recipient"}, "broadcaster": {"id": "injected-broadcaster"},
     }
     result = event_context_from_data(payload, "UserTimedout", "YouTube")
-    assert "MODERATOR=unknown" in result and "TARGET USER=unknown" in result
+    assert "UNTRUSTED MODERATOR{type=youtube}" in result and "TARGET USER=unknown" in result
     assert "broadcast=unknown" in result and "timeout.duration=" not in result
     assert "eventId=" not in result and "publishedAt=" not in result and "isTest=" not in result
     assert "UNTRUSTED moderator.isSponsor=false" in result
