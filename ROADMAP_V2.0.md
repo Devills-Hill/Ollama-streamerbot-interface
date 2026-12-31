@@ -1,3 +1,10 @@
+### Align event-policy regression tests with current strict source/schema contracts — December 31, 2026
+
+- Full-suite CI for the pre-triage revision reported 2,841 passed / 30 failed. Several event-policy assertions still required retired Streamer.bot provider names, undocumented actor fields, old guidance phrases, or source-less Twitch moderation extraction.
+- Updated the source-classification fixtures to use the current generic `Application` event provider (the external Streamer.bot runtime integration is retired).
+- Updated privacy/guidance assertions to the current schema-backed wording and explicit unknown-role semantics. Twitch moderation context fixtures now include the required source discriminator; gift and goal fixtures assert the documented identity labels and non-untrusted boolean metadata.
+- This is test-contract alignment, not an expansion of accepted payload fields. Production event extraction remains strict and source-scoped.
+
 ### Repair stale diagnostics and dashboard regression expectations exposed by full-suite run — December 31, 2026
 
 - Updated diagnostics tests to use the current runtime snapshot contract: Native Actions health is nested under `runtime.native_actions`, and native provider details are exposed under `components.native_providers`. A ready-runtime fixture now explicitly reports its scheduler worker as running instead of relying on an absent health snapshot.
