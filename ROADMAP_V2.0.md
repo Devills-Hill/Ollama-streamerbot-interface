@@ -4026,3 +4026,7 @@
 - Tightened role-badge authority so role-filtered chat events also require the normalized authenticated `account_id` to equal the broadcaster. This prevents a channel/payload identity from being accepted under a different authenticated account.
 - Production commit: `7130aa22610330299c6030cf414228b4a57a1fb7`.
 - Status: IMPLEMENTED — focused and full-suite verification pending.
+
+
+- Follow-up CI job `c52aaeaab22714f911e56e151360e9bb` reached **1,180 passed, 1 failed**. The stricter authenticated-account binding exposed an older synthetic role fixture that omitted `account_id`; updated that fixture to model the valid Twitch broadcaster-scoped envelope. Production fail-closed validation remains unchanged.
+- Regression fixture commit: `0953e4a08747c8e84509975f5ebfd8048065b6cf`.
