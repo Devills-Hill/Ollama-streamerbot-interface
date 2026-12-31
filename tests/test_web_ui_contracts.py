@@ -42,6 +42,16 @@ class WebUIContractTests(unittest.TestCase):
         raw_index = (root / "web/index.html").read_text(encoding="utf-8")
         self.assertIn("native-twitch-health.js?v=20261229-recovery-worker-health-1", raw_index)
 
+    def test_native_twitch_dashboard_labels_terminal_admission_rejection(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "web/assets/js/native-twitch-health.js").read_text(encoding="utf-8")
+        adapter = (root / "twitch_provider_adapter.py").read_text(encoding="utf-8")
+        self.assertIn('terminal_rejection: "Terminal rejection"', source)
+        self.assertIn('["EventSub last retry outcome", retryOutcome]', source)
+        self.assertIn('"terminal_rejection"', adapter)
+        index_html = (root / "web/index.html").read_text(encoding="utf-8")
+        self.assertIn("native-twitch-health.js?v=20261231-admission-outcome-1", index_html)
+
     def test_native_twitch_revocation_validation_matches_adapter_projection(self):
         root = Path(__file__).resolve().parents[1]
         source = (root / "web/assets/js/native-twitch-health.js").read_text(encoding="utf-8")
