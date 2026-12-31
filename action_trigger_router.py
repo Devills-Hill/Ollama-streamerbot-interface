@@ -4353,7 +4353,7 @@ class NativeActionTriggerRouter:
                                 fragments, ensure_ascii=False, allow_nan=False,
                                 separators=(",", ":"),
                             )
-                            if len(encoded_fragments.encode("utf-8")) <= 16_384:
+                            if len(encoded_fragments.encode("utf-8")) <= 8_192:
                                 chat_identity["messageFragments"] = encoded_fragments
                                 chat_identity["messageFragmentCount"] = len(fragments)
                         except (TypeError, ValueError, UnicodeError):
