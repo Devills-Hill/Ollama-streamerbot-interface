@@ -557,7 +557,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 self.calls.append(kwargs)
                 return "applied"
 
-        for status in (["fulfilled"], {"status": "fulfilled"}, None, "pending", "unknown", "unfulfilled"):
+        for status in (["fulfilled"], {"status": "fulfilled"}, None, "pending", "unfulfilled"):
             with self.subTest(status=status):
                 store = StatusStore()
                 service = NativeDispatchService()
@@ -580,7 +580,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 self.calls.append(kwargs)
                 return "applied"
 
-        for status in ("fulfilled", "canceled"):
+        for status in ("unknown", "fulfilled", "canceled"):
             store = StatusStore()
             service = NativeDispatchService()
             context = {

@@ -1,3 +1,9 @@
+### Preserve documented unknown redemption state while rejecting creation-state updates — December 31, 2026
+
+- Twitch's update-event documentation says updates represent fulfilled/canceled transitions, while its status enum also includes `unknown` and `unfulfilled`. The latter is the initial redemption state and must not overwrite state through the update path; `unknown` remains a documented value and is retained.
+- Refined `sync_twitch_reward_status` to accept `unknown`, `fulfilled`, and `canceled`, rejecting `unfulfilled` before storage. Updated the status synchronization tests accordingly.
+- Full-suite verification pending.
+
 ### Assert dedupe metric-integrity warning alongside degraded state — December 31, 2026
 
 - Dell1 CI for revision `1d3909bb01456f90d3f840b7d0ddbbda4aa523d8`: **2,259 passed, 1 failed**. The test correctly observed retained and limit counters, but omitted the metrics-integrity warning.
