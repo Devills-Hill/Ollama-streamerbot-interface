@@ -1,3 +1,12 @@
+### Stabilize queue terminal-state regression synchronization — December 31, 2026
+
+- Dell1 CI for revision `7d0576127b45f59526412dfe739eb8bfac6c0e11`: **825 passed, 1 failed** in `QueueFailureIsolationTests.test_failed_timed_out_and_cancelled_jobs_do_not_poison_queue`.
+- The test's `completed` event is set inside the runner callable, immediately before the scheduler worker commits the job's terminal status. Snapshotting as soon as that event fired raced the worker's finalization and intermittently observed `running`.
+- Updated the test to wait with a bounded deadline for the scheduler snapshot to show `completed`; production queue semantics are unchanged.
+- Status: fixture synchronization correction committed; full-suite verification pending.
+
+
+
 ### Membership backup round-trip fixture uses identity-key contract — December 31, 2026
 
 - Dell1 CI for revision `165871419ef6779cc28d6849173348a0c4446ae7`: **1,945 passed, 1 failed** in `BackupManagerTests.test_backup_restore_round_trips_viewer_membership_groups`.
