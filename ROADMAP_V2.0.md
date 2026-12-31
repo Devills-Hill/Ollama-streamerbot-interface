@@ -3960,3 +3960,11 @@
 - Updated the generic subscription test-event builder to default the required flag to `false` for end events; production validation remains unchanged.
 - Test commit: `7b8cee4a86b70de9cc94816efd23ead11c545a75`.
 - Status: fixture corrected; latest full-suite verification pending.
+
+
+### Anonymous community subscription gift identity fixture — December 31, 2026
+
+- Dell1 CI run `868d68312aecde921792bd81588a1cd6` at revision `15771707aab9f5f105af143078fb6b9ca70b9996` reached **1,871 passed, 1 failed** in `TwitchGenericSubscriptionEnvelopeTests.test_generic_envelope_projects_community_gift_and_anonymous_identity`.
+- Root cause was an invalid synthetic EventSub envelope: the test marked a community gift anonymous but retained a non-null `user_id`, login, display name and normalized actor. Twitch's anonymous community-gift payload explicitly nulls those user identity fields. Updated the shared test builder to model that protocol contract; production validation remains strict.
+- Also aligned the OAuth scope contract assertions with the three manage scopes already requested for the documented warning, unban-request and suspicious-user permission alternatives.
+- Status: fixture and scope assertions corrected; fresh full-suite verification pending.
