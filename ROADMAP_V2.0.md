@@ -3895,3 +3895,11 @@
 - Added the missing account-to-broadcaster equality requirement. Existing regression assertion for an account mismatch now exercises the production guard; anonymous and identified cheer actor rules remain unchanged.
 - Production commit: `dbd5591b449de190c6ec9294b53659aefec861c4`.
 - Status: IMPLEMENTED — NOT VERIFIED pending focused and full-suite execution.
+
+
+### Cheer action fixture authenticated broadcaster envelope — December 31, 2026
+
+- Dell1 full-suite run `a8420dbdcb02de1ae354466b7c72c319` on revision `ebbe531a8fbccf20a28a0910d8121b0e80941ce2` reached **1,223 passed, 1 failed** at `NativeActionTriggerRouterTests.test_cheer_trigger_filters_exact_cheerer_identity`.
+- The preceding production fix now correctly requires the normalized authenticated `account_id` to match the channel/broadcaster ID. This hand-built action-router fixture omitted `account_id`, so it no longer represented a valid authenticated EventSub envelope. Added `account_id="123"` to the fixture; production identity validation is unchanged.
+- Test-only commit: `bb267a388ee5190c567fa73c51c8fdd9a43dcc9d`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
