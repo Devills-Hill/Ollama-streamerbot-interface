@@ -546,6 +546,45 @@ class CoordinatedRecoveryResolutionTests(CoordinatedRecoveryPreviewTests):
         self.assertTrue(finished.is_set())
         self.assertEqual(errors, [])
 
+    def test_transaction_guard_still_serializes_distinct_threads(self):
+        import threading
+        from coordinated_recovery import _transaction_guard
+        marker = self.root / "cross-thread-transaction-marker.json"
+        first_entered = threading.Event()
+        release_first = threading.Event()
+        second_entered = threading.Event()
+        errors = []
+
+        def first_owner():
+            try:
+                with _transaction_guard(marker):
+                    first_entered.set()
+                    if not release_first.wait(2):
+                        raise AssertionError("first transaction was not released")
+            except BaseException as error:
+                errors.append(error)
+
+        def second_owner():
+            try:
+                with _transaction_guard(marker):
+                    second_entered.set()
+            except BaseException as error:
+                errors.append(error)
+
+        first = threading.Thread(target=first_owner, daemon=True)
+        second = threading.Thread(target=second_owner, daemon=True)
+        first.start()
+        self.assertTrue(first_entered.wait(1))
+        second.start()
+        self.assertFalse(second_entered.wait(0.1))
+        release_first.set()
+        first.join(timeout=2)
+        second.join(timeout=2)
+        self.assertFalse(first.is_alive())
+        self.assertFalse(second.is_alive())
+        self.assertTrue(second_entered.is_set())
+        self.assertEqual(errors, [])
+
     def test_transaction_guard_releases_outer_file_lock_after_nested_exception(self):
         from coordinated_recovery import _transaction_guard
         marker = self.root / "nested-exception-transaction-marker.json"
