@@ -151,6 +151,9 @@ class BackupSchedulerTests(unittest.TestCase):
                 backup_started.set()
                 if not allow_backup_to_finish.wait(5):
                     raise TimeoutError("Test did not release the scheduled backup.")
+                # A successful create_backup() always prepares the destination
+                # before the scheduler runs retention pruning.
+                (Path(path) / "backups").mkdir(mode=0o700, exist_ok=True)
                 return {"filename": "nr5-data-20261215T130000Z-12345678.tar.gz"}
 
             def run_backup():

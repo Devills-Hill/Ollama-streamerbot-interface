@@ -1,3 +1,9 @@
+### Complete backup scheduler concurrency fixture setup — December 31, 2026
+
+- Dell1 CI advanced past the descriptor capability regression and reported **1,966 passed, 1 failed** in `test_schedule_save_cannot_overwrite_running_backup_completion`.
+- Its mocked `create_backup()` returned success without creating the `backups` destination that the real operation guarantees before retention pruning. The fixture now establishes that postcondition; production scheduling and pruning code are unchanged.
+- Status: fixture correction committed to `develop`; full-suite verification pending.
+
 ### Match Twitch EventSub conditions to documented Helix response normalization — December 31, 2026
 
 - Twitch's current EventSub reference documents that a raid subscription's returned condition includes an empty `from_broadcaster_user_id` when created with only `to_broadcaster_user_id`. Channel Points redemption subscription metadata likewise includes an empty `reward_id` when the request is channel-wide.
