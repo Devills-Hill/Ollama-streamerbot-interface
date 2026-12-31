@@ -1,3 +1,12 @@
+### Compare profile-store persistence against the returned document shape — December 31, 2026
+
+- Dell1 CI for revision `d310dd432706d70d5fdda140b3156f389a65974a`: **2,118 passed, 1 failed** in `CommandRedeemProfileTests.test_profile_store_directory_fsync_failure_reports_uncertain_durability_after_commit`.
+- `ProfileStore.save()` returns the complete document (`revision` plus `profiles`), not an individual profile. The test incorrectly compared the persisted profile list with a one-element list containing the entire returned document.
+- Corrected the assertion to compare `persisted["profiles"]` with `saved["profiles"]`, while retaining the check that the committed revision remains visible after the directory-fsync warning.
+- Status: test correction committed; full-suite verification pending.
+
+
+
 ### Import ProfileStore in the directory-fsync regression test — December 31, 2026
 
 - Dell1 CI for revision `f5cefc987b41e2522a13568cec7e8a064444cb9a`: **2,118 passed, 1 failed** in `CommandRedeemProfileTests.test_profile_store_directory_fsync_failure_reports_uncertain_durability_after_commit`.
