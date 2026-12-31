@@ -546,6 +546,17 @@ class CoordinatedRecoveryResolutionTests(CoordinatedRecoveryPreviewTests):
         self.assertTrue(finished.is_set())
         self.assertEqual(errors, [])
 
+    def test_transaction_guard_releases_outer_file_lock_after_nested_exception(self):
+        from coordinated_recovery import _transaction_guard
+        marker = self.root / "nested-exception-transaction-marker.json"
+        with self.assertRaises(RuntimeError):
+            with _transaction_guard(marker):
+                with _transaction_guard(marker):
+                    raise RuntimeError("injected nested transaction failure")
+        # A later owner must be able to acquire the same process lock.
+        with _transaction_guard(marker):
+            pass
+
     def test_audit_replacement_marker_failure_is_detected_without_second_restore(self):
         from coordinated_recovery import _write_transaction_marker, read_coordinated_recovery_transaction
         marker = self.root / "coordinated-recovery-transaction.json"
