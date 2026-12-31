@@ -1,3 +1,10 @@
+### Verify stable bot-echo guard and restore standard test discovery — December 31, 2026
+
+- Focused Dell1 run for `test_native_twitch_bot_echo_is_ignored_before_actions_and_commands`: **1 passed, 380 deselected**. The test deliberately makes the OAuth status-store read fail while the active EventSub socket retains the authenticated bot ID; the event is rejected before Native Actions and command/redeem dispatch.
+- The full suite on the same code revision before the focused test had **3,152 passed, 30 failed**, with all 30 failures confined to `tests/test_headless_event_policy.py`. A diagnostic run raising the failure cap reached 3,181 passes before 100 failures, still concentrated in event-policy expectations; it did not provide a green full-suite result.
+- A separate run excluding that event-policy module reached `tests/test_headless_runtime.py` but hit the Dell1 runner's thread-creation limit after 127 passes. Isolating the new regression alone avoided the resource ceiling and verified the intended early-admission behaviour.
+- Restored `pytest.ini` to its original `--maxfail=30` full-suite configuration. Temporary test filters and failure-cap changes are not retained.
+
 ### Make Twitch bot-echo suppression independent of OAuth status-store availability — December 31, 2026
 
 - Deeper trace of native chat admission showed the first echo guard runs before Native Actions and Commands/Redeems, but it queried the OAuth status store for the bot ID. If that store was temporarily unavailable, it logged and continued; the later chat-handler check was too late to prevent an own-message command/action from being admitted.
