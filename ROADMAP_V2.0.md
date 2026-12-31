@@ -1,3 +1,11 @@
+### Cover typed retry-to-admission lifecycle in EventSub regression tests — December 31, 2026
+
+- Added the complementary transient-outcome test: an initial `EventAdmissionOutcome.RETRY` is retained in the pending FIFO, then the same delivery is admitted exactly once when the callback returns `ACCEPTED` on retry.
+- The assertion covers pending-queue ownership, callback count, admitted count and terminal retry outcome; it guards against confusing the typed enum with the literal `False` value.
+- Status: regression committed to `develop`; full-suite verification pending.
+
+
+
 ### Render terminal EventSub admission rejection distinctly in the Twitch dashboard — December 31, 2026
 
 - Extended the Native Twitch health panel's outcome labels so `terminal_rejection` is rendered as “Terminal rejection” rather than exposing the raw enum token. The dashboard continues to distinguish it from temporary backpressure and callback errors.
