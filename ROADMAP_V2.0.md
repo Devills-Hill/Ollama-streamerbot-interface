@@ -1,3 +1,12 @@
+### Set private permissions on the legacy random-roll cache fixture — December 31, 2026
+
+- Dell1 CI for revision `c2f961b431762889c6effcc8d9976da812ba688f`: **2,129 passed, 1 failed** in `CommandRedeemProfileTests.test_retry_migrates_legacy_case_sensitive_roll_key`.
+- The fixture wrote a legacy cache with the platform default mode (`0644`), while `EventRollStore` intentionally refuses to read or migrate cache files that are not private (`0600`).
+- Set the fixture permissions to `0600` before exercising migration; production fail-closed permission checks remain unchanged.
+- Status: fixture correction committed; full-suite verification pending.
+
+
+
 ### Normalize the case-variant profile fixture before testing legacy roll-key migration — December 31, 2026
 
 - Dell1 CI for revision `5e5c056eed7217e17d5731fec07df4a0747de8d0`: **2,129 passed, 1 failed** in `CommandRedeemProfileTests.test_retry_migrates_legacy_case_sensitive_roll_key`.
