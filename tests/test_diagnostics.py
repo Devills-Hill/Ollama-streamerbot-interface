@@ -21,7 +21,7 @@ class DiagnosticsTests(unittest.TestCase):
                 capabilities={"status": "unknown", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
-            providers = result["native_providers"]
+            providers = result["components"]["native_providers"]
             self.assertEqual(
                 [(item["provider"], item["state"]) for item in providers["providers"]],
                 [("twitch", "reconnecting"), ("youtube", "handoff"), ("kick", "registered")],
@@ -80,7 +80,7 @@ class DiagnosticsTests(unittest.TestCase):
                     data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 )
                 self.assertEqual(result["components"]["native_provider_capabilities"]["state"], "unavailable")
-                self.assertEqual(result["components"]["native_provider_capabilities"]["endpoints"], {})
+                self.assertEqual(result["components"]["native_provider_capabilities"]["provider_count"], 0)
 
     def test_diagnostics_gpu_source_rejects_unrecognized_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -229,7 +229,7 @@ class DiagnosticsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             result = build_diagnostics(
-                runtime={"running": True, "connected": True, "offline_mode": False},
+                runtime={"running": True, "connected": True, "offline_mode": False, "provider_registry": [{"provider": "twitch", "platform": "twitch", "state": "connected", "last_operation": "connect"}]},
                 llama={"connected": True, "reachable": True, "state": "ready", "models": ["model"]},
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
@@ -331,7 +331,7 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(runtime["capability_status"], "unknown")
             self.assertNotIn("private-value", json.dumps(result))
             self.assertEqual(result["inference_metrics"]["period_days"], 14)
-            self.assertEqual(result["components"]["native_provider_capabilities"]["endpoints"], {"GetInfo": "ok"})
+            self.assertEqual(result["components"]["native_provider_capabilities"]["provider_count"], 0)
 
 
 
@@ -505,7 +505,7 @@ class DiagnosticsTests(unittest.TestCase):
                 llama={"connected": True, "reachable": True, "state": "ready"},
                 capabilities={},
                 data_dir=root, model_dir=root,
-                action_scheduler={
+                native_actions={"scheduler": {
                     "status": "running",
                     "worker_threads_alive": 2,
                     "worker_threads_expected": 2,
@@ -519,7 +519,7 @@ class DiagnosticsTests(unittest.TestCase):
                         "oldest_pending_age_seconds": 145.5,
                         "oldest_running_age_seconds": 310.0,
                     }],
-                },
+                }},
             )
             issue = next(item for item in result["issues"]
                          if item["title"] == "Native Actions queue work is stalled")
