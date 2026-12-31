@@ -1,3 +1,10 @@
+### Close event-policy review findings — December 31, 2026
+
+- The last full Dell1 suite (revision `0b6cc7a`) reported **3,183 passed, 30 failed**. The failing tests identified precise contract gaps: UpcomingAd's static guidance mentioned a countdown, adjacent Twitch AdRun payloads could fall through to generic extraction, YouTube poll options could be partially retained when a present field had the wrong type, and several YouTube event guides/context strings lacked the role wording asserted by their schema contracts.
+- Added an explicit opaque/silent Twitch AdRun route, removed countdown claims from UpcomingAd, and made poll-option validation reject the whole option when a non-null declared field has the wrong type.
+- Updated the YouTube broadcast, membership, sponsorship, poll, and statistics context/guidance role statements. Provider URL/email values remain redacted; tests were corrected where their expected redaction included part of an email local-part rather than the documented full [email] replacement.
+- Focused and full Dell1 verification of this revision is pending.
+
 ### Conversational event follow-ups and calmer replies — January 1, 2027
 
 - Native event reactions now retain a bounded in-memory record of schema-validated event facts and the exact public reaction after successful delivery.
