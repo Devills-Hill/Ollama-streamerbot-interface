@@ -4000,3 +4000,12 @@
 - Dell1 full-suite run `74c7d24314eddbba6b125627c94e0a13` at revision `7763d3c02fbf7f0deb8b3f7ffa85695fb19a1745` reached **1,879 passed, 1 failed** in `NativeTwitchEventSubToNativeActionPipelineTests.test_eventsub_chat_fragments_reach_native_action_trigger_context`.
 - The action router correctly withheld role projection because the test reconstructed a partial normalized event without its required `broadcaster_user_id` scope. The real runtime contract includes that field. Updated the test event to preserve the broadcaster identity from the normalized runtime payload; production role validation remains strict.
 - Test commit: pending. Full-suite rerun pending.
+
+
+### Native chat fragment projection size-bound regression — December 31, 2026
+
+- Dell1 full-suite run `10160df596850680ac502513a67c1162` at revision `e8ac46aaaba5df141b57d8b56c07e28c18480879` reached **1,882 passed, 1 failed**. The failing oversized-fragment regression attempted to construct a normalized event larger than the shared event contract permits, so it failed before reaching the projection code it was intended to exercise.
+- Root cause in the testable boundary: the fragment projection cap was 16 KiB while the complete normalized-event envelope itself is capped at 16 KiB, making the projection-rejection branch unreachable for valid events. Tightened the action-context fragment projection cap to 8 KiB and changed the test payload to 9 KiB. This makes the defensive projection limit meaningful without relaxing the global normalized-event size limit.
+- Production commit: `653fd9bff4c03feb578531095d56966d7af3b003`.
+- Regression test commit: `65406abbcbf5f1b68d203bc570a60182570da675`.
+- Status: fix committed to develop; focused and full-suite rerun pending.
