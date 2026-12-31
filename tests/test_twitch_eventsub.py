@@ -1398,6 +1398,45 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(client._notification_rejected, 1)
         self.assertEqual(client._notification_callback_errors, 0)
 
+    def test_terminal_event_rejection_is_deduplicated_without_pending_retry(self):
+        from provider_contracts import EventAdmissionOutcome
+        calls = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(),
+            on_event=lambda event: calls.append(event) or EventAdmissionOutcome.REJECTED,
+        )
+        frame = self.frame()
+        client._handle_frame(frame)
+        self.assertEqual(client._notification_admitted, 0)
+        self.assertEqual(client._notification_rejected, 1)
+        self.assertEqual(client._notification_callback_errors, 0)
+        self.assertEqual(len(client._notification_pending_admissions), 0)
+        client._handle_frame(frame)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(client._notification_duplicate_count, 1)
+
+    def test_pending_retry_terminal_rejection_is_removed_and_checkpoints_dedupe(self):
+        from provider_contracts import EventAdmissionOutcome
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(),
+            on_event=lambda _event: EventAdmissionOutcome.REJECTED,
+        )
+        key = "twitch:terminal-retry"
+        fingerprint = hashlib.sha256(key.encode("utf-8")).hexdigest()
+        client._notification_pending_admissions[key] = (
+            {"source": "Twitch", "type": "Follow", "data": {}}, fingerprint,
+        )
+        self.assertEqual(client._retry_pending_notification_admissions(
+            session_id=None, session_generation=client._session_generation,
+        ), 0)
+        diagnostics = client.diagnostics()["notifications"]
+        self.assertNotIn(key, client._notification_pending_admissions)
+        self.assertEqual(client._notification_rejected, 1)
+        self.assertEqual(client._notification_admitted, 0)
+        self.assertEqual(diagnostics["retry_last_outcome"], "terminal_rejection")
+
     def test_follow_rejects_non_rfc3339_timestamps(self):
         for timestamp in (
             "20261223T120000Z",
