@@ -5139,17 +5139,38 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     adapter = self.native_twitch_adapter
                     if generation != self.session_generation or self.stop_event.is_set():
                         return
-                token_store = getattr(getattr(adapter, "oauth", None), "store", None)
-                status_reader = getattr(token_store, "status", None)
+                bot_websocket = getattr(adapter, "_websocket", None)
+                pinned_bot_user_id = getattr(bot_websocket, "bot_user_id", None)
+                event_bot_user_id = data.get("bot_user_id")
                 actor_id = user.get("userId")
-                if isinstance(actor_id, str) and actor_id and callable(status_reader):
-                    try:
-                        bot_status = status_reader()
-                        bot_user_id = bot_status.get("user_id") if isinstance(bot_status, dict) else None
-                        if isinstance(bot_user_id, str) and bot_user_id and actor_id == bot_user_id:
-                            return
-                    except Exception:
-                        self._log("Native Twitch bot identity lookup failed; chat event will continue through normal policy.")
+                if isinstance(pinned_bot_user_id, str) and pinned_bot_user_id:
+                    # EventSub normalization binds this field to the identity
+                    # used to create the active socket. Never let a transient
+                    # OAuth status-store read failure disable echo suppression.
+                    if (isinstance(event_bot_user_id, str)
+                            and event_bot_user_id != pinned_bot_user_id):
+                        self._log("Native Twitch chat event bot identity did not match the active EventSub session; event rejected.")
+                        return
+                    if isinstance(actor_id, str) and actor_id == pinned_bot_user_id:
+                        return
+                else:
+                    # Compatibility fallback for older adapter shapes. A
+                    # status result is trusted only when it is explicitly
+                    # connected and agrees with the active token identity.
+                    token_store = getattr(getattr(adapter, "oauth", None), "store", None)
+                    status_reader = getattr(token_store, "status", None)
+                    if isinstance(actor_id, str) and actor_id and callable(status_reader):
+                        try:
+                            bot_status = status_reader()
+                            bot_user_id = (
+                                bot_status.get("user_id")
+                                if isinstance(bot_status, dict) and bot_status.get("connected") is True
+                                else None
+                            )
+                            if isinstance(bot_user_id, str) and bot_user_id and actor_id == bot_user_id:
+                                return
+                        except Exception:
+                            self._log("Native Twitch bot identity lookup failed; no pinned EventSub identity is available.")
                 account_id = meta.get("account_id")
                 if not isinstance(account_id, str) or not account_id.strip():
                     account_id = None
@@ -5794,16 +5815,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         text, reply, chatter = parse_headless_chat_payload(data)
         if not isinstance(chatter, dict) or not text:
             return
-        # The authenticated bot's stable Twitch user ID is stronger than a
-        # configurable login string. Ignore the bot's own EventSub echo even
-        # when the configured login is stale or differs from the OAuth login.
-        if isinstance(meta, dict) and meta.get("provider") == "twitch":
-            bot_user_id = data.get("bot_user_id")
-            chatter_user_id = data.get("user_id")
-            if (isinstance(bot_user_id, str) and bot_user_id
-                    and isinstance(chatter_user_id, str) and chatter_user_id
-                    and bot_user_id == chatter_user_id):
-                return
         # The normalized EventSub payload keeps message fragments and the
         # incoming message ID in the provider's message object. Bind that
         # object locally for both trigger parsing and threaded reply metadata.
