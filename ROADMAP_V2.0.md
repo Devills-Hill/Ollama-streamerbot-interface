@@ -1,3 +1,12 @@
+### Remove empty restore staging directories after failed validation — December 31, 2026
+
+- Dell1 CI for revision `e4c9fe9ca3f1083f4fb38b17edf993f45c2e1a91`: **1,956 passed, 1 failed** in `BackupManagerTests.test_restore_rejects_tampered_snapshot_without_mutating_current_data`.
+- Root cause: the restore `finally` block emptied the staging directory but never removed the directory entry on failed restore paths. The test correctly found a leftover `.restore-stage-*` after rejecting a tampered archive.
+- Added descriptor-relative, inode-verified removal of the empty staging directory after cleanup. If identity checks or removal fail, the code preserves the directory and reports cleanup uncertainty rather than deleting a replacement.
+- Status: production fix committed; full-suite verification pending.
+
+
+
 ### Stabilize queue terminal-state regression synchronization — December 31, 2026
 
 - Dell1 CI for revision `7d0576127b45f59526412dfe739eb8bfac6c0e11`: **825 passed, 1 failed** in `QueueFailureIsolationTests.test_failed_timed_out_and_cancelled_jobs_do_not_poison_queue`.
