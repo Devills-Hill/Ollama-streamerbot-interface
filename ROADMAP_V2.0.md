@@ -1,3 +1,10 @@
+### Compare normalized random-value settings in migration preview tests — December 31, 2026
+
+- Dell1 CI reached **2,092 passed, 1 failed** in `test_preview_maps_only_discovered_targets_and_preserves_settings_disabled`.
+- The raw legacy fixture omits the optional RNG `precision` field; profile validation correctly normalizes it to `0`. The test compared normalized migrated data to the unnormalized raw fixture.
+- Compare against `validate_profile(source)` so the assertion verifies preservation of the actual stored profile semantics, including defaulted RNG precision.
+- Status: test expectation correction committed to `develop`; full-suite verification pending.
+
 ### Normalize legacy profile preview fixtures before migration mapping — December 31, 2026
 
 - Dell1 CI for revision `8438808a4adb27b83b9e938ab16398d5e4efebc9`: **2,092 passed, 1 failed** in `CommandRedeemMigrationTests.test_preview_maps_only_discovered_targets_and_preserves_settings_disabled`.

@@ -47,7 +47,7 @@ class CommandRedeemMigrationTests(unittest.TestCase):
         self.assertFalse(migrated["enabled"])
         self.assertEqual(migrated["prompt"], source["prompt"])
         self.assertEqual(migrated["template"], source["template"])
-        self.assertEqual(migrated["random_values"], source["random_values"])
+        self.assertEqual(migrated["random_values"], validate_profile(source)["random_values"])
         self.assertEqual(migrated["permission"], source["permission"])
         self.assertEqual(migrated["identity_scope"], "account_scoped")
 
