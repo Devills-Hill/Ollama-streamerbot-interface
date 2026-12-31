@@ -3903,3 +3903,11 @@
 - The preceding production fix now correctly requires the normalized authenticated `account_id` to match the channel/broadcaster ID. This hand-built action-router fixture omitted `account_id`, so it no longer represented a valid authenticated EventSub envelope. Added `account_id="123"` to the fixture; production identity validation is unchanged.
 - Test-only commit: `bb267a388ee5190c567fa73c51c8fdd9a43dcc9d`.
 - Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
+
+
+### Cheer bit-filter fixture authenticated envelope — December 31, 2026
+
+- Follow-up Dell1 full-suite run `cc0c1c3d0398828135c622a715f96821` reached **1,224 passed, 1 failed** at `NativeActionTriggerRouterTests.test_cheer_trigger_matches_bit_range_and_message_filters`.
+- The second hand-built cheer fixture also omitted the authenticated broadcaster `account_id` required by the production envelope validation. Added the matching account ID; no production checks were relaxed.
+- Test-only commit: `1beea23ef9332083e2b3cb7ee43a3c529f517640`.
+- Status: IMPLEMENTED — NOT VERIFIED pending full-suite rerun.
