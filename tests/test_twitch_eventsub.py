@@ -834,6 +834,83 @@ class TwitchEventSubResponseCleanupTests(unittest.TestCase):
         self.assertEqual(result["subscription_id"], "sub-cleanup")
 
 
+class TwitchEventSubBoundIdentityTests(unittest.TestCase):
+    def make_client(self, status_values):
+        class Store:
+            def __init__(self, values):
+                self.values = list(values)
+            def status(self):
+                if not self.values:
+                    return {"connected": True, "user_id": "bot-1"}
+                return self.values.pop(0)
+        class Provider:
+            def __init__(self, values):
+                self.store = Store(values)
+                self.token_calls = 0
+            def get_valid_access_token(self):
+                self.token_calls += 1
+                return "user-access-token"
+        valid = {"connected": True, "user_id": "bot-1"}
+        response = FakeResponse(payload={"data": [{
+            "id": "sub-1", "status": "enabled", "type": "channel.chat.message",
+            "version": "1",
+            "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }]})
+        session = FakeSession(response)
+        provider = Provider(status_values)
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", provider, session=session,
+        )
+        client.bind_user_identity("bot-1")
+        body = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }
+        return client, provider, session, body
+
+    def test_reauthorized_different_user_is_rejected_before_refresh_or_network(self):
+        client, provider, session, body = self.make_client([
+            {"connected": True, "user_id": "other-bot"},
+        ])
+        with self.assertRaises(TwitchEventSubAuthenticationError):
+            client._create_subscription(
+                body, expected_type="channel.chat.message", session_id="session-1",
+            )
+        self.assertEqual(provider.token_calls, 0)
+        self.assertEqual(session.calls, [])
+
+    def test_identity_change_during_token_refresh_is_rejected_before_network(self):
+        client, provider, session, body = self.make_client([
+            {"connected": True, "user_id": "bot-1"},
+            {"connected": True, "user_id": "other-bot"},
+        ])
+        with self.assertRaises(TwitchEventSubAuthenticationError):
+            client._create_subscription(
+                body, expected_type="channel.chat.message", session_id="session-1",
+            )
+        self.assertEqual(provider.token_calls, 1)
+        self.assertEqual(session.calls, [])
+
+    def test_same_user_refresh_can_create_exact_subscription(self):
+        client, provider, session, body = self.make_client([
+            {"connected": True, "user_id": "bot-1"},
+            {"connected": True, "user_id": "bot-1"},
+        ])
+        result = client._create_subscription(
+            body, expected_type="channel.chat.message", session_id="session-1",
+        )
+        self.assertEqual(result["subscription_id"], "sub-1")
+        self.assertEqual(len(session.calls), 1)
+
+    def test_bound_subscription_client_cannot_be_rebound_to_another_user(self):
+        client, _provider, _session, _body = self.make_client([])
+        with self.assertRaises(ValueError):
+            client.bind_user_identity("other-bot")
+        self.assertEqual(client.expected_user_id, "bot-1")
+
+
 class TwitchEventSubTokenValidationTests(unittest.TestCase):
     def test_blank_access_token_is_rejected_before_subscription_request(self):
         class BlankTokenProvider:
