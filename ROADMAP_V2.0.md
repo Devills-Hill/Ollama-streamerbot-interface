@@ -1,3 +1,10 @@
+### Clarify Native Twitch health panel's bounded recovery action — December 31, 2026
+
+- The panel is primarily a read-only health view but also exposes an explicit, bounded retry action for pending redemption deliveries. Updated its source comment and asset inventory so they no longer describe the entire module as read-only.
+- Status: dashboard documentation aligned with the actual UI workflow.
+
+
+
 ### Correct read-only Twitch recovery asset description — December 31, 2026
 
 - Verified `twitch-recovery.js` only reads `/api/v1/twitch/eventsub/diagnostics`; its previous asset inventory description incorrectly called it a controls module. Updated the description to identify it as a read-only redemption recovery diagnostics/checkpoint-history panel. Retry controls remain documented under the Native Twitch health module.
