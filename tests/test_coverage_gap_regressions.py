@@ -1362,11 +1362,13 @@ class CoverageGapRegressionTests(unittest.TestCase):
         self.assertIn("Trigger variables such as slowMode and slowModeWaitTime are not payload evidence", guidance)
         self.assertIn("do not generate a public reaction", guidance)
 
-    def test_twitch_chat_slow_mode_changed_other_source_does_not_inherit_opaque_contract(self):
+    def test_twitch_chat_slow_mode_changed_other_source_remains_unknown(self):
         payload = {"user": {"login": "provider_user"}, "message": "provider payload"}
         details = event_context_from_data(payload, "ChatSlowModeChanged", "OtherProvider")
+        self.assertIn("OPAQUE EVENT: OtherProvider.ChatSlowModeChanged", details)
         self.assertNotIn("OPAQUE STATUS EVENT", details)
-        self.assertIn("provider_user", details)
+        self.assertNotIn("provider_user", details)
+        self.assertNotIn("provider payload", details)
 
     def test_twitch_chat_unique_mode_on_separates_moderator_and_channel_and_uses_schema_fields(self):
         payload = {
