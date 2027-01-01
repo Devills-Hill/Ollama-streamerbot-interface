@@ -1,3 +1,9 @@
+### Expand non-reactive policy regression coverage — January 2, 2027
+
+- Extended the event-reaction dispatch tests to assert that six explicit no-reaction event families (Twitch UpcomingAd, YouTube MessageDeleted, Crowd Control EffectFailure, Custom CodeEvent, DonorDrive Donation and Elgato CameraHubConnected) are denied by the trusted policy, while Twitch StreamOnline remains allowed.
+- Dell1 isolated event-reaction suite at revision `9505314`: **7 passed**. The test job's pytest output completed successfully; runner status was still transitioning when last polled.
+- Restored the repository-wide pytest configuration. The broader suite remains open at **3,229 passed, 30 failed** (revision `028b7e0`); no full-suite pass is claimed.
+
 ### Enforce non-reactive event policy before public reactions — January 2, 2027
 
 - Added a runtime gate in `HeadlessChatbotRuntime._maybe_react_to_event` that checks the trusted source/event policy before scheduling generation. Events whose reviewed policy explicitly forbids public reactions are now stopped before cooldown admission, worker creation, Ollama generation, or chat delivery; the skip is logged.
