@@ -1,3 +1,9 @@
+### Verify Native Actions queue concurrency and journal behavior — January 2, 2027
+
+- Dell1 CI ran the full `test_action_queue*.py` set at revision `5957261`: **99 passed**.
+- Coverage includes bounded queue admission, per-action concurrency isolation, worker lifecycle, invocation journal persistence, recovery/health diagnostics and failure isolation.
+- Restored normal repository-wide pytest discovery. These offline tests do not substitute for a live OBS/native action execution.
+
 ### Verify full native command and redemption workflows — January 2, 2027
 
 - Dell1 CI ran the complete `test_command_redeem_*.py` set at revision `a74e135`: **338 passed** across command/redeem dashboard, durable dedupe, service dispatch, bounded queues, runtime routing, profiles, migration, history and safe-retry behavior.
