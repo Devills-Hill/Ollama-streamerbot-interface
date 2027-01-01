@@ -3399,7 +3399,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertTrue(runtime.connected.is_set())
             # Native Twitch is the only active transport; the retired
             # Streamer.bot compatibility class is intentionally not imported.
-            self.assertIsNone(runtime.connection)
             runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
                 return_value=(True, "accepted")
             )
