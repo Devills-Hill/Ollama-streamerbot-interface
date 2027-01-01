@@ -1,3 +1,10 @@
+### Verify EventSub exactly-once admission, persistence and retry boundaries — January 2, 2027
+
+- Dell1 focused EventSub retry/deduplication batch at revision `54bdc15`: **9 passed**. It covers duplicate delivery suppression, retryable callback rejection, pending admission restoration after process restart, terminal rejection persistence, FIFO retry, stop fencing, and delivery normalization.
+- Repaired stale fixtures to use valid decimal Twitch account IDs, documented subscription versions, ready-session retry conditions, and current history schema v9/canonical delivery keys. These changes correct test assumptions; production EventSub protocol code was not weakened.
+- Broader `tests/test_twitch_eventsub.py` run at revision `62807c2` stopped at configured `--maxfail=20`: **33 passed, 20 failed**. Failures include stale dispatch-coverage assertions, missing test imports/helpers, obsolete synthetic IDs/conditions, and other subscription/reconciliation fixtures. They remain open; the whole EventSub module is not green.
+- Restored normal repository-wide pytest discovery. No live EventSub websocket, Twitch credentials, or real account was exercised.
+
 ### Verify Twitch Helix chat sender after identity pin and rejection diagnostics — January 2, 2027
 
 - Dell1 focused run of `tests/test_twitch_chat_sender.py` at revision `e50ba4b`: **65 passed**. This includes sender identity pinning, token/account revalidation across refresh, message/reply validation, 429 cooldown behavior, sanitized Helix rejection diagnostics, ambiguous transport outcomes, and durable delivery metrics behavior.
