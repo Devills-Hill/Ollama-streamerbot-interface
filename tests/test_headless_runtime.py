@@ -3360,7 +3360,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity
 
         class FakeNativeAdapter:
-            def __init__(self, *, data_dir, broadcaster_user_id, on_event, on_status):
+            def __init__(self, *, data_dir, broadcaster_user_id, on_event, on_status,
+                         broadcaster_oauth_client=None, moderation_oauth_client=None):
                 self.identity = ProviderIdentity("twitch", "twitch", broadcaster_user_id)
                 self.on_event = on_event
                 self.on_status = on_status
