@@ -2015,7 +2015,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
             occurred_at="2026-12-23T12:00:00Z", delivery_id="delivery-1",
-            data={"message": "hello", "user_id": "viewer-1", "user_login": "viewer"},
+            data={"message": "hello", "message_id": "message-1",
+                  "user_id": "viewer-1", "user_login": "viewer"},
         )
         self.assertTrue(runtime.queue_normalized_provider_event(event))
         # Admission recursively enters the same condition through _queue_event;
@@ -3391,13 +3392,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: settings
         runtime._consume_events = Mock()
-        with patch("headless_runtime.NativeTwitchProviderAdapter", FakeNativeAdapter), \
-             patch("headless_runtime.StreamerBotConnection") as compatibility_transport:
+        with patch("headless_runtime.NativeTwitchProviderAdapter", FakeNativeAdapter):
             runtime.start()
             adapter = runtime.native_twitch_adapter
             self.assertTrue(runtime.connected.is_set())
+            # Native Twitch is the only active transport; the retired
+            # Streamer.bot compatibility class is intentionally not imported.
             self.assertIsNone(runtime.connection)
-            compatibility_transport.assert_not_called()
             runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
                 return_value=(True, "accepted")
             )
