@@ -1,3 +1,9 @@
+### Verify Twitch Helix chat sender after identity pin and rejection diagnostics — January 2, 2027
+
+- Dell1 focused run of `tests/test_twitch_chat_sender.py` at revision `e50ba4b`: **65 passed**. This includes sender identity pinning, token/account revalidation across refresh, message/reply validation, 429 cooldown behavior, sanitized Helix rejection diagnostics, ambiguous transport outcomes, and durable delivery metrics behavior.
+- Checked current official Twitch Send Chat Message documentation: `sender_id` must match the user access token identity; a user access token with `user:write:chat` is accepted, and message length is capped at 500 characters. The implementation uses the bot user token for bot sends, pins its identity to the EventSub session, and sends the broadcaster/channel ID separately. App-token-only `user:bot`/`channel:bot` rules are not applied to this user-token path. citeturn488649search0turn488649search1turn488649search3
+- No live Twitch credentials/account were used. Restored repository-wide pytest discovery after the isolated run; the broader suite's known 30 event-policy failures remain open.
+
 ### Revalidate native Twitch chat ingress and command routing regressions — January 2, 2027
 
 - Re-ran the focused native runtime batch on Dell1 after correcting stale tests left behind by Streamer.bot retirement and stricter Twitch chat identity validation.
