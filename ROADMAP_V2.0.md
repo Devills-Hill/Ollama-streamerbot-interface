@@ -1,3 +1,11 @@
+### Enforce non-reactive event policy before public reactions — January 2, 2027
+
+- Added a runtime gate in `HeadlessChatbotRuntime._maybe_react_to_event` that checks the trusted source/event policy before scheduling generation. Events whose reviewed policy explicitly forbids public reactions are now stopped before cooldown admission, worker creation, Ollama generation, or chat delivery; the skip is logged.
+- Added regression coverage proving an enabled-but-opaque Twitch `UpcomingAd` event cannot start a reaction, plus schema-backed `StreamOnline` cooldown fixtures so cooldown tests exercise a permitted event rather than an intentionally opaque ad event.
+- Dell1 isolated event-reaction suite at `c5dc443`: **6 passed**. No live Twitch session was exercised.
+- Latest full-suite run before this isolated check (revision `028b7e0`) reported **3,229 passed, 30 failed** with `--maxfail=30`. The failures are in the expanded YouTube, Crowd Control, Custom, DonorDrive and Elgato event-policy assertions; those contracts still need repair. The full suite is not green and MVP completion is not claimed.
+- Restored `pytest.ini` to normal repository-wide discovery (`--tb=short --maxfail=30`) after the focused run.
+
 ### Verify Twitch event-policy fixes and restore full test discovery — December 31, 2026
 
 - Targeted Dell1 run at revision `e9964b3`: **19 passed, 1,635 deselected** across Twitch Power Up redemption, Custom Power Up isolation, AdRun, UpcomingAd, StreamUpdate and reward-redemption event-policy tests.
