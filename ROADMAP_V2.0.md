@@ -1,3 +1,9 @@
+### Verify full native command and redemption workflows — January 2, 2027
+
+- Dell1 CI ran the complete `test_command_redeem_*.py` set at revision `a74e135`: **338 passed** across command/redeem dashboard, durable dedupe, service dispatch, bounded queues, runtime routing, profiles, migration, history and safe-retry behavior.
+- Two `PytestUnhandledThreadExceptionWarning` warnings are intentionally produced by tests that verify `SystemExit` is not swallowed by dispatch workers; the suite exited successfully.
+- This is offline integration coverage, not a live Twitch redemption execution. Restored normal repository-wide pytest discovery.
+
 ### Verify durable command and redemption deduplication — January 2, 2027
 
 - Dell1 isolated run of `tests/test_command_redeem_dedupe.py` at revision `1ee141d`: **17 passed**.
