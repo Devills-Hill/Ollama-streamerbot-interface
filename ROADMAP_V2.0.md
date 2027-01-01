@@ -1,3 +1,10 @@
+### Revalidate native Twitch chat ingress and command routing regressions — January 2, 2027
+
+- Re-ran the focused native runtime batch on Dell1 after correcting stale tests left behind by Streamer.bot retirement and stricter Twitch chat identity validation.
+- Removed a mock patch for the retired `StreamerBotConnection` symbol, removed the stale `runtime.connection` assertion, updated the fake native adapter to accept the current broadcaster/moderation OAuth client injections, and added required Twitch `message_id` values to normalized chat fixtures.
+- Dell1 CI at revision `8cefd52`: **8 passed, 373 deselected**. This covered normalized chat admission, custom-prefix command routing, bot-echo suppression, native adapter startup/ingress/egress, queue admission, command dispatch and reply threading.
+- This is code-side regression coverage only; no live Twitch account or server was exercised. The broader suite still has the previously reported 30 event-policy failures.
+
 ### Expand non-reactive policy regression coverage — January 2, 2027
 
 - Extended the event-reaction dispatch tests to assert that six explicit no-reaction event families (Twitch UpcomingAd, YouTube MessageDeleted, Crowd Control EffectFailure, Custom CodeEvent, DonorDrive Donation and Elgato CameraHubConnected) are denied by the trusted policy, while Twitch StreamOnline remains allowed.
