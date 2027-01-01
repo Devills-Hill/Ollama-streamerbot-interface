@@ -6385,8 +6385,10 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             first._handle_frame(frame)
             stored = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(len(stored["pending_notification_admissions"]), 1)
-            self.assertEqual(stored["pending_notification_admissions"][0]["delivery_id"],
-                             "pending-delivery-1")
+            self.assertEqual(
+                json.loads(stored["pending_notification_admissions"][0]["delivery_id"])[-1],
+                "pending-delivery-1",
+            )
             second = TwitchEventSubWebSocketClient(
                 broadcaster_user_id="100", bot_user_id="bot-1",
                 subscription_client=FakeSubscriptionClient(),
@@ -6456,7 +6458,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(metrics["persisted_fingerprints"], 1)
             self.assertEqual(metrics["deduplication_cache_size"], 1)
             stored = json.loads(path.read_text(encoding="utf-8"))
-            self.assertEqual(stored["schema_version"], 3)
+            self.assertEqual(stored["schema_version"], 9)
             self.assertNotIn("provider-delivery-id", path.read_text(encoding="utf-8"))
 
     def test_notification_persistence_failure_is_visible_and_recovers(self):
