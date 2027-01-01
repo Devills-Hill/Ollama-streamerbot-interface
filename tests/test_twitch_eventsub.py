@@ -1524,8 +1524,10 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(len(client._notification_pending_admissions), 1)
         self.assertEqual(client._notification_admitted, 0)
+        client._session_id = "session-retry"
+        client._session_ready = True
         retried = client._retry_pending_notification_admissions(
-            session_id=None, session_generation=client._session_generation,
+            session_id="session-retry", session_generation=client._session_generation,
         )
         self.assertEqual(retried, 1)
         self.assertEqual(len(calls), 2)
@@ -3875,8 +3877,15 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         attempts = []
         self.client.on_event = lambda event: attempts.append(event) or (len(attempts) > 1)
         frame = self.frame()
+        self.client._session_id = "session-retry"
+        self.client._session_ready = True
         self.client._handle_frame(frame)
-        self.client._handle_frame(frame)
+        self.assertEqual(len(attempts), 1)
+        self.assertEqual(len(self.client._notification_pending_admissions), 1)
+        retried = self.client._retry_pending_notification_admissions(
+            session_id="session-retry", session_generation=self.client._session_generation,
+        )
+        self.assertEqual(retried, 1)
         self.assertEqual(len(attempts), 2)
         self.assertEqual(self.client._notification_admitted, 1)
         self.assertEqual(self.client._notification_duplicate_count, 0)
@@ -6271,9 +6280,9 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 "metadata": {"message_type": "notification", "subscription_type": "channel.ad_break.begin", "message_id": "delivery-private"},
                 "payload": {"event": {
                     "duration_seconds": 60, "started_at": "2026-12-24T12:00:00Z",
-                    "is_automatic": True, "broadcaster_user_id": "channel-1",
+                    "is_automatic": True, "broadcaster_user_id": "100",
                     "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
-                    "requester_user_id": "channel-1", "requester_user_login": "streamer",
+                    "requester_user_id": "100", "requester_user_login": "streamer",
                     "requester_user_name": "Streamer",
                 }},
             }
@@ -6309,10 +6318,10 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 "duration_seconds": 60,
                 "started_at": "2026-12-24T12:00:00Z",
                 "is_automatic": True,
-                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_id": "100",
                 "broadcaster_user_login": "original-login",
                 "broadcaster_user_name": "Original",
-                "requester_user_id": "channel-1",
+                "requester_user_id": "100",
                 "requester_user_login": "requester",
                 "requester_user_name": "Requester",
             }},
@@ -6360,10 +6369,10 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                     "duration_seconds": 60,
                     "started_at": "2026-12-24T12:00:00Z",
                     "is_automatic": True,
-                    "broadcaster_user_id": "channel-1",
+                    "broadcaster_user_id": "100",
                     "broadcaster_user_login": "streamer",
                     "broadcaster_user_name": "Streamer",
-                    "requester_user_id": "channel-1",
+                    "requester_user_id": "100",
                     "requester_user_login": "streamer",
                     "requester_user_name": "Streamer",
                 }},
@@ -6419,9 +6428,9 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 "metadata": {"message_type": "notification",  "subscription_type": "channel.ad_break.begin", "subscription_version": "1", "message_id": "provider-delivery-id"},
                 "payload": {"event": {
                     "duration_seconds": 60, "started_at": "2026-12-24T12:00:00Z",
-                    "is_automatic": True, "broadcaster_user_id": "channel-1",
+                    "is_automatic": True, "broadcaster_user_id": "100",
                     "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
-                    "requester_user_id": "channel-1", "requester_user_login": "streamer",
+                    "requester_user_id": "100", "requester_user_login": "streamer",
                     "requester_user_name": "Streamer",
                 }},
             }
@@ -6532,9 +6541,9 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                              "message_id": "delivery-storage-failure"},
                 "payload": {"event": {
                     "duration_seconds": 60, "started_at": "2026-12-24T12:00:00Z",
-                    "is_automatic": True, "broadcaster_user_id": "channel-1",
+                    "is_automatic": True, "broadcaster_user_id": "100",
                     "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
-                    "requester_user_id": "channel-1", "requester_user_login": "streamer",
+                    "requester_user_id": "100", "requester_user_login": "streamer",
                     "requester_user_name": "Streamer",
                 }},
             }
