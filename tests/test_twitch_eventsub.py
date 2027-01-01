@@ -6293,7 +6293,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             rejected["metadata"] = dict(frame["metadata"], message_id="delivery-rejected")
             first._handle_frame(rejected)
             second = TwitchEventSubWebSocketClient(
-                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                broadcaster_user_id="100", bot_user_id="bot-1",
                 subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
                 history_path=path,
             )
@@ -6333,7 +6333,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             return False
 
         client = TwitchEventSubWebSocketClient(
-            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            broadcaster_user_id="100", bot_user_id="bot-1",
             subscription_client=FakeSubscriptionClient(),
             on_event=mutate_then_reject,
         )
@@ -6378,7 +6378,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 }},
             }
             first = TwitchEventSubWebSocketClient(
-                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                broadcaster_user_id="100", bot_user_id="bot-1",
                 subscription_client=FakeSubscriptionClient(),
                 on_event=lambda event: False, history_path=path,
             )
@@ -6388,7 +6388,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(stored["pending_notification_admissions"][0]["delivery_id"],
                              "pending-delivery-1")
             second = TwitchEventSubWebSocketClient(
-                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                broadcaster_user_id="100", bot_user_id="bot-1",
                 subscription_client=FakeSubscriptionClient(),
                 on_event=delivered.append, history_path=path,
             )
@@ -6405,7 +6405,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(len(delivered), 1)
             self.assertEqual(second.diagnostics()["notifications"]["persisted_fingerprints"], 1)
             third = TwitchEventSubWebSocketClient(
-                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                broadcaster_user_id="100", bot_user_id="bot-1",
                 subscription_client=FakeSubscriptionClient(),
                 on_event=delivered.append, history_path=path,
             )
@@ -6435,14 +6435,14 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 }},
             }
             first = TwitchEventSubWebSocketClient(
-                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                broadcaster_user_id="100", bot_user_id="bot-1",
                 subscription_client=FakeSubscriptionClient(), on_event=delivered.append,
                 history_path=path,
             )
             first._handle_frame(frame)
             self.assertEqual(len(delivered), 1)
             second = TwitchEventSubWebSocketClient(
-                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                broadcaster_user_id="100", bot_user_id="bot-1",
                 subscription_client=FakeSubscriptionClient(), on_event=delivered.append,
                 history_path=path,
             )
@@ -6532,7 +6532,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             path = Path(directory) / "eventsub-history.json"
             delivered = []
             client = TwitchEventSubWebSocketClient(
-                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                broadcaster_user_id="100", bot_user_id="bot-1",
                 subscription_client=FakeSubscriptionClient(), on_event=delivered.append,
                 history_path=path,
             )
@@ -6647,7 +6647,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
 
     def make_client(self, history_path=None):
         return TwitchEventSubWebSocketClient(
-            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            broadcaster_user_id="100", bot_user_id="bot-1",
             subscription_client=FakeSubscriptionClient(),
             on_event=lambda event: True,
             history_path=history_path,
