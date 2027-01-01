@@ -6395,7 +6395,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 on_event=delivered.append, history_path=path,
             )
             self.assertEqual(
-                list(second._notification_pending_admissions),
+                [json.loads(key)[-1] for key in second._notification_pending_admissions],
                 ["pending-delivery-1"],
             )
             second._session_id = "session-restored"
