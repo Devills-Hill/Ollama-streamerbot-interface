@@ -1,3 +1,9 @@
+### Verify durable command and redemption deduplication — January 2, 2027
+
+- Dell1 isolated run of `tests/test_command_redeem_dedupe.py` at revision `1ee141d`: **17 passed**.
+- This confirms the durable dedupe store's admission/duplicate behavior, bounded retention/capacity handling, and persistence/locking contracts in the focused module. It does not by itself prove end-to-end live Twitch redemption execution or outbound side effects.
+- Restored normal repository-wide pytest discovery after the isolated run.
+
 ### Verify EventSub exactly-once admission, persistence and retry boundaries — January 2, 2027
 
 - Dell1 focused EventSub retry/deduplication batch at revision `54bdc15`: **9 passed**. It covers duplicate delivery suppression, retryable callback rejection, pending admission restoration after process restart, terminal rejection persistence, FIFO retry, stop fencing, and delivery normalization.
