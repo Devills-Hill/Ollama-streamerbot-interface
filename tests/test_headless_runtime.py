@@ -3407,7 +3407,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 provider="twitch", platform="twitch", event_type="channel.chat.message",
                 channel_id="123456789", account_id="123456789", actor_id="777",
                 occurred_at="2026-12-28T12:00:00Z", delivery_id="eventsub-chat-1",
-                data={"message": "!hello", "user_id": "777", "user_login": "viewer",
+                data={"message": "!hello", "message_id": "chat-message-1",
+                      "user_id": "777", "user_login": "viewer",
                       "user_name": "Viewer", "roles": []},
             ))
             queued, generation = runtime.event_queue.get_nowait()
