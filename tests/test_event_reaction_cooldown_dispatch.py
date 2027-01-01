@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from headless_runtime import HeadlessChatbotRuntime
+from headless_event_policy import event_reaction_is_allowed
 
 
 class EventReactionCooldownDispatchTests(unittest.TestCase):
@@ -104,6 +105,21 @@ class EventReactionCooldownDispatchTests(unittest.TestCase):
             "trusted event policy forbids public reactions" in line
             for line in runtime.snapshot()["recent_logs"]
         ))
+
+    def test_explicitly_opaque_provider_events_are_denied_but_stream_online_is_allowed(self):
+        denied = (
+            ("Twitch", "UpcomingAd"),
+            ("YouTube", "MessageDeleted"),
+            ("Crowd Control", "EffectFailure"),
+            ("Custom", "CodeEvent"),
+            ("DonorDrive", "Donation"),
+            ("Elgato", "CameraHubConnected"),
+        )
+        for source, event_type in denied:
+            with self.subTest(source=source, event_type=event_type):
+                self.assertFalse(event_reaction_is_allowed(source, event_type))
+
+        self.assertTrue(event_reaction_is_allowed("Twitch", "StreamOnline"))
 
     def test_saved_cooldown_is_read_again_for_each_new_event(self):
         settings = {
