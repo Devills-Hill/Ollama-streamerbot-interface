@@ -125,10 +125,10 @@ class TwitchAdBreakEventSubTests(unittest.TestCase):
             self.assertEqual(kwargs["session_id"], "session-1")
 
 
-    def frame(self, **overrides):
+    def frame(self, broadcaster_user_id="channel-1", **overrides):
         event = {
             "duration_seconds": 90, "started_at": "2026-12-24T12:00:00Z",
-            "is_automatic": True, "broadcaster_user_id": "channel-1",
+            "is_automatic": True, "broadcaster_user_id": broadcaster_user_id,
             "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
             "requester_user_id": "channel-1", "requester_user_login": "streamer",
             "requester_user_name": "Streamer",
@@ -137,7 +137,7 @@ class TwitchAdBreakEventSubTests(unittest.TestCase):
         return {
             "metadata": {"message_type": "notification",
                          "subscription_type": "channel.ad_break.begin",
-                         "message_id": "ad-delivery-1"},
+                         "subscription_version": "1", "message_id": "ad-delivery-1"},
             "payload": {"event": event},
         }
 
@@ -973,7 +973,7 @@ class TwitchEventSubTokenRefreshFailureTests(unittest.TestCase):
 
 
 class TwitchEventSubTests(unittest.TestCase):
-    def frame(self, message_type="notification"):
+    def frame(self, message_type="notification", *, broadcaster_user_id="channel-1"):
         return {
             "metadata": {
                 "message_id": "delivery-1", "message_type": message_type,
@@ -982,7 +982,7 @@ class TwitchEventSubTests(unittest.TestCase):
                 "message_timestamp": "2026-12-23T12:00:00Z",
             },
             "payload": {"event": {
-                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_id": broadcaster_user_id,
                 "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel",
                 "chatter_user_id": "viewer-1", "chatter_user_login": "viewer",
                 "chatter_user_name": "Viewer",
@@ -1002,11 +1002,11 @@ class TwitchEventSubTests(unittest.TestCase):
 
     def test_fatal_event_callback_is_counted_without_transport_failure(self):
         client = TwitchEventSubWebSocketClient(
-            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            broadcaster_user_id="100", bot_user_id="bot-1",
             subscription_client=object(),
             on_event=lambda event: (_ for _ in ()).throw(SystemExit("callback failure")),
         )
-        client._handle_frame(self.frame())
+        client._handle_frame(self.frame(broadcaster_user_id="100"))
         self.assertEqual(client._notification_admitted, 0)
         self.assertEqual(client._notification_rejected, 1)
         self.assertEqual(client._notification_callback_errors, 1)
@@ -1349,7 +1349,7 @@ class TwitchEventSubTests(unittest.TestCase):
 
     def test_retired_old_socket_notification_is_rejected_during_welcome_handoff(self):
         client = TwitchEventSubWebSocketClient(
-            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            broadcaster_user_id="100", bot_user_id="bot-1",
             subscription_client=object(), on_event=lambda _event: True,
             clock=lambda: 100.0, sleeper=lambda _delay: None,
         )
@@ -1372,7 +1372,7 @@ class TwitchEventSubTests(unittest.TestCase):
                         client._session_id = "new-session"
                         client._session_generation = 4
                 return value
-            return self.frame()
+            return self.frame(broadcaster_user_id="100")
         replacement_socket = object()
         client._read_json = read
         self.assertEqual(
@@ -1386,12 +1386,12 @@ class TwitchEventSubTests(unittest.TestCase):
         clock = {"now": 250.0}
         received = []
         client = TwitchEventSubWebSocketClient(
-            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            broadcaster_user_id="100", bot_user_id="bot-1",
             subscription_client=object(), on_event=lambda event: received.append(event) or True,
             clock=lambda: clock["now"],
         )
         client._last_activity = 100.0
-        client._handle_frame(self.frame(), update_activity=False)
+        client._handle_frame(self.frame(broadcaster_user_id="100"), update_activity=False)
         self.assertEqual(len(received), 1)
         self.assertEqual(client._last_activity, 100.0)
         client._handle_frame(
@@ -1412,19 +1412,19 @@ class TwitchEventSubTests(unittest.TestCase):
     def test_notification_is_admitted_when_activity_clock_fails(self):
         received = []
         client = TwitchEventSubWebSocketClient(
-            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            broadcaster_user_id="100", bot_user_id="bot-1",
             subscription_client=object(), on_event=lambda event: received.append(event) or True,
         )
         client._last_activity = 100.0
         client._clock = lambda: (_ for _ in ()).throw(RuntimeError("clock unavailable"))
-        client._handle_frame(self.frame())
+        client._handle_frame(self.frame(broadcaster_user_id="100"))
         self.assertEqual(len(received), 1)
         self.assertEqual(client._notification_admitted, 1)
         self.assertEqual(client._last_activity, 100.0)
 
     def test_frame_activity_clock_runs_outside_admission_and_status_locks(self):
         client = TwitchEventSubWebSocketClient(
-            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            broadcaster_user_id="100", bot_user_id="bot-1",
             subscription_client=object(), on_event=lambda event: True,
         )
         states = []
@@ -1437,7 +1437,7 @@ class TwitchEventSubTests(unittest.TestCase):
             return 250.0
 
         client._clock = clock
-        client._handle_frame(self.frame())
+        client._handle_frame(self.frame(broadcaster_user_id="100"))
         client._handle_frame(
             {"metadata": {"message_type": "session_keepalive"}},
         )
@@ -1457,20 +1457,20 @@ class TwitchEventSubTests(unittest.TestCase):
     def test_notification_decoded_before_stop_is_not_admitted_after_shutdown(self):
         admitted = []
         client = TwitchEventSubWebSocketClient(
-            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            broadcaster_user_id="100", bot_user_id="bot-1",
             subscription_client=object(), on_event=lambda event: admitted.append(event) or True,
         )
         client._stop.set()
-        client._handle_frame(self.frame())
+        client._handle_frame(self.frame(broadcaster_user_id="100"))
         self.assertEqual(admitted, [])
         self.assertEqual(client._notification_admitted, 0)
 
     def test_rejected_event_is_counted_without_transport_failure(self):
         client = TwitchEventSubWebSocketClient(
-            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            broadcaster_user_id="100", bot_user_id="bot-1",
             subscription_client=object(), on_event=lambda _event: False,
         )
-        client._handle_frame(self.frame())
+        client._handle_frame(self.frame(broadcaster_user_id="100"))
         self.assertEqual(client._notification_admitted, 0)
         self.assertEqual(client._notification_rejected, 1)
         self.assertEqual(client._notification_callback_errors, 0)
@@ -1483,12 +1483,12 @@ class TwitchEventSubTests(unittest.TestCase):
             calls = []
             history_path = Path(root) / "eventsub-history.json"
             client = TwitchEventSubWebSocketClient(
-                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                broadcaster_user_id="100", bot_user_id="bot-1",
                 subscription_client=object(),
                 on_event=lambda event: calls.append(event) or EventAdmissionOutcome.REJECTED,
                 history_path=history_path,
             )
-            frame = self.frame()
+            frame = self.frame(broadcaster_user_id="100")
             client._handle_frame(frame)
             self.assertEqual(client._notification_admitted, 0)
             self.assertEqual(client._notification_rejected, 1)
@@ -1499,7 +1499,7 @@ class TwitchEventSubTests(unittest.TestCase):
             # The terminal rejection is a durable delivery decision, not just
             # an in-memory cache entry; a restarted socket must suppress it.
             restarted = TwitchEventSubWebSocketClient(
-                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                broadcaster_user_id="100", bot_user_id="bot-1",
                 subscription_client=object(),
                 on_event=lambda event: calls.append(event) or EventAdmissionOutcome.ACCEPTED,
                 history_path=history_path,
@@ -1516,11 +1516,11 @@ class TwitchEventSubTests(unittest.TestCase):
         ]
         calls = []
         client = TwitchEventSubWebSocketClient(
-            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            broadcaster_user_id="100", bot_user_id="bot-1",
             subscription_client=object(),
             on_event=lambda event: calls.append(event) or outcomes.pop(0),
         )
-        client._handle_frame(self.frame())
+        client._handle_frame(self.frame(broadcaster_user_id="100"))
         self.assertEqual(len(calls), 1)
         self.assertEqual(len(client._notification_pending_admissions), 1)
         self.assertEqual(client._notification_admitted, 0)
@@ -2294,7 +2294,7 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(client._notification_unsupported, 1)
 
     def test_parse_validates_json_envelope_and_frame_size(self):
-        parsed = parse_eventsub_frame(json.dumps(self.frame()))
+        parsed = parse_eventsub_frame(json.dumps(self.frame(broadcaster_user_id="100")))
         self.assertEqual(parsed["metadata"]["message_id"], "delivery-1")
         with self.assertRaises(TwitchEventSubError):
             parse_eventsub_frame("not json")
@@ -2302,7 +2302,7 @@ class TwitchEventSubTests(unittest.TestCase):
             parse_eventsub_frame(" " * (256 * 1024 + 1))
 
     def test_parse_rejects_malformed_notification_subscription_metadata(self):
-        base = self.frame()
+        base = self.frame(broadcaster_user_id="100")
         for key, value in (
             ("subscription_type", []), ("subscription_type", ""),
             ("subscription_type", "x" * 129),
@@ -2501,7 +2501,7 @@ class TwitchEventSubTests(unittest.TestCase):
 
     def test_notification_maps_provider_delivery_id_and_chat_identity(self):
         event = normalize_chat_notification(
-            self.frame(), broadcaster_user_id="channel-1", bot_user_id="bot-1"
+            self.frame(broadcaster_user_id="100"), broadcaster_user_id="100", bot_user_id="bot-1"
         )
         self.assertEqual(event.delivery_id, "delivery-1")
         self.assertEqual(event.deduplication_key, "twitch:twitch:delivery-1")
@@ -2517,10 +2517,10 @@ class TwitchEventSubTests(unittest.TestCase):
             "power_ups_message_effect", "power_ups_gigantified_emote",
         ):
             with self.subTest(message_type=message_type):
-                frame = self.frame()
+                frame = self.frame(broadcaster_user_id="100")
                 frame["payload"]["event"]["message_type"] = message_type
                 event = normalize_chat_notification(
-                    frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    frame, broadcaster_user_id="100", bot_user_id="bot-1",
                 )
                 self.assertEqual(event.data["twitch_message_type"], message_type)
                 self.assertEqual(event.data["message_type"], "chat")
@@ -2528,38 +2528,38 @@ class TwitchEventSubTests(unittest.TestCase):
     def test_chat_notification_rejects_missing_or_unsupported_twitch_message_type(self):
         for value in (None, "", "whisper", "unknown_message_type", 1):
             with self.subTest(value=value):
-                frame = self.frame()
+                frame = self.frame(broadcaster_user_id="100")
                 if value is None:
                     frame["payload"]["event"].pop("message_type", None)
                 else:
                     frame["payload"]["event"]["message_type"] = value
                 with self.assertRaises(TwitchEventSubError):
                     normalize_chat_notification(
-                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                        frame, broadcaster_user_id="100", bot_user_id="bot-1",
                     )
 
     def test_chat_notification_maps_documented_chatter_first_time_flag(self):
         for value in (True, False):
             with self.subTest(value=value):
-                frame = self.frame()
+                frame = self.frame(broadcaster_user_id="100")
                 frame["payload"]["event"]["chatter_is_first_time"] = value
                 event = normalize_chat_notification(
-                    frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    frame, broadcaster_user_id="100", bot_user_id="bot-1",
                 )
                 self.assertIs(event.data["first_message"], value)
 
     def test_chat_notification_rejects_non_boolean_chatter_first_time_flag(self):
         for value in ("true", 1, [], {}):
             with self.subTest(value=value):
-                frame = self.frame()
+                frame = self.frame(broadcaster_user_id="100")
                 frame["payload"]["event"]["chatter_is_first_time"] = value
                 with self.assertRaises(TwitchEventSubError):
                     normalize_chat_notification(
-                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                        frame, broadcaster_user_id="100", bot_user_id="bot-1",
                     )
 
     def test_chat_notification_preserves_typed_message_fragments(self):
-        frame = self.frame()
+        frame = self.frame(broadcaster_user_id="100")
         fragments = [
             {"type": "text", "text": "Hello "},
             {"type": "emote", "text": "Kappa", "emote": {
@@ -2577,7 +2577,7 @@ class TwitchEventSubTests(unittest.TestCase):
         ]
         frame["payload"]["event"]["message"]["fragments"] = fragments
         event = normalize_chat_notification(
-            frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            frame, broadcaster_user_id="100", bot_user_id="bot-1",
         )
         self.assertEqual(event.data["message_fragments"], fragments)
 
@@ -2591,11 +2591,11 @@ class TwitchEventSubTests(unittest.TestCase):
         )
         for fragments in cases:
             with self.subTest(fragments_type=type(fragments[0]).__name__):
-                frame = self.frame()
+                frame = self.frame(broadcaster_user_id="100")
                 frame["payload"]["event"]["message"]["fragments"] = fragments
                 with self.assertRaises(TwitchEventSubError):
                     normalize_chat_notification(
-                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                        frame, broadcaster_user_id="100", bot_user_id="bot-1",
                     )
 
     def test_chat_message_requires_complete_safe_participant_profiles(self):
@@ -2603,21 +2603,21 @@ class TwitchEventSubTests(unittest.TestCase):
                       "chatter_user_login", "chatter_user_name"):
             for invalid in (None, "", "bad\nvalue", "bad\\ud800"):
                 with self.subTest(field=field, invalid=repr(invalid)):
-                    frame = self.frame()
+                    frame = self.frame(broadcaster_user_id="100")
                     frame["payload"]["event"][field] = invalid
                     with self.assertRaises(TwitchEventSubError):
                         normalize_chat_notification(
-                            frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                            frame, broadcaster_user_id="100", bot_user_id="bot-1",
                         )
 
     def test_chat_message_rejects_unsafe_chatter_id(self):
         for invalid in ("", " ", "bad\nvalue", "bad\\ud800"):
             with self.subTest(invalid=repr(invalid)):
-                frame = self.frame()
+                frame = self.frame(broadcaster_user_id="100")
                 frame["payload"]["event"]["chatter_user_id"] = invalid
                 with self.assertRaises(TwitchEventSubError):
                     normalize_chat_notification(
-                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                        frame, broadcaster_user_id="100", bot_user_id="bot-1",
                     )
 
     def test_chat_message_rejects_unsafe_text_message_ids_and_badge_ids(self):
@@ -2630,7 +2630,7 @@ class TwitchEventSubTests(unittest.TestCase):
         )
         for field, invalid in cases:
             with self.subTest(field=field, invalid=repr(invalid)):
-                frame = self.frame()
+                frame = self.frame(broadcaster_user_id="100")
                 event = frame["payload"]["event"]
                 if field == "message_text":
                     event["message"]["text"] = invalid
@@ -2640,7 +2640,7 @@ class TwitchEventSubTests(unittest.TestCase):
                     event["badges"] = [{"set_id": invalid}]
                 with self.assertRaises(TwitchEventSubError):
                     normalize_chat_notification(
-                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                        frame, broadcaster_user_id="100", bot_user_id="bot-1",
                     )
 
     def test_chat_notification_rejects_malformed_delivery_timestamps(self):
@@ -2650,39 +2650,39 @@ class TwitchEventSubTests(unittest.TestCase):
         )
         for timestamp in invalid_timestamps:
             with self.subTest(timestamp=timestamp):
-                frame = self.frame()
+                frame = self.frame(broadcaster_user_id="100")
                 frame["metadata"]["message_timestamp"] = timestamp
                 with self.assertRaises(TwitchEventSubError):
                     normalize_chat_notification(
-                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                        frame, broadcaster_user_id="100", bot_user_id="bot-1",
                     )
 
     def test_chat_notification_normalizes_only_documented_role_badges(self):
-        frame = self.frame()
+        frame = self.frame(broadcaster_user_id="100")
         frame["payload"]["event"]["badges"] = [
             {"set_id": "subscriber", "id": "12", "info": ""},
             {"set_id": "moderator", "id": "1", "info": ""},
             {"set_id": "unknown-custom", "id": "1", "info": ""},
         ]
         event = normalize_chat_notification(
-            frame, broadcaster_user_id="channel-1", bot_user_id="bot-1"
+            frame, broadcaster_user_id="100", bot_user_id="bot-1"
         )
         self.assertEqual(event.data["roles"], ["moderator", "subscriber"])
 
     def test_chat_notification_derives_broadcaster_role_from_verified_identity(self):
-        frame = self.frame()
+        frame = self.frame(broadcaster_user_id="100")
         frame["payload"]["event"]["chatter_user_id"] = "channel-1"
         event = normalize_chat_notification(
-            frame, broadcaster_user_id="channel-1", bot_user_id="bot-1"
+            frame, broadcaster_user_id="100", bot_user_id="bot-1"
         )
         self.assertEqual(event.data["roles"], ["broadcaster"])
 
     def test_chat_notification_rejects_malformed_role_badges(self):
-        frame = self.frame()
+        frame = self.frame(broadcaster_user_id="100")
         frame["payload"]["event"]["badges"] = [{"set_id": ["moderator"]}]
         with self.assertRaises(TwitchEventSubError):
             normalize_chat_notification(
-                frame, broadcaster_user_id="channel-1", bot_user_id="bot-1"
+                frame, broadcaster_user_id="100", bot_user_id="bot-1"
             )
 
     def test_chat_notification_rejects_custom_role_badge_containers_and_fields(self):
@@ -2704,32 +2704,32 @@ class TwitchEventSubTests(unittest.TestCase):
         )
         for badges in cases:
             with self.subTest(badges_type=type(badges).__name__):
-                frame = self.frame()
+                frame = self.frame(broadcaster_user_id="100")
                 frame["payload"]["event"]["badges"] = badges
                 with self.assertRaises(TwitchEventSubError):
                     normalize_chat_notification(
-                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                        frame, broadcaster_user_id="100", bot_user_id="bot-1",
                     )
 
     def test_chat_notification_requires_real_message_id_separate_from_delivery_id(self):
-        frame = self.frame()
+        frame = self.frame(broadcaster_user_id="100")
         frame["payload"]["event"].pop("message_id")
         with self.assertRaises(TwitchEventSubError):
-            normalize_chat_notification(frame, broadcaster_user_id="channel-1", bot_user_id="bot-1")
-        frame = self.frame()
+            normalize_chat_notification(frame, broadcaster_user_id="100", bot_user_id="bot-1")
+        frame = self.frame(broadcaster_user_id="100")
         frame["payload"]["event"]["message_id"] = ["not-an-id"]
         with self.assertRaises(TwitchEventSubError):
-            normalize_chat_notification(frame, broadcaster_user_id="channel-1", bot_user_id="bot-1")
+            normalize_chat_notification(frame, broadcaster_user_id="100", bot_user_id="bot-1")
 
     def test_notification_rejects_wrong_channel_or_missing_delivery_id(self):
-        frame = self.frame()
+        frame = self.frame(broadcaster_user_id="100")
         frame["payload"]["event"]["broadcaster_user_id"] = "other"
         with self.assertRaises(TwitchEventSubError):
-            normalize_chat_notification(frame, broadcaster_user_id="channel-1", bot_user_id="bot-1")
-        frame = self.frame()
+            normalize_chat_notification(frame, broadcaster_user_id="100", bot_user_id="bot-1")
+        frame = self.frame(broadcaster_user_id="100")
         frame["metadata"].pop("message_id")
         with self.assertRaises(TwitchEventSubError):
-            normalize_chat_notification(frame, broadcaster_user_id="channel-1", bot_user_id="bot-1")
+            normalize_chat_notification(frame, broadcaster_user_id="100", bot_user_id="bot-1")
 
     def test_stream_lifecycle_subscription_body_is_broadcaster_scoped(self):
         for event_type in ("stream.online", "stream.offline"):
@@ -3388,13 +3388,16 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.statuses = []
         self.subscriptions = FakeSubscriptionClient()
         self.client = TwitchEventSubWebSocketClient(
-            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            broadcaster_user_id="100", bot_user_id="bot-1",
             subscription_client=self.subscriptions,
             on_event=self.events.append,
             on_status=lambda state, detail="": self.statuses.append((state, detail)),
             websocket_factory=lambda *args, **kwargs: FakeSocket(),
             clock=lambda: 100.0, sleeper=lambda delay: None,
         )
+
+    def frame(self):
+        return TwitchEventSubTests().frame(broadcaster_user_id="100")
 
     def test_rejected_runtime_event_callback_is_counted_and_socket_stays_connected(self):
         self.client.on_event = lambda event: False
@@ -6260,7 +6263,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             path = Path(directory) / "eventsub-history.json"
             events = []
             first = TwitchEventSubWebSocketClient(
-                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                broadcaster_user_id="100", bot_user_id="bot-1",
                 subscription_client=FakeSubscriptionClient(), on_event=events.append,
                 history_path=path,
             )
@@ -6628,6 +6631,9 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         self.assertTrue(client._retry_pending_connection_history())
         self.assertEqual(observations, [False])
         self.assertFalse(client._connection_history_retry_in_progress)
+
+    def frame(self):
+        return TwitchAdBreakEventSubTests().frame(broadcaster_user_id="100")
 
     def make_client(self, history_path=None):
         return TwitchEventSubWebSocketClient(
