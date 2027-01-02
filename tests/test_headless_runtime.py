@@ -15,23 +15,6 @@ from usage_analytics import read_analytics
 
 
 class HeadlessRuntimeTests(unittest.TestCase):
-    def setUp(self):
-        self._test_runtimes = []
-
-    def tearDown(self):
-        for runtime in reversed(self._test_runtimes):
-            try:
-                runtime._background_shutdown.set()
-                runtime.stop_event.set()
-                runtime._stop_requested.set()
-                for value in vars(runtime).values():
-                    if isinstance(value, threading.Thread) and value.is_alive():
-                        value.join(timeout=1.0)
-                runtime.native_action_service.shutdown(timeout=1.0)
-            except Exception:
-                # Preserve the test's original assertion/failure; teardown is best-effort.
-                pass
-
     def test_event_with_non_object_data_is_dropped_before_route_classification(self):
         runtime = self.make_runtime()
         try:
@@ -248,7 +231,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "bits": 100, "message_type": "text",
                 },
                 "user": {
-                    "userId": "200", "userLogin": "viewer",
+                    "userId": "viewer-1", "userLogin": "viewer",
                     "userName": "Viewer", "roles": [], "badges": [],
                 },
                 "meta": {
@@ -352,17 +335,17 @@ class HeadlessRuntimeTests(unittest.TestCase):
         }
         runtime._dispatch_native_action_event = Mock()
         event = {
-            "source": "Twitch", "type": "ChatMessageHeld",
+            "source": "Twitch", "type": "AutoModMessageHeld",
             "timestamp": "2026-12-28T12:00:00Z", "delivery_id": "automod-delivery-1",
             "data": {
                 "message": {"text": "held message"},
-                "user": {"userId": "200", "userLogin": "viewer", "userName": "Viewer"},
-                "moderator": {"userId": "300", "userLogin": "mod", "userName": "Mod"},
-                "broadcaster": {"userId": "100", "userLogin": "channel", "userName": "Channel"},
+                "user": {"userId": "viewer-1", "userLogin": "viewer", "userName": "Viewer"},
+                "moderator": {"userId": "moderator-1", "userLogin": "mod", "userName": "Mod"},
+                "broadcaster": {"userId": "channel-1", "userLogin": "channel", "userName": "Channel"},
                 "messageId": "opaque-message-1", "level": 4, "category": "sexuality",
                 "heldAt": "2026-12-28T12:00:00Z",
                 "meta": {"provider": "twitch", "platform": "twitch",
-                         "channel_id": "100", "account_id": "100"},
+                         "channel_id": "channel-1", "account_id": "channel-1"},
             },
         }
 
@@ -371,14 +354,14 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._dispatch_native_action_event.assert_called_once()
         normalized = runtime._dispatch_native_action_event.call_args.args[0]
         self.assertIsInstance(normalized, NormalizedEvent)
-        self.assertEqual(normalized.event_type, "channel.chat.user_message_hold")
-        self.assertEqual(normalized.channel_id, "100")
-        self.assertEqual(normalized.actor_id, "200")
+        self.assertEqual(normalized.event_type, "automod.message.hold")
+        self.assertEqual(normalized.channel_id, "channel-1")
+        self.assertEqual(normalized.actor_id, "viewer-1")
         self.assertEqual(normalized.data["message_id"], "opaque-message-1")
         self.assertEqual(normalized.data["message"]["text"], "held message")
-        self.assertEqual(normalized.data["user_id"], "200")
-        self.assertEqual(normalized.data["moderator_user_id"], "300")
-        self.assertEqual(normalized.data["broadcaster_user_id"], "100")
+        self.assertEqual(normalized.data["user_id"], "viewer-1")
+        self.assertEqual(normalized.data["moderator_user_id"], "moderator-1")
+        self.assertEqual(normalized.data["broadcaster_user_id"], "channel-1")
         self.assertEqual(normalized.data["level"], 4)
         self.assertEqual(normalized.data["held_at"], "2026-12-28T12:00:00Z")
         self.assertNotIn("meta", normalized.data)
@@ -396,22 +379,22 @@ class HeadlessRuntimeTests(unittest.TestCase):
         }
         runtime._dispatch_native_action_event = Mock()
         automod = {
-            "broadcaster_user_id": "100",
-            "moderator_user_id": "300",
+            "broadcaster_user_id": "channel-1",
+            "moderator_user_id": "moderator-1",
             "moderator_user_login": "mod",
             "moderator_user_name": "Mod",
-            "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+            "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
             "message_id": "opaque-message-2", "message": {"text": "held text"},
             "status": "approved",
         }
         event = {
-            "source": "Twitch", "type": "ChatMessageModerationUpdated",
+            "source": "Twitch", "type": "AutoModMessageModerationUpdated",
             "timestamp": "2026-12-28T12:01:00Z", "delivery_id": "automod-update-1",
             "data": {
                 "automod": automod,
-                "user": {"userId": "200", "userLogin": "viewer", "userName": "Viewer"},
+                "user": {"userId": "viewer-1", "userLogin": "viewer", "userName": "Viewer"},
                 "meta": {"provider": "twitch", "platform": "twitch",
-                         "channel_id": "100", "account_id": "100"},
+                         "channel_id": "channel-1", "account_id": "channel-1"},
             },
         }
 
@@ -420,7 +403,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._dispatch_native_action_event.assert_called_once()
         normalized = runtime._dispatch_native_action_event.call_args.args[0]
         self.assertIsInstance(normalized, NormalizedEvent)
-        self.assertEqual(normalized.event_type, "channel.chat.user_message_update")
+        self.assertEqual(normalized.event_type, "automod.message.update")
         self.assertEqual(normalized.data["status"], "approved")
         self.assertEqual(normalized.data["message_id"], "opaque-message-2")
         runtime.native_action_service.shutdown()
@@ -474,7 +457,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "reply_data": {"parent_message_id": "parent-1", "raw_payload": {"secret": "excluded"},
                               "rawPayload": {"secret": "camel-excluded"}, "Raw-Payload": {"secret": "hyphen-excluded"}},
                 "user": {
-                    "userId": "200", "userLogin": "viewer",
+                    "userId": "viewer-1", "userLogin": "viewer",
                     "userName": "Viewer", "roles": ["vip", "subscriber"],
                     "access_token": "must-not-propagate-either",
                     "cookie": "user-cookie-secret", "accessToken": "user-camel-token", "idToken": "user-id-token",
@@ -482,8 +465,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "color": "#123456", "first_message": True,
                 },
                 "meta": {
-                    "provider": "twitch", "channel_id": "100",
-                    "account_id": "100",
+                    "provider": "twitch", "channel_id": "channel-1",
+                    "account_id": "channel-1",
                 },
             },
         }
@@ -557,7 +540,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "data": {
                 "message": {"text": "hello", "message_id": "message-snapshot-1"},
                 "user": {
-                    "userId": "200", "userLogin": "viewer",
+                    "userId": "viewer-1", "userLogin": "viewer",
                     "userName": "Viewer", "roles": [], "badges": [],
                 },
                 "meta": {
@@ -585,12 +568,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "data": {
                 "message": {"text": "hello", "message_id": "message-1"},
                 "user": {
-                    "userId": "200", "userLogin": "viewer",
+                    "userId": "viewer-1", "userLogin": "viewer",
                     "userName": "Viewer", "roles": [], "badges": [],
                 },
                 "meta": {
-                    "provider": "twitch", "channel_id": "100",
-                    "account_id": "100",
+                    "provider": "twitch", "channel_id": "channel-1",
+                    "account_id": "channel-1",
                 },
             },
         }
@@ -737,7 +720,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIn("channel:read:charity", REQUESTED_BROADCASTER_SCOPES)
 
     def make_runtime(self):
-        runtime = HeadlessChatbotRuntime(
+        return HeadlessChatbotRuntime(
             settings_provider=lambda: {
                 "bot_login": "localcastbot",
                 "stream_url": "ws://host.docker.internal:8080/",
@@ -748,8 +731,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
             llama_url="http://llama:8080/v1",
             data_dir=Path(tempfile.mkdtemp(prefix="localcast-headless-runtime-test-")),
         )
-        self._test_runtimes.append(runtime)
-        return runtime
 
     def test_offline_capture_fails_closed_when_current_settings_are_unavailable(self):
         runtime = self.make_runtime()
@@ -806,7 +787,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
                 runtime._generate_and_send(
                     "Viewer", "hello @localcastbot", {}, runtime.session_generation,
-                    viewer_id="200",
+                    viewer_id="viewer-1",
                 )
 
                 runtime._llama_inference.assert_not_called()
@@ -1164,7 +1145,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         statuses = iter(("sent", "unknown"))
         calls = []
         runtime._send_native_action_chat = Mock(
-            side_effect=lambda outbound, safety_check, diagnostic_kind=None, require_action_execution=False: (
+            side_effect=lambda outbound, safety_check: (
                 calls.append(outbound.message) or
                 DeliveryResult("twitch", "twitch", next(statuses))
             )
@@ -1711,11 +1692,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     )
                 elif operation == "timeout":
                     result = runtime._timeout_native_action_user(
-                        "200", 60, "", lambda: True,
+                        "viewer-1", 60, "", lambda: True,
                     )
                 else:
                     result = runtime._moderate_native_action_user(
-                        operation, "200", "", lambda: True,
+                        operation, "viewer-1", "", lambda: True,
                     )
                 self.assertEqual(result.status, "retryable_failure")
                 self.assertIn("provider changed", result.detail)
@@ -1850,7 +1831,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 raise SystemExit("moderation transport detail")
         runtime.native_twitch_adapter = FatalAdapter()
         result = runtime._timeout_native_action_user(
-            "200", 60, "reason", lambda: True,
+            "viewer-1", 60, "reason", lambda: True,
         )
         self.assertEqual(result.status, "unknown")
         self.assertIn("do not retry automatically", result.detail)
@@ -1873,7 +1854,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
                 runtime.native_twitch_adapter = FatalAdapter()
                 result = runtime._moderate_native_action_user(
-                    operation, "200", "reason", lambda: True,
+                    operation, "viewer-1", "reason", lambda: True,
                 )
                 self.assertEqual(result.status, "unknown")
                 self.assertIn("do not retry automatically", result.detail)
@@ -1886,12 +1867,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
         runtime = self.make_runtime()
         adapter = SimpleNamespace(
-            identity=SimpleNamespace(provider="twitch", platform="twitch", account_id="100"),
-            broadcaster_user_id="100",
+            identity=SimpleNamespace(provider="twitch", platform="twitch", account_id="channel-1"),
+            broadcaster_user_id="channel-1",
             broadcaster_oauth=SimpleNamespace(
                 store=SimpleNamespace(status=lambda: {
-                    "connected": True, "user_id": "100",
-                    "scopes": ["moderator:manage:shoutouts"],
+                    "connected": True, "user_id": "channel-1",
+                    "scopes": ["channel:manage:raids"],
                 }),
             ),
             create_shoutout=Mock(return_value=DeliveryResult("twitch", "twitch", "sent")),
@@ -1900,19 +1881,19 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.provider_registry.get = lambda identity: adapter
 
         denied = runtime._create_native_twitch_shoutout(
-            "100", "spoofed-moderator", "target-1", lambda: True,
+            "channel-1", "spoofed-moderator", "target-1", lambda: True,
         )
         self.assertEqual(denied.status, "permanent_failure")
         adapter.create_shoutout.assert_not_called()
 
         denied = runtime._create_native_twitch_shoutout(
-            "100", "100", "target-1", lambda: False,
+            "channel-1", "moderator-1", "target-1", lambda: False,
         )
         self.assertEqual(denied.status, "permanent_failure")
         adapter.create_shoutout.assert_not_called()
 
         sent = runtime._create_native_twitch_shoutout(
-            "100", "100", "target-1", lambda: True,
+            "channel-1", "moderator-1", "target-1", lambda: True,
         )
         self.assertEqual(sent.status, "sent")
         adapter.create_shoutout.assert_called_once_with("target-1")
@@ -1924,23 +1905,20 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
         runtime = self.make_runtime()
         adapter = SimpleNamespace(
-            identity=SimpleNamespace(provider="twitch", platform="twitch", account_id="100"),
-            broadcaster_user_id="100",
+            identity=SimpleNamespace(provider="twitch", platform="twitch", account_id="channel-1"),
+            broadcaster_user_id="channel-1",
             broadcaster_oauth=SimpleNamespace(
                 store=SimpleNamespace(status=lambda: {
-                    "connected": True, "user_id": "100", "scopes": ["channel:manage:raids"],
+                    "connected": True, "user_id": "channel-1", "scopes": ["channel:manage:raids"],
                 }),
             ),
             create_raid=Mock(return_value=DeliveryResult("twitch", "twitch", "sent")),
         )
         runtime.native_twitch_adapter = adapter
         runtime.provider_registry.get = lambda identity: adapter
-        runtime.connected.set()
-        runtime.stream_live.set()
-        runtime.stream_state = "live"
 
         denied = runtime._create_native_twitch_raid(
-            "100", "target-1", lambda: False,
+            "channel-1", "target-1", lambda: False,
         )
         self.assertEqual(denied.status, "permanent_failure")
         adapter.create_raid.assert_not_called()
@@ -1952,7 +1930,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         adapter.create_raid.assert_not_called()
 
         sent = runtime._create_native_twitch_raid(
-            "100", "target-1", lambda: True,
+            "channel-1", "target-1", lambda: True,
         )
         self.assertEqual(sent.status, "sent")
         adapter.create_raid.assert_called_once_with("target-1")
@@ -1960,12 +1938,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
         # A grant revoked after the initial check must be caught at dispatch.
         adapter.create_raid.reset_mock()
         statuses = iter([
-            {"connected": True, "user_id": "100", "scopes": ["channel:manage:raids"]},
-            {"connected": False, "user_id": "100", "scopes": ["channel:manage:raids"]},
+            {"connected": True, "user_id": "channel-1", "scopes": ["channel:manage:raids"]},
+            {"connected": False, "user_id": "channel-1", "scopes": ["channel:manage:raids"]},
         ])
         adapter.broadcaster_oauth.store.status = lambda: next(statuses)
         denied = runtime._create_native_twitch_raid(
-            "100", "target-1", lambda: True,
+            "channel-1", "target-1", lambda: True,
         )
         self.assertEqual(denied.status, "permanent_failure")
         adapter.create_raid.assert_not_called()
@@ -1975,32 +1953,29 @@ class HeadlessRuntimeTests(unittest.TestCase):
         from types import SimpleNamespace
         from provider_contracts import DeliveryResult
         runtime = self.make_runtime()
-        adapter = SimpleNamespace(identity=SimpleNamespace(provider="twitch", platform="twitch", account_id="100"),
-            broadcaster_user_id="100", broadcaster_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
-                "connected": True, "user_id": "100", "scopes": ["channel:manage:raids"]})),
+        adapter = SimpleNamespace(identity=SimpleNamespace(provider="twitch", platform="twitch", account_id="channel-1"),
+            broadcaster_user_id="channel-1", broadcaster_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
+                "connected": True, "user_id": "channel-1", "scopes": ["channel:manage:raids"]})),
             cancel_raid=Mock(return_value=DeliveryResult("twitch", "twitch", "sent")))
         runtime.native_twitch_adapter = adapter
         runtime.provider_registry.get = lambda identity: adapter
-        runtime.connected.set()
-        runtime.stream_live.set()
-        runtime.stream_state = "live"
-        denied = runtime._cancel_native_twitch_raid("100", lambda: False)
+        denied = runtime._cancel_native_twitch_raid("channel-1", lambda: False)
         self.assertEqual(denied.status, "permanent_failure")
         adapter.cancel_raid.assert_not_called()
         denied = runtime._cancel_native_twitch_raid("wrong-channel", lambda: True)
         self.assertEqual(denied.status, "permanent_failure")
         adapter.cancel_raid.assert_not_called()
-        sent = runtime._cancel_native_twitch_raid("100", lambda: True)
+        sent = runtime._cancel_native_twitch_raid("channel-1", lambda: True)
         self.assertEqual(sent.status, "sent")
         adapter.cancel_raid.assert_called_once_with()
 
         adapter.cancel_raid.reset_mock()
         statuses = iter([
-            {"connected": True, "user_id": "100", "scopes": ["channel:manage:raids"]},
-            {"connected": True, "user_id": "100", "scopes": []},
+            {"connected": True, "user_id": "channel-1", "scopes": ["channel:manage:raids"]},
+            {"connected": True, "user_id": "channel-1", "scopes": []},
         ])
         adapter.broadcaster_oauth.store.status = lambda: next(statuses)
-        denied = runtime._cancel_native_twitch_raid("100", lambda: True)
+        denied = runtime._cancel_native_twitch_raid("channel-1", lambda: True)
         self.assertEqual(denied.status, "permanent_failure")
         adapter.cancel_raid.assert_not_called()
         runtime.native_action_service.shutdown()
@@ -2034,14 +2009,14 @@ class HeadlessRuntimeTests(unittest.TestCase):
         from types import SimpleNamespace
         from provider_contracts import ProviderIdentity
         runtime.native_twitch_adapter = SimpleNamespace(
-            identity=ProviderIdentity("twitch", "twitch", "100"),
+            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
         )
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="100", account_id="100", actor_id="200",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
             occurred_at="2026-12-23T12:00:00Z", delivery_id="delivery-1",
             data={"message": "hello", "message_id": "message-1",
-                  "user_id": "200", "user_login": "viewer"},
+                  "user_id": "viewer-1", "user_login": "viewer"},
         )
         self.assertTrue(runtime.queue_normalized_provider_event(event))
         # Admission recursively enters the same condition through _queue_event;
@@ -2052,7 +2027,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(queued["source"], "Twitch")
         self.assertEqual(queued["type"], "ChatMessage")
         self.assertEqual(queued["data"]["meta"]["provider"], "twitch")
-        self.assertEqual(queued["data"]["meta"]["channel_id"], "100")
+        self.assertEqual(queued["data"]["meta"]["channel_id"], "channel-1")
         self.assertEqual(queued["delivery_id"], "delivery-1")
         self.assertEqual(generation, runtime.session_generation)
         runtime.event_queue.task_done()
@@ -2251,8 +2226,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "source": "Twitch", "type": "ChatMessage", "delivery_id": "permission-event-1",
             "data": {
                 "meta": {"provider": "twitch", "channel_id": "12345", "account_id": "12345"},
-                "message": {"message_id": "permission-message-1", "text": "!staff"},
-                "user": {"userId": "234567", "userLogin": "viewer", "userName": "Viewer", "roles": []},
+                "message": {"text": "!staff"},
+                "user": {"userId": "234567", "userName": "Viewer", "roles": []},
             },
         }
         try:
@@ -2286,7 +2261,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.event_queue.put_nowait(({}, runtime.session_generation))
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="100", actor_id="200", occurred_at=None,
+            channel_id="channel-1", actor_id="viewer-1", occurred_at=None,
             delivery_id="queue-full-delivery", data={"message": "hello"},
         )
         try:
@@ -2345,9 +2320,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.native_action_service.dispatch_event = Mock()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="100", account_id="100", actor_id="200",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
             occurred_at="2026-12-29T12:00:00Z", delivery_id="retired-generation-1",
-            data={"user_id": "200"},
+            data={"user_id": "viewer-1"},
         )
         runtime.session_generation += 1
         result = runtime._dispatch_native_action_event(
@@ -2375,10 +2350,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
             ("CharityDonation", "donate", "channel.charity_campaign.donate", "donation-1", "amount"),
             ("Shoutout", "create", "channel.shoutout.create", "shoutout-1", "viewer_count"),
             ("StreamMarker", None, "channel.stream_marker", "marker-1", "position_seconds"),
-            ("ChannelUpdate", None, "channel.update", "100", "title"),
+            ("ChannelUpdate", None, "channel.update", "channel-1", "title"),
             ("SharedChat", "begin", "channel.shared_chat.begin", "shared-1", "session_id"),
-            ("ModeratorAdded", None, "channel.moderator.add", "300", "user_id"),
-            ("ModeratorRemoved", None, "channel.moderator.remove", "300", "user_id"),
+            ("ModeratorAdded", None, "channel.moderator.add", "moderator-1", "user_id"),
+            ("ModeratorRemoved", None, "channel.moderator.remove", "moderator-1", "user_id"),
             ("VIPAdded", None, "channel.vip.add", "vip-1", "user_id"),
             ("VIPRemoved", None, "channel.vip.remove", "vip-1", "user_id"),
             ("ShieldModeBegin", None, "channel.shield_mode.begin", "shield-1", "moderator_user_id"),
@@ -2407,10 +2382,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "timestamp": "2026-12-27T12:15:00Z", "source": "Twitch",
                 "type": runtime_type, "delivery_id": f"{runtime_type.lower()}-delivery",
                 "data": {
-                    "broadcaster_user_id": "100", "id": item_id,
+                    "broadcaster_user_id": "channel-1", "id": item_id,
                     "title": "Will it happen?",
                     **(
-                        {"moderator": {"userId": "300"}}
+                        {"moderator": {"userId": "moderator-1"}}
                         if runtime_type in {"ShieldModeBegin", "ShieldModeEnd"}
                         else {payload_key: item_id if payload_key in {
                             "user_id", "moderator_user_id", "requester_user_id", "guest_user_id",
@@ -2423,8 +2398,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     **({"event_type": event_kind} if event_kind is not None else {}),
                     **({"host_user_id": "host-1"} if runtime_type in {"GuestStarSessionStarted", "GuestStarSessionEnded"} else {}),
                     **({"actor_id": None} if runtime_type == "GuestStarGuestUpdated" else {}),
-                    "meta": {"provider": "twitch", "channel_id": "100",
-                             "account_id": "100", "delivery_id": f"{runtime_type.lower()}-delivery"},
+                    "meta": {"provider": "twitch", "channel_id": "channel-1",
+                             "account_id": "channel-1", "delivery_id": f"{runtime_type.lower()}-delivery"},
                 },
             }
             runtime._handle_event(event, generation)
@@ -2432,14 +2407,14 @@ class HeadlessRuntimeTests(unittest.TestCase):
             normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
             self.assertIsInstance(normalized, NormalizedEvent)
             self.assertEqual(normalized.event_type, expected_type)
-            self.assertEqual(normalized.channel_id, "100")
+            self.assertEqual(normalized.channel_id, "channel-1")
             if payload_key == "user_id" and runtime_type not in {
                 "ChannelWarningSent", "ChannelWarningAcknowledged",
                 "UnbanRequestResolved",
             }:
                 self.assertEqual(normalized.actor_id, item_id)
             if runtime_type in {"ShieldModeBegin", "ShieldModeEnd"}:
-                self.assertEqual(normalized.actor_id, "300")
+                self.assertEqual(normalized.actor_id, "moderator-1")
             if runtime_type == "ChatNotification":
                 self.assertEqual(normalized.actor_id, "notice-chatter")
             if runtime_type == "GuestStarGuestUpdated":
@@ -2512,9 +2487,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "isAutomatic": False,
                 "createdAt": "2026-12-27T12:15:00Z",
                 "requestor": {"id": "requesting-moderator", "login": "moderator", "name": "Moderator"},
-                "broadcaster": {"id": "100", "login": "channel", "name": "Channel"},
-                "meta": {"provider": "twitch", "channel_id": "100",
-                         "account_id": "100", "delivery_id": "ad-break-delivery"},
+                "broadcaster": {"id": "channel-1", "login": "channel", "name": "Channel"},
+                "meta": {"provider": "twitch", "channel_id": "channel-1",
+                         "account_id": "channel-1", "delivery_id": "ad-break-delivery"},
             },
         }
 
@@ -2525,7 +2500,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertIsInstance(normalized, NormalizedEvent)
             self.assertEqual(normalized.event_type, "channel.ad_break.begin")
             self.assertEqual(normalized.actor_id, "requesting-moderator")
-            self.assertEqual(normalized.channel_id, "100")
+            self.assertEqual(normalized.channel_id, "channel-1")
             self.assertEqual(normalized.delivery_id, "ad-break-delivery")
             self.assertEqual(normalized.data["duration_seconds"], 90)
             self.assertEqual(normalized.data["requester_user_id"], "requesting-moderator")
@@ -2554,8 +2529,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "user": {"userId": "affected-user", "userName": "Affected"},
                     "moderator": {"userId": "moderator-actor", "userName": "Moderator"},
                     "meta": {
-                        "provider": "twitch", "channel_id": "100",
-                        "account_id": "100",
+                        "provider": "twitch", "channel_id": "channel-1",
+                        "account_id": "channel-1",
                     },
                 },
             }
@@ -2582,11 +2557,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "timestamp": "2026-12-23T12:15:00Z", "source": "Twitch",
             "type": "RewardRedemption", "delivery_id": "redeem-1",
             "data": {
-                "redemption": {"broadcaster_user_id": "100", "redemption_id": "redemption-1",
-                               "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+                "redemption": {"broadcaster_user_id": "channel-1", "redemption_id": "redemption-1",
+                               "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
                                "user_input": "hello", "status": "unfulfilled",
                                "reward": {"id": "reward-1", "title": "Say hello", "prompt": "", "cost": 100}},
-                "meta": {"provider": "twitch", "channel_id": "100", "account_id": "100", "delivery_id": "redeem-1"},
+                "meta": {"provider": "twitch", "channel_id": "channel-1", "delivery_id": "redeem-1"},
             },
         }
         runtime._handle_event(event, generation)
@@ -2594,7 +2569,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
         self.assertIsInstance(normalized, NormalizedEvent)
         self.assertEqual(normalized.event_type, "channel.reward_redemption")
-        self.assertEqual(normalized.actor_id, "200")
+        self.assertEqual(normalized.actor_id, "viewer-1")
         self.assertEqual(normalized.delivery_id, "redeem-1")
         runtime.native_action_service.shutdown()
 
@@ -2611,11 +2586,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "timestamp": "2026-12-24T12:15:00Z", "source": "Twitch",
             "type": "RewardRedemptionUpdate", "delivery_id": "update-1",
             "data": {
-                "redemption": {"broadcaster_user_id": "100", "redemption_id": "redemption-1",
-                               "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+                "redemption": {"broadcaster_user_id": "channel-1", "redemption_id": "redemption-1",
+                               "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
                                "user_input": "hello", "status": "fulfilled",
                                "reward": {"id": "reward-1", "title": "Say hello", "prompt": "", "cost": 100}},
-                "meta": {"provider": "twitch", "channel_id": "100", "account_id": "100", "delivery_id": "update-1"},
+                "meta": {"provider": "twitch", "channel_id": "channel-1", "delivery_id": "update-1"},
             },
         }
         runtime._handle_event(event, generation)
@@ -2661,12 +2636,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "delivery_id": f"notice-{index}",
                 "data": {
                     "notice_type": notice_type,
-                    "chatter_user_id": "200",
+                    "chatter_user_id": "viewer-1",
                     "chatter_user_login": "viewer",
                     "chatter_user_name": "Viewer",
                     "meta": {
-                        "provider": "twitch", "channel_id": "100",
-                        "account_id": "100",
+                        "provider": "twitch", "channel_id": "channel-1",
+                        "account_id": "channel-1",
                         "delivery_id": f"notice-{index}",
                     },
                 },
@@ -2677,7 +2652,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertIsInstance(normalized, NormalizedEvent)
             self.assertEqual(normalized.event_type, expected_type)
             self.assertEqual(normalized.data["notice_type"], notice_type)
-            self.assertEqual(normalized.actor_id, "200")
+            self.assertEqual(normalized.actor_id, "viewer-1")
             self.assertEqual(normalized.delivery_id, f"notice-{index}")
         runtime.native_action_service.shutdown()
 
@@ -2699,9 +2674,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "timestamp": "2026-12-23T12:10:00Z", "source": "Twitch",
                 "type": "Subscription", "delivery_id": f"sub-{index}",
                 "data": {
-                    "subscription": {"broadcaster_user_id": "100", "user_id": "200",
+                    "subscription": {"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
                                      "tier": "1000", "message": {"text": "Thanks!"}},
-                    "meta": {"provider": "twitch", "channel_id": "100",
+                    "meta": {"provider": "twitch", "channel_id": "channel-1",
                              "delivery_id": f"sub-{index}", "event_type": subscription_type},
                 },
             }
@@ -2727,9 +2702,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "timestamp": "2026-12-23T12:05:00Z", "source": "Twitch", "type": "Raid", "delivery_id": "raid-1",
             "data": {
                 "from_broadcaster": {"userId": "raider-1", "userLogin": "raider", "userName": "Raider"},
-                "to_broadcaster": {"userId": "100", "userLogin": "channel", "userName": "Channel"},
+                "to_broadcaster": {"userId": "channel-1", "userLogin": "channel", "userName": "Channel"},
                 "to_broadcaster_login": "channel", "to_broadcaster_name": "Channel", "viewers": 42,
-                "meta": {"provider": "twitch", "channel_id": "100", "delivery_id": "raid-1"},
+                "meta": {"provider": "twitch", "channel_id": "channel-1", "delivery_id": "raid-1"},
             },
         }
         runtime._handle_event(event, generation)
@@ -2756,9 +2731,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "source": "Twitch", "type": "Follow", "delivery_id": "follow-1",
             "data": {
-                "user": {"userId": "200", "userLogin": "viewer", "userName": "Viewer"},
+                "user": {"userId": "viewer-1", "userLogin": "viewer", "userName": "Viewer"},
                 "followed_at": "2026-12-23T12:00:00Z",
-                "meta": {"provider": "twitch", "channel_id": "100", "delivery_id": "follow-1"},
+                "meta": {"provider": "twitch", "channel_id": "channel-1", "delivery_id": "follow-1"},
             },
         }
         runtime._handle_event(event, generation)
@@ -2766,7 +2741,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
         self.assertIsInstance(normalized, NormalizedEvent)
         self.assertEqual(normalized.event_type, "channel.follow")
-        self.assertEqual(normalized.actor_id, "200")
+        self.assertEqual(normalized.actor_id, "viewer-1")
         self.assertEqual(normalized.delivery_id, "follow-1")
         runtime.native_action_service.shutdown()
 
@@ -2815,16 +2790,16 @@ class HeadlessRuntimeTests(unittest.TestCase):
         online = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "source": "Twitch", "type": "StreamOnline", "delivery_id": "online-1",
-            "data": {"meta": {"provider": "twitch", "channel_id": "100", "account_id": "100",
+            "data": {"meta": {"provider": "twitch", "channel_id": "channel-1",
                               "delivery_id": "online-1"},
-                     "stream": {"broadcaster_user_id": "100", "stream_id": "stream-1"}},
+                     "stream": {"broadcaster_user_id": "channel-1", "stream_id": "stream-1"}},
         }
         offline = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "source": "Twitch", "type": "StreamOffline", "delivery_id": "offline-1",
-            "data": {"meta": {"provider": "twitch", "channel_id": "100", "account_id": "100",
+            "data": {"meta": {"provider": "twitch", "channel_id": "channel-1",
                               "delivery_id": "offline-1"},
-                     "stream": {"broadcaster_user_id": "100"}},
+                     "stream": {"broadcaster_user_id": "channel-1"}},
         }
         with patch.object(runtime, "_dispatch_native_action_event") as dispatch:
             runtime._handle_event(online, generation)
@@ -2835,7 +2810,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertEqual([call.args[0].event_type for call in dispatch.call_args_list],
                              ["stream.online", "stream.offline"])
             self.assertEqual([call.args[0].channel_id for call in dispatch.call_args_list],
-                             ["100", "100"])
+                             ["channel-1", "channel-1"])
             self.assertEqual(dispatch.call_args_list[0].args[0].data["stream_id"], "stream-1")
             self.assertEqual(dispatch.call_args_list[0].kwargs["generation"], generation + 1)
         self.assertEqual(runtime.stream_state, "offline")
@@ -3739,10 +3714,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
             ("Twitch", "Sub", ("data.user", "data.broadcaster")),
             ("Twitch", "ReSub", ("data.user", "data.gifter", "never be substituted")),
             ("Twitch", "GiftSub", ("data.user", "data.recipient", "never substitute")),
-            ("Twitch", "Raid", ("from/to broadcaster fields", "raid direction is unknown")),
+            ("Twitch", "Raid", ("data.raider", "receiving broadcaster")),
             ("Twitch", "Cheer", ("user object", "cheerer unknown")),
             ("Twitch", "RewardRedemption", ("data.user", "redeemer")),
-            ("YouTube", "SuperChat", ("data.user", "broadcast", "never substitute broadcast for user")),
+            ("YouTube", "SuperChat", ("data.user", "broadcast", "never a person substitute")),
             ("OBS", "SceneChanged", ("keep it opaque and silent", "do not infer")),
         ]
         for source, event_type, expected_fragments in cases:
@@ -3934,8 +3909,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "data": {
                         "lengthSeconds": 90, "isAutomatic": True,
                         "createdAt": "2026-12-24T12:00:00Z",
-                        "requestor": {"id": "100", "login": "streamer", "name": "Streamer"},
-                        "broadcaster": {"id": "100", "login": "streamer", "name": "Streamer"},
+                        "requestor": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
+                        "broadcaster": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
                     },
                 }, runtime.session_generation)
             dispatch.assert_not_called()
@@ -3955,26 +3930,26 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "data": {
                         "lengthSeconds": 90, "isAutomatic": True,
                         "createdAt": "2026-12-24T12:00:00Z",
-                        "requestor": {"id": "100", "login": "streamer", "name": "Streamer"},
-                        "broadcaster": {"id": "100", "login": "streamer", "name": "Streamer"},
-                        "meta": {"provider": "twitch", "channel_id": "100",
-                                 "account_id": "100", "delivery_id": "ad-delivery-1"},
+                        "requestor": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
+                        "broadcaster": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
+                        "meta": {"provider": "twitch", "channel_id": "channel-1",
+                                 "account_id": "channel-1", "delivery_id": "ad-delivery-1"},
                     },
                 }, runtime.session_generation)
             self.assertEqual(dispatch.call_count, 1)
             normalized = dispatch.call_args.args[0]
             self.assertEqual(normalized.event_type, "channel.ad_break.begin")
-            self.assertEqual(normalized.account_id, "100")
+            self.assertEqual(normalized.account_id, "channel-1")
             self.assertEqual(normalized.data["duration_seconds"], 90)
             react.assert_called_once_with(
                 "Twitch", "AdBreakStarting", runtime.session_generation,
                 {
                     "lengthSeconds": 90, "isAutomatic": True,
                     "createdAt": "2026-12-24T12:00:00Z",
-                    "requestor": {"id": "100", "login": "streamer", "name": "Streamer"},
-                    "broadcaster": {"id": "100", "login": "streamer", "name": "Streamer"},
-                    "meta": {"provider": "twitch", "channel_id": "100",
-                             "account_id": "100", "delivery_id": "ad-delivery-1"},
+                    "requestor": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
+                    "broadcaster": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
+                    "meta": {"provider": "twitch", "channel_id": "channel-1",
+                             "account_id": "channel-1", "delivery_id": "ad-delivery-1"},
                 },
             )
         finally:
@@ -4958,11 +4933,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "source": "Twitch",
             "type": "ChatMessage",
             "data": {
-                "meta": {"provider": "twitch", "platform": "twitch",
-                         "account_id": "100", "channel_id": "100"},
-                "user": {"userId": "200", "userLogin": "viewer", "userName": "Viewer"},
-                "message": {"message_id": "reply-message-1", "text": "I agree"},
-                "reply": {"userLogin": "localcastbot", "parentUserLogin": "localcastbot", "threadUserLogin": "another_viewer"},
+                "user": {"login": "viewer"},
+                "message": {"text": "I agree"},
+                "reply": {"userLogin": "localcastbot", "threadUserLogin": "another_viewer"},
             },
         }, 0)
         runtime._queue_reply.assert_called_once()
@@ -5242,7 +5215,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         releaser.start()
         try:
             self.assertTrue(runtime._queue_reply(
-                "Viewer", "hello", {}, runtime.session_generation, "200",
+                "Viewer", "hello", {}, runtime.session_generation, "viewer-1",
             ))
             releaser.join(timeout=1)
             self.assertFalse(releaser.is_alive())
@@ -5269,7 +5242,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         stopper.start()
         try:
             self.assertFalse(runtime._queue_reply(
-                "Viewer", "hello", {}, runtime.session_generation, "200",
+                "Viewer", "hello", {}, runtime.session_generation, "viewer-1",
             ))
             stopper.join(timeout=1)
             self.assertFalse(stopper.is_alive())
@@ -5289,7 +5262,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.settings_provider = lambda: settings
 
         self.assertTrue(runtime._queue_reply(
-            "Viewer", "hello", {}, runtime.session_generation, "200",
+            "Viewer", "hello", {}, runtime.session_generation, "viewer-1",
         ))
         settings["personality"]["system_prompt"] = "Changed after admission"
         settings["personality"]["traits"].append("rewritten")
@@ -5317,7 +5290,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 runtime.settings_provider = provider
 
                 accepted = runtime._queue_reply(
-                    "Viewer", "hello", {}, runtime.session_generation, "200",
+                    "Viewer", "hello", {}, runtime.session_generation, "viewer-1",
                 )
 
                 self.assertFalse(accepted)
@@ -5898,10 +5871,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime = self.make_runtime()
         with patch("headless_runtime.threading.Thread") as thread_class:
             runtime._ensure_background_workers()
-        self.assertEqual(thread_class.call_count, 2)
-        names = {call.kwargs["name"] for call in thread_class.call_args_list}
-        self.assertEqual(names, {"localcast-ai-reply-worker", "localcast-twitch-ad-schedule"})
-        self.assertNotIn("localcast-ai-proactive-worker", names)
+        self.assertEqual(thread_class.call_count, 1)
+        self.assertEqual(thread_class.call_args.kwargs["name"], "localcast-ai-reply-worker")
 
     def test_event_category_classifier_keeps_unknown_catalog_events_generic(self):
         self.assertEqual(HeadlessChatbotRuntime._event_category("TwitchFollow"), "community")
@@ -7106,7 +7077,7 @@ class NativeModerationAuditRuntimeWiringTests(unittest.TestCase):
         try:
             with patch("logging.Logger.warning") as warning:
                 runtime._record_moderation_audit(
-                    "ban", "200", type("Result", (), {"status": "sent"})()
+                    "ban", "viewer-1", type("Result", (), {"status": "sent"})()
                 )
             warning.assert_called_once()
             self.assertEqual(warning.call_args.args[0],
@@ -7141,9 +7112,9 @@ class NativeEventQueueAdmissionWaitTests(unittest.TestCase):
                 return original_put(item, block=block, timeout=timeout)
             with patch.object(runtime.event_queue, "put", side_effect=recording_put):
                 event = NormalizedEvent(
-                    provider="twitch", platform="twitch", channel_id="100",
+                    provider="twitch", platform="twitch", channel_id="channel-1",
                     event_type="channel.follow", delivery_id="delivery-1",
-                    data={"user_id": "200"},
+                    data={"user_id": "viewer-1"},
                 )
                 self.assertTrue(runtime.queue_normalized_provider_event(event))
             self.assertTrue(captured["block"])
@@ -7193,13 +7164,13 @@ class NativeNormalizedEventAdapterOwnershipTests(unittest.TestCase):
             llama_url="http://llama:8080/v1",
             data_dir=Path(tempfile.mkdtemp()),
         )
-        original = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "100"))
+        original = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "channel-1"))
         replacement = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "channel-2"))
         runtime.native_twitch_adapter = original
         event = NormalizedEvent(
-            provider="twitch", platform="twitch", channel_id="100",
-            account_id="100", event_type="channel.follow",
-            delivery_id="retired-adapter-event", data={"user_id": "200"},
+            provider="twitch", platform="twitch", channel_id="channel-1",
+            account_id="channel-1", event_type="channel.follow",
+            delivery_id="retired-adapter-event", data={"user_id": "viewer-1"},
         )
         try:
             from unittest.mock import patch
@@ -7234,9 +7205,9 @@ class NativeEventQueueShutdownContentionTests(unittest.TestCase):
             return original_put(item, block=block, timeout=timeout)
 
         event = NormalizedEvent(
-            provider="twitch", platform="twitch", channel_id="100",
+            provider="twitch", platform="twitch", channel_id="channel-1",
             event_type="channel.follow", delivery_id="delivery-stop-race",
-            data={"user_id": "200"},
+            data={"user_id": "viewer-1"},
         )
         result = {}
         producer = threading.Thread(target=lambda: result.setdefault(
@@ -7278,9 +7249,9 @@ class NativeEventQueueShutdownContentionTests(unittest.TestCase):
             return original_put(item, block=block, timeout=timeout)
 
         event = NormalizedEvent(
-            provider="twitch", platform="twitch", channel_id="100",
+            provider="twitch", platform="twitch", channel_id="channel-1",
             event_type="channel.follow", delivery_id="delivery-full",
-            data={"user_id": "200"},
+            data={"user_id": "viewer-1"},
         )
         result = {}
         producer = threading.Thread(target=lambda: result.setdefault(
@@ -7318,7 +7289,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="12345",
                 account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None,
-                delivery_id="unowned-event", data={"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "broadcaster_user_id": "12345", "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel", "followed_at": "2026-12-29T00:00:00Z"},
+                delivery_id="unowned-event", data={"user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer", "broadcaster_user_id": "12345", "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel", "followed_at": "2026-12-29T00:00:00Z"},
             )
             self.assertFalse(runtime.queue_normalized_provider_event(event))
             self.assertTrue(runtime.event_queue.empty())
@@ -7336,21 +7307,21 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             data_dir=Path(tempfile.mkdtemp()),
         )
         runtime.native_twitch_adapter = SimpleNamespace(
-            identity=ProviderIdentity(provider="twitch", platform="twitch", account_id="100"),
+            identity=ProviderIdentity(provider="twitch", platform="twitch", account_id="channel-1"),
         )
         invalid_scope_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="100", account_id="other-account", actor_id="200",
+            channel_id="channel-1", account_id="other-account", actor_id="viewer-1",
             occurred_at=None, delivery_id="delivery-terminal-scope",
-            data={"user_id": "200"},
+            data={"user_id": "viewer-1"},
         )
         valid_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="100", account_id="100", actor_id="200",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
             occurred_at="2026-12-29T00:00:00Z", delivery_id="delivery-retry-capacity",
             data={
-                "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
-                "broadcaster_user_id": "100",
+                "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
+                "broadcaster_user_id": "channel-1",
                 "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel",
                 "followed_at": "2026-12-29T00:00:00Z",
             },
@@ -7392,7 +7363,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", channel_id=channel_id,
                     account_id=account_id, event_type="channel.follow", actor_id=None, occurred_at=None,
-                    delivery_id="delivery-scope", data={"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "broadcaster_user_id": "12345", "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel", "followed_at": "2026-12-29T00:00:00Z"},
+                    delivery_id="delivery-scope", data={"user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer", "broadcaster_user_id": "12345", "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel", "followed_at": "2026-12-29T00:00:00Z"},
                 )
                 self.assertFalse(runtime.queue_normalized_provider_event(event))
             self.assertTrue(runtime.event_queue.empty())
@@ -7415,7 +7386,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="12345",
                 account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None,
-                delivery_id="delivery-scoped", data={"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "broadcaster_user_id": "12345", "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel", "followed_at": "2026-12-29T00:00:00Z"},
+                delivery_id="delivery-scoped", data={"user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer", "broadcaster_user_id": "12345", "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel", "followed_at": "2026-12-29T00:00:00Z"},
             )
             self.assertTrue(runtime.queue_normalized_provider_event(event))
             self.assertEqual(runtime.snapshot()["event_queue_depth"], 1)
@@ -7438,7 +7409,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="12345",
                 account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-overflow",
-                data={"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "broadcaster_user_id": "12345", "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel", "followed_at": "2026-12-29T00:00:00Z"},
+                data={"user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer", "broadcaster_user_id": "12345", "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel", "followed_at": "2026-12-29T00:00:00Z"},
             )
             for index in range(runtime.event_queue.maxsize):
                 runtime.event_queue.put_nowait(({"index": index}, runtime.session_generation))
@@ -7501,7 +7472,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="12345",
                 account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-stopping",
-                data={"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "broadcaster_user_id": "12345", "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel", "followed_at": "2026-12-29T00:00:00Z"},
+                data={"user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer", "broadcaster_user_id": "12345", "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel", "followed_at": "2026-12-29T00:00:00Z"},
             )
             generation = runtime._connection_generation
             runtime.stop_event.set()
@@ -7526,7 +7497,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="12345",
                 account_id="12345", event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-stale",
-                data={"user_id": "200", "user_login": "viewer", "user_name": "Viewer", "broadcaster_user_id": "12345", "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel", "followed_at": "2026-12-29T00:00:00Z"},
+                data={"user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer", "broadcaster_user_id": "12345", "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel", "followed_at": "2026-12-29T00:00:00Z"},
             )
             stale_generation = runtime._connection_generation
             runtime.stop()
@@ -7742,7 +7713,7 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
         set_emergency_stop(runtime.data_dir, True)
         try:
             results = [
-                runtime._timeout_native_action_user("200", 60, "reason", lambda: True),
+                runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True),
                 runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: True),
                 runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: True),
             ]
@@ -7763,7 +7734,7 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
         runtime.native_twitch_adapter = adapter
         try:
             results = [
-                runtime._timeout_native_action_user("200", 60, "reason", lambda: False),
+                runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: False),
                 runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: False),
                 runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: False),
             ]
@@ -7788,7 +7759,7 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
                 adapter = self.make_adapter()
                 runtime.native_twitch_adapter = adapter
                 results = [
-                    runtime._timeout_native_action_user("200", 60, "reason", lambda: True),
+                    runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True),
                     runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: True),
                     runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: True),
                 ]
@@ -7807,7 +7778,7 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
 
         runtime.settings_provider = unavailable_settings
         results = [
-            runtime._timeout_native_action_user("200", 60, "reason", lambda: True),
+            runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True),
             runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: True),
             runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: True),
         ]
@@ -7830,7 +7801,7 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
                 runtime = self.make_runtime()
                 runtime.native_twitch_adapter = adapter
                 results = [
-                    runtime._timeout_native_action_user("200", 60, "reason", lambda: True),
+                    runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True),
                     runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: True),
                     runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: True),
                 ]
@@ -7848,13 +7819,13 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
         runtime.native_twitch_adapter = adapter
         try:
             results = [
-                runtime._timeout_native_action_user("200", 60, "reason", lambda: True),
+                runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True),
                 runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: True),
                 runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: True),
             ]
             self.assertTrue(all(result.status == "sent" for result in results))
             self.assertEqual(adapter.calls, [
-                ("timeout", "200", 60, "reason"),
+                ("timeout", "viewer-1", 60, "reason"),
                 ("ban", "viewer-2", "reason"),
                 ("unban", "viewer-3"),
             ])
@@ -7884,7 +7855,7 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
         runtime.native_twitch_adapter = BrokenCapabilityAdapter()
         try:
             results = [
-                runtime._timeout_native_action_user("200", 60, "reason", lambda: True),
+                runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True),
                 runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: True),
                 runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: True),
             ]
@@ -7932,7 +7903,7 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
                     fatal_safety_check,
                 ),
                 runtime._timeout_native_action_user(
-                    "200", 60, "reason", fatal_safety_check,
+                    "viewer-1", 60, "reason", fatal_safety_check,
                 ),
                 runtime._moderate_native_action_user(
                     "ban", "viewer-2", "reason", fatal_safety_check,
@@ -8031,7 +8002,7 @@ class NativeOutboundEffectSerializationTests(unittest.TestCase):
         def run_moderation():
             moderation_started.set()
             moderation_result.append(
-                runtime._timeout_native_action_user("200", 60, "reason", lambda: True)
+                runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True)
             )
         moderation_thread = threading.Thread(target=run_moderation)
         try:
@@ -8159,7 +8130,7 @@ class NativeOutboundEffectSerializationTests(unittest.TestCase):
                 moderation_result = []
                 chat_result = []
                 moderation_thread = threading.Thread(target=lambda: moderation_result.append(
-                    runtime._moderate_native_action_user(operation, "200", "reason", lambda: True)
+                    runtime._moderate_native_action_user(operation, "viewer-1", "reason", lambda: True)
                 ))
                 chat_thread = threading.Thread(target=lambda: chat_result.append(
                     runtime._send_native_action_chat(
@@ -8215,7 +8186,7 @@ class NativeOutboundEffectSerializationTests(unittest.TestCase):
         runtime.native_twitch_adapter = FakeAdapter()
         moderation_result = []
         moderation_thread = threading.Thread(target=lambda: moderation_result.append(
-            runtime._timeout_native_action_user("200", 60, "reason", lambda: True)
+            runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True)
         ))
 
         def activate_stop():
@@ -8859,14 +8830,14 @@ class NativeRewardPermissionResolutionTests(unittest.TestCase):
                 self.calls = []
             def resolve_reward_permission(self, permission, user_id):
                 self.calls.append((permission, user_id))
-                return permission == "moderator" and user_id == "200"
+                return permission == "moderator" and user_id == "viewer-1"
         adapter = FakeAdapter()
         runtime.native_twitch_adapter = adapter
         try:
-            context = {"kind": "redeem", "user_id": "200"}
+            context = {"kind": "redeem", "user_id": "viewer-1"}
             self.assertTrue(runtime._resolve_native_command_permission("moderator", context))
             self.assertFalse(runtime._resolve_native_command_permission("vip", context))
-            self.assertEqual(adapter.calls, [("moderator", "200"), ("vip", "200")])
+            self.assertEqual(adapter.calls, [("moderator", "viewer-1"), ("vip", "viewer-1")])
         finally:
             runtime.native_action_service.shutdown()
 
@@ -8938,7 +8909,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             identity=ProviderIdentity("twitch", "twitch", "123456789"),
             broadcaster_user_id="123456789",
             _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
-                "connected": True, "user_id": "300",
+                "connected": True, "user_id": "moderator-1",
                 "scopes": ["moderator:manage:chat_messages"],
             })),
             delete_chat_message=delete,
@@ -8953,19 +8924,19 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         delete.assert_not_called()
 
         denied = runtime._delete_native_twitch_chat_message(
-            "987654321", "300", "message-1", lambda: True,
+            "987654321", "moderator-1", "message-1", lambda: True,
         )
         self.assertEqual(denied.status, "permanent_failure")
         delete.assert_not_called()
 
         denied = runtime._delete_native_twitch_chat_message(
-            "123456789", "300", "message-1", lambda: False,
+            "123456789", "moderator-1", "message-1", lambda: False,
         )
         self.assertEqual(denied.status, "permanent_failure")
         delete.assert_not_called()
 
         sent = runtime._delete_native_twitch_chat_message(
-            "123456789", "300", "message-1", lambda: True,
+            "123456789", "moderator-1", "message-1", lambda: True,
         )
         self.assertEqual(sent.status, "sent")
         delete.assert_called_once_with("message-1")
@@ -8980,7 +8951,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             identity=ProviderIdentity("twitch", "twitch", "123456789"),
             broadcaster_user_id="123456789",
             _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
-                "connected": True, "user_id": "300",
+                "connected": True, "user_id": "moderator-1",
                 "scopes": ["moderator:manage:chat_settings"],
             })),
             set_slow_mode=update,
@@ -8990,10 +8961,10 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         denied = runtime._set_native_twitch_slow_mode("123456789", "wrong", True, 10, lambda: True)
         self.assertEqual(denied.status, "permanent_failure")
         update.assert_not_called()
-        denied = runtime._set_native_twitch_slow_mode("123456789", "300", True, 10, lambda: False)
+        denied = runtime._set_native_twitch_slow_mode("123456789", "moderator-1", True, 10, lambda: False)
         self.assertEqual(denied.status, "permanent_failure")
         update.assert_not_called()
-        sent = runtime._set_native_twitch_slow_mode("123456789", "300", True, 10, lambda: True)
+        sent = runtime._set_native_twitch_slow_mode("123456789", "moderator-1", True, 10, lambda: True)
         self.assertEqual(sent.status, "sent")
         update.assert_called_once_with(True, 10)
         runtime.native_action_service.shutdown()
@@ -9007,7 +8978,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "123456789"),
             broadcaster_user_id="123456789",
             _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
-                "connected": True, "user_id": "300",
+                "connected": True, "user_id": "moderator-1",
                 "scopes": ["moderator:manage:chat_settings"],
             })),
             set_chat_mode=update)
@@ -9016,7 +8987,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         denied = runtime._set_native_twitch_chat_mode("123456789", "spoofed", "follower", True, 10, lambda: True)
         self.assertEqual(denied.status, "permanent_failure")
         update.assert_not_called()
-        sent = runtime._set_native_twitch_chat_mode("123456789", "300", "subscriber", True, 0, lambda: True)
+        sent = runtime._set_native_twitch_chat_mode("123456789", "moderator-1", "subscriber", True, 0, lambda: True)
         self.assertEqual(sent.status, "sent")
         update.assert_called_once_with("subscriber", True, 0)
         runtime.native_action_service.shutdown()
@@ -9098,7 +9069,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             identity=ProviderIdentity("twitch", "twitch", "123456789"),
             broadcaster_user_id="123456789",
             _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
-                "connected": True, "user_id": "300",
+                "connected": True, "user_id": "moderator-1",
                 "scopes": ["moderator:manage:announcements"],
             })),
             send_announcement=send,
@@ -9113,13 +9084,13 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         send.assert_not_called()
 
         denied = runtime._send_native_twitch_chat_announcement(
-            "123456789", "300", "Hello", "primary", lambda: False,
+            "123456789", "moderator-1", "Hello", "primary", lambda: False,
         )
         self.assertEqual(denied.status, "permanent_failure")
         send.assert_not_called()
 
         sent = runtime._send_native_twitch_chat_announcement(
-            "123456789", "300", "Hello", "primary", lambda: True,
+            "123456789", "moderator-1", "Hello", "primary", lambda: True,
         )
         self.assertEqual(sent.status, "sent")
         send.assert_called_once_with("Hello", "primary")
