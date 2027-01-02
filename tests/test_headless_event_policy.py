@@ -3263,7 +3263,7 @@ def test_twitch_reward_created_without_schema_remains_opaque_and_silent():
     }
     result = event_context_from_data(payload, "RewardCreated", "Twitch")
     assert "OPAQUE EVENT" in result
-    assert "no matching source-specific event contract" in result
+    assert "no published WebSocket payload schema" in result
     for withheld in ("reward-id", "Secret reward", "5000", "Do something",
                      "eonert_12", "devills_hill", "another_user",
                      "2026-12-21T20:00:00Z", "login=moderator"):
@@ -3305,7 +3305,7 @@ def test_twitch_reward_deleted_without_schema_remains_opaque_and_silent():
     }
     result = event_context_from_data(payload, "RewardDeleted", "Twitch")
     assert "OPAQUE EVENT" in result
-    assert "no matching source-specific event contract" in result
+    assert "no published WebSocket payload schema" in result
     for withheld in ("deleted-reward-id", "Deleted reward", "9000",
                      "Do something", "eonert_12", "devills_hill",
                      "login=moderator", "creator", "2026-12-21T21:00:00Z"):
@@ -3499,7 +3499,7 @@ def test_twitch_reward_updated_without_schema_remains_opaque_and_silent():
     }
     result = event_context_from_data(payload, "RewardUpdated", "Twitch")
     assert "OPAQUE EVENT" in result
-    assert "no matching source-specific event contract" in result
+    assert "no published WebSocket payload schema" in result
     for withheld in ("updated-reward-id", "Updated reward", "9000",
                      "Do something", "eonert_12", "devills_hill",
                      "login=moderator", "creator", "2026-12-21T21:00:00Z"):
@@ -4790,7 +4790,7 @@ def test_twitch_shoutout_received_is_opaque_and_suppresses_plausible_payload_fac
     guidance = event_reaction_guidance("Twitch", "ShoutoutReceived", payload)
     assert "no published WebSocket payload schema" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_twitch_shoutout_received_null_malformed_and_non_object_payloads_stay_opaque():
@@ -5833,7 +5833,7 @@ def test_twitch_upcoming_ad_is_opaque_and_suppresses_plausible_payload_facts():
     assert "sibling event contracts" in guidance
     assert "Action variables" in guidance
     assert "not WebSocket payload schema" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_twitch_upcoming_ad_keeps_null_malformed_and_non_object_payloads_opaque():
@@ -6585,7 +6585,7 @@ def test_youtube_broadcast_removed_ignores_all_payload_facts_and_stays_opaque():
     assert len(set(outputs)) == 1
     guidance = event_reaction_guidance("YouTube", "BroadcastRemoved", payloads[0])
     assert "entire data object opaque and silent" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "Action trigger variables" in guidance
     assert "sibling event schemas" in guidance
 
@@ -10642,7 +10642,7 @@ def test_elgato_camera_hub_prompter_channels_changed_is_opaque_and_source_isolat
     assert "no published WebSocket payload schema" in guidance
     assert "generic client subscription/logging example" in guidance
     assert "generated examples or sibling event contracts" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterChannelsChanged"
     )
@@ -10702,7 +10702,7 @@ def test_elgato_camera_hub_prompter_connected_is_opaque_and_source_isolated():
     assert "no published WebSocket payload schema" in guidance
     assert "generic client subscription/logging example" in guidance
     assert "generated examples or sibling event contracts" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterConnected"
     )
@@ -12607,7 +12607,7 @@ def test_elgato_camera_hub_webcam_flash_disabled_is_opaque_and_source_isolated()
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamFlashDisabled"
     )
@@ -12670,7 +12670,7 @@ def test_elgato_camera_hub_webcam_noise_reduction_disabled_is_opaque_and_source_
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamNoiseReductionDisabled"
     )
@@ -12732,7 +12732,7 @@ def test_elgato_camera_hub_webcam_overscan_changed_is_opaque_and_source_isolated
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamOverscanChanged"
     )
@@ -12793,7 +12793,7 @@ def test_elgato_camera_hub_webcam_noise_reduction_enabled_is_opaque_and_source_i
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamNoiseReductionEnabled"
     )
@@ -12850,7 +12850,7 @@ def test_elgato_camera_hub_webcam_mirrored_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "CameraHubWebcamMirrored", payload)
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamMirrored"
     )
@@ -12905,7 +12905,7 @@ def test_elgato_camera_hub_webcam_flash_enabled_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamFlashEnabled"
     )
@@ -12959,7 +12959,7 @@ def test_elgato_camera_hub_webcam_flipped_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "CameraHubWebcamFlipped", payload)
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamFlipped"
     )
@@ -13020,7 +13020,7 @@ def test_elgato_camera_hub_webcam_focus_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamFocusChanged"
     )
@@ -13082,7 +13082,7 @@ def test_elgato_camera_hub_webcam_live_iso_changed_is_opaque_and_source_isolated
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamLiveISOChanged"
     )
@@ -13141,7 +13141,7 @@ def test_elgato_camera_hub_webcam_lens_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamLensChanged"
     )
@@ -13204,7 +13204,7 @@ def test_elgato_camera_hub_webcam_iso_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamISOChanged"
     )
@@ -13265,7 +13265,7 @@ def test_elgato_camera_hub_webcam_exposure_auto_lock_enabled_is_opaque_and_sourc
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamExposureAutoLockEnabled"
     )
@@ -13324,7 +13324,7 @@ def test_elgato_camera_hub_webcam_exposure_auto_lock_disabled_is_opaque_and_sour
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamExposureAutoLockDisabled"
     )
@@ -13381,7 +13381,7 @@ def test_elgato_camera_hub_webcam_device_orientation_changed_is_opaque_and_sourc
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamDeviceOrientationChanged"
     )
@@ -13602,7 +13602,7 @@ def test_elgato_camera_hub_webcam_live_shutter_speed_changed_is_opaque_and_sourc
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamLiveShutterSpeedChanged"
     )
@@ -13664,7 +13664,7 @@ def test_elgato_camera_hub_webcam_live_white_balance_changed_is_opaque_and_sourc
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamLiveWhiteBalanceChanged"
     )
@@ -13707,7 +13707,7 @@ def test_elgato_camera_hub_webcam_live_white_balance_tintValue_changed_is_opaque
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamLiveWhiteBalanceTintChanged"
     )
@@ -13766,7 +13766,7 @@ def test_elgato_camera_hub_webcam_live_white_balance_tint_changed_is_opaque_and_
         "Elgato", "CameraHubWebcamLiveWhiteBalanceTintChanged", payload
     )
     assert "opaque and silent" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "CameraHubWebcamLiveWhiteBalanceTintChanged", "Twitch"
     )
@@ -13930,7 +13930,7 @@ def test_elgato_camera_hub_webcam_pan_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "CameraHubWebcamPanChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamPanChanged"
     )
@@ -13985,7 +13985,7 @@ def test_elgato_camera_hub_webcamr_disconnected_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamrDisconnected"
     )
@@ -14036,7 +14036,7 @@ def test_elgato_camera_hub_webcam_saturation_changed_is_opaque_and_source_isolat
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamSaturationChanged"
     )
@@ -14100,7 +14100,7 @@ def test_elgato_camera_hub_webcam_white_balance_tint_changed_is_opaque_and_sourc
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamWhiteBalanceTintChanged"
     )
@@ -14157,7 +14157,7 @@ def test_elgato_camera_hub_webcam_white_balance_changed_is_opaque_and_source_iso
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamWhiteBalanceChanged"
     )
@@ -14218,7 +14218,7 @@ def test_elgato_camera_hub_webcam_snapshot_taken_is_opaque_and_source_isolated()
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamSnapshotTaken"
     )
@@ -14273,7 +14273,7 @@ def test_elgato_camera_hub_webcam_shutter_speed_changed_is_opaque_and_source_iso
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamShutterSpeedChanged"
     )
@@ -14330,7 +14330,7 @@ def test_elgato_camera_hub_webcam_sharpness_changed_is_opaque_and_source_isolate
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamSharpnessChanged"
     )
@@ -14382,7 +14382,7 @@ def test_elgato_control_center_device_added_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "ControlCenterDeviceAdded", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceAdded"
     )
@@ -14436,7 +14436,7 @@ def test_elgato_control_center_device_off_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "ControlCenterDeviceOff", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceOff"
     )
@@ -14494,7 +14494,7 @@ def test_elgato_control_center_device_configuration_changed_is_opaque_and_source
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceConfigurationChanged"
     )
@@ -14552,7 +14552,7 @@ def test_elgato_control_center_device_brightness_changed_is_opaque_and_source_is
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceBrightnessChanged"
     )
@@ -14606,7 +14606,7 @@ def test_elgato_control_center_device_on_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "ControlCenterDeviceOn", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceOn"
     )
@@ -14663,7 +14663,7 @@ def test_elgato_control_center_device_power_state_changed_is_opaque_and_source_i
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDevicePowerStateChanged"
     )
@@ -14718,7 +14718,7 @@ def test_elgato_control_center_device_removed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "ControlCenterDeviceRemoved", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceRemoved"
     )
@@ -14772,7 +14772,7 @@ def test_elgato_control_center_device_renamed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "ControlCenterDeviceRenamed", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceRenamed"
     )
@@ -14831,7 +14831,7 @@ def test_elgato_control_center_device_temperature_changed_is_opaque_and_source_i
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceTemperatureChanged"
     )
@@ -14889,7 +14889,7 @@ def test_elgato_control_center_disconnected_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "ControlCenterDisconnected", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDisconnected"
     )
@@ -15333,7 +15333,7 @@ def test_elgato_studio_connected_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "StudioConnected", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioConnected"
     )
@@ -15385,7 +15385,7 @@ def test_elgato_studio_disconnected_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "StudioDisconnected", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioDisconnected"
     )
@@ -15431,7 +15431,7 @@ def test_elgato_studio_level_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "StudioLevelChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioLevelChanged"
     )
@@ -15487,7 +15487,7 @@ def test_elgato_studio_preview_fullscreen_changed_is_opaque_and_source_isolated(
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioPreviewFullscreenChanged"
     )
@@ -15548,7 +15548,7 @@ def test_elgato_studio_preview_volume_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioPreviewVolumeChanged"
     )
@@ -15609,7 +15609,7 @@ def test_elgato_studio_preview_volume_mute_changed_is_opaque_and_source_isolated
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioPreviewVolumeMuteChanged"
     )
@@ -15668,7 +15668,7 @@ def test_elgato_studio_recording_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "StudioRecordingChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioRecordingChanged"
     )
@@ -15731,7 +15731,7 @@ def test_elgato_studio_recording_finished_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioRecordingFinished"
     )
@@ -15787,7 +15787,7 @@ def test_elgato_studio_snapshot_taken_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "StudioSnapshotTaken", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioSnapshotTaken"
     )
@@ -15843,7 +15843,7 @@ def test_elgato_wave_link_connected_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkConnected", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkConnected"
     )
@@ -15901,7 +15901,7 @@ def test_elgato_wave_link_disconnected_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkDisconnected", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkDisconnected"
     )
@@ -15951,7 +15951,7 @@ def test_elgato_wave_link_filter_added_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkFilterAdded", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkFilterAdded"
     )
@@ -16007,7 +16007,7 @@ def test_elgato_wave_link_filter_bypass_state_changed_is_opaque_and_source_isola
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkFilterBypassStateChanged"
     )
@@ -16060,7 +16060,7 @@ def test_elgato_wave_link_filter_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkFilterChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkFilterChanged"
     )
@@ -16111,7 +16111,7 @@ def test_elgato_wave_link_filter_deleted_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkFilterDeleted", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkFilterDeleted"
     )
@@ -16156,7 +16156,7 @@ def test_elgato_wave_link_input_level_meter_changed_is_opaque_and_source_isolate
     guidance = event_reaction_guidance("Elgato", "WaveLinkInputLevelMeterChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkInputLevelMeterChanged"
     )
@@ -16200,7 +16200,7 @@ def test_elgato_wave_link_input_mute_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkInputMuteChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkInputMuteChanged"
     )
@@ -16246,7 +16246,7 @@ def test_elgato_wave_link_input_name_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkInputNameChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkInputNameChanged"
     )
@@ -16285,7 +16285,7 @@ def test_elgato_wave_link_microphone_balance_changed_is_opaque_and_source_isolat
     guidance = event_reaction_guidance("Elgato", "WaveLinkMicrophoneBalanceChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkMicrophoneBalanceChanged"
     )
@@ -16331,7 +16331,7 @@ def test_elgato_wave_link_input_volume_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkInputVolumeChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkInputVolumeChanged"
     )
@@ -16386,7 +16386,7 @@ def test_elgato_wave_link_microphone_gain_changed_is_opaque_and_source_isolated(
     guidance = event_reaction_guidance("Elgato", "WaveLinkMicrophoneGainChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkMicrophoneGainChanged"
     )
@@ -16436,7 +16436,7 @@ def test_elgato_wave_link_microphone_mute_changed_is_opaque_and_source_isolated(
     guidance = event_reaction_guidance("Elgato", "WaveLinkMicrophoneMuteChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkMicrophoneMuteChanged"
     )
@@ -16492,7 +16492,7 @@ def test_elgato_wave_link_microphone_output_volume_changed_is_opaque_and_source_
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkMicrophoneOutputVolumeChanged"
     )
@@ -16544,7 +16544,7 @@ def test_elgato_wave_link_microphone_setting_changed_is_opaque_and_source_isolat
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkMicrophoneSettingChanged"
     )
@@ -16596,7 +16596,7 @@ def test_elgato_wave_link_output_level_meter_changed_is_opaque_and_source_isolat
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkOutputLevelMeterChanged"
     )
@@ -16651,7 +16651,7 @@ def test_elgato_wave_link_output_mute_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkOutputMuteChanged"
     )
@@ -16702,7 +16702,7 @@ def test_elgato_wave_link_output_switched_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkOutputSwitched", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkOutputSwitched"
     )
@@ -16752,7 +16752,7 @@ def test_elgato_wave_link_output_volume_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkOutputVolumeChanged"
     )
@@ -16805,7 +16805,7 @@ def test_elgato_wave_link_selected_output_changed_is_opaque_and_source_isolated(
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkSelectedOutputChanged"
     )
@@ -16859,7 +16859,7 @@ def test_elgato_wave_link_v3_channel_effects_changed_is_opaque_and_source_isolat
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3ChannelEffectsChanged"
     )
@@ -16911,7 +16911,7 @@ def test_elgato_wave_link_v3_channel_mute_changed_is_opaque_and_source_isolated(
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3ChannelMuteChanged"
     )
@@ -16963,7 +16963,7 @@ def test_elgato_wave_link_v3_channels_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3ChannelsChanged"
     )
@@ -17016,7 +17016,7 @@ def test_elgato_wave_link_v3_channel_updated_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3ChannelUpdated"
     )
@@ -17071,7 +17071,7 @@ def test_elgato_wave_link_v3_channel_volume_changed_is_opaque_and_source_isolate
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3ChannelVolumeChanged"
     )
@@ -17118,7 +17118,7 @@ def test_elgato_wave_link_v3_connected_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkV3Connected", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3Connected"
     )
@@ -17169,7 +17169,7 @@ def test_elgato_wave_link_v3_focused_app_changed_is_opaque_and_source_isolated()
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3FocusedAppChanged"
     )
@@ -17220,7 +17220,7 @@ def test_elgato_wave_link_v3_disconnected_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3Disconnected"
     )
@@ -17274,7 +17274,7 @@ def test_elgato_wave_link_v3_create_profile_requested_is_opaque_and_source_isola
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3CreateProfileRequested"
     )
@@ -17320,7 +17320,7 @@ def test_elgato_wave_link_v3_input_devices_changed_is_opaque_and_source_isolated
     guidance = event_reaction_guidance("Elgato", "WaveLinkV3InputDevicesChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(payload, "Twitch", "WaveLinkV3InputDevicesChanged")
 
 
@@ -17364,7 +17364,7 @@ def test_elgato_wave_link_v3_input_device_updated_is_opaque_and_source_isolated(
     guidance = event_reaction_guidance("Elgato", "WaveLinkV3InputDeviceUpdated", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3InputDeviceUpdated"
     )
@@ -17417,7 +17417,7 @@ def test_elgato_wave_link_v3_input_dsp_effects_changed_is_opaque_and_source_isol
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3InputDspEffectsChanged"
     )
@@ -17464,7 +17464,7 @@ def test_elgato_wave_link_v3_input_gain_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkV3InputGainChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3InputGainChanged"
     )
@@ -17514,7 +17514,7 @@ def test_elgato_wave_link_v3_level_meter_updated_is_opaque_and_source_isolated()
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3LevelMeterUpdated"
     )
@@ -17568,7 +17568,7 @@ def test_elgato_wave_link_v3_main_output_device_changed_is_opaque_and_source_iso
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3MainOutputDeviceChanged"
     )
@@ -17615,7 +17615,7 @@ def test_elgato_wave_link_v3_mixes_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkV3MixesChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3MixesChanged"
     )
@@ -17660,7 +17660,7 @@ def test_elgato_wave_link_v3_mix_updated_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkV3MixUpdated", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3MixUpdated"
     )
@@ -17710,7 +17710,7 @@ def test_elgato_wave_link_v3_output_device_updated_is_opaque_and_source_isolated
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3OutputDeviceUpdated"
     )
@@ -17763,7 +17763,7 @@ def test_elgato_wave_link_v3_output_mix_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3OutputMixChanged"
     )
@@ -17802,7 +17802,7 @@ def test_file_tail_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("FileTail", "Changed", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "Changed"
     )
@@ -17882,7 +17882,7 @@ def test_file_watcher_created_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("FileWatcher", "Created", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "FileWatcher.Created" not in event_context_from_data(
         payload, "Twitch", "Created"
     )
@@ -17919,7 +17919,7 @@ def test_file_watcher_deleted_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("FileWatcher", "Deleted", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "FileWatcher.Deleted" not in event_context_from_data(
         payload, "Twitch", "Deleted"
     )
@@ -18658,7 +18658,7 @@ def test_general_custom_validates_envelope_and_withholds_arbitrary_custom_data()
     assert "never quote" in result.lower() and "execute" in result.lower() and "parse" in result.lower() and "follow" in result.lower()
     guidance = event_reaction_guidance("General", "Custom", payload)
     assert "optional nullable string" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
     assert "GENERAL CUSTOM EVENT" not in event_context_from_data(
         payload, "Custom", "Twitch"
     )
@@ -21152,7 +21152,7 @@ def test_kick_channel_update_is_source_isolated_and_guidance_withholds_thumbnail
     guidance = event_reaction_guidance("Kick", "ChannelUpdate", payload)
     assert "KickChannelUpdateEvent" in guidance
     assert "thumbnail URLs" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -21202,7 +21202,7 @@ def test_kick_broadcaster_chat_disconnected_does_not_promote_action_variables_or
     guidance = event_reaction_guidance("Kick", "BroadcasterChatDisconnected", payload)
     assert "no published WebSocket payload schema" in guidance
     assert "chat disconnection state or cause" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -21251,7 +21251,7 @@ def test_kick_broadcaster_chat_connected_does_not_promote_action_variables_or_ot
     guidance = event_reaction_guidance("Kick", "BroadcasterChatConnected", payload)
     assert "no published WebSocket payload schema" in guidance
     assert "chat connection state" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -21308,7 +21308,7 @@ def test_kick_broadcaster_authenticated_does_not_promote_action_variables_or_oth
     )
     assert "no published WebSocket payload schema" in guidance
     assert "authentication result or method" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kick_chat_message_separates_sender_from_reply_author_and_withholds_content():
@@ -30889,7 +30889,7 @@ def test_twitch_chat_slow_mode_on_no_schema_payload_is_opaque_and_silent():
         assert secret not in result
     guidance = event_reaction_guidance("Twitch", "ChatSlowModeOn", payload)
     assert "Keep the payload opaque and silent" in guidance
-    _assert_public_reaction_blocked(guidance).lower()
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_twitch_chat_slow_mode_on_empty_and_malformed_payloads_remain_opaque():
