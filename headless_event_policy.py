@@ -15232,7 +15232,7 @@ def event_reaction_guidance(
             "elgato": "Elgato trigger variables and Elgato Action trigger variables",
         }.get(source_key, "Action trigger variables")
         return (
-            f"{label} has no published WebSocket payload schema. The official page supplies "
+            f"{label} has no published WebSocket payload schema. the official page supplies "
             "only a generic client subscription/logging example. This is not a payload contract. "
             "No payload properties, required fields, primitive types, nullability or identity "
             "roles are documented. ignore the entire data object; keep this event opaque and "
