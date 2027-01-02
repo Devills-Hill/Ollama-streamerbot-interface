@@ -352,7 +352,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         }
         runtime._dispatch_native_action_event = Mock()
         event = {
-            "source": "Twitch", "type": "AutoModMessageHeld",
+            "source": "Twitch", "type": "ChatMessageHeld",
             "timestamp": "2026-12-28T12:00:00Z", "delivery_id": "automod-delivery-1",
             "data": {
                 "message": {"text": "held message"},
@@ -371,7 +371,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._dispatch_native_action_event.assert_called_once()
         normalized = runtime._dispatch_native_action_event.call_args.args[0]
         self.assertIsInstance(normalized, NormalizedEvent)
-        self.assertEqual(normalized.event_type, "automod.message.hold")
+        self.assertEqual(normalized.event_type, "channel.chat.user_message_hold")
         self.assertEqual(normalized.channel_id, "100")
         self.assertEqual(normalized.actor_id, "200")
         self.assertEqual(normalized.data["message_id"], "opaque-message-1")
@@ -405,7 +405,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "status": "approved",
         }
         event = {
-            "source": "Twitch", "type": "AutoModMessageModerationUpdated",
+            "source": "Twitch", "type": "ChatMessageModerationUpdated",
             "timestamp": "2026-12-28T12:01:00Z", "delivery_id": "automod-update-1",
             "data": {
                 "automod": automod,
@@ -420,7 +420,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._dispatch_native_action_event.assert_called_once()
         normalized = runtime._dispatch_native_action_event.call_args.args[0]
         self.assertIsInstance(normalized, NormalizedEvent)
-        self.assertEqual(normalized.event_type, "automod.message.update")
+        self.assertEqual(normalized.event_type, "channel.chat.user_message_update")
         self.assertEqual(normalized.data["status"], "approved")
         self.assertEqual(normalized.data["message_id"], "opaque-message-2")
         runtime.native_action_service.shutdown()
@@ -1164,7 +1164,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         statuses = iter(("sent", "unknown"))
         calls = []
         runtime._send_native_action_chat = Mock(
-            side_effect=lambda outbound, safety_check: (
+            side_effect=lambda outbound, safety_check, diagnostic_kind=None, require_action_execution=False: (
                 calls.append(outbound.message) or
                 DeliveryResult("twitch", "twitch", next(statuses))
             )
@@ -1891,7 +1891,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             broadcaster_oauth=SimpleNamespace(
                 store=SimpleNamespace(status=lambda: {
                     "connected": True, "user_id": "100",
-                    "scopes": ["channel:manage:raids"],
+                    "scopes": ["moderator:manage:shoutouts"],
                 }),
             ),
             create_shoutout=Mock(return_value=DeliveryResult("twitch", "twitch", "sent")),
@@ -1906,13 +1906,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
         adapter.create_shoutout.assert_not_called()
 
         denied = runtime._create_native_twitch_shoutout(
-            "100", "300", "target-1", lambda: False,
+            "100", "100", "target-1", lambda: False,
         )
         self.assertEqual(denied.status, "permanent_failure")
         adapter.create_shoutout.assert_not_called()
 
         sent = runtime._create_native_twitch_shoutout(
-            "100", "300", "target-1", lambda: True,
+            "100", "100", "target-1", lambda: True,
         )
         self.assertEqual(sent.status, "sent")
         adapter.create_shoutout.assert_called_once_with("target-1")
@@ -1935,6 +1935,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
         runtime.native_twitch_adapter = adapter
         runtime.provider_registry.get = lambda identity: adapter
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
 
         denied = runtime._create_native_twitch_raid(
             "100", "target-1", lambda: False,
@@ -1978,6 +1981,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
             cancel_raid=Mock(return_value=DeliveryResult("twitch", "twitch", "sent")))
         runtime.native_twitch_adapter = adapter
         runtime.provider_registry.get = lambda identity: adapter
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
         denied = runtime._cancel_native_twitch_raid("100", lambda: False)
         self.assertEqual(denied.status, "permanent_failure")
         adapter.cancel_raid.assert_not_called()
@@ -2245,8 +2251,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "source": "Twitch", "type": "ChatMessage", "delivery_id": "permission-event-1",
             "data": {
                 "meta": {"provider": "twitch", "channel_id": "12345", "account_id": "12345"},
-                "message": {"text": "!staff"},
-                "user": {"userId": "234567", "userName": "Viewer", "roles": []},
+                "message": {"message_id": "permission-message-1", "text": "!staff"},
+                "user": {"userId": "234567", "userLogin": "viewer", "userName": "Viewer", "roles": []},
             },
         }
         try:
@@ -2580,7 +2586,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                                "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
                                "user_input": "hello", "status": "unfulfilled",
                                "reward": {"id": "reward-1", "title": "Say hello", "prompt": "", "cost": 100}},
-                "meta": {"provider": "twitch", "channel_id": "100", "delivery_id": "redeem-1"},
+                "meta": {"provider": "twitch", "channel_id": "100", "account_id": "100", "delivery_id": "redeem-1"},
             },
         }
         runtime._handle_event(event, generation)
@@ -2609,7 +2615,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                                "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
                                "user_input": "hello", "status": "fulfilled",
                                "reward": {"id": "reward-1", "title": "Say hello", "prompt": "", "cost": 100}},
-                "meta": {"provider": "twitch", "channel_id": "100", "delivery_id": "update-1"},
+                "meta": {"provider": "twitch", "channel_id": "100", "account_id": "100", "delivery_id": "update-1"},
             },
         }
         runtime._handle_event(event, generation)
@@ -2809,14 +2815,14 @@ class HeadlessRuntimeTests(unittest.TestCase):
         online = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "source": "Twitch", "type": "StreamOnline", "delivery_id": "online-1",
-            "data": {"meta": {"provider": "twitch", "channel_id": "100",
+            "data": {"meta": {"provider": "twitch", "channel_id": "100", "account_id": "100",
                               "delivery_id": "online-1"},
                      "stream": {"broadcaster_user_id": "100", "stream_id": "stream-1"}},
         }
         offline = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "source": "Twitch", "type": "StreamOffline", "delivery_id": "offline-1",
-            "data": {"meta": {"provider": "twitch", "channel_id": "100",
+            "data": {"meta": {"provider": "twitch", "channel_id": "100", "account_id": "100",
                               "delivery_id": "offline-1"},
                      "stream": {"broadcaster_user_id": "100"}},
         }
@@ -3736,7 +3742,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             ("Twitch", "Raid", ("from/to broadcaster fields", "raid direction is unknown")),
             ("Twitch", "Cheer", ("user object", "cheerer unknown")),
             ("Twitch", "RewardRedemption", ("data.user", "redeemer")),
-            ("YouTube", "SuperChat", ("data.user", "broadcast", "never a person substitute")),
+            ("YouTube", "SuperChat", ("data.user", "broadcast", "never substitute broadcast for user")),
             ("OBS", "SceneChanged", ("keep it opaque and silent", "do not infer")),
         ]
         for source, event_type, expected_fragments in cases:
@@ -4956,7 +4962,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                          "account_id": "100", "channel_id": "100"},
                 "user": {"userId": "200", "userLogin": "viewer", "userName": "Viewer"},
                 "message": {"message_id": "reply-message-1", "text": "I agree"},
-                "reply": {"userLogin": "localcastbot", "threadUserLogin": "another_viewer"},
+                "reply": {"userLogin": "localcastbot", "parentUserLogin": "localcastbot", "threadUserLogin": "another_viewer"},
             },
         }, 0)
         runtime._queue_reply.assert_called_once()
