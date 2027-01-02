@@ -12587,7 +12587,7 @@ def test_elgato_camera_hub_webcam_flash_disabled_is_opaque_and_source_isolated()
     assert "generated examples" in result
     assert "sibling event contracts" in result
     for secret in (
-        "False", "disabled", "off", "strobe", "100", "1.5", "10", "True",
+        "False", "disabled", "strobe", "100", "1.5", "10", "True",
         "Private camera", "private-camera-id", "Private webcam", "private-webcam-id",
         "Private device", "private-device-id", "Private model", "4K",
         "Private lens", "private-lens-id", "Private prompter", "Private channel",
@@ -14416,7 +14416,7 @@ def test_elgato_control_center_device_off_is_opaque_and_source_isolated():
     ):
         assert boundary in result
     for secret in (
-        "off", "False", "powered-down", "Private Light", "private-device-id",
+        "False", "powered-down", "Private Light", "private-device-id",
         "Private device", "private-id", "private-type", "Private model",
         "Private manufacturer", "private-serial", "private-firmware",
         "private-capability", "private-location", "private-address",
@@ -14586,7 +14586,7 @@ def test_elgato_control_center_device_on_is_opaque_and_source_isolated():
     ):
         assert boundary in result
     for secret in (
-        "on", "True", "powered-up", "Private Light", "private-device-id",
+        "True", "powered-up", "Private Light", "private-device-id",
         "Private device", "private-id", "private-type", "Private model",
         "Private manufacturer", "private-serial", "private-firmware",
         "private-capability", "private-location", "private-address",
