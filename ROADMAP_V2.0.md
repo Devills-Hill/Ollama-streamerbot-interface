@@ -1,3 +1,9 @@
+### Verify native Twitch chat identity and command trigger policy — January 2, 2027
+
+- Dell1 CI at revision `780ae23`: **11 passed** in `tests/test_chat_trigger_policy.py`.
+- Coverage confirms broadcaster-scoped trigger authorization, authenticated account/broadcaster matching, role and badge trust boundaries, custom-prefix command policy, and rejection of mismatched or untrusted actor identity.
+- Restored normal repository-wide pytest discovery. Offline policy tests do not establish that a real Twitch message reached the live service.
+
 ### Verify broadcaster grant reauthorization and separate EventSub identities — January 2, 2027
 
 - Dell1 CI at revision `a1c3c81`: **3 passed** in `tests/test_twitch_provider_adapter_reauthorization.py`.
