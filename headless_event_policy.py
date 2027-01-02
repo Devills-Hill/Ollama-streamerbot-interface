@@ -15190,7 +15190,7 @@ def event_context_from_data(
         )
     if source_key == "twitch" and event_key in {
         "connected", "disconnected", "inputcontrolleraxis", "inputcontrollerhat",
-        "wavelinkfilteradded", "wavelinkmicrophonemutechanged",
+        "wavelinkmicrophonemutechanged",
     }:
         return (
             "UNCLASSIFIED EVENT: this event name is associated with a different provider, "
