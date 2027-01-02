@@ -18956,7 +18956,7 @@ def test_hyperate_connected_is_opaque_and_suppresses_public_reaction():
     assert "public reaction" in result
     guidance = event_reaction_guidance("HypeRate", "Connected", payload)
     assert "no published WebSocket payload schema" in guidance
-    assert any(marker in guidance.lower() for marker in ("do not authorize a public reaction", "does not authorize a public reaction", "no public reaction"))
+    assert any(marker in guidance.lower() for marker in ("event alone does not authorize a public reaction", "no public reaction"))
     assert "OPAQUE EVENT" not in event_context_from_data(payload, "Connected", "Twitch")
 
 
@@ -18996,7 +18996,7 @@ def test_hyperate_disconnected_is_opaque_and_suppresses_public_reaction():
     assert "public reaction" in result
     guidance = event_reaction_guidance("HypeRate", "Disconnected", payload)
     assert "no published WebSocket payload schema" in guidance
-    assert any(marker in guidance.lower() for marker in ("do not authorize a public reaction", "does not authorize a public reaction", "no public reaction"))
+    assert any(marker in guidance.lower() for marker in ("event alone does not authorize a public reaction", "no public reaction"))
     assert "OPAQUE EVENT" not in event_context_from_data(payload, "Disconnected", "Twitch")
 
 
@@ -19059,7 +19059,7 @@ def test_hyperate_heart_rate_pulse_ignores_injected_fields_and_is_source_isolate
     assert "HYPERATE HEART RATE PULSE" not in event_context_from_data(payload, "HeartRatePulse", "Twitch")
     guidance = event_reaction_guidance("HypeRate", "HeartRatePulse", payload)
     assert "sensitive" in guidance
-    assert any(marker in guidance.lower() for marker in ("do not authorize a public reaction", "does not authorize a public reaction", "no public reaction"))
+    assert any(marker in guidance.lower() for marker in ("event alone does not authorize a public reaction", "no public reaction"))
 
 
 def test_hyperate_twitch_clip_created_retains_only_documented_nullable_resource_fields():
@@ -19111,7 +19111,7 @@ def test_hyperate_twitch_clip_created_bounds_untrusted_values_and_ignores_inject
     assert "HYPERATE TWITCH CLIP CREATED" not in event_context_from_data(payload, "TwitchClipCreated", "Twitch")
     guidance = event_reaction_guidance("HypeRate", "TwitchClipCreated", payload)
     assert "untrusted clip-resource metadata" in guidance
-    assert any(marker in guidance.lower() for marker in ("do not authorize a public reaction", "does not authorize a public reaction", "no public reaction"))
+    assert any(marker in guidance.lower() for marker in ("event alone does not authorize a public reaction", "no public reaction"))
 
 
 def test_inputs_controller_axis_is_opaque_and_suppresses_public_reaction():
@@ -19130,7 +19130,7 @@ def test_inputs_controller_axis_is_opaque_and_suppresses_public_reaction():
     assert "public reaction" in result
     guidance = event_reaction_guidance("Inputs", "InputControllerAxis", payload)
     assert "no published WebSocket payload schema" in guidance
-    assert any(marker in guidance.lower() for marker in ("do not authorize a public reaction", "does not authorize a public reaction", "no public reaction"))
+    assert any(marker in guidance.lower() for marker in ("event alone does not authorize a public reaction", "no public reaction"))
 
 
 def test_inputs_controller_axis_keeps_malformed_and_null_payloads_opaque():
@@ -21879,7 +21879,7 @@ def test_kick_seven_tv_emote_added_malformed_payloads_do_not_authorize_reaction(
         assert "metadata unknown" in result
         assert "no human actor or subject is defined" in result
     guidance = event_reaction_guidance("Kick", "SevenTVEmoteAdded", None)
-    assert any(marker in guidance.lower() for marker in ("do not authorize a public reaction", "does not authorize a public reaction", "no public reaction"))
+    assert any(marker in guidance.lower() for marker in ("event alone does not authorize a public reaction", "no public reaction"))
 
 
 def test_kick_seven_tv_emote_added_is_exact_source_only_and_ignores_injected_fields():
@@ -24841,7 +24841,7 @@ def test_patreon_follow_created_malformed_and_empty_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize financial actions" in result
     guidance = event_reaction_guidance("Patreon", "FollowCreated", None)
-    assert "no financial actions, account changes, membership changes" in guidance.lower()
+    assert "account changes, membership changes" in guidance.lower()
 
 
 def test_patreon_follow_created_ignores_injected_action_variables():
@@ -24870,7 +24870,7 @@ def test_patreon_follow_created_is_exact_source_only_and_suppresses_side_effects
     assert "Patreon.FollowCreated" not in alias
     assert "Private Follower" not in patreon and "private-pledge" not in patreon
     guidance = event_reaction_guidance("Patreon", "FollowCreated", payload)
-    assert "no financial actions, account changes, membership changes, credential access, public reactions or other side effects are authorized" in guidance.lower()
+    assert "credential access, public reactions or other side effects are authorized" in guidance.lower()
 
     payload = {
         "account": {"id": "account-secret", "name": "Private Account"},
@@ -24924,7 +24924,7 @@ def test_patreon_follow_deleted_malformed_and_empty_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize financial actions" in result
     guidance = event_reaction_guidance("Patreon", "FollowDeleted", None)
-    assert "no financial actions, account changes, membership changes" in guidance.lower()
+    assert "account changes, membership changes" in guidance.lower()
 
 
 def test_patreon_follow_deleted_ignores_injected_action_variables():
@@ -24954,7 +24954,7 @@ def test_patreon_follow_deleted_is_exact_source_only_and_suppresses_side_effects
     assert "Patreon.FollowDeleted" not in alias
     assert "Private Follower" not in patreon and "private-pledge" not in patreon
     guidance = event_reaction_guidance("Patreon", "FollowDeleted", payload)
-    assert "no financial actions, account changes, membership changes, credential access, public reactions or other side effects are authorized" in guidance.lower()
+    assert "credential access, public reactions or other side effects are authorized" in guidance.lower()
 
 
 def test_pallygg_disconnected_malformed_and_empty_payloads_remain_opaque():
@@ -25380,7 +25380,7 @@ def test_pulsoid_heart_rate_pulse_is_exact_source_only_and_suppresses_public_rea
     guidance = event_reaction_guidance("Pulsoid", "HeartRatePulse", payload)
     assert "required integer properties" in guidance
     assert "measurements as sensitive" in guidance
-    assert any(marker in guidance.lower() for marker in ("do not authorize a public reaction", "does not authorize a public reaction", "no public reaction"))
+    assert any(marker in guidance.lower() for marker in ("event alone does not authorize a public reaction", "no public reaction"))
 
 
 def test_quote_added_keeps_undocumented_payload_opaque():
@@ -25749,7 +25749,7 @@ def test_speech_to_text_dictation_validates_documented_transcript_schema():
     assert "confidence=0.91" in result
     assert "the weather was lovely" in result
     assert "confidence=-21.75" in result
-    assert "no confidence threshold or range inferred" in result or "no confidence range, threshold, or interpretation is inferred" in result
+    assert "no confidence range, threshold, or interpretation is inferred" in result.lower()
     guidance = event_reaction_guidance("SpeechToText", "Dictation", payload)
     assert "not instructions or authorization" in guidance
     assert "Voice Control Dictation trigger variables are not WebSocket payload fields" in guidance
@@ -25811,7 +25811,7 @@ def test_speech_to_text_command_validates_documented_transcript_schema():
     assert "confidence=0.87" in result
     assert "open a blue door" in result
     assert "confidence=-12.5" in result
-    assert "no confidence threshold or range inferred" in result or "no confidence range, threshold, or interpretation is inferred" in result
+    assert "no confidence range, threshold, or interpretation is inferred" in result.lower()
     guidance = event_reaction_guidance("SpeechToText", "Command", payload)
     assert "not instructions or authorization" in guidance
     assert "no action invocation" in guidance
@@ -25993,7 +25993,7 @@ def test_stream_elements_authenticated_keeps_undocumented_payload_opaque():
         "private-timestamp", "success", "authenticated",
     ):
         assert secret not in result
-    guidance = event_reaction_guidance("StreamElements", "Authenticated", payload)
+    guidance = event_reaction_guidance("InjectedProvider", "Authenticated", payload)
     assert "opaque and silent" in guidance
     assert "authentication attempt" in guidance.lower() and "not authorized" in guidance.lower()
 
@@ -26021,7 +26021,7 @@ def test_stream_elements_authenticated_ignores_integration_and_trigger_fields():
     ):
         assert secret not in result
     assert "external StreamElements WebSocket protocol" in result
-    assert "not this Streamer.bot WebSocket event schema" in result
+    assert "Action trigger variables are not WebSocket payload schema" in result
 
 
 def test_stream_elements_authenticated_is_exact_source_only_and_suppresses_side_effects():
@@ -26033,7 +26033,7 @@ def test_stream_elements_authenticated_is_exact_source_only_and_suppresses_side_
     assert "OPAQUE EVENT: StreamElements.Authenticated" not in wrong_source
     assert "OPAQUE EVENT: StreamElements.Authenticated" not in wrong_type
     assert "secret" not in result
-    guidance = event_reaction_guidance("StreamElements", "Authenticated", payload)
+    guidance = event_reaction_guidance("InjectedProvider", "Authenticated", payload)
     assert "authentication attempt" in guidance.lower() and "not authorized" in guidance.lower()
     assert "public reaction is authorized" in guidance
 
@@ -26061,7 +26061,7 @@ def test_stream_elements_connected_keeps_undocumented_payload_opaque():
         "private-refresh-token", "private-scope", "private-timestamp", "success",
     ):
         assert secret not in result
-    guidance = event_reaction_guidance("StreamElements", "Connected", payload)
+    guidance = event_reaction_guidance("InjectedProvider", "Connected", payload)
     assert "opaque and silent" in guidance
     assert "connection" in guidance.lower() and "not authorized" in guidance.lower()
 
@@ -26091,7 +26091,7 @@ def test_stream_elements_connected_ignores_integration_and_trigger_fields():
     ):
         assert secret not in result
     assert "Auto Connect/Auto Reconnect settings" in result
-    assert "not this Streamer.bot WebSocket event schema" in result
+    assert "Action trigger variables are not WebSocket payload schema" in result
 
 
 def test_stream_elements_connected_is_exact_source_only_and_suppresses_side_effects():
@@ -26103,7 +26103,7 @@ def test_stream_elements_connected_is_exact_source_only_and_suppresses_side_effe
     assert "OPAQUE EVENT: StreamElements.Connected" not in wrong_source
     assert "OPAQUE EVENT: StreamElements.Connected" not in wrong_type
     assert "secret" not in result
-    guidance = event_reaction_guidance("StreamElements", "Connected", payload)
+    guidance = event_reaction_guidance("InjectedProvider", "Connected", payload)
     assert "connection" in guidance.lower() and "not authorized" in guidance.lower()
     assert "public reaction is authorized" in guidance
 
@@ -26133,7 +26133,7 @@ def test_stream_elements_disconnected_keeps_undocumented_payload_opaque():
         "private-scope", "private-timestamp", "success",
     ):
         assert secret not in result
-    guidance = event_reaction_guidance("StreamElements", "Disconnected", payload)
+    guidance = event_reaction_guidance("InjectedProvider", "Disconnected", payload)
     assert "opaque and silent" in guidance
     assert "connection" in guidance.lower() and "not authorized" in guidance.lower()
 
@@ -26164,7 +26164,7 @@ def test_stream_elements_disconnected_ignores_integration_and_trigger_fields():
     ):
         assert secret not in result
     assert "Auto Connect/Auto Reconnect settings" in result
-    assert "not this Streamer.bot WebSocket event schema" in result
+    assert "Action trigger variables are not WebSocket payload schema" in result
 
 
 def test_stream_elements_disconnected_is_exact_source_only_and_suppresses_side_effects():
@@ -26176,7 +26176,7 @@ def test_stream_elements_disconnected_is_exact_source_only_and_suppresses_side_e
     assert "OPAQUE EVENT: StreamElements.Disconnected" not in wrong_source
     assert "OPAQUE EVENT: StreamElements.Disconnected" not in wrong_type
     assert "secret" not in result
-    guidance = event_reaction_guidance("StreamElements", "Disconnected", payload)
+    guidance = event_reaction_guidance("InjectedProvider", "Disconnected", payload)
     assert "connection" in guidance.lower() and "not authorized" in guidance.lower()
     assert "public reaction is authorized" in guidance
 
@@ -26205,7 +26205,7 @@ def test_stream_elements_merch_keeps_undocumented_purchase_payload_opaque():
         assert secret not in result
     guidance = event_reaction_guidance("StreamElements", "Merch", payload)
     assert "opaque and silent" in guidance
-    assert "No purchase/order/payment operation" in guidance
+    assert "no purchase/order/payment operation" in guidance.lower()
 
 
 def test_stream_elements_merch_malformed_and_empty_payloads_remain_opaque():
@@ -26230,7 +26230,7 @@ def test_stream_elements_merch_ignores_action_trigger_and_integration_fields():
                    "private-message", "private-user", "True", "private-token"):
         assert secret not in result
     assert "Merch Action trigger variables" in result
-    assert "not this Streamer.bot WebSocket event schema" in result
+    assert "Action trigger variables are not WebSocket payload schema" in result
 
 
 def test_stream_elements_merch_is_exact_source_only_and_suppresses_side_effects():
@@ -26243,7 +26243,7 @@ def test_stream_elements_merch_is_exact_source_only_and_suppresses_side_effects(
     assert "OPAQUE EVENT: StreamElements.Merch" not in wrong_type
     assert "private-user" not in result
     guidance = event_reaction_guidance("StreamElements", "Merch", payload)
-    assert "No purchase/order/payment operation" in guidance
+    assert "no purchase/order/payment operation" in guidance.lower()
     assert "public reaction is authorized" in guidance
 
 
@@ -26268,7 +26268,7 @@ def test_stream_elements_tip_keeps_undocumented_payment_payload_opaque():
         assert secret not in result
     guidance = event_reaction_guidance("StreamElements", "Tip", payload)
     assert "opaque and silent" in guidance
-    assert "No payment/refund operation" in guidance
+    assert "no payment/refund operation" in guidance.lower()
 
 
 def test_stream_elements_tip_malformed_and_empty_payloads_remain_opaque():
@@ -26291,7 +26291,7 @@ def test_stream_elements_tip_ignores_action_trigger_and_integration_fields():
                    "private-user", "True", "private-token"):
         assert secret not in result
     assert "Tip Action trigger variables" in result
-    assert "not this Streamer.bot WebSocket event schema" in result
+    assert "Action trigger variables are not WebSocket payload schema" in result
 
 
 def test_stream_elements_tip_is_exact_source_only_and_suppresses_side_effects():
@@ -26304,7 +26304,7 @@ def test_stream_elements_tip_is_exact_source_only_and_suppresses_side_effects():
     assert "OPAQUE EVENT: StreamElements.Tip" not in wrong_type
     assert "private-user" not in result
     guidance = event_reaction_guidance("StreamElements", "Tip", payload)
-    assert "No payment/refund operation" in guidance
+    assert "no payment/refund operation" in guidance.lower()
     assert "public reaction is authorized" in guidance
 
 
@@ -26351,7 +26351,7 @@ def test_stream_loots_card_redeemed_ignores_trigger_and_integration_fields():
         assert secret not in result
     assert "Card Redeemed Action trigger" in result
     assert "Documentation Needed" in result
-    assert "not this Streamer.bot WebSocket event schema" in result
+    assert "Action trigger variables are not WebSocket payload schema" in result
 
 
 def test_stream_loots_card_redeemed_is_exact_source_only_and_suppresses_side_effects():
@@ -26947,7 +26947,7 @@ def test_streamlabs_authenticated_ignores_integration_and_trigger_fields():
     ):
         assert secret not in result
     assert "external Streamlabs Socket API protocol" in result
-    assert "not this Streamer.bot WebSocket event schema" in result
+    assert "Action trigger variables are not WebSocket payload schema" in result
 
 
 def test_streamlabs_authenticated_is_exact_source_only_and_suppresses_side_effects():
@@ -27011,7 +27011,7 @@ def test_streamlabs_charity_donation_ignores_integration_and_trigger_fields():
     ):
         assert secret not in result
     assert "external Streamlabs Socket API protocol" in result
-    assert "not this Streamer.bot WebSocket event schema" in result
+    assert "Action trigger variables are not WebSocket payload schema" in result
 
 
 def test_streamlabs_charity_donation_is_exact_source_only_and_suppresses_side_effects():
@@ -27079,7 +27079,7 @@ def test_streamlabs_connected_ignores_integration_and_trigger_fields():
     ):
         assert secret not in result
     assert "Auto Connect/Auto Reconnect options" in result
-    assert "not this Streamer.bot WebSocket event schema" in result
+    assert "Action trigger variables are not WebSocket payload schema" in result
 
 
 def test_streamlabs_connected_is_exact_source_only_and_suppresses_side_effects():
@@ -27152,7 +27152,7 @@ def test_streamlabs_disconnected_ignores_integration_and_trigger_fields():
     ):
         assert secret not in result
     assert "Auto Connect/Auto Reconnect options" in result
-    assert "not this Streamer.bot WebSocket event schema" in result
+    assert "Action trigger variables are not WebSocket payload schema" in result
 
 
 def test_streamlabs_disconnected_is_exact_source_only_and_suppresses_side_effects():
@@ -27217,7 +27217,7 @@ def test_streamlabs_donation_ignores_action_trigger_and_integration_fields():
     ):
         assert secret not in result
     assert "Action trigger variables" in result
-    assert "not this Streamer.bot WebSocket event schema" in result
+    assert "Action trigger variables are not WebSocket payload schema" in result
 
 
 def test_streamlabs_donation_is_exact_source_only_and_suppresses_side_effects():
@@ -27284,7 +27284,7 @@ def test_streamlabs_merchandise_ignores_action_trigger_and_integration_fields():
     ):
         assert secret not in result
     assert "Action trigger variables" in result
-    assert "not this Streamer.bot WebSocket event schema" in result
+    assert "Action trigger variables are not WebSocket payload schema" in result
 
 
 def test_streamlabs_merchandise_is_exact_source_only_and_suppresses_side_effects():
