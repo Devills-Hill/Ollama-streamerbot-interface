@@ -4760,6 +4760,82 @@ def _joystick_tv_gifted_subscriptions_context(data: dict | None) -> str:
 
 
 
+
+def _joystick_tv_follow_context(data: dict | None) -> str:
+    """Validate JoystickTvUserEvent and map its user as the followed subject."""
+    if not isinstance(data, dict):
+        return "JOYSTICK TV FOLLOW: malformed payload; followed user is unknown. No public reaction is authorized."
+
+    parts = []
+    for key in ("eventId", "occurredAt"):
+        if key not in data:
+            continue
+        value = data[key]
+        if value is None:
+            parts.append(f"{key}=null")
+        elif isinstance(value, str) and len(value) <= 256 and not any(ord(ch) < 32 for ch in value):
+            parts.append(f"{key}={value}")
+        else:
+            parts.append(f"{key}=unknown (invalid)")
+
+    if "isTest" in data:
+        value = data["isTest"]
+        parts.append(f"isTest={str(value).lower()}" if isinstance(value, bool)
+                     else "isTest=unknown (invalid)")
+
+    user = data.get("user", "__missing__")
+    if user == "__missing__":
+        parts.append("event_user=unknown (missing)")
+    elif user is None:
+        parts.append("event_user=unknown (null)")
+    elif isinstance(user, dict):
+        user_parts = []
+        for key in ("id", "login", "name"):
+            if key not in user:
+                continue
+            value = user[key]
+            if value is None:
+                user_parts.append(f"{key}=null")
+            elif isinstance(value, str) and len(value) <= 256 and not any(ord(ch) < 32 for ch in value):
+                user_parts.append(f"{key}={value}")
+            else:
+                user_parts.append(f"{key}=unknown (invalid)")
+        if "type" in user:
+            value = user["type"]
+            user_parts.append(
+                f"type={value}" if isinstance(value, str) and len(value) <= 128
+                and not any(ord(ch) < 32 for ch in value) else "type=unknown (invalid)"
+            )
+        if "role" in user:
+            value = user["role"]
+            user_parts.append(
+                f"role={value}" if isinstance(value, int) and not isinstance(value, bool)
+                and value in (0, 1, 2, 3, 4) else "role=unknown (invalid)"
+            )
+        for key in ("isSubscribed", "isModerator"):
+            if key in user:
+                value = user[key]
+                user_parts.append(
+                    f"{key}={str(value).lower()}" if isinstance(value, bool)
+                    else f"{key}=unknown (invalid)"
+                )
+        parts.append("event_user(" + "; ".join(user_parts) + ")")
+    else:
+        parts.append("event_user=unknown (invalid)")
+
+    if set(data) - {"eventId", "occurredAt", "isTest", "user"}:
+        parts.append("undocumented properties ignored")
+    return (
+        "JOYSTICK TV FOLLOW: " + "; ".join(parts) +
+        ". The user object identifies the followed user, "
+        "not a broadcaster, moderator or actor. Role and flags are user metadata "
+        "only. No other person or channel identity is inferred; no public reaction "
+        "is authorized solely by this event."
+    )
+
+
+
+
 def _joystick_tv_stream_ending_context(data: dict | None) -> str:
     """Validate JoystickTvStreamEvent metadata without inventing a person or channel."""
     if not isinstance(data, dict):
