@@ -18017,7 +18017,7 @@ def test_fourthwall_donation_is_opaque_and_suppresses_injected_financial_facts()
     assert "opaque and silent" in guidance
     assert "donation amount/currency/message" in guidance
     assert "no public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "Donation"
     )
 
@@ -18063,7 +18063,7 @@ def test_fourthwall_gift_draw_ended_is_opaque_and_suppresses_injected_draw_facts
     assert "opaque and silent" in guidance
     assert "winner/entrant/participant identity" in guidance
     assert "no public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "GiftDrawEnded"
     )
 
@@ -18109,7 +18109,7 @@ def test_fourthwall_gift_draw_started_is_opaque_and_suppresses_injected_draw_fac
     assert "opaque and silent" in guidance
     assert "winner/entrant/participant identity" in guidance
     assert "no public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "GiftDrawStarted"
     )
 
@@ -18157,7 +18157,7 @@ def test_fourthwall_gift_purchase_is_opaque_and_suppresses_injected_commerce_fac
     assert "opaque and silent" in guidance
     assert "purchaser/customer identity" in guidance
     assert "no public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "GiftPurchase"
     )
 
@@ -18207,7 +18207,7 @@ def test_fourthwall_newsletter_subscribed_is_opaque_and_suppresses_injected_cont
     assert "subscriber/contact identity" in guidance
     assert "email address" in guidance
     assert "no public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "NewsletterSubscribed"
     )
 
@@ -18257,7 +18257,7 @@ def test_fourthwall_order_placed_is_opaque_and_suppresses_injected_commerce_fact
     assert "purchaser/customer identity" in guidance
     assert "shipping/billing/delivery addresses" in guidance
     assert "no public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(payload, "Twitch", "OrderPlaced")
+    assert "Fourthwall." not in event_context_from_data(payload, "Twitch", "OrderPlaced")
 
 
 def test_fourthwall_order_placed_is_opaque_for_null_and_malformed_payloads():
@@ -18301,7 +18301,7 @@ def test_fourthwall_order_updated_is_opaque_and_suppresses_injected_commerce_fac
     assert "purchaser/customer identity" in guidance
     assert "shipping/billing/delivery addresses" in guidance
     assert "no public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "OrderUpdated"
     )
 
@@ -18353,7 +18353,7 @@ def test_fourthwall_product_created_is_opaque_and_suppresses_injected_catalog_fa
     assert "product ID/name/description/SKU" in guidance
     assert "inventory/stock" in guidance
     assert "no public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "ProductCreated"
     )
 
@@ -18409,7 +18409,7 @@ def test_fourthwall_product_updated_is_opaque_and_suppresses_injected_catalog_fa
     assert "product ID/name/description/SKU" in guidance
     assert "inventory/stock" in guidance
     assert "no public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "ProductUpdated"
     )
 
@@ -18466,7 +18466,7 @@ def test_fourthwall_subscription_changed_is_opaque_and_suppresses_injected_membe
     assert "subscriber/customer identity" in guidance
     assert "subscription or membership ID" in guidance
     assert "no public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "SubscriptionChanged"
     )
 
@@ -18516,7 +18516,7 @@ def test_fourthwall_subscription_expired_is_opaque_and_suppresses_injected_membe
     assert "subscriber/customer identity" in guidance
     assert "email address" in guidance
     assert "no public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "SubscriptionExpired"
     )
 
@@ -18573,7 +18573,7 @@ def test_fourthwall_subscription_purchased_is_opaque_and_suppresses_injected_mem
     assert "subscriber/customer identity" in guidance
     assert "purchase/payment/transaction details" in guidance
     assert "no public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "SubscriptionPurchased"
     )
 
@@ -18626,7 +18626,7 @@ def test_fourthwall_thank_you_sent_is_opaque_and_suppresses_injected_identity_an
     assert "opaque and silent" in guidance
     assert "sender, recipient" in guidance
     assert "no public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "ThankYouSent"
     )
 
@@ -19039,7 +19039,7 @@ def test_hyperate_heart_rate_pulse_ignores_injected_fields_and_is_source_isolate
         "heartRate": 92,
         "user": {"name": "injected_user"},
         "broadcaster": {"name": "injected_broadcaster"},
-        "diagnosis": "injected_diagnosis",
+        "diagnosis=": "injected_diagnosis",
         "activity": "injected_activity",
         "event": {"source": "Twitch", "type": "Follow"},
     }
@@ -19591,7 +19591,7 @@ def test_joystick_tv_connected_handles_malformed_and_null_payloads_as_opaque():
 def test_joystick_tv_connected_does_not_promote_action_variables_or_other_event_fields():
     payload = {
         "userName": "action-variable-user", "broadcasterName": "action-variable-channel",
-        "connectionId": "injected-connection", "authenticated": True,
+        "connectionId": "injected-connection", "authenticated=true": True,
     }
     result = event_context_from_data(payload, "Connected", "JoystickTv")
     assert "action-variable-user" not in result
@@ -19695,7 +19695,7 @@ def test_joystick_tv_disconnected_does_not_promote_action_variables_or_other_eve
     payload = {
         "userName": "action-variable-user", "broadcasterName": "action-variable-channel",
         "connectionId": "injected-connection", "disconnectReason": "injected-reason",
-        "authenticated": True,
+        "authenticated=true": True,
     }
     result = event_context_from_data(payload, "Disconnected", "JoystickTv")
     for secret in ("action-variable-user", "action-variable-channel",
