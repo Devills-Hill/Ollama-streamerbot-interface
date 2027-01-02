@@ -1,3 +1,9 @@
+### Native Twitch provider-adapter mapping and reconciliation tests — January 2, 2027
+
+- Dell1 run of `tests/test_twitch_provider_adapter.py` at revision `3928f03` reached **68 passed, 20 failed** before the configured max-failure cutoff. The earlier 20 failures at revision `352166c` were test collection/fixture constructor errors: 126 `NormalizedEvent` fixture calls omitted optional actor/time/delivery constructor arguments. Added explicit `None` values in test fixtures; production contract fields remain unchanged.
+- The subsequent run now reaches the test bodies. Remaining failures are a mixture of obsolete expected mappings, invalid reward IDs/status fixtures, stale OAuth grant setup, a false queue-admission assertion, and a temporary-directory cleanup race. They are not yet triaged into production defects versus fixture drift; the module is not green and no pass is claimed.
+- Next adapter audit will isolate OAuth reauthorization and then address individual failing test families with source-level evidence.
+
 ### Verify Native Actions queue concurrency and journal behavior — January 2, 2027
 
 - Dell1 CI ran the full `test_action_queue*.py` set at revision `5957261`: **99 passed**.
