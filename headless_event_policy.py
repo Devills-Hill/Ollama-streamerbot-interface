@@ -13947,7 +13947,8 @@ def event_context_from_data(
         "youtube": "YouTube", "crowd control": "Crowd Control",
         "custom": "Custom", "donordrive": "DonorDrive", "elgato": "Elgato",
     }
-    if event_key in opaque_events.get(source_key, set()):
+    if (event_key in opaque_events.get(source_key, set())
+            or (source_key == "elgato" and event_key.startswith(("camerahub", "controlcenter", "streamdeckmcp", "studio", "wavelink")))):
         label = f"{opaque_labels[source_key]}.{event_type}"
         return (
             f"OPAQUE EVENT: {label} has no published WebSocket payload schema. "
@@ -15222,7 +15223,8 @@ def event_reaction_guidance(
             "moderator actor; moderator may be null. data.broadcast is broadcast/channel context, "
             "not a person; never substitute another participant or the broadcast for moderator."
         )
-    if name in opaque_events.get(source_key, set()):
+    if (name in opaque_events.get(source_key, set())
+            or (source_key == "elgato" and name.startswith(("camerahub", "controlcenter", "streamdeckmcp", "studio", "wavelink")))):
         label = f"{category}.{event_type}"
         provider_actions = {
             "youtube": "YouTube Action trigger variables",
