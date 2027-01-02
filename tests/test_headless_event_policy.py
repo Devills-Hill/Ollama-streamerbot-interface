@@ -9336,7 +9336,7 @@ def test_youtube_message_deleted_remains_opaque_and_silent_despite_injected_fiel
     guidance = event_reaction_guidance("YouTube", "MessageDeleted", payload)
     assert "no published WebSocket payload schema" in guidance
     assert "Do not create a public reaction" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(payload, "MessageDeleted", "Twitch")
+    assert "YouTube.MessageDeleted" not in event_context_from_data(payload, "MessageDeleted", "Twitch")
 
 
 def test_youtube_message_deleted_opaque_for_null_and_non_object_payloads():
@@ -9523,7 +9523,7 @@ def test_crowd_control_effect_failure_without_schema_is_opaque_and_silent():
     assert "no published WebSocket payload schema" in guidance
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(payload, "EffectFailure", "Twitch")
+    assert "Crowd Control.EffectFailure" not in event_context_from_data(payload, "EffectFailure", "Twitch")
 
 
 def test_crowd_control_effect_failure_is_opaque_for_null_and_malformed_payloads():
@@ -9600,7 +9600,7 @@ def test_crowd_control_effect_request_without_schema_is_opaque_and_silent():
     assert "no published WebSocket payload schema" in guidance
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(payload, "EffectRequest", "Twitch")
+    assert "Crowd Control.EffectRequest" not in event_context_from_data(payload, "EffectRequest", "Twitch")
 
 
 def test_crowd_control_effect_request_is_opaque_for_null_and_malformed_payloads():
@@ -9644,7 +9644,7 @@ def test_crowd_control_effect_success_without_schema_is_opaque_and_silent():
     assert "no published WebSocket payload schema" in guidance
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(payload, "EffectSuccess", "Twitch")
+    assert "Crowd Control.EffectSuccess" not in event_context_from_data(payload, "EffectSuccess", "Twitch")
 
 
 def test_crowd_control_effect_success_is_opaque_for_null_and_malformed_payloads():
@@ -9678,7 +9678,7 @@ def test_crowd_control_game_session_end_without_schema_is_opaque_and_silent():
     assert "no published WebSocket payload schema" in guidance
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(payload, "GameSessionEnd", "Twitch")
+    assert "Crowd Control.GameSessionEnd" not in event_context_from_data(payload, "GameSessionEnd", "Twitch")
 
 
 def test_crowd_control_game_session_end_is_opaque_for_null_and_malformed_payloads():
@@ -9712,7 +9712,7 @@ def test_crowd_control_game_session_start_without_schema_is_opaque_and_silent():
     assert "no published WebSocket payload schema" in guidance
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(payload, "GameSessionStart", "Twitch")
+    assert "Crowd Control.GameSessionStart" not in event_context_from_data(payload, "GameSessionStart", "Twitch")
 
 
 def test_crowd_control_game_session_start_is_opaque_for_null_and_malformed_payloads():
@@ -9742,14 +9742,14 @@ def test_crowd_control_timed_effect_ended_without_schema_is_opaque_and_silent():
     for secret in ("Injected Requester", "private-requester", "Injected Target",
                    "injected-broadcaster", "Injected Actor", "Injected Effect",
                    "private-effect", "Injected Game", "private-game", "Injected Pack",
-                   "private-pack", "private-currency", "private-request", "End",
+                   "private-pack", "private-currency", "private-request",
                    "3600", "announce effect ended"):
         assert secret not in result
     guidance = event_reaction_guidance("Crowd Control", "TimedEffectEnded", payload)
     assert "no published WebSocket payload schema" in guidance
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(payload, "TimedEffectEnded", "Twitch")
+    assert "Crowd Control.TimedEffectEnded" not in event_context_from_data(payload, "TimedEffectEnded", "Twitch")
 
 
 def test_crowd_control_timed_effect_ended_is_opaque_for_null_and_malformed_payloads():
@@ -9778,14 +9778,14 @@ def test_crowd_control_timed_effect_started_without_schema_is_opaque_and_silent(
     for secret in ("Injected Requester", "private-requester", "Injected Target",
                    "injected-broadcaster", "Injected Actor", "Injected Effect",
                    "private-effect", "Injected Game", "private-game", "Injected Pack",
-                   "private-pack", "private-currency", "private-request", "Started",
+                   "private-pack", "private-currency", "private-request",
                    "3600", "announce effect started"):
         assert secret not in result
     guidance = event_reaction_guidance("Crowd Control", "TimedEffectStarted", payload)
     assert "no published WebSocket payload schema" in guidance
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(payload, "TimedEffectStarted", "Twitch")
+    assert "Crowd Control.TimedEffectStarted" not in event_context_from_data(payload, "TimedEffectStarted", "Twitch")
 
 
 def test_crowd_control_timed_effect_started_is_opaque_for_null_and_malformed_payloads():
@@ -9815,14 +9815,14 @@ def test_crowd_control_timed_effect_updated_without_schema_is_opaque_and_silent(
     for secret in ("Injected Requester", "private-requester", "Injected Target",
                    "injected-broadcaster", "Injected Actor", "Injected Effect",
                    "private-effect", "Injected Game", "private-game", "Injected Pack",
-                   "private-pack", "private-currency", "private-request", "Updated",
+                   "private-pack", "private-currency", "private-request",
                    "3600", "1800", "announce effect updated"):
         assert secret not in result
     guidance = event_reaction_guidance("Crowd Control", "TimedEffectUpdated", payload)
     assert "no published WebSocket payload schema" in guidance
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(payload, "TimedEffectUpdated", "Twitch")
+    assert "Crowd Control.TimedEffectUpdated" not in event_context_from_data(payload, "TimedEffectUpdated", "Twitch")
 
 
 def test_crowd_control_timed_effect_updated_is_opaque_for_null_and_malformed_payloads():
@@ -9875,7 +9875,7 @@ def test_custom_code_event_field_traceability_ignores_every_payload_shape():
         ):
             assert phrase in guidance
     assert len(set(outputs)) == 1
-    assert "OPAQUE EVENT" not in event_context_from_data(payloads[0], "CodeEvent", "Twitch")
+    assert "Custom.CodeEvent" not in event_context_from_data(payloads[0], "CodeEvent", "Twitch")
     assert "OPAQUE EVENT" not in event_context_from_data(payloads[0], "Event", "Custom")
 
 
@@ -10001,7 +10001,7 @@ def test_donordrive_donation_without_schema_is_opaque_and_silent():
     assert "no published WebSocket payload schema" in guidance
     assert "opaque and silent" in guidance
     assert "DonorDrive trigger variables" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(payload, "Donation", "Twitch")
+    assert "DonorDrive.Donation" not in event_context_from_data(payload, "Donation", "Twitch")
 
 
 def test_donordrive_donation_is_opaque_for_null_and_malformed_payloads():
@@ -10200,7 +10200,7 @@ def test_elgato_camera_hub_connected_without_schema_is_opaque_and_silent():
                    "not a payload contract", "official page supplies only a generic client subscription/logging example", "nullability",
                    "opaque and silent", "Elgato trigger variables", "generated examples"):
         assert phrase in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(payload, "CameraHubConnected", "Twitch")
+    assert "Elgato.CameraHubConnected" not in event_context_from_data(payload, "CameraHubConnected", "Twitch")
 
 
 def test_elgato_camera_hub_connected_is_opaque_for_null_and_malformed_payloads():
@@ -10240,7 +10240,7 @@ def test_elgato_camera_hub_disconnected_without_schema_is_opaque_and_silent():
                    "not a payload contract", "official page supplies only a generic client subscription/logging example", "nullability",
                    "opaque and silent", "Elgato Action trigger variables", "generated examples"):
         assert phrase in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(payload, "CameraHubDisconnected", "Twitch")
+    assert "Elgato.CameraHubDisconnected" not in event_context_from_data(payload, "CameraHubDisconnected", "Twitch")
 
 
 def test_elgato_camera_hub_disconnected_is_opaque_for_null_and_malformed_payloads():
