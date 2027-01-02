@@ -13182,7 +13182,7 @@ def test_elgato_camera_hub_webcam_iso_changed_is_opaque_and_source_isolated():
     ):
         assert phrase in result
     for secret in (
-        "800", "1600", "400", "3200", "20", "ISO", "manual", "True",
+        "800", "1600", "400", "3200", "20", "units=ISO", "manual", "True",
         "100", "1.5", "1.2", "1/60", "5600", "Private camera",
         "private-camera-id", "Private webcam", "private-webcam-id",
         "Private device", "private-device-id", "Private model", "4K",
@@ -15211,7 +15211,7 @@ def test_elgato_stream_deck_mcp_connected_is_opaque_and_source_isolated():
     ):
         assert boundary in result
     for secret in (
-        "connected", "True", "private-time", "private-server", "Private MCP server",
+        "state=connected", "True", "private-time", "private-server", "Private MCP server",
         "private-client", "Private client", "private-device", "Private Stream Deck",
         "private-profile", "private-page", "private-action", "private-button",
         "private-plugin", "private-capability", "private-address", "injected_owner",
@@ -15367,7 +15367,7 @@ def test_elgato_studio_disconnected_is_opaque_and_source_isolated():
     ):
         assert phrase in result
     for secret in (
-        "disconnected", "connected", "True", "False", "120", "private reason",
+        "state=disconnected", "connected=false", "True", "False", "120", "private reason",
         "private error", "private-studio", "Private Studio", "private-device",
         "Private device", "recording", "live", "Private scene", "Private source",
         "Private media", "private-capability", "private-address", "injected_owner",
