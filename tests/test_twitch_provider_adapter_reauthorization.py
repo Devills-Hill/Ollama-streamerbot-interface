@@ -2,7 +2,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from twitch_provider_adapter import NativeTwitchProviderAdapter
 
@@ -35,9 +35,10 @@ class FakeBotOAuth:
 
 
 class FakeManagedWebSocket:
-    def __init__(self):
-        self.bot_user_id = "bot-1"
-        self.broadcaster_subscription_client = None
+    def __init__(self, *args, **kwargs):
+        self.bot_user_id = kwargs.get("bot_user_id", "bot-1")
+        self.subscription_client = kwargs.get("subscription_client")
+        self.broadcaster_subscription_client = kwargs.get("broadcaster_subscription_client")
         self.state = "stopped"
         self.starts = 0
 
@@ -52,6 +53,15 @@ class FakeManagedWebSocket:
 
 
 class BroadcasterGrantRestartTests(unittest.TestCase):
+    def setUp(self):
+        self.websocket_patcher = patch(
+            "twitch_provider_adapter.TwitchEventSubWebSocketClient", FakeManagedWebSocket
+        )
+        self.websocket_patcher.start()
+
+    def tearDown(self):
+        self.websocket_patcher.stop()
+
     def make_adapter(self, root, broadcaster_oauth, websocket):
         credentials = Path(root) / "twitch-app-credentials.json"
         credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
