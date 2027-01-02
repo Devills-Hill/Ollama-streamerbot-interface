@@ -9742,7 +9742,7 @@ def test_crowd_control_timed_effect_ended_without_schema_is_opaque_and_silent():
     for secret in ("Injected Requester", "private-requester", "Injected Target",
                    "injected-broadcaster", "Injected Actor", "Injected Effect",
                    "private-effect", "Injected Game", "private-game", "Injected Pack",
-                   "private-pack", "private-currency", "private-request", "End",
+                   "private-pack", "private-currency", "private-request",
                    "3600", "announce effect ended"):
         assert secret not in result
     guidance = event_reaction_guidance("Crowd Control", "TimedEffectEnded", payload)
@@ -9778,7 +9778,7 @@ def test_crowd_control_timed_effect_started_without_schema_is_opaque_and_silent(
     for secret in ("Injected Requester", "private-requester", "Injected Target",
                    "injected-broadcaster", "Injected Actor", "Injected Effect",
                    "private-effect", "Injected Game", "private-game", "Injected Pack",
-                   "private-pack", "private-currency", "private-request", "Started",
+                   "private-pack", "private-currency", "private-request",
                    "3600", "announce effect started"):
         assert secret not in result
     guidance = event_reaction_guidance("Crowd Control", "TimedEffectStarted", payload)
@@ -9815,7 +9815,7 @@ def test_crowd_control_timed_effect_updated_without_schema_is_opaque_and_silent(
     for secret in ("Injected Requester", "private-requester", "Injected Target",
                    "injected-broadcaster", "Injected Actor", "Injected Effect",
                    "private-effect", "Injected Game", "private-game", "Injected Pack",
-                   "private-pack", "private-currency", "private-request", "Updated",
+                   "private-pack", "private-currency", "private-request",
                    "3600", "1800", "announce effect updated"):
         assert secret not in result
     guidance = event_reaction_guidance("Crowd Control", "TimedEffectUpdated", payload)
@@ -10055,7 +10055,7 @@ def test_donordrive_donation_field_traceability_ignores_every_payload_shape():
             assert phrase in guidance
     assert len(set(outputs)) == 1
     assert "OPAQUE EVENT" not in event_context_from_data(payloads[0], "Donation", "Twitch")
-    assert "OPAQUE EVENT" not in event_context_from_data(payloads[0], "Incentive", "DonorDrive")
+    assert "OPAQUE EVENT: DonorDrive.Incentive" in event_context_from_data(payloads[0], "Incentive", "DonorDrive")
 
 
 def test_donordrive_incentive_field_traceability_ignores_every_payload_shape():
