@@ -15682,6 +15682,14 @@ def event_reaction_guidance(
         return "Kick.FirstWords uses KickFirstWordEvent. user is the message sender and reply.sender is the distinct replied-to author; isAnonymous=true suppresses sender identity. Text, reply content, message IDs and untyped parts are withheld as untrusted. Do not infer a broadcaster or moderator. Internal/test messages must not cause public reactions; this event alone never authorizes public output."
     if str(source or "").strip().casefold() == "kick" and name == "follow":
         return "Kick.Follow uses KickUserFollow. user is the follower; the schema does not define a broadcaster, moderator or event requester. timestamp is an optional string and is not parsed into an inferred time. Profile-picture URLs are withheld and never fetched. Preserve missing, null and invalid values distinctly; this event alone does not authorize a public reaction."
+    if str(source or "").strip().casefold() == "kick" and name == "subscription":
+        return (
+            "Kick.Subscription uses the KickUserSubscriptionEvent schema. user is the subscriber; "
+            "validate nullable identity fields, role enum, isSubscribed, duration, subscribedAt, "
+            "expiresAt and isTest strictly. Profile-picture URLs are withheld and timestamps remain "
+            "unparsed. No gifter, broadcaster, moderator or requester is defined. This event alone "
+            "does not authorize public output."
+        )
     if str(source or "").strip().casefold() == "kick" and name == "giftsubscription":
         return "Kick.GiftSubscription uses KickGiftSubscriptionEvent. user is the gifter and recipient is the distinct gifted subscriber; isAnonymous=true suppresses gifter identity, not recipient identity. isTest=true suppresses public reactions. subscribedAt and expiresAt remain unparsed strings. Profile-picture URLs are withheld and never fetched. No broadcaster, moderator or event requester is defined; this event alone does not authorize public output."
     if str(source or "").strip().casefold() == "kick" and name == "resubscription":
