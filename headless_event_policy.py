@@ -14090,6 +14090,7 @@ def event_context_from_data(
     opaque_labels = {
         "youtube": "YouTube", "crowd control": "Crowd Control",
         "custom": "Custom", "donordrive": "DonorDrive", "elgato": "Elgato",
+        "twitch": "Twitch",
     }
     if source_key == "elgato" and event_key == "camerahubprompterbackgroundcolorchanged":
         return (
