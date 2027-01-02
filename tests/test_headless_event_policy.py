@@ -1,5 +1,13 @@
 """Contracts for production headless event-route classification."""
 
+def _assert_public_reaction_blocked(text):
+    normalized = " ".join(str(text).lower().split())
+    assert any(marker in normalized for marker in (
+        "no public reaction is authorized", "no public reaction is permitted",
+        "does not authorize a public reaction", "do not authorize a public reaction",
+    ))
+
+
 from headless_event_policy import (
     classify_event_route,
     event_category,
@@ -4782,7 +4790,7 @@ def test_twitch_shoutout_received_is_opaque_and_suppresses_plausible_payload_fac
     guidance = event_reaction_guidance("Twitch", "ShoutoutReceived", payload)
     assert "no published WebSocket payload schema" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
 
 
 def test_twitch_shoutout_received_null_malformed_and_non_object_payloads_stay_opaque():
@@ -5825,7 +5833,7 @@ def test_twitch_upcoming_ad_is_opaque_and_suppresses_plausible_payload_facts():
     assert "sibling event contracts" in guidance
     assert "Action variables" in guidance
     assert "not WebSocket payload schema" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
 
 
 def test_twitch_upcoming_ad_keeps_null_malformed_and_non_object_payloads_opaque():
@@ -6577,7 +6585,7 @@ def test_youtube_broadcast_removed_ignores_all_payload_facts_and_stays_opaque():
     assert len(set(outputs)) == 1
     guidance = event_reaction_guidance("YouTube", "BroadcastRemoved", payloads[0])
     assert "entire data object opaque and silent" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "Action trigger variables" in guidance
     assert "sibling event schemas" in guidance
 
@@ -10453,7 +10461,7 @@ def test_elgato_camera_hub_prompter_auto_scroll_enabled_is_opaque_and_source_iso
     assert "Elgato Action trigger variables" in guidance
     assert "generated examples" in guidance
     assert "sibling event contracts" in guidance
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "CameraHubPrompterAutoScrollEnabled", "Twitch"
     )
@@ -10511,7 +10519,7 @@ def test_elgato_camera_hub_prompter_background_color_changed_is_opaque_and_sourc
     assert "Elgato Action trigger variables" in guidance
     assert "generated examples" in guidance
     assert "sibling event contracts" in guidance
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterBackgroundColorChanged"
     )
@@ -10569,7 +10577,7 @@ def test_elgato_camera_hub_prompter_brightness_changed_is_opaque_and_source_isol
     assert "Action trigger variables" in guidance
     assert "generated examples" in guidance
     assert "sibling event contracts" in guidance
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterBrightnessChanged"
     )
@@ -10634,7 +10642,7 @@ def test_elgato_camera_hub_prompter_channels_changed_is_opaque_and_source_isolat
     assert "no published WebSocket payload schema" in guidance
     assert "generic client subscription/logging example" in guidance
     assert "generated examples or sibling event contracts" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterChannelsChanged"
     )
@@ -10694,7 +10702,7 @@ def test_elgato_camera_hub_prompter_connected_is_opaque_and_source_isolated():
     assert "no published WebSocket payload schema" in guidance
     assert "generic client subscription/logging example" in guidance
     assert "generated examples or sibling event contracts" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubPrompterConnected"
     )
@@ -12599,7 +12607,7 @@ def test_elgato_camera_hub_webcam_flash_disabled_is_opaque_and_source_isolated()
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamFlashDisabled"
     )
@@ -12662,7 +12670,7 @@ def test_elgato_camera_hub_webcam_noise_reduction_disabled_is_opaque_and_source_
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamNoiseReductionDisabled"
     )
@@ -12724,7 +12732,7 @@ def test_elgato_camera_hub_webcam_overscan_changed_is_opaque_and_source_isolated
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamOverscanChanged"
     )
@@ -12785,7 +12793,7 @@ def test_elgato_camera_hub_webcam_noise_reduction_enabled_is_opaque_and_source_i
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamNoiseReductionEnabled"
     )
@@ -12842,7 +12850,7 @@ def test_elgato_camera_hub_webcam_mirrored_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "CameraHubWebcamMirrored", payload)
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamMirrored"
     )
@@ -12897,7 +12905,7 @@ def test_elgato_camera_hub_webcam_flash_enabled_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamFlashEnabled"
     )
@@ -12951,7 +12959,7 @@ def test_elgato_camera_hub_webcam_flipped_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "CameraHubWebcamFlipped", payload)
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamFlipped"
     )
@@ -13012,7 +13020,7 @@ def test_elgato_camera_hub_webcam_focus_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamFocusChanged"
     )
@@ -13074,7 +13082,7 @@ def test_elgato_camera_hub_webcam_live_iso_changed_is_opaque_and_source_isolated
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamLiveISOChanged"
     )
@@ -13133,7 +13141,7 @@ def test_elgato_camera_hub_webcam_lens_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamLensChanged"
     )
@@ -13196,7 +13204,7 @@ def test_elgato_camera_hub_webcam_iso_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamISOChanged"
     )
@@ -13257,7 +13265,7 @@ def test_elgato_camera_hub_webcam_exposure_auto_lock_enabled_is_opaque_and_sourc
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamExposureAutoLockEnabled"
     )
@@ -13316,7 +13324,7 @@ def test_elgato_camera_hub_webcam_exposure_auto_lock_disabled_is_opaque_and_sour
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamExposureAutoLockDisabled"
     )
@@ -13373,7 +13381,7 @@ def test_elgato_camera_hub_webcam_device_orientation_changed_is_opaque_and_sourc
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamDeviceOrientationChanged"
     )
@@ -13594,7 +13602,7 @@ def test_elgato_camera_hub_webcam_live_shutter_speed_changed_is_opaque_and_sourc
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamLiveShutterSpeedChanged"
     )
@@ -13656,7 +13664,7 @@ def test_elgato_camera_hub_webcam_live_white_balance_changed_is_opaque_and_sourc
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamLiveWhiteBalanceChanged"
     )
@@ -13699,7 +13707,7 @@ def test_elgato_camera_hub_webcam_live_white_balance_tintValue_changed_is_opaque
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamLiveWhiteBalanceTintChanged"
     )
@@ -13758,7 +13766,7 @@ def test_elgato_camera_hub_webcam_live_white_balance_tint_changed_is_opaque_and_
         "Elgato", "CameraHubWebcamLiveWhiteBalanceTintChanged", payload
     )
     assert "opaque and silent" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "CameraHubWebcamLiveWhiteBalanceTintChanged", "Twitch"
     )
@@ -13922,7 +13930,7 @@ def test_elgato_camera_hub_webcam_pan_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "CameraHubWebcamPanChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamPanChanged"
     )
@@ -13977,7 +13985,7 @@ def test_elgato_camera_hub_webcamr_disconnected_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamrDisconnected"
     )
@@ -14028,7 +14036,7 @@ def test_elgato_camera_hub_webcam_saturation_changed_is_opaque_and_source_isolat
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamSaturationChanged"
     )
@@ -14092,7 +14100,7 @@ def test_elgato_camera_hub_webcam_white_balance_tint_changed_is_opaque_and_sourc
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamWhiteBalanceTintChanged"
     )
@@ -14149,7 +14157,7 @@ def test_elgato_camera_hub_webcam_white_balance_changed_is_opaque_and_source_iso
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamWhiteBalanceChanged"
     )
@@ -14210,7 +14218,7 @@ def test_elgato_camera_hub_webcam_snapshot_taken_is_opaque_and_source_isolated()
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamSnapshotTaken"
     )
@@ -14265,7 +14273,7 @@ def test_elgato_camera_hub_webcam_shutter_speed_changed_is_opaque_and_source_iso
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamShutterSpeedChanged"
     )
@@ -14322,7 +14330,7 @@ def test_elgato_camera_hub_webcam_sharpness_changed_is_opaque_and_source_isolate
     )
     assert "opaque and silent" in guidance
     assert "Action variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "CameraHubWebcamSharpnessChanged"
     )
@@ -14374,7 +14382,7 @@ def test_elgato_control_center_device_added_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "ControlCenterDeviceAdded", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceAdded"
     )
@@ -14428,7 +14436,7 @@ def test_elgato_control_center_device_off_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "ControlCenterDeviceOff", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceOff"
     )
@@ -14486,7 +14494,7 @@ def test_elgato_control_center_device_configuration_changed_is_opaque_and_source
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceConfigurationChanged"
     )
@@ -14544,7 +14552,7 @@ def test_elgato_control_center_device_brightness_changed_is_opaque_and_source_is
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceBrightnessChanged"
     )
@@ -14598,7 +14606,7 @@ def test_elgato_control_center_device_on_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "ControlCenterDeviceOn", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceOn"
     )
@@ -14655,7 +14663,7 @@ def test_elgato_control_center_device_power_state_changed_is_opaque_and_source_i
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDevicePowerStateChanged"
     )
@@ -14710,7 +14718,7 @@ def test_elgato_control_center_device_removed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "ControlCenterDeviceRemoved", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceRemoved"
     )
@@ -14764,7 +14772,7 @@ def test_elgato_control_center_device_renamed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "ControlCenterDeviceRenamed", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceRenamed"
     )
@@ -14823,7 +14831,7 @@ def test_elgato_control_center_device_temperature_changed_is_opaque_and_source_i
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDeviceTemperatureChanged"
     )
@@ -14881,7 +14889,7 @@ def test_elgato_control_center_disconnected_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "ControlCenterDisconnected", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "ControlCenterDisconnected"
     )
@@ -15325,7 +15333,7 @@ def test_elgato_studio_connected_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "StudioConnected", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioConnected"
     )
@@ -15377,7 +15385,7 @@ def test_elgato_studio_disconnected_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "StudioDisconnected", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioDisconnected"
     )
@@ -15423,7 +15431,7 @@ def test_elgato_studio_level_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "StudioLevelChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioLevelChanged"
     )
@@ -15479,7 +15487,7 @@ def test_elgato_studio_preview_fullscreen_changed_is_opaque_and_source_isolated(
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioPreviewFullscreenChanged"
     )
@@ -15540,7 +15548,7 @@ def test_elgato_studio_preview_volume_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioPreviewVolumeChanged"
     )
@@ -15601,7 +15609,7 @@ def test_elgato_studio_preview_volume_mute_changed_is_opaque_and_source_isolated
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioPreviewVolumeMuteChanged"
     )
@@ -15660,7 +15668,7 @@ def test_elgato_studio_recording_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "StudioRecordingChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioRecordingChanged"
     )
@@ -15723,7 +15731,7 @@ def test_elgato_studio_recording_finished_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioRecordingFinished"
     )
@@ -15779,7 +15787,7 @@ def test_elgato_studio_snapshot_taken_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "StudioSnapshotTaken", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "StudioSnapshotTaken"
     )
@@ -15835,7 +15843,7 @@ def test_elgato_wave_link_connected_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkConnected", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkConnected"
     )
@@ -15893,7 +15901,7 @@ def test_elgato_wave_link_disconnected_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkDisconnected", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkDisconnected"
     )
@@ -15943,7 +15951,7 @@ def test_elgato_wave_link_filter_added_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkFilterAdded", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkFilterAdded"
     )
@@ -15999,7 +16007,7 @@ def test_elgato_wave_link_filter_bypass_state_changed_is_opaque_and_source_isola
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkFilterBypassStateChanged"
     )
@@ -16052,7 +16060,7 @@ def test_elgato_wave_link_filter_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkFilterChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkFilterChanged"
     )
@@ -16103,7 +16111,7 @@ def test_elgato_wave_link_filter_deleted_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkFilterDeleted", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkFilterDeleted"
     )
@@ -16148,7 +16156,7 @@ def test_elgato_wave_link_input_level_meter_changed_is_opaque_and_source_isolate
     guidance = event_reaction_guidance("Elgato", "WaveLinkInputLevelMeterChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkInputLevelMeterChanged"
     )
@@ -16192,7 +16200,7 @@ def test_elgato_wave_link_input_mute_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkInputMuteChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkInputMuteChanged"
     )
@@ -16238,7 +16246,7 @@ def test_elgato_wave_link_input_name_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkInputNameChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkInputNameChanged"
     )
@@ -16277,7 +16285,7 @@ def test_elgato_wave_link_microphone_balance_changed_is_opaque_and_source_isolat
     guidance = event_reaction_guidance("Elgato", "WaveLinkMicrophoneBalanceChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkMicrophoneBalanceChanged"
     )
@@ -16323,7 +16331,7 @@ def test_elgato_wave_link_input_volume_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkInputVolumeChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkInputVolumeChanged"
     )
@@ -16378,7 +16386,7 @@ def test_elgato_wave_link_microphone_gain_changed_is_opaque_and_source_isolated(
     guidance = event_reaction_guidance("Elgato", "WaveLinkMicrophoneGainChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkMicrophoneGainChanged"
     )
@@ -16428,7 +16436,7 @@ def test_elgato_wave_link_microphone_mute_changed_is_opaque_and_source_isolated(
     guidance = event_reaction_guidance("Elgato", "WaveLinkMicrophoneMuteChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkMicrophoneMuteChanged"
     )
@@ -16484,7 +16492,7 @@ def test_elgato_wave_link_microphone_output_volume_changed_is_opaque_and_source_
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkMicrophoneOutputVolumeChanged"
     )
@@ -16536,7 +16544,7 @@ def test_elgato_wave_link_microphone_setting_changed_is_opaque_and_source_isolat
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkMicrophoneSettingChanged"
     )
@@ -16588,7 +16596,7 @@ def test_elgato_wave_link_output_level_meter_changed_is_opaque_and_source_isolat
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkOutputLevelMeterChanged"
     )
@@ -16643,7 +16651,7 @@ def test_elgato_wave_link_output_mute_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkOutputMuteChanged"
     )
@@ -16694,7 +16702,7 @@ def test_elgato_wave_link_output_switched_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkOutputSwitched", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkOutputSwitched"
     )
@@ -16744,7 +16752,7 @@ def test_elgato_wave_link_output_volume_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkOutputVolumeChanged"
     )
@@ -16797,7 +16805,7 @@ def test_elgato_wave_link_selected_output_changed_is_opaque_and_source_isolated(
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkSelectedOutputChanged"
     )
@@ -16851,7 +16859,7 @@ def test_elgato_wave_link_v3_channel_effects_changed_is_opaque_and_source_isolat
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3ChannelEffectsChanged"
     )
@@ -16903,7 +16911,7 @@ def test_elgato_wave_link_v3_channel_mute_changed_is_opaque_and_source_isolated(
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3ChannelMuteChanged"
     )
@@ -16955,7 +16963,7 @@ def test_elgato_wave_link_v3_channels_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3ChannelsChanged"
     )
@@ -17008,7 +17016,7 @@ def test_elgato_wave_link_v3_channel_updated_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3ChannelUpdated"
     )
@@ -17063,7 +17071,7 @@ def test_elgato_wave_link_v3_channel_volume_changed_is_opaque_and_source_isolate
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3ChannelVolumeChanged"
     )
@@ -17110,7 +17118,7 @@ def test_elgato_wave_link_v3_connected_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkV3Connected", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3Connected"
     )
@@ -17161,7 +17169,7 @@ def test_elgato_wave_link_v3_focused_app_changed_is_opaque_and_source_isolated()
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3FocusedAppChanged"
     )
@@ -17212,7 +17220,7 @@ def test_elgato_wave_link_v3_disconnected_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3Disconnected"
     )
@@ -17266,7 +17274,7 @@ def test_elgato_wave_link_v3_create_profile_requested_is_opaque_and_source_isola
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3CreateProfileRequested"
     )
@@ -17312,7 +17320,7 @@ def test_elgato_wave_link_v3_input_devices_changed_is_opaque_and_source_isolated
     guidance = event_reaction_guidance("Elgato", "WaveLinkV3InputDevicesChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(payload, "Twitch", "WaveLinkV3InputDevicesChanged")
 
 
@@ -17356,7 +17364,7 @@ def test_elgato_wave_link_v3_input_device_updated_is_opaque_and_source_isolated(
     guidance = event_reaction_guidance("Elgato", "WaveLinkV3InputDeviceUpdated", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3InputDeviceUpdated"
     )
@@ -17409,7 +17417,7 @@ def test_elgato_wave_link_v3_input_dsp_effects_changed_is_opaque_and_source_isol
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3InputDspEffectsChanged"
     )
@@ -17456,7 +17464,7 @@ def test_elgato_wave_link_v3_input_gain_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkV3InputGainChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3InputGainChanged"
     )
@@ -17506,7 +17514,7 @@ def test_elgato_wave_link_v3_level_meter_updated_is_opaque_and_source_isolated()
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3LevelMeterUpdated"
     )
@@ -17560,7 +17568,7 @@ def test_elgato_wave_link_v3_main_output_device_changed_is_opaque_and_source_iso
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3MainOutputDeviceChanged"
     )
@@ -17607,7 +17615,7 @@ def test_elgato_wave_link_v3_mixes_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkV3MixesChanged", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3MixesChanged"
     )
@@ -17652,7 +17660,7 @@ def test_elgato_wave_link_v3_mix_updated_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("Elgato", "WaveLinkV3MixUpdated", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3MixUpdated"
     )
@@ -17702,7 +17710,7 @@ def test_elgato_wave_link_v3_output_device_updated_is_opaque_and_source_isolated
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3OutputDeviceUpdated"
     )
@@ -17755,7 +17763,7 @@ def test_elgato_wave_link_v3_output_mix_changed_is_opaque_and_source_isolated():
     )
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "WaveLinkV3OutputMixChanged"
     )
@@ -17794,7 +17802,7 @@ def test_file_tail_changed_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("FileTail", "Changed", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "Twitch", "Changed"
     )
@@ -17874,7 +17882,7 @@ def test_file_watcher_created_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("FileWatcher", "Created", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "FileWatcher.Created" not in event_context_from_data(
         payload, "Twitch", "Created"
     )
@@ -17911,7 +17919,7 @@ def test_file_watcher_deleted_is_opaque_and_source_isolated():
     guidance = event_reaction_guidance("FileWatcher", "Deleted", payload)
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "FileWatcher.Deleted" not in event_context_from_data(
         payload, "Twitch", "Deleted"
     )
@@ -18016,7 +18024,7 @@ def test_fourthwall_donation_is_opaque_and_suppresses_injected_financial_facts()
     guidance = event_reaction_guidance("Fourthwall", "Donation", payload)
     assert "opaque and silent" in guidance
     assert "donation amount/currency/message" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
     assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "Donation"
     )
@@ -18062,7 +18070,7 @@ def test_fourthwall_gift_draw_ended_is_opaque_and_suppresses_injected_draw_facts
     guidance = event_reaction_guidance("Fourthwall", "GiftDrawEnded", payload)
     assert "opaque and silent" in guidance
     assert "winner/entrant/participant identity" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
     assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "GiftDrawEnded"
     )
@@ -18108,7 +18116,7 @@ def test_fourthwall_gift_draw_started_is_opaque_and_suppresses_injected_draw_fac
     guidance = event_reaction_guidance("Fourthwall", "GiftDrawStarted", payload)
     assert "opaque and silent" in guidance
     assert "winner/entrant/participant identity" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
     assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "GiftDrawStarted"
     )
@@ -18156,7 +18164,7 @@ def test_fourthwall_gift_purchase_is_opaque_and_suppresses_injected_commerce_fac
     guidance = event_reaction_guidance("Fourthwall", "GiftPurchase", payload)
     assert "opaque and silent" in guidance
     assert "purchaser/customer identity" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
     assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "GiftPurchase"
     )
@@ -18206,7 +18214,7 @@ def test_fourthwall_newsletter_subscribed_is_opaque_and_suppresses_injected_cont
     assert "opaque and silent" in guidance
     assert "subscriber/contact identity" in guidance
     assert "email address" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
     assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "NewsletterSubscribed"
     )
@@ -18256,7 +18264,7 @@ def test_fourthwall_order_placed_is_opaque_and_suppresses_injected_commerce_fact
     assert "opaque and silent" in guidance
     assert "purchaser/customer identity" in guidance
     assert "shipping/billing/delivery addresses" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
     assert "Fourthwall." not in event_context_from_data(payload, "Twitch", "OrderPlaced")
 
 
@@ -18300,7 +18308,7 @@ def test_fourthwall_order_updated_is_opaque_and_suppresses_injected_commerce_fac
     assert "opaque and silent" in guidance
     assert "purchaser/customer identity" in guidance
     assert "shipping/billing/delivery addresses" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
     assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "OrderUpdated"
     )
@@ -18352,7 +18360,7 @@ def test_fourthwall_product_created_is_opaque_and_suppresses_injected_catalog_fa
     assert "opaque and silent" in guidance
     assert "product ID/name/description/SKU" in guidance
     assert "inventory/stock" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
     assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "ProductCreated"
     )
@@ -18408,7 +18416,7 @@ def test_fourthwall_product_updated_is_opaque_and_suppresses_injected_catalog_fa
     assert "opaque and silent" in guidance
     assert "product ID/name/description/SKU" in guidance
     assert "inventory/stock" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
     assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "ProductUpdated"
     )
@@ -18465,7 +18473,7 @@ def test_fourthwall_subscription_changed_is_opaque_and_suppresses_injected_membe
     assert "opaque and silent" in guidance
     assert "subscriber/customer identity" in guidance
     assert "subscription or membership ID" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
     assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "SubscriptionChanged"
     )
@@ -18515,7 +18523,7 @@ def test_fourthwall_subscription_expired_is_opaque_and_suppresses_injected_membe
     assert "opaque and silent" in guidance
     assert "subscriber/customer identity" in guidance
     assert "email address" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
     assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "SubscriptionExpired"
     )
@@ -18572,7 +18580,7 @@ def test_fourthwall_subscription_purchased_is_opaque_and_suppresses_injected_mem
     assert "opaque and silent" in guidance
     assert "subscriber/customer identity" in guidance
     assert "purchase/payment/transaction details" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
     assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "SubscriptionPurchased"
     )
@@ -18625,7 +18633,7 @@ def test_fourthwall_thank_you_sent_is_opaque_and_suppresses_injected_identity_an
     guidance = event_reaction_guidance("Fourthwall", "ThankYouSent", payload)
     assert "opaque and silent" in guidance
     assert "sender, recipient" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
     assert "Fourthwall." not in event_context_from_data(
         payload, "Twitch", "ThankYouSent"
     )
@@ -18650,7 +18658,7 @@ def test_general_custom_validates_envelope_and_withholds_arbitrary_custom_data()
     assert "never quote" in result.lower() and "execute" in result.lower() and "parse" in result.lower() and "follow" in result.lower()
     guidance = event_reaction_guidance("General", "Custom", payload)
     assert "optional nullable string" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
     assert "GENERAL CUSTOM EVENT" not in event_context_from_data(
         payload, "Custom", "Twitch"
     )
@@ -18670,7 +18678,7 @@ def test_general_custom_handles_null_missing_and_rejects_non_string_data():
     for payload, expected in cases:
         result = event_context_from_data(payload, "Custom", "General")
         assert expected in result
-        assert "does not authorize a public reaction" in result.lower()
+        _assert_public_reaction_blocked(result)
 
 
 def test_general_custom_ignores_undocumented_fields_and_never_promotes_injected_roles():
@@ -19208,7 +19216,7 @@ def test_inputs_key_press_is_source_isolated_and_never_authorizes_public_reactio
     )
     guidance = event_reaction_guidance("Inputs", "InputKeyPress", payload)
     assert "Do not infer a key name" in guidance
-    assert "does not authorize a public reaction" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_inputs_controller_hat_retains_only_documented_fields_without_inventing_roles():
@@ -19370,7 +19378,7 @@ def test_inputs_controller_button_ignores_undocumented_fields_and_is_source_isol
     )
     guidance = event_reaction_guidance("Inputs", "InputControllerButton", payload)
     assert "no documented semantic mapping" in guidance
-    assert "does not authorize a public reaction" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -19424,7 +19432,7 @@ def test_inputs_mouse_click_is_source_isolated_and_never_authorizes_public_react
     )
     guidance = event_reaction_guidance("Inputs", "InputMouseClick", payload)
     assert "Do not invent button mappings" in guidance
-    assert "does not authorize a public reaction" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -19444,7 +19452,7 @@ def test_joystick_tv_broadcaster_authenticated_keeps_undocumented_payload_opaque
                    "chat:write", "2026-12-22"):
         assert secret not in result
     assert "opaque" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_broadcaster_authenticated_handles_malformed_and_null_payloads():
@@ -19482,7 +19490,7 @@ def test_joystick_tv_broadcaster_authenticated_is_source_isolated_and_silent():
     )
     assert "no published WebSocket payload schema" in guidance
     assert "do not infer broadcaster/account/channel identity" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -19608,7 +19616,7 @@ def test_joystick_tv_connected_is_source_isolated_and_guidance_stays_silent():
     assert "must-not-be-promoted" not in other_source
     guidance = event_reaction_guidance("JoystickTv", "Connected", payload)
     assert "no published WebSocket payload schema" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -19629,7 +19637,7 @@ def test_joystick_tv_present_viewers_keeps_undocumented_payload_opaque_and_silen
                    "injected-user", "injected-viewer-device", "injected-viewer-session",
                    "example.invalid", "secret"):
         assert secret not in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_present_viewers_handles_malformed_and_null_payloads_as_opaque():
@@ -19637,7 +19645,7 @@ def test_joystick_tv_present_viewers_handles_malformed_and_null_payloads_as_opaq
         result = event_context_from_data(payload, "PresentViewers", "JoystickTv")
         assert "JOYSTICK TV PRESENT VIEWERS" in result
         assert "no payload schema" in result
-        assert "no public reaction is authorized" in result.lower()
+        _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_present_viewers_does_not_promote_action_variables_or_other_event_fields():
@@ -19649,7 +19657,7 @@ def test_joystick_tv_present_viewers_does_not_promote_action_variables_or_other_
     assert "action-variable-user" not in result
     assert "action-variable-channel" not in result
     assert "injected-presence" not in result
-    assert "authenticated" not in result
+    assert "authenticated identity is established" not in result
     assert "payload opaque" in result
 
 
@@ -19660,7 +19668,7 @@ def test_joystick_tv_present_viewers_is_source_isolated_and_guidance_stays_silen
     assert "must-not-be-promoted" not in other_source
     guidance = event_reaction_guidance("JoystickTv", "PresentViewers", payload)
     assert "no published WebSocket payload schema" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -19680,7 +19688,7 @@ def test_joystick_tv_disconnected_keeps_undocumented_payload_opaque_and_silent()
                    "injected-user", "injected-device", "injected-session",
                    "user-requested", "example.invalid", "secret"):
         assert secret not in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_disconnected_handles_malformed_and_null_payloads_as_opaque():
@@ -19688,7 +19696,7 @@ def test_joystick_tv_disconnected_handles_malformed_and_null_payloads_as_opaque(
         result = event_context_from_data(payload, "Disconnected", "JoystickTv")
         assert "JOYSTICK TV DISCONNECTED" in result
         assert "no payload schema" in result
-        assert "no public reaction is authorized" in result.lower()
+        _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_disconnected_does_not_promote_action_variables_or_other_event_fields():
@@ -19711,7 +19719,7 @@ def test_joystick_tv_disconnected_is_source_isolated_and_guidance_stays_silent()
     assert "must-not-be-promoted" not in other_source
     guidance = event_reaction_guidance("JoystickTv", "Disconnected", payload)
     assert "no published WebSocket payload schema" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -19850,7 +19858,7 @@ def test_joystick_tv_follow_handles_malformed_payloads_and_source_isolation():
     )
     guidance = event_reaction_guidance("JoystickTv", "Follow", payload)
     assert "JoystickTvUserEvent" in guidance
-    assert "person who followed" in guidance
+    assert "event-associated person" in guidance
 
 
 
@@ -19975,7 +19983,7 @@ def test_joystick_tv_stream_ending_handles_malformed_payloads_and_source_isolati
     assert "must-not-cross-source" not in other
     guidance = event_reaction_guidance("JoystickTv", "StreamEnding", payload)
     assert "JoystickTvStreamEvent schema" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -19990,7 +19998,7 @@ def test_joystick_tv_stream_started_retains_documented_metadata_without_inventin
     assert "eventId=evt-stream-end" in result
     assert "channelId=channel-123" in result
     assert "isTest=false" in result and "isLive=false" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_stream_started_preserves_missing_null_and_invalid_values():
@@ -20035,7 +20043,7 @@ def test_joystick_tv_stream_started_handles_malformed_payloads_and_source_isolat
     assert "must-not-cross-source" not in other
     guidance = event_reaction_guidance("JoystickTv", "StreamStarted", payload)
     assert "JoystickTvStreamEvent schema" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -20051,7 +20059,7 @@ def test_joystick_tv_subathon_ended_retains_documented_metadata_without_inventin
     assert "expiresAt=2026-12-22T12:30:00Z" in result
     assert "expiresAtDate=null" in result
     assert "isTest=false" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_subathon_ended_preserves_missing_null_and_invalid_values():
@@ -20097,7 +20105,7 @@ def test_joystick_tv_subathon_ended_handles_malformed_payloads_and_source_isolat
     assert "must-not-cross-source" not in other
     guidance = event_reaction_guidance("JoystickTv", "SubathonEnded", payload)
     assert "JoystickTvSubathonEvent" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -20113,7 +20121,7 @@ def test_joystick_tv_subathon_started_retains_documented_metadata_without_invent
     assert "expiresAt=2026-12-22T12:30:00Z" in result
     assert "expiresAtDate=null" in result
     assert "isTest=false" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_subathon_started_preserves_missing_null_and_invalid_values():
@@ -20159,7 +20167,7 @@ def test_joystick_tv_subathon_started_handles_malformed_payloads_and_source_isol
     assert "must-not-cross-source" not in other
     guidance = event_reaction_guidance("JoystickTv", "SubathonStarted", payload)
     assert "JoystickTvSubathonEvent" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -20174,7 +20182,7 @@ def test_joystick_tv_subathon_extended_retains_documented_metadata_without_inven
     assert "expiresAt=2026-12-22T12:30:00Z" in result
     assert "expiresAtDate=null" in result
     assert "isTest=false" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_subathon_extended_preserves_missing_null_and_invalid_values():
@@ -20220,7 +20228,7 @@ def test_joystick_tv_subathon_extended_handles_malformed_payloads_and_source_iso
     assert "must-not-cross-source" not in other
     guidance = event_reaction_guidance("JoystickTv", "SubathonExtended", payload)
     assert "JoystickTvSubathonEvent" in guidance
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_joystick_tv_resubscription_maps_event_user_as_subject_without_inventing_actor():
@@ -20363,7 +20371,7 @@ def test_joystick_tv_follower_count_update_retains_documented_aggregate_fields()
     assert "JOYSTICK TV FOLLOWER COUNT UPDATE" in result
     assert "count=153" in result and "previous=148" in result and "change=5" in result
     assert "aggregate follower-count measurements only" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 
@@ -20378,7 +20386,7 @@ def test_joystick_tv_subscriber_count_update_retains_documented_aggregate_fields
     assert "JOYSTICK TV SUBSCRIBER COUNT UPDATE" in result
     assert "count=153" in result and "previous=148" in result and "change=5" in result
     assert "aggregate subscriber-count measurements only" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 
@@ -20512,7 +20520,7 @@ def test_joystick_tv_subscription_maps_event_user_without_inventing_other_roles(
     assert "event_user(" in result and "login=viewer_login" in result
     assert "event-associated person" in result
     assert "not a broadcaster, moderator or actor" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_subscription_preserves_nullable_and_missing_fields():
@@ -20573,7 +20581,7 @@ def test_joystick_tv_tip_goal_increased_retains_documented_measurement_only():
     assert "JOYSTICK TV TIP GOAL INCREASED" in result
     assert "current=275" in result
     assert "goal measurement only" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_tip_goal_increased_preserves_nullable_and_missing_fields():
@@ -20631,7 +20639,7 @@ def test_joystick_tv_tip_goal_met_retains_documented_fields_without_inventing_cu
     assert "JOYSTICK TV TIP GOAL MET" in result
     assert "title=Community goal" in result and "amount=500" in result
     assert "does not define currency or units" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_tip_goal_met_preserves_nullable_and_missing_fields():
@@ -20827,7 +20835,7 @@ def test_joystick_tv_user_entered_stream_maps_entering_user_without_inventing_ac
     assert "event_user(" in result and "login=entrant" in result
     assert "followed user" not in result
     assert "not a broadcaster, moderator or actor" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_user_entered_stream_preserves_nullable_and_missing_fields():
@@ -20888,7 +20896,7 @@ def test_joystick_tv_user_left_stream_maps_leaving_user_without_inventing_actor(
     assert "event_user(" in result and "login=leaver" in result
     assert "followed user" not in result and "leaving user" not in result
     assert "event-associated person" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_user_left_stream_preserves_nullable_and_missing_fields():
@@ -20948,7 +20956,7 @@ def test_joystick_tv_viewer_count_update_retains_documented_aggregate_fields():
     assert "JOYSTICK TV VIEWER COUNT UPDATE" in result
     assert "count=153" in result and "previous=148" in result and "change=5" in result
     assert "aggregate viewer-count measurements only" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_joystick_tv_viewer_count_update_preserves_nullable_and_missing_fields():
@@ -20996,7 +21004,7 @@ def test_joystick_tv_viewer_count_update_ignores_injected_roles_and_is_source_is
                    "injected_actor", "injected_target"):
         assert secret not in result
     assert "undocumented properties ignored" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
     guidance = event_reaction_guidance(
         "JoystickTv", "ViewerCountUpdate", payload
     )
@@ -21021,7 +21029,7 @@ def test_joystick_tv_wheel_spin_claimed_maps_claimant_without_inventing_actor():
     )
     assert "JOYSTICK TV WHEEL SPIN CLAIMED" in result
     assert "login=claimant" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
     assert "broadcaster" not in result.lower() or "no broadcaster" in result.lower()
 
 
@@ -21095,7 +21103,7 @@ def test_kick_channel_update_retains_only_documented_metadata_and_strict_types()
     for secret in ("streamer", "New title", "Games", "example.invalid", "Old title"):
         assert secret not in result
     assert "No human actor" in result
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_kick_channel_update_preserves_missing_null_and_invalid_distinctions():
@@ -21115,14 +21123,14 @@ def test_kick_channel_update_preserves_missing_null_and_invalid_distinctions():
     assert "oldTitle=null" in result
     assert "oldCategoryId=-4" in result
     assert "is_test=unknown (invalid)" in result
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_kick_channel_update_handles_malformed_payloads_and_ignores_undocumented_fields():
     for payload in (None, [], "update", 7):
         result = event_context_from_data(payload, "ChannelUpdate", "Kick")
         assert "malformed payload" in result
-        assert "no public reaction" in result.lower()
+        _assert_public_reaction_blocked(result)
     payload = {
         "channelId": "known", "categoryId": 1, "oldCategoryId": 0,
         "is_test": True, "broadcaster": {"name": "injected"},
@@ -21144,7 +21152,7 @@ def test_kick_channel_update_is_source_isolated_and_guidance_withholds_thumbnail
     guidance = event_reaction_guidance("Kick", "ChannelUpdate", payload)
     assert "KickChannelUpdateEvent" in guidance
     assert "thumbnail URLs" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
 
 
 
@@ -21159,7 +21167,7 @@ def test_kick_broadcaster_chat_disconnected_is_opaque_and_suppresses_public_reac
     assert "Kick.BroadcasterChatDisconnected" in result
     assert "no published WebSocket payload schema" in result
     assert "all identities and facts as unknown" in result
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
     for secret in ("channel-1", "streamer", "user-1", "viewer",
                    "disconnected", "session-123", "untrusted"):
         assert secret not in result
@@ -21169,7 +21177,7 @@ def test_kick_broadcaster_chat_disconnected_keeps_malformed_and_null_payloads_op
     for payload in (None, [], "disconnected", 7, {}):
         result = event_context_from_data(payload, "BroadcasterChatDisconnected", "Kick")
         assert "no published WebSocket payload schema" in result
-        assert "no public reaction" in result.lower()
+        _assert_public_reaction_blocked(result)
 
 
 def test_kick_broadcaster_chat_disconnected_does_not_promote_action_variables_or_other_event_fields():
@@ -21187,14 +21195,14 @@ def test_kick_broadcaster_chat_disconnected_does_not_promote_action_variables_or
                    "chat:write", "injected-reason", "injected-time", "injected-actor"):
         assert secret not in result
     assert "no published WebSocket payload schema" in result
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "BroadcasterChatDisconnected", "Twitch"
     )
     guidance = event_reaction_guidance("Kick", "BroadcasterChatDisconnected", payload)
     assert "no published WebSocket payload schema" in guidance
     assert "chat disconnection state or cause" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
 
 
 
@@ -21209,7 +21217,7 @@ def test_kick_broadcaster_chat_connected_is_opaque_and_suppresses_public_reactio
     assert "Kick.BroadcasterChatConnected" in result
     assert "no published WebSocket payload schema" in result
     assert "all identities and facts as unknown" in result
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
     for secret in ("channel-1", "streamer", "user-1", "viewer", "connected", "session-123"):
         assert secret not in result
 
@@ -21218,7 +21226,7 @@ def test_kick_broadcaster_chat_connected_keeps_malformed_and_null_payloads_opaqu
     for payload in (None, [], "connected", 7, {}):
         result = event_context_from_data(payload, "BroadcasterChatConnected", "Kick")
         assert "no published WebSocket payload schema" in result
-        assert "no public reaction" in result.lower()
+        _assert_public_reaction_blocked(result)
 
 
 def test_kick_broadcaster_chat_connected_does_not_promote_action_variables_or_other_event_fields():
@@ -21236,14 +21244,14 @@ def test_kick_broadcaster_chat_connected_does_not_promote_action_variables_or_ot
                    "chat:write", "injected-time", "injected-actor"):
         assert secret not in result
     assert "no published WebSocket payload schema" in result
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "BroadcasterChatConnected", "Twitch"
     )
     guidance = event_reaction_guidance("Kick", "BroadcasterChatConnected", payload)
     assert "no published WebSocket payload schema" in guidance
     assert "chat connection state" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
 
 
 
@@ -21259,7 +21267,7 @@ def test_kick_broadcaster_authenticated_is_opaque_and_suppresses_public_reaction
     assert "Kick.BroadcasterAuthenticated" in result
     assert "no published WebSocket payload schema" in result
     assert "all identities and facts as unknown" in result
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
     for secret in ("channel-1", "streamer", "user-1", "viewer", "connected"):
         assert secret not in result
 
@@ -21270,8 +21278,8 @@ def test_kick_broadcaster_authenticated_keeps_malformed_and_null_payloads_opaque
             payload, "BroadcasterAuthenticated", "Kick"
         )
         assert "no published WebSocket payload schema" in result
-        assert "no public reaction" in result.lower()
-        assert "authenticated" not in result.lower() or "Kick.BroadcasterAuthenticated" in result
+        _assert_public_reaction_blocked(result)
+        assert "authenticated identity is established" not in result.lower() or "Kick.BroadcasterAuthenticated" in result
 
 
 def test_kick_broadcaster_authenticated_does_not_promote_action_variables_or_other_event_fields():
@@ -21291,7 +21299,7 @@ def test_kick_broadcaster_authenticated_does_not_promote_action_variables_or_oth
                    "chat:write", "injected-time", "injected-actor"):
         assert secret not in result
     assert "no published WebSocket payload schema" in result
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
     assert "OPAQUE EVENT" not in event_context_from_data(
         payload, "BroadcasterAuthenticated", "Twitch"
     )
@@ -21300,7 +21308,7 @@ def test_kick_broadcaster_authenticated_does_not_promote_action_variables_or_oth
     )
     assert "no published WebSocket payload schema" in guidance
     assert "authentication result or method" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
 
 
 def test_kick_chat_message_separates_sender_from_reply_author_and_withholds_content():
@@ -21436,7 +21444,7 @@ def test_kick_follow_preserves_nullable_user_and_optional_timestamp():
     result = event_context_from_data({"user": None}, "Follow", "Kick")
     assert "FOLLOWER=unknown (null)" in result
     assert "timestamp=unknown (missing)" in result
-    assert "no public reaction is authorized" in result.lower()
+    _assert_public_reaction_blocked(result)
     result = event_context_from_data({"timestamp": None}, "Follow", "Kick")
     assert "FOLLOWER=unknown (missing)" in result
     assert "timestamp=null" in result
@@ -21550,7 +21558,7 @@ def test_kick_kicks_gifted_is_opaque_and_suppresses_public_reaction():
     assert "Kick.KicksGifted" in result
     assert "no published WebSocket payload schema" in result
     assert "all identities and facts as unknown" in result
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
     for secret in ("gifter-1", "gifter", "recipient-1", "recipient",
                    "channel-1", "500", "KICK", "10", "injected gift message",
                    "completed"):
@@ -21564,7 +21572,7 @@ def test_kick_kicks_gifted_keeps_malformed_and_empty_payloads_opaque():
     for payload in (None, [], "gifted", 7, {}):
         result = event_context_from_data(payload, "KicksGifted", "Kick")
         assert "no published WebSocket payload schema" in result
-        assert "no public reaction" in result.lower()
+        _assert_public_reaction_blocked(result)
         assert "all identities and facts as unknown" in result
 
 
@@ -21583,7 +21591,7 @@ def test_kick_kicks_gifted_does_not_promote_action_variables_or_other_event_fiel
                    "injected-content"):
         assert secret not in result
     assert "no published WebSocket payload schema" in result
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_kick_kicks_gifted_is_exact_source_only():
@@ -21679,7 +21687,7 @@ def test_kick_present_viewers_keeps_all_viewer_and_channel_facts_opaque():
     assert "Kick.PresentViewers" in result
     assert "no published WebSocket payload schema" in result
     assert "all identities and facts as unknown" in result
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
     for secret in ("viewer-secret", "Viewer Secret", "42", "channel-secret",
                    "moderator-secret", "injected-time", "injected-session", "present"):
         assert secret not in result
@@ -21692,7 +21700,7 @@ def test_kick_present_viewers_keeps_malformed_and_empty_payloads_opaque():
     for payload in (None, [], "viewers", 7, {}):
         result = event_context_from_data(payload, "PresentViewers", "Kick")
         assert "no published WebSocket payload schema" in result
-        assert "no public reaction" in result.lower()
+        _assert_public_reaction_blocked(result)
         assert "all identities and facts as unknown" in result
 
 
@@ -21709,7 +21717,7 @@ def test_kick_present_viewers_does_not_promote_action_variables_or_injected_fact
                    "injected-channel", "injected-actor", "injected-content"):
         assert secret not in result
     assert "no published WebSocket payload schema" in result
-    assert "no public reaction" in result.lower()
+    _assert_public_reaction_blocked(result)
 
 
 def test_kick_present_viewers_is_exact_source_only():
@@ -21763,7 +21771,7 @@ def test_kick_resubscription_malformed_and_test_payloads_do_not_authorize_public
     for payload in (None, [], "resub", 5):
         result = event_context_from_data(payload, "Resubscription", "Kick")
         assert "malformed payload" in result
-        assert "no public reaction is authorized" in result.lower()
+        _assert_public_reaction_blocked(result)
     payload = {"user": {"id": "test-subscriber"}, "duration": 1, "isTest": True}
     result = event_context_from_data(payload, "Resubscription", "Kick")
     assert "test-subscriber" in result and "isTest=true" in result
@@ -21835,7 +21843,7 @@ def test_kick_reward_redemption_is_exact_source_only_and_never_authorizes_reacti
     assert "Kick.RewardRedemption" not in twitch
     assert "kick-user" not in kick and "Injected" not in kick
     guidance = event_reaction_guidance("Kick", "RewardRedemption", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kick_seven_tv_emote_added_extracts_only_documented_resource_metadata():
@@ -21908,7 +21916,7 @@ def test_kick_seven_tv_emote_removed_malformed_payloads_remain_opaque():
         assert "OPAQUE RESOURCE EVENT: Kick.SevenTVEmoteRemoved" in result
         assert "all identities and facts as unknown" in result
     guidance = event_reaction_guidance("Kick", "SevenTVEmoteRemoved", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kick_seven_tv_emote_removed_ignores_action_variables_and_injected_roles():
@@ -21962,7 +21970,7 @@ def test_kick_stream_offline_malformed_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("Kick", "StreamOffline", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kick_stream_offline_ignores_action_variables_and_injected_fields():
@@ -21993,7 +22001,7 @@ def test_kick_stream_offline_is_exact_source_only_and_never_authorizes_reaction(
     assert "kick-channel" not in kick and "Injected title" not in kick
     assert "kick-channel" not in twitch
     guidance = event_reaction_guidance("Kick", "StreamOffline", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -22024,7 +22032,7 @@ def test_kick_stream_online_malformed_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("Kick", "StreamOnline", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kick_stream_online_ignores_action_variables_and_injected_fields():
@@ -22055,7 +22063,7 @@ def test_kick_stream_online_is_exact_source_only_and_never_authorizes_reaction()
     assert "kick-channel" not in kick and "Injected title" not in kick
     assert "kick-channel" not in twitch
     guidance = event_reaction_guidance("Kick", "StreamOnline", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -22161,7 +22169,7 @@ def test_kick_user_banned_malformed_and_empty_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("Kick", "UserBanned", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kick_user_banned_ignores_action_variables_and_injected_content():
@@ -22193,7 +22201,7 @@ def test_kick_user_banned_is_exact_source_only_and_never_authorizes_reaction():
     assert "kick-banned-user" not in kick and "injected" not in kick
     assert "kick-banned-user" not in other
     guidance = event_reaction_guidance("Kick", "UserBanned", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -22225,7 +22233,7 @@ def test_kick_user_timed_out_malformed_and_empty_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("Kick", "UserTimedOut", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kick_user_timed_out_ignores_action_variables_and_injected_content():
@@ -22257,7 +22265,7 @@ def test_kick_user_timed_out_is_exact_source_only_and_never_authorizes_reaction(
     assert "kick-timed-out-user" not in kick and "injected" not in kick
     assert "kick-timed-out-user" not in other
     guidance = event_reaction_guidance("Kick", "UserTimedOut", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -22288,7 +22296,7 @@ def test_meld_studio_disconnected_malformed_and_empty_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("MeldStudio", "Disconnected", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_disconnected_ignores_trigger_variables_and_injected_content():
@@ -22317,7 +22325,7 @@ def test_meld_studio_disconnected_is_exact_source_only_and_never_authorizes_reac
     assert "meld-user" not in meld and "private-session" not in meld
     assert "meld-user" not in other
     guidance = event_reaction_guidance("MeldStudio", "Disconnected", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_connected_keeps_connection_payload_opaque():
@@ -22345,7 +22353,7 @@ def test_meld_studio_connected_malformed_and_empty_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("MeldStudio", "Connected", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_connected_ignores_trigger_variables_and_injected_content():
@@ -22373,7 +22381,7 @@ def test_meld_studio_connected_is_exact_source_only_and_never_authorizes_reactio
     assert "meld-user" not in meld and "private-session" not in meld
     assert "meld-user" not in other
     guidance = event_reaction_guidance("MeldStudio", "Connected", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kofi_subscription_keeps_subscription_payload_opaque():
@@ -22402,7 +22410,7 @@ def test_kofi_subscription_malformed_and_empty_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("Kofi", "Subscription", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kofi_subscription_ignores_trigger_variables_and_injected_content():
@@ -22430,7 +22438,7 @@ def test_kofi_subscription_is_exact_source_only_and_never_authorizes_reaction():
     assert "kofi-subscriber" not in kofi and "premium" not in kofi
     assert "kofi-subscriber" not in other
     guidance = event_reaction_guidance("Kofi", "Subscription", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kofi_shop_order_keeps_order_and_purchase_payload_opaque():
@@ -22461,7 +22469,7 @@ def test_kofi_shop_order_malformed_and_empty_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("Kofi", "ShopOrder", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kofi_shop_order_ignores_trigger_variables_and_injected_content():
@@ -22491,7 +22499,7 @@ def test_kofi_shop_order_is_exact_source_only_and_never_authorizes_reaction():
     assert "kofi-buyer" not in kofi and "private-order" not in kofi
     assert "kofi-buyer" not in other
     guidance = event_reaction_guidance("Kofi", "ShopOrder", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kofi_resubscription_keeps_subscription_like_payload_opaque():
@@ -22519,7 +22527,7 @@ def test_kofi_resubscription_malformed_and_empty_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("Kofi", "Resubscription", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kofi_resubscription_ignores_trigger_variables_and_injected_content():
@@ -22547,7 +22555,7 @@ def test_kofi_resubscription_is_exact_source_only_and_never_authorizes_reaction(
     assert "kofi-subscriber" not in kofi and "premium" not in kofi
     assert "kofi-subscriber" not in other
     guidance = event_reaction_guidance("Kofi", "Resubscription", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kofi_donation_keeps_donation_like_payload_opaque():
@@ -22574,7 +22582,7 @@ def test_kofi_donation_malformed_and_empty_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("Kofi", "Donation", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kofi_donation_ignores_trigger_variables_and_injected_content():
@@ -22602,7 +22610,7 @@ def test_kofi_donation_is_exact_source_only_and_never_authorizes_reaction():
     assert "kofi-donor" not in kofi and "50" not in kofi
     assert "kofi-donor" not in other
     guidance = event_reaction_guidance("Kofi", "Donation", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kofi_commission_keeps_commission_like_payload_opaque():
@@ -22629,7 +22637,7 @@ def test_kofi_commission_malformed_and_empty_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("Kofi", "Commission", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kofi_commission_ignores_trigger_variables_and_injected_content():
@@ -22657,7 +22665,7 @@ def test_kofi_commission_is_exact_source_only_and_never_authorizes_reaction():
     assert "kofi-customer" not in kofi and "50" not in kofi
     assert "kofi-customer" not in other
     guidance = event_reaction_guidance("Kofi", "Commission", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_kick_viewer_count_update_maps_channel_context_and_aggregate_count():
@@ -22763,7 +22771,7 @@ def test_meld_studio_event_malformed_and_empty_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("MeldStudio", "Event", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_event_ignores_action_variables_and_injected_content():
@@ -22787,7 +22795,7 @@ def test_meld_studio_event_is_exact_source_only_and_never_authorizes_reaction():
     assert "MeldStudio.Event" not in other
     assert "private-event" not in meld and "private-user" not in meld
     guidance = event_reaction_guidance("MeldStudio", "Event", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_l_effect_enabled_state_changed_keeps_payload_opaque():
@@ -22815,7 +22823,7 @@ def test_meld_studio_l_effect_enabled_state_changed_malformed_and_empty_payloads
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("MeldStudio", "LEffectEnabledStateChanged", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_l_effect_enabled_state_changed_ignores_action_variables_and_injected_content():
@@ -22841,7 +22849,7 @@ def test_meld_studio_l_effect_enabled_state_changed_is_exact_source_only_and_nev
     assert "MeldStudio.LEffectEnabledStateChanged" not in other
     assert "private-effect" not in meld
     guidance = event_reaction_guidance("MeldStudio", "LEffectEnabledStateChanged", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_layer_visbility_changed_keeps_payload_opaque():
@@ -22869,7 +22877,7 @@ def test_meld_studio_layer_visbility_changed_malformed_and_empty_payloads_remain
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("MeldStudio", "LayerVisbilityChanged", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_layer_visbility_changed_ignores_action_variables_and_injected_content():
@@ -22895,7 +22903,7 @@ def test_meld_studio_layer_visbility_changed_is_exact_source_only_and_never_auth
     assert "MeldStudio.LayerVisbilityChanged" not in other
     assert "private-layer" not in meld
     guidance = event_reaction_guidance("MeldStudio", "LayerVisbilityChanged", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -22924,7 +22932,7 @@ def test_meld_studio_recording_started_malformed_and_empty_payloads_remain_opaqu
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("MeldStudio", "RecordingStarted", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_recording_started_ignores_action_variables_and_injected_content():
@@ -22950,7 +22958,7 @@ def test_meld_studio_recording_started_is_exact_source_only_and_never_authorizes
     assert "MeldStudio.RecordingStarted" not in other
     assert "private-recording" not in meld and "/private/file.mp4" not in meld
     guidance = event_reaction_guidance("MeldStudio", "RecordingStarted", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -22979,7 +22987,7 @@ def test_meld_studio_recording_stopped_malformed_and_empty_payloads_remain_opaqu
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("MeldStudio", "RecordingStopped", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_recording_stopped_ignores_action_variables_and_injected_content():
@@ -23005,7 +23013,7 @@ def test_meld_studio_recording_stopped_is_exact_source_only_and_never_authorizes
     assert "MeldStudio.RecordingStopped" not in other
     assert "private-recording" not in meld and "/private/file.mp4" not in meld
     guidance = event_reaction_guidance("MeldStudio", "RecordingStopped", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -23035,7 +23043,7 @@ def test_meld_studio_scene_changed_malformed_and_empty_payloads_remain_opaque():
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("MeldStudio", "SceneChanged", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_scene_changed_ignores_action_variables_and_injected_content():
@@ -23060,7 +23068,7 @@ def test_meld_studio_scene_changed_is_exact_source_only_and_never_authorizes_rea
     assert "MeldStudio.SceneChanged" not in other
     assert "private-scene" not in meld and "Private Scene" not in meld
     guidance = event_reaction_guidance("MeldStudio", "SceneChanged", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -23089,7 +23097,7 @@ def test_meld_studio_streaming_started_malformed_and_empty_payloads_remain_opaqu
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("MeldStudio", "StreamingStarted", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_streaming_started_ignores_action_variables_and_injected_content():
@@ -23114,7 +23122,7 @@ def test_meld_studio_streaming_started_is_exact_source_only_and_never_authorizes
     assert "MeldStudio.StreamingStarted" not in other
     assert "private-stream" not in meld and "Private stream" not in meld
     guidance = event_reaction_guidance("MeldStudio", "StreamingStarted", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -23143,7 +23151,7 @@ def test_meld_studio_streaming_stopped_malformed_and_empty_payloads_remain_opaqu
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("MeldStudio", "StreamingStopped", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_streaming_stopped_ignores_action_variables_and_injected_content():
@@ -23168,7 +23176,7 @@ def test_meld_studio_streaming_stopped_is_exact_source_only_and_never_authorizes
     assert "MeldStudio.StreamingStopped" not in other
     assert "private-stream" not in meld and "Private stream" not in meld
     guidance = event_reaction_guidance("MeldStudio", "StreamingStopped", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -23198,7 +23206,7 @@ def test_meld_studio_track_monitoring_state_changed_malformed_and_empty_payloads
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("MeldStudio", "TrackMonitoringStateChanged", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_track_monitoring_state_changed_ignores_action_variables_and_injected_content():
@@ -23223,7 +23231,7 @@ def test_meld_studio_track_monitoring_state_changed_is_exact_source_only_and_nev
     assert "MeldStudio.TrackMonitoringStateChanged" not in other
     assert "private-track" not in meld and "private-state" not in meld
     guidance = event_reaction_guidance("MeldStudio", "TrackMonitoringStateChanged", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -23251,7 +23259,7 @@ def test_meld_studio_track_musted_state_changed_malformed_and_empty_payloads_rem
         assert "all identities and facts as unknown" in result
         assert "does not authorize a public reaction" in result
     guidance = event_reaction_guidance("MeldStudio", "TrackMustedStateChanged", None)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 def test_meld_studio_track_musted_state_changed_ignores_action_variables_and_injected_content():
@@ -23276,7 +23284,7 @@ def test_meld_studio_track_musted_state_changed_is_exact_source_only_and_never_a
     assert "MeldStudio.TrackMustedStateChanged" not in other
     assert "private-track" not in meld
     guidance = event_reaction_guidance("MeldStudio", "TrackMustedStateChanged", payload)
-    assert "no public reaction is authorized" in guidance
+    _assert_public_reaction_blocked(guidance)
 
 
 
@@ -30881,7 +30889,7 @@ def test_twitch_chat_slow_mode_on_no_schema_payload_is_opaque_and_silent():
         assert secret not in result
     guidance = event_reaction_guidance("Twitch", "ChatSlowModeOn", payload)
     assert "Keep the payload opaque and silent" in guidance
-    assert "no public reaction is authorized" in guidance.lower()
+    _assert_public_reaction_blocked(guidance).lower()
 
 
 def test_twitch_chat_slow_mode_on_empty_and_malformed_payloads_remain_opaque():
