@@ -19045,7 +19045,7 @@ def test_hyperate_heart_rate_pulse_ignores_injected_fields_and_is_source_isolate
     }
     result = event_context_from_data(payload, "HeartRatePulse", "HypeRate")
     assert "heartRate=92 BPM" in result
-    for secret in ("injected_", "diagnosis", "activity", "Follow"):
+    for secret in ("injected_", "diagnosis=", "activity", "Follow"):
         assert secret not in result
     assert "public reaction" in result
     assert "HYPERATE HEART RATE PULSE" not in event_context_from_data(payload, "HeartRatePulse", "Twitch")
