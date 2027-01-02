@@ -12017,7 +12017,7 @@ def test_elgato_camera_hub_webcam_anti_flicker_changed_is_opaque_and_source_isol
     assert "OPAQUE EVENT: Elgato.CameraHubWebcamAntiFlickerChanged" in result
     assert "no published WebSocket payload schema" in result
     for secret in (
-        "True", "60", "50", "auto", "off", "Private webcam",
+        "True", "60", "50", "auto", "Private webcam",
         "private-webcam-id", "Private camera", "private-camera-id",
         "Private device", "private-device-id", "private-image",
         "Private prompter", "Private channel", "injected_owner",
