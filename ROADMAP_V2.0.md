@@ -1,3 +1,10 @@
+### Verify broadcaster grant reauthorization and separate EventSub identities — January 2, 2027
+
+- Dell1 CI at revision `a1c3c81`: **3 passed** in `tests/test_twitch_provider_adapter_reauthorization.py`.
+- Corrected fixtures to use numeric Twitch broadcaster identity, model the `start(on_status=...)`/boolean `stop()` lifecycle, assert the distinct broadcaster EventSub socket rather than the bot socket, and replace both socket implementations with offline fakes to prevent network threads and temporary-directory cleanup races.
+- Coverage confirms bot and broadcaster subscription clients are pinned to their respective socket users, changed broadcaster grants are rebound on restart, and revoked grants are removed before a restarted worker.
+- Restored normal repository-wide pytest discovery. These tests are offline and do not validate actual Twitch authorization or websocket connectivity.
+
 ### Native Twitch provider-adapter mapping and reconciliation tests — January 2, 2027
 
 - Dell1 run of `tests/test_twitch_provider_adapter.py` at revision `3928f03` reached **68 passed, 20 failed** before the configured max-failure cutoff. The earlier 20 failures at revision `352166c` were test collection/fixture constructor errors: 126 `NormalizedEvent` fixture calls omitted optional actor/time/delivery constructor arguments. Added explicit `None` values in test fixtures; production contract fields remain unchanged.
