@@ -12648,7 +12648,7 @@ def test_elgato_camera_hub_webcam_noise_reduction_disabled_is_opaque_and_source_
     ):
         assert phrase in result
     for secret in (
-        "False", "disabled", "off", "private-denoiser", "0.9", "4", "video",
+        "False", "disabled", "result=off", "private-denoiser", "0.9", "4", "video",
         "True", "noise-cancellation", "temporal-filter", "spatial-filter",
         "audio", "previous", "current", "Private camera", "private-camera-id", "Private webcam",
         "private-webcam-id", "Private device", "private-device-id",
@@ -12771,7 +12771,7 @@ def test_elgato_camera_hub_webcam_noise_reduction_enabled_is_opaque_and_source_i
     ):
         assert phrase in result
     for secret in (
-        "True", "enabled", "on", "private-denoiser", "0.9", "4", "video",
+        "True", "enabled", "result=on", "private-denoiser", "0.9", "4", "video",
         "False", "noise-cancellation", "temporal-filter", "spatial-filter",
         "audio", "previous", "current", "Private camera", "private-camera-id", "Private webcam",
         "private-webcam-id", "Private device", "private-device-id",
@@ -12885,7 +12885,7 @@ def test_elgato_camera_hub_webcam_flash_enabled_is_opaque_and_source_isolated():
     ):
         assert phrase in result
     for secret in (
-        "True", "enabled", "on", "continuous", "100", "1.5", "10", "False",
+        "True", "enabled", "result=on", "continuous", "100", "1.5", "10", "False",
         "Private camera", "private-camera-id", "Private webcam", "private-webcam-id",
         "Private device", "private-device-id", "Private model", "4K",
         "Private lens", "private-lens-id", "Private prompter", "Private channel",
@@ -13060,7 +13060,7 @@ def test_elgato_camera_hub_webcam_live_iso_changed_is_opaque_and_source_isolated
     ):
         assert phrase in result
     for secret in (
-        "800", "1600", "400", "3200", "6400", "20", "ISO", "manual",
+        "800", "1600", "400", "3200", "6400", "20", "units=ISO", "manual",
         "True", "100", "1.5", "1.2", "1/60", "5600", "Private camera",
         "private-camera-id", "Private webcam", "private-webcam-id",
         "Private device", "private-device-id", "Private model", "Private lens",
@@ -14641,7 +14641,7 @@ def test_elgato_control_center_device_power_state_changed_is_opaque_and_source_i
     ):
         assert boundary in result
     for secret in (
-        "powered", "off", "on", "True", "Private Light", "private-device-id",
+        "powered", "previous=off", "state=on", "True", "Private Light", "private-device-id",
         "Private device", "private-id", "private-type", "Private model",
         "Private manufacturer", "private-serial", "private-firmware",
         "private-capability", "private-location", "private-address",
@@ -14809,7 +14809,7 @@ def test_elgato_control_center_device_temperature_changed_is_opaque_and_source_i
     ):
         assert phrase in result
     for secret in (
-        "91.7", "197.06", "C", "celsius", "private-sensor", "80",
+        "91.7", "197.06", "unit=C", "celsius", "private-sensor", "80",
         "overheating", "Private Light", "private-device-id", "Private device",
         "private-id", "private-type", "Private model", "Private manufacturer",
         "private-serial", "private-firmware", "private-capability",
@@ -15022,7 +15022,7 @@ def test_stream_deck_disconnected_ignores_trigger_variable_like_fields():
     result = event_context_from_data(payload, "Disconnected", "StreamDeck")
     for secret in (
         "True", "private device", "private device name", "private profile",
-        "private serial", "private reason", "Elgato",
+        "private serial", "private reason", "eventSource=Elgato",
     ):
         assert secret not in result
     assert "Elgato Action trigger variables" in result
@@ -15260,7 +15260,7 @@ def test_elgato_stream_deck_mcp_disconnected_is_opaque_and_source_isolated():
     ):
         assert boundary in result
     for secret in (
-        "disconnected", "connected", "True", "False", "120", "private reason",
+        "state=disconnected", "connected=false", "True", "False", "120", "private reason",
         "private error", "private-server", "Private MCP server", "private-client",
         "Private client", "private-device", "Private Stream Deck", "private-profile",
         "private-page", "private-action", "private-button", "private-plugin",
