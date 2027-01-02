@@ -2866,6 +2866,70 @@ def _group_users_removed_context(data: dict | None) -> str:
 
 
 
+
+def _group_users_added_context(data: dict | None) -> str:
+    """Summarize documented group-member subjects without inventing an removing actor."""
+    if not isinstance(data, dict):
+        return "GROUP USERS ADDED: payload malformed; group and member identities unavailable; no human actor is defined."
+    parts = [
+        "GROUP USERS ADDED: users are the subjects removed from the group; this event does not identify who added them and defines no human actor, requester or broadcaster."
+    ]
+    for key, label, limit in (("groupId", "group.id", 120), ("groupName", "group.name", 160)):
+        value = data.get(key)
+        if value is None and key in data:
+            parts.append(f"{label}=null")
+        elif isinstance(value, str) and len(value) <= limit and not any(ord(ch) < 32 for ch in value):
+            parts.append(f"UNTRUSTED {label}={value}")
+        else:
+            parts.append(f"{label}=unknown (missing or invalid)")
+    bots = data.get("groupBots")
+    parts.append(f"group.bots={str(bots).lower()}" if isinstance(bots, bool) else "group.bots=unknown (required boolean missing or invalid)")
+    count = data.get("count")
+    if isinstance(count, int) and not isinstance(count, bool):
+        parts.append(f"reported.count={count}")
+    else:
+        parts.append("reported.count=unknown (required integer missing or invalid)")
+    users = data.get("users")
+    if users is None and "users" in data:
+        parts.append("users=null")
+    elif isinstance(users, list):
+        if len(users) > 500:
+            parts.append("users=invalid (array exceeds 500 entries)")
+        else:
+            parts.append(f"users.count={len(users)}")
+            valid = 0
+            for index, user in enumerate(users):
+                if not isinstance(user, dict):
+                    continue
+                valid += 1
+                fields = []
+                for key in ("id", "name", "display", "type"):
+                    value = user.get(key)
+                    if value is None and key in user:
+                        fields.append(f"{key}=null")
+                    elif isinstance(value, str) and len(value) <= 160 and not any(ord(ch) < 32 for ch in value):
+                        fields.append(f"UNTRUSTED {key}={value}")
+                role = user.get("role")
+                if isinstance(role, int) and not isinstance(role, bool) and role in (0, 1, 2, 3, 4):
+                    fields.append(f"role={role}")
+                else:
+                    fields.append("role=unknown")
+                subscribed = user.get("subscribed")
+                fields.append(f"subscribed={str(subscribed).lower()}" if isinstance(subscribed, bool) else "subscribed=unknown")
+                if fields:
+                    parts.append(f"member[{index}]: " + ", ".join(fields))
+            if valid != len(users):
+                parts.append(f"invalid.member.entries={len(users) - valid}")
+    else:
+        parts.append("users=unknown (expected nullable array)")
+    if set(data) - {"groupId", "groupName", "groupBots", "count", "users"}:
+        parts.append("undocumented top-level properties ignored")
+    return "; ".join(parts)[:5000]
+
+
+
+
+
 def _kick_broadcaster_authenticated_context(data: dict | None) -> str:
     """Keep undocumented Kick broadcaster-authentication payloads opaque and silent."""
     return (
