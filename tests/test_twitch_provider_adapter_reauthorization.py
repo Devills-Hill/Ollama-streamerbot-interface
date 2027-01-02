@@ -48,6 +48,7 @@ class FakeManagedWebSocket:
 
     def stop(self):
         self.state = "stopped"
+        return True
 
 
 class BroadcasterGrantRestartTests(unittest.TestCase):
@@ -73,7 +74,7 @@ class BroadcasterGrantRestartTests(unittest.TestCase):
             adapter.connect()
 
             self.assertEqual(adapter._subscription_client.expected_user_id, "bot-1")
-            self.assertEqual(adapter._broadcaster_subscription_client.expected_user_id, "100")
+            self.assertEqual(adapter._broadcaster_websocket.subscription_client.expected_user_id, "100")
             adapter.disconnect()
 
     def test_revoked_broadcaster_grant_is_removed_before_restarted_worker(self):
@@ -83,7 +84,7 @@ class BroadcasterGrantRestartTests(unittest.TestCase):
             adapter = self.make_adapter(root, broadcaster, websocket)
 
             adapter.connect()
-            first_client = adapter._websocket.broadcaster_subscription_client
+            first_client = adapter._broadcaster_subscription_client
             self.assertIsNotNone(first_client)
             self.assertIs(first_client.token_provider, broadcaster)
 
@@ -108,15 +109,15 @@ class BroadcasterGrantRestartTests(unittest.TestCase):
             adapter = self.make_adapter(root, broadcaster, websocket)
 
             adapter.connect()
-            first_client = websocket.broadcaster_subscription_client
+            first_client = adapter._broadcaster_subscription_client
             adapter.disconnect()
 
             replacement_grant = FakeOAuth()
             adapter.broadcaster_oauth = replacement_grant
             adapter.connect()
 
-            self.assertIsNot(websocket.broadcaster_subscription_client, first_client)
-            self.assertIs(websocket.broadcaster_subscription_client.token_provider, replacement_grant)
+            self.assertIsNot(adapter._broadcaster_subscription_client, first_client)
+            self.assertIs(adapter._broadcaster_subscription_client.token_provider, replacement_grant)
 
 
 if __name__ == "__main__":
