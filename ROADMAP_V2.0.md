@@ -1035,3 +1035,12 @@
 - Root cause in production classification: unknown source/event pairs were labelled `OPAQUE EVENT`, conflating a documented-but-schema-opaque provider event with an event that has no matching source contract. Changed the fallback to `UNCLASSIFIED EVENT`, preserving the strict no-inference boundary and avoiding false provider matches.
 - Corrected regression assertions that were case-sensitive or required exact wording despite equivalent non-reactive wording, and aligned a missing-user assertion with the emitted explicit `unknown (missing)` diagnostic.
 - Focused/full Dell1 verification of the follow-up revision is queued; no live Twitch account or credentials were used.
+
+
+### Restore Raw Action and SubAction event contracts and exact provider matching — January 2, 2027
+
+- Dell1 CI for revision `6b668678722e2bfb004811c64cbc2f621d23c1a0`: **4,024 passed, 30 failed** (pytest stopped at its 30-failure limit). The failures exposed missing Raw.Action and Raw.SubAction context handlers/routes, plus regression assertions that matched harmless diagnostic wording rather than injected payload values.
+- Added bounded Raw.Action and Raw.SubAction metadata projections. Action arguments remain opaque; user metadata is explicitly not treated as proof of the executor; undocumented properties are withheld. Added exact Raw event routes, retaining the existing ActionCompleted projection.
+- Tightened source/event dispatch so whitespace-padded identifiers do not silently select a provider contract. Normalized boolean display in validated Raw metadata.
+- Corrected policy tests to check injected values rather than harmless words in safety explanations. Additional test failures remain and must be resolved before declaring the suite green.
+- Verification: the subsequent Dell1 run for revision `fb4014ed989bc24dad402bda61f3daedcde99c3f` reached **4,046 passed, 30 failed**. Further fixes are in progress; this is not a passing build. No live Twitch account or credentials were used.
