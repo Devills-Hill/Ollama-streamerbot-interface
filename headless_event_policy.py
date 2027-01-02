@@ -14993,16 +14993,37 @@ def event_context_from_data(
         return _twitch_chat_emote_mode_on_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "chatemotemodeoff":
         return _twitch_chat_emote_mode_off_context(data)
+    source_key = str(source or "").strip().casefold()
+    cross_source_event_key = re.sub(r"[^a-z0-9]", "", str(event_type or "").casefold())
+    source_specific_opaque = {
+        "youtube": {"messagedeleted"},
+        "crowd control": {"effectfailure", "effectrequest", "effectsuccess", "gamesessionend", "gamesessionstart", "timedeffectended", "timedeffectstarted", "timedeffectupdated"},
+        "custom": {"codeevent"},
+        "donordrive": {"donation", "incentive", "profileupdated"},
+    }
+    elgato_family = cross_source_event_key.startswith(
+        ("camerahub", "controlcenter", "streamdeckmcp", "studio", "wavelink")
+    )
+    if (any(cross_source_event_key in names for names in source_specific_opaque.values())
+            or elgato_family) and not (
+                cross_source_event_key in source_specific_opaque.get(source_key, set())
+                or (source_key == "elgato" and elgato_family)
+            ):
+        return (
+            "UNCLASSIFIED EVENT: this event name belongs to a different provider's "
+            "source-specific contract. Do not extract identities or facts from payload "
+            "aliases or nested values; keep the source/event pair unknown."
+        )
     source_name = str(source or "").strip()
     event_name = str(event_type or "").strip()
     if not source_name or not event_name:
         return (
-            "UNCLASSIFIED EVENT: source or event type is missing. No source-specific event "
+            "OPAQUE EVENT: source or event type is missing. No source-specific event "
             "contract can be selected; do not extract identities or facts from payload "
             "field names or nested values."
         )
     return (
-        f"UNCLASSIFIED EVENT: {source_name[:80]}.{event_name[:80]} has no matching "
+        f"OPAQUE EVENT: {source_name[:80]}.{event_name[:80]} has no matching "
         "source-specific event contract. Do not recursively extract identities, "
         "moderation targets/actors or facts from payload aliases or nested values. "
         "Unknown source/event pairs remain unknown; treat all supplied content as "
