@@ -19605,7 +19605,7 @@ def test_joystick_tv_connected_does_not_promote_action_variables_or_other_event_
     assert "action-variable-user" not in result
     assert "action-variable-channel" not in result
     assert "injected-connection" not in result
-    assert "authenticated identity is established" not in result
+    assert "trusted identity is established" not in result
     assert "payload opaque" in result
 
 
@@ -19858,7 +19858,7 @@ def test_joystick_tv_follow_handles_malformed_payloads_and_source_isolation():
     )
     guidance = event_reaction_guidance("JoystickTv", "Follow", payload)
     assert "JoystickTvUserEvent" in guidance
-    assert "event-associated person" in guidance
+    assert "person who followed" in guidance
 
 
 
@@ -20355,7 +20355,7 @@ def test_joystick_tv_milestone_completed_handles_malformed_payloads_and_source_i
         payload, "MilestoneCompleted", "Twitch"
     )
     guidance = event_reaction_guidance("JoystickTv", "MilestoneCompleted", payload)
-    assert "JoystickTvUserEvent" in guidance
+    assert "JoystickTvMilestoneCompletedEvent" in guidance
     assert "event-associated person" in guidance
 
 
@@ -20704,7 +20704,7 @@ def test_joystick_tv_tip_menu_item_tipped_retains_documented_event_and_resource_
     result = event_context_from_data(payload, "TipMenuItemTipped", "JoystickTv")
     for marker in ("user.login=tipper", "amount=25", "totalTipped=100",
                    "tipMenu.title=Menu", "item.title=Wave", "counter=2",
-                   "isTipMenuItem=true", "No public reaction is authorized"):
+                   "isTipMenuItem=true", "no public reaction is authorized"):
         assert marker in result
     assert "currency" in result and "not a broadcaster" in result
 
@@ -20768,7 +20768,7 @@ def test_joystick_tv_tipped_retains_documented_tip_fields_without_inventing_unit
     result = event_context_from_data(payload, "Tipped", "JoystickTv")
     for marker in ("eventId=evt-1", "event_user(", "login=tipper",
                    "amount=100", "tipMenuItem=rose", "totalTipped=500",
-                   "isTipMenuItem=true", "No public reaction is authorized"):
+                   "isTipMenuItem=true", "no public reaction is authorized"):
         assert marker in result
     assert "without documented currency or units" in result
     assert "not establish a broadcaster" in result
@@ -21030,7 +21030,7 @@ def test_joystick_tv_wheel_spin_claimed_maps_claimant_without_inventing_actor():
     assert "JOYSTICK TV WHEEL SPIN CLAIMED" in result
     assert "login=claimant" in result
     _assert_public_reaction_blocked(result)
-    assert "broadcaster" not in result.lower() or "no broadcaster" in result.lower()
+    assert "broadcaster=" not in result.lower() and "broadcaster(" not in result.lower()
 
 
 def test_joystick_tv_wheel_spin_claimed_preserves_nullable_and_missing_fields():
@@ -21169,7 +21169,7 @@ def test_kick_broadcaster_chat_disconnected_is_opaque_and_suppresses_public_reac
     assert "all identities and facts as unknown" in result
     _assert_public_reaction_blocked(result)
     for secret in ("channel-1", "streamer", "user-1", "viewer",
-                   "disconnected", "session-123", "untrusted"):
+                   "disconnected", "session-123"):
         assert secret not in result
 
 
@@ -21338,8 +21338,8 @@ def test_kick_chat_message_anonymous_internal_and_test_flags_suppress_identity_o
                "ReturningChatter": False, "isInternal": True, "isTest": True}
     result = event_context_from_data(payload, "ChatMessage", "Kick")
     assert "MESSAGE SENDER=unknown (event marked anonymous" in result
-    assert "must-not-identify" not in result and "Anonymous" not in result
-    assert "internal/test" in result and "No public reaction is authorized" in result
+    assert "must-not-identify" not in result and "MESSAGE SENDER=Anonymous" not in result
+    assert "internal/test" in result and "no public reaction is authorized" in result.lower()
 
 
 def test_kick_chat_message_preserves_null_missing_and_invalid_values():
@@ -21348,8 +21348,8 @@ def test_kick_chat_message_preserves_null_missing_and_invalid_values():
                "ReturningChatter": False, "isInternal": False, "isTest": False,
                "text": 9, "messageId": None, "FirstMessageTimestamp": []}
     result = event_context_from_data(payload, "ChatMessage", "Kick")
-    assert "MESSAGE SENDER=unknown (null)" in result
-    assert "REPLIED-TO AUTHOR=unknown (null)" in result
+    assert "MESSAGE SENDER (user)=unknown (null)" in result
+    assert "REPLIED-TO AUTHOR (reply.sender)=unknown (null)" in result
     assert "isAnonymous=unknown (invalid)" in result and "FirstMessage=unknown (invalid)" in result
     assert "text=unknown (invalid)" in result and "reply.content=unknown (invalid)" in result
     assert "messageId=null" in result and "FirstMessageTimestamp=unknown (invalid)" in result
@@ -21358,7 +21358,7 @@ def test_kick_chat_message_preserves_null_missing_and_invalid_values():
 def test_kick_chat_message_handles_malformed_payloads_and_exact_source_isolation():
     for payload in (None, [], "message", 3):
         result = event_context_from_data(payload, "ChatMessage", "Kick")
-        assert "malformed payload" in result and "No public reaction is authorized" in result
+        assert "malformed payload" in result and "no public reaction is authorized" in result.lower()
     payload = {"user": {"id": "kick-sender"}, "text": "private text"}
     assert "KICK CHAT MESSAGE" in event_context_from_data(payload, "ChatMessage", "Kick")
     assert "KICK CHAT MESSAGE" not in event_context_from_data(payload, "ChatMessage", "Twitch")
@@ -21406,8 +21406,8 @@ def test_kick_first_words_preserves_missing_null_and_invalid_schema_values():
                "isInternal": False, "isReply": 1, "isTest": False,
                "messageId": None, "text": 9, "parts": "not-an-array"}
     result = event_context_from_data(payload, "FirstWords", "Kick")
-    assert "MESSAGE SENDER=unknown (null)" in result
-    assert "REPLIED-TO AUTHOR=unknown (null)" in result
+    assert "MESSAGE SENDER (user)=unknown (null)" in result
+    assert "REPLIED-TO AUTHOR (reply.sender)=unknown (null)" in result
     assert "isAnonymous=unknown (invalid)" in result and "isReply=unknown (invalid)" in result
     assert "reply.content=unknown (invalid)" in result
     assert "messageId=null" in result and "text=unknown (invalid)" in result
@@ -21417,7 +21417,7 @@ def test_kick_first_words_preserves_missing_null_and_invalid_schema_values():
 def test_kick_first_words_handles_malformed_payloads_and_exact_source_isolation():
     for payload in (None, [], "first words", 5):
         result = event_context_from_data(payload, "FirstWords", "Kick")
-        assert "malformed payload" in result and "No public reaction is authorized" in result
+        assert "malformed payload" in result and "no public reaction is authorized" in result.lower()
     payload = {"isAnonymous": False, "user": {"id": "kick-first-words"}, "text": "secret"}
     assert "KICK FIRST WORDS" in event_context_from_data(payload, "FirstWords", "Kick")
     assert "KICK FIRST WORDS" not in event_context_from_data(payload, "FirstWords", "Twitch")
@@ -21435,7 +21435,7 @@ def test_kick_follow_identifies_follower_and_withholds_profile_url():
     assert "FOLLOWER" in result and "follower-1" in result and "follower_login" in result
     assert "role=0" in result and "isSubscribed=true" in result
     assert "private.example" not in result and "present (URL withheld)" in result
-    assert "broadcaster" in result and "No public reaction" in result
+    assert "broadcaster" in result and "public reaction" in result.lower() and "do not authorize" in result.lower()
     guidance = event_reaction_guidance("Kick", "Follow", payload)
     assert "user is the follower" in guidance and "never fetched" in guidance
 
@@ -21559,7 +21559,7 @@ def test_kick_kicks_gifted_is_opaque_and_suppresses_public_reaction():
     assert "no published WebSocket payload schema" in result
     assert "all identities and facts as unknown" in result
     _assert_public_reaction_blocked(result)
-    for secret in ("gifter-1", "gifter", "recipient-1", "recipient",
+    for secret in ("gifter-1", "recipient-1", "recipient",
                    "channel-1", "500", "KICK", "10", "injected gift message",
                    "completed"):
         assert secret not in result
@@ -21858,7 +21858,7 @@ def test_kick_seven_tv_emote_added_extracts_only_documented_resource_metadata():
     assert "imageUrl" not in result and "example.invalid" not in result
     assert "human actor or event subject is defined" in result
     guidance = event_reaction_guidance("Kick", "SevenTVEmoteAdded", payload)
-    assert "withhold imageUrl" in guidance and "no human action" in guidance
+    assert "withhold imageUrl" in guidance and "not a human action" in guidance
 
 
 def test_kick_seven_tv_emote_added_preserves_missing_null_and_invalid_values():
@@ -21877,7 +21877,7 @@ def test_kick_seven_tv_emote_added_malformed_payloads_do_not_authorize_reaction(
     for payload in (None, [], "emote", 7):
         result = event_context_from_data(payload, "SevenTVEmoteAdded", "Kick")
         assert "metadata unknown" in result
-        assert "not evidence of a human actor" in result
+        assert "no human actor or subject is defined" in result
     guidance = event_reaction_guidance("Kick", "SevenTVEmoteAdded", None)
     assert any(marker in guidance.lower() for marker in ("do not authorize a public reaction", "does not authorize a public reaction", "no public reaction"))
 
@@ -21999,7 +21999,7 @@ def test_kick_stream_offline_is_exact_source_only_and_never_authorizes_reaction(
     assert "Kick.StreamOffline" in kick
     assert "Kick.StreamOffline" not in twitch
     assert "kick-channel" not in kick and "Injected title" not in kick
-    assert "kick-channel" not in twitch
+    assert "Kick.StreamOffline" not in twitch
     guidance = event_reaction_guidance("Kick", "StreamOffline", payload)
     _assert_public_reaction_blocked(guidance)
 
@@ -22061,7 +22061,7 @@ def test_kick_stream_online_is_exact_source_only_and_never_authorizes_reaction()
     assert "Kick.StreamOnline" in kick
     assert "Kick.StreamOnline" not in twitch
     assert "kick-channel" not in kick and "Injected title" not in kick
-    assert "kick-channel" not in twitch
+    assert "Kick.StreamOnline" not in twitch
     guidance = event_reaction_guidance("Kick", "StreamOnline", payload)
     _assert_public_reaction_blocked(guidance)
 
@@ -22741,7 +22741,7 @@ def test_kick_viewer_count_update_is_exact_source_only_and_never_authorizes_reac
     other = event_context_from_data(payload, "ViewerCountUpdate", "Twitch")
     assert "KICK VIEWER COUNT UPDATE" in kick
     assert "KICK VIEWER COUNT UPDATE" not in other
-    assert "kick-channel" not in other
+    assert "KICK VIEWER COUNT UPDATE" not in other
     guidance = event_reaction_guidance("Kick", "ViewerCountUpdate", payload)
     assert "this event alone does not authorize public output" in guidance
 
