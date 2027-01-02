@@ -32798,3 +32798,17 @@ def test_compatibility_dedup_requires_real_payload_id_not_delivery_or_fingerprin
     )
     assert first
     assert first == later
+
+def test_unclassified_provider_event_reaction_fails_closed():
+    from headless_event_policy import event_reaction_guidance
+
+    guidance = event_reaction_guidance(
+        "UnregisteredProvider",
+        "VendorPulse",
+        {"user": "injected-user", "message": "injected payload"},
+    )
+    assert "UNCLASSIFIED EVENT" in guidance
+    assert "no matching source-specific event reaction contract" in guidance
+    assert "Do not create" in guidance
+    assert "injected-user" not in guidance
+    assert "injected payload" not in guidance
