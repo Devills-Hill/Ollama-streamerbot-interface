@@ -1044,3 +1044,10 @@
 - Tightened source/event dispatch so whitespace-padded identifiers do not silently select a provider contract. Normalized boolean display in validated Raw metadata.
 - Corrected policy tests to check injected values rather than harmless words in safety explanations. Additional test failures remain and must be resolved before declaring the suite green.
 - Verification: the subsequent Dell1 run for revision `fb4014ed989bc24dad402bda61f3daedcde99c3f` reached **4,046 passed, 30 failed**. Further fixes are in progress; this is not a passing build. No live Twitch account or credentials were used.
+
+### Fail closed on unclassified provider reactions — January 2, 2027
+
+- The full Dell1 run at revision `6175837abaf7480948a20175e13f07cad468495f` failed with 30 event-policy regressions. Review found the final generic reaction fallback could ask the model to acknowledge an event based only on its name and payload, even when no source-specific event contract existed.
+- Replaced that fallback with an explicit non-authorizing `UNCLASSIFIED EVENT` policy. Unknown source/event pairs now keep payloads opaque and prohibit acknowledgements, action invocation, state mutation, credential access and public reactions.
+- Added a regression proving that an unregistered provider event does not expose injected payload values or authorize a reaction.
+- Verification is pending on Dell1; this is a targeted safety correction, not a claim that the 30 existing failures are resolved.
