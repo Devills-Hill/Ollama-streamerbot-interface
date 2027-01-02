@@ -12,7 +12,7 @@ class FakeOAuth:
         self.store = Mock()
         self.store.status.return_value = {
             "connected": True,
-            "user_id": "channel-1",
+            "user_id": "100",
             "scopes": ["channel:read:subscriptions", "channel:read:redemptions"],
             "missing_required_scopes": [],
         }
@@ -56,7 +56,7 @@ class BroadcasterGrantRestartTests(unittest.TestCase):
         credentials.chmod(0o600)
         return NativeTwitchProviderAdapter(
             data_dir=root,
-            broadcaster_user_id="channel-1",
+            broadcaster_user_id="100",
             on_event=lambda event: None,
             oauth_client=FakeBotOAuth(),
             broadcaster_oauth_client=broadcaster_oauth,
@@ -72,7 +72,7 @@ class BroadcasterGrantRestartTests(unittest.TestCase):
             adapter.connect()
 
             self.assertEqual(adapter._subscription_client.expected_user_id, "bot-1")
-            self.assertEqual(adapter._broadcaster_subscription_client.expected_user_id, "channel-1")
+            self.assertEqual(adapter._broadcaster_subscription_client.expected_user_id, "100")
             adapter.disconnect()
 
     def test_revoked_broadcaster_grant_is_removed_before_restarted_worker(self):
@@ -89,7 +89,7 @@ class BroadcasterGrantRestartTests(unittest.TestCase):
             adapter.disconnect()
             broadcaster.store.status.return_value = {
                 "connected": False,
-                "user_id": "channel-1",
+                "user_id": "100",
                 "scopes": [],
                 "missing_required_scopes": ["channel:read:subscriptions", "channel:read:redemptions"],
             }
