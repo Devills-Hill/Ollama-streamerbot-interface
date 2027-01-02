@@ -15002,7 +15002,7 @@ def event_context_from_data(
         "donordrive": {"donation", "incentive", "profileupdated"},
     }
     elgato_family = cross_source_event_key.startswith(
-        ("camerahub", "controlcenter", "streamdeckmcp", "studio", "wavelink")
+        ("camerahub", "controlcenter", "streamdeckmcp", "studio")
     )
     if (any(cross_source_event_key in names for names in source_specific_opaque.values())
             or elgato_family) and not (
