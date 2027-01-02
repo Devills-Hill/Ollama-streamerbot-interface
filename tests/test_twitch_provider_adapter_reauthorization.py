@@ -41,7 +41,8 @@ class FakeManagedWebSocket:
         self.state = "stopped"
         self.starts = 0
 
-    def start(self):
+    def start(self, *, on_status=None):
+        self.on_status = on_status
         self.starts += 1
         self.state = "connected"
 
