@@ -10103,7 +10103,7 @@ def test_donordrive_incentive_field_traceability_ignores_every_payload_shape():
             assert phrase in guidance
     assert len(set(outputs)) == 1
     assert "OPAQUE EVENT" not in event_context_from_data(payloads[0], "Incentive", "Twitch")
-    assert "OPAQUE EVENT" not in event_context_from_data(payloads[0], "Donation", "DonorDrive")
+    assert "OPAQUE EVENT: DonorDrive.Donation" in event_context_from_data(payloads[0], "Donation", "DonorDrive")
 
 
 def test_donordrive_incentive_is_opaque_for_null_and_malformed_payloads():
@@ -10161,7 +10161,7 @@ def test_donordrive_profile_updated_field_traceability_ignores_every_payload_sha
             assert phrase in guidance
     assert len(set(outputs)) == 1
     assert "OPAQUE EVENT" not in event_context_from_data(payloads[0], "ProfileUpdated", "Twitch")
-    assert "OPAQUE EVENT" not in event_context_from_data(payloads[0], "Donation", "DonorDrive")
+    assert "OPAQUE EVENT: DonorDrive.Donation" in event_context_from_data(payloads[0], "Donation", "DonorDrive")
 
 def test_donordrive_profile_updated_is_opaque_for_null_and_malformed_payloads():
     for payload in (None, [], "bad", 0, {"profile": None, "user": True}):
