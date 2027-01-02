@@ -1027,3 +1027,11 @@
 
 - Follow-up CI for revision `009fa785b09018dab74b1bedbf9495e3b01fc710`: **68 passed, 1 failed**. The sanitizer now returned a string, but the diagnostic could exceed the existing 256-character delivery-detail contract (384 characters in the regression).
 - Capped the sanitized Helix message excerpt at 160 characters, keeping the complete delivery detail within its bounded diagnostic contract. Corrected and committed the implementation on `develop`; focused verification is pending.
+
+
+### Tighten provider event classification and regression assertions — January 2, 2027
+
+- Dell1 CI for revision `24a6578fd872a19181bbe56767f2fc17b1f0adf6`: **3,694 passed, 30 failed** in the event-policy suite (pytest stopped at its 30-failure limit).
+- Root cause in production classification: unknown source/event pairs were labelled `OPAQUE EVENT`, conflating a documented-but-schema-opaque provider event with an event that has no matching source contract. Changed the fallback to `UNCLASSIFIED EVENT`, preserving the strict no-inference boundary and avoiding false provider matches.
+- Corrected regression assertions that were case-sensitive or required exact wording despite equivalent non-reactive wording, and aligned a missing-user assertion with the emitted explicit `unknown (missing)` diagnostic.
+- Focused/full Dell1 verification of the follow-up revision is queued; no live Twitch account or credentials were used.
