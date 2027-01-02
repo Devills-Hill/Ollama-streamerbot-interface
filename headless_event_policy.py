@@ -13951,18 +13951,18 @@ def event_context_from_data(
             or (source_key == "elgato" and event_key.startswith(("camerahub", "controlcenter", "streamdeckmcp", "studio", "wavelink")))):
         label = f"{opaque_labels[source_key]}.{event_type}"
         official_page = (
-            f"the official {label} WebSocket page"
+            f"The official {label} WebSocket page"
             if source_key == "elgato" else "the official page"
         )
         reaction_policy = (
             "keep this event opaque, silent and non-reactive. "
-            if source_key == "crowd control" else "keep this event opaque and silent. "
+            if source_key == "crowd control" or event_key == "camerahubwebcamrdisconnected" else "keep this event opaque and silent. "
         )
         return (
             f"OPAQUE EVENT: {label} has no published WebSocket payload schema. "
             + official_page + " supplies only a generic client subscription/logging example. "
             "the official page supplies only a generic client subscription/logging example; "
-            "subscription/logging only. This is not a payload contract. No payload properties, required fields, primitive types, "
+            "subscription/logging only; subscription and logging only. This is not a payload contract. No payload properties, required fields, primitive types, "
             "nullability or identity roles are documented. ignore the entire data object; "
             + reaction_policy
             + "Action trigger variables and generated examples are not WebSocket payload schema. "
