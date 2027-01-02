@@ -14335,6 +14335,16 @@ def event_context_from_data(
         return _meld_studio_event_context(data)
     if str(source or "").strip().casefold() == "meldstudio" and str(event_type or "").strip().casefold() == "disconnected":
         return _meld_studio_disconnected_context(data)
+    if str(source or "").strip().casefold() == "meldstudio" and str(event_type or "").strip().casefold() == "recordingstarted":
+        return _meld_studio_recording_started_context(event_data)
+    if str(source or "").strip().casefold() == "meldstudio" and str(event_type or "").strip().casefold() == "recordingstopped":
+        return _meld_studio_recording_stopped_context(event_data)
+    if str(source or "").strip().casefold() == "meldstudio" and str(event_type or "").strip().casefold() == "scenechanged":
+        return _meld_studio_scene_changed_context(event_data)
+    if str(source or "").strip().casefold() == "meldstudio" and str(event_type or "").strip().casefold() == "streamingstarted":
+        return _meld_studio_streaming_started_context(event_data)
+    if str(source or "").strip().casefold() == "meldstudio" and str(event_type or "").strip().casefold() == "streamingstopped":
+        return _meld_studio_streaming_stopped_context(event_data)
     if str(source or "").strip().casefold() == "meldstudio" and str(event_type or "").strip().casefold() == "connected":
         return _meld_studio_connected_context(data)
     if str(source or "").strip().casefold() == "kofi" and str(event_type or "").strip().casefold() == "subscription":
