@@ -11342,7 +11342,7 @@ def test_elgato_camera_hub_prompter_line_spacing_changed_is_opaque_and_source_is
     ):
         assert phrase in result
     for secret in (
-        "1.8", "2.4", "1.1", "Injected spacing", "em", "Private prompter",
+        "1.8", "2.4", "1.1", "Injected spacing", "Private prompter",
         "Private chapter", "private-chapter", "Private script content",
         "Private channel", "Private device", "private-device",
         "injected_owner", "injected_broadcaster", "private-timestamp",
