@@ -15234,7 +15234,7 @@ def event_reaction_guidance(
     if source_key == "youtube" and name == "membermilestone":
         return (
             "YouTube.MemberMileStone uses YouTubeMemberMilestoneEvent draft-04. data.user is the milestone member; "
-            "data.user is the membership milestone member. data.broadcast is broadcast/channel "
+            "data.user is the membership milestone member. Neither root nor nested definitions has a JSON Schema required array despite rendered required labels. data.broadcast is broadcast/channel "
             "context, not a person. No gifter, purchaser, recipient or moderator actor role is "
             "established; never substitute broadcast or another participant for the member."
         )
