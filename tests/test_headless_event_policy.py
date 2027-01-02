@@ -13965,7 +13965,7 @@ def test_elgato_camera_hub_webcamr_disconnected_is_opaque_and_source_isolated():
         assert phrase in result
     for secret in (
         "False", "offline", "disconnected", "private disconnect reason",
-        "private error", "connected", "Private camera", "private-camera-id",
+        "private error", "Private camera", "private-camera-id",
         "Private webcam", "private-webcam-id", "Private device",
         "private-device-id", "Private model", "Private lens",
         "Private prompter", "Private channel", "injected_owner",
@@ -14948,7 +14948,7 @@ def test_stream_deck_info_ignores_trigger_variable_like_fields():
     result = event_context_from_data(payload, "Info", "StreamDeck")
     for secret in (
         "private device", "private device name", "private model",
-        "private firmware", "private profile", "private serial", "Elgato",
+        "private firmware", "private profile", "private serial",
     ):
         assert secret not in result
     assert "Elgato Action trigger variables" in result
@@ -15094,7 +15094,7 @@ def test_stream_deck_connected_ignores_trigger_variable_like_fields():
     result = event_context_from_data(payload, "Connected", "StreamDeck")
     for secret in (
         "True", "private device", "private device name", "private profile",
-        "private serial", "Elgato",
+        "private serial",
     ):
         assert secret not in result
     assert "Elgato Action trigger variables" in result
@@ -16416,7 +16416,7 @@ def test_elgato_wave_link_microphone_mute_changed_is_opaque_and_source_isolated(
     assert "OPAQUE EVENT: Elgato.WaveLinkMicrophoneMuteChanged" in result
     assert "no published WebSocket payload schema" in result
     for secret in (
-        "True", "on", "muted", "unmuted", "False", "mute",
+        "True", "muted", "unmuted", "False", "mute",
         "Private microphone", "private-mic-id", "Private input",
         "private-input-id", "Private device", "private-device-id",
         "private-routing", "private-mix", "private-profile", "87", "18",
