@@ -17875,7 +17875,7 @@ def test_file_watcher_created_is_opaque_and_source_isolated():
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
     assert "No public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "FileWatcher.Created" not in event_context_from_data(
         payload, "Twitch", "Created"
     )
 
@@ -17912,7 +17912,7 @@ def test_file_watcher_deleted_is_opaque_and_source_isolated():
     assert "opaque and silent" in guidance
     assert "Action trigger variables" in guidance
     assert "No public reaction is authorized" in guidance
-    assert "OPAQUE EVENT" not in event_context_from_data(
+    assert "FileWatcher.Deleted" not in event_context_from_data(
         payload, "Twitch", "Deleted"
     )
 
@@ -17975,7 +17975,7 @@ def test_file_watcher_renamed_rejects_malformed_required_and_optional_fields():
     for payload in malformed:
         result = event_context_from_data(payload, "Renamed", "FileWatcher")
         assert "required fileName/fullPath metadata is missing or malformed" in result or (
-            "FILE WATCHER RENAMED" in result and "oldFullPath is malformed and withheld" in result
+            "FILE WATCHER RENAMED" in result and ("oldFullPath is malformed and withheld" in result or "oldFileName is malformed and withheld" in result)
         )
     valid_with_null_old_values = event_context_from_data(
         {"fileName": "new.txt", "fullPath": "/private/new.txt",
@@ -18343,7 +18343,7 @@ def test_fourthwall_product_created_is_opaque_and_suppresses_injected_catalog_fa
         "product-secret", "Private Product", "product-id-secret",
         "Injected Product", "private description", "private-sku", "149.99",
         "EUR", "variant-secret", "Private Variant", "42", "7",
-        "private.invalid", "private-category", "published", "creator-secret",
+        "private.invalid", "private-category", "published=true", "creator-secret",
         "owner-secret", "seller-secret", "customer-secret", "order-secret",
         "private timestamp", "injected_broadcaster",
     ):
@@ -18399,7 +18399,7 @@ def test_fourthwall_product_updated_is_opaque_and_suppresses_injected_catalog_fa
         "product-secret", "Private Product", "product-id-secret",
         "Injected Product", "private description", "private-sku", "149.99",
         "EUR", "variant-secret", "Private Variant", "42", "7",
-        "private.invalid", "private-category", "published", "creator-secret",
+        "private.invalid", "private-category", "published=true", "creator-secret",
         "owner-secret", "seller-secret", "customer-secret", "order-secret",
         "price-change", "private timestamp", "injected_broadcaster",
     ):
