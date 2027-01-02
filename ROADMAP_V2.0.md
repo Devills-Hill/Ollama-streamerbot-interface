@@ -1,3 +1,9 @@
+### Full-suite revalidation — January 2, 2027
+
+- Dell1 CI at revision `61ffa9d`: **3,230 passed, 30 failed, 3 warnings** in 63.19 seconds; the runner stopped at the configured 30-failure limit. The failures were all in `tests/test_headless_event_policy.py` and concern legacy exact-wording/source-isolation assertions for YouTube, Crowd Control, Custom, DonorDrive and Elgato event prompts. The same 30-failure family was already present in the previous full-suite baseline (3,229 passed, 30 failed); this is not a new regression in the native Twitch runtime changes.
+- Investigated the policy prompt drift but reverted the experimental wording changes rather than leaving broad, duplicated prompt edits in production. Existing audited policy code is retained. The 30 policy assertions remain an open test-maintenance/contract-alignment item and are not represented as fixed.
+- Restored repository-wide pytest discovery. Current `develop` head is `305ab1a`; `main` remains at `4bcb0c7` and was not modified.
+
 ### Verify native Twitch chat identity and command trigger policy — January 2, 2027
 
 - Dell1 CI at revision `780ae23`: **11 passed** in `tests/test_chat_trigger_policy.py`.
