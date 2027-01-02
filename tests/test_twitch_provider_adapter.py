@@ -22,7 +22,6 @@ class NativeTwitchCanonicalRuntimeActorTests(unittest.TestCase):
             channel_id="100", account_id="100", actor_id="canonical-actor",
             occurred_at="2026-12-29T12:00:00Z", delivery_id="actor-boundary-1",
             data={},
-            actor_id=None, delivery_id=None,
         )
         with patch(
             "twitch_provider_adapter._normalized_twitch_event_to_runtime",
@@ -40,7 +39,6 @@ class NativeTwitchCanonicalRuntimeActorTests(unittest.TestCase):
             channel_id="100", account_id="100", actor_id=None,
             occurred_at="2026-12-29T12:00:00Z", delivery_id="actor-boundary-null",
             data={},
-            actor_id=None, delivery_id=None,
         )
         with patch(
             "twitch_provider_adapter._normalized_twitch_event_to_runtime",
@@ -114,7 +112,7 @@ class NativeTwitchFollowTimestampTests(unittest.TestCase):
                 "user_id": "viewer-1", "user_login": "viewer",
                 "user_name": "Viewer", "followed_at": followed_at,
             },
-            actor_id=None, delivery_id=None,
+            actor_id=None,
         )
 
     def test_follow_accepts_rfc3339_timestamp_variants(self):
@@ -148,7 +146,6 @@ class NativeTwitchAdBreakMappingTests(unittest.TestCase):
                 "duration_seconds": 90, "started_at": "2026-12-24T12:00:00Z",
                 "is_automatic": False,
             },
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual((mapped["source"], mapped["type"]), ("Twitch", "AdBreakStarting"))
@@ -187,7 +184,7 @@ class NativeTwitchGoalMappingTests(unittest.TestCase):
             event_type="channel.goal.progress", channel_id="channel-1",
             account_id="channel-1", occurred_at="2026-12-27T05:00:00Z",
             delivery_id="goal-delivery-1", data=data,
-            actor_id=None, occurred_at=None,
+            actor_id=None,
         )
 
     def test_goal_maps_valid_nonnegative_amounts(self):
@@ -228,7 +225,7 @@ class NativeTwitchShoutoutMappingTests(unittest.TestCase):
             account_id="channel-1", occurred_at=occurred_at,
             delivery_id="shoutout-delivery-1",
             data=data,
-            actor_id=None, occurred_at=None,
+            actor_id=None,
         )
 
     def test_shoutout_maps_nonnegative_viewer_count(self):
@@ -296,7 +293,7 @@ class NativeTwitchCheerMappingTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.cheer",
             channel_id="channel-1", account_id="channel-1",
             actor_id=actor_id, delivery_id="cheer-delivery-1", data=data,
-            occurred_at=None, delivery_id=None,
+            occurred_at=None,
         )
 
     def test_cheer_maps_bits_message_and_verified_actor_identity(self):
@@ -348,7 +345,7 @@ class NativeTwitchRaidMappingTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.raid",
             channel_id="channel-1", account_id="channel-1",
             actor_id="source-1", delivery_id="raid-delivery-1", data=data,
-            occurred_at=None, delivery_id=None,
+            occurred_at=None,
         )
 
     def test_raid_maps_complete_source_and_target_identity(self):
@@ -371,7 +368,7 @@ class NativeTwitchRaidMappingTests(unittest.TestCase):
             event_type=event.event_type, channel_id=event.channel_id,
             account_id=event.account_id, actor_id="unexpected-actor",
             delivery_id=event.delivery_id, data=event.data,
-            actor_id=None, occurred_at=None,
+            occurred_at=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertNotIn("identity", mapped["data"]["from_broadcaster"])
@@ -433,7 +430,7 @@ class NativeTwitchStreamMarkerMappingTests(unittest.TestCase):
             event_type="channel.stream.marker", channel_id="channel-1",
             account_id="channel-1", occurred_at="2026-12-27T05:00:00Z",
             delivery_id="marker-delivery-1", data=data,
-            actor_id=None, occurred_at=None,
+            actor_id=None,
         )
 
     def test_stream_marker_maps_valid_identity_and_position(self):
@@ -495,7 +492,7 @@ class NativeTwitchSharedChatRuntimeValidationTests(unittest.TestCase):
         data.update(overrides)
         return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
             channel_id="channel-1", account_id="channel-1", delivery_id="shared-chat-1", data=data,
-            actor_id=None, occurred_at=None, delivery_id=None,
+            actor_id=None, occurred_at=None,
         )
 
     def test_shared_chat_begin_maps_complete_channel_and_participant_identity(self):
@@ -1241,7 +1238,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-add-1",
                 data={"redemption_id": "redemption-1", "status": "unfulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
-            actor_id=None, delivery_id=None,
         )
             adapter._receive_normalized_event(event)
             self.assertEqual(adapter._redemption_status_store.get(
@@ -1262,7 +1258,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     occurred_at="2026-12-26T12:00:00Z", delivery_id="invalid-create",
                     data={"redemption_id": "redemption-invalid", "status": "fulfilled",
                           "reward": {"id": "456", "title": "Bonus", "cost": 100}},
-            actor_id=None, delivery_id=None,
         ),
                 NormalizedEvent(
                     provider="twitch", platform="twitch",
@@ -1271,7 +1266,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     occurred_at="2026-12-26T12:00:00Z", delivery_id="invalid-update",
                     data={"redemption_id": "redemption-invalid", "status": "unfulfilled",
                           "reward": {"id": "456", "title": "Bonus", "cost": 100}},
-            actor_id=None, delivery_id=None,
         ),
             ]
             for event in invalid_events:
@@ -1302,7 +1296,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     "status": "fulfilled",
                     "reward": {"id": "reward-1", "title": "Bonus", "cost": 100},
                 },
-            occurred_at=None,
         )
             adapter._receive_normalized_event(event)
             self.assertEqual(adapter._redemption_status_store.get(
@@ -1336,7 +1329,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-add-retry",
                 data={"redemption_id": "redemption-retry", "status": "unfulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
-            actor_id=None, delivery_id=None,
         )
             with self.assertRaisesRegex(RuntimeError, "dispatch queue unavailable"):
                 adapter._receive_normalized_event(event)
@@ -1362,7 +1354,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-false-retry",
                 data={"redemption_id": "redemption-false-retry", "status": "unfulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
-            actor_id=None, delivery_id=None,
         )
             self.assertIs(adapter._receive_normalized_event(event), False)
             self.assertIsNone(adapter._redemption_status_store.get("123", "redemption-false-retry"))
@@ -1389,7 +1380,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-explicit-retry",
                 data={"redemption_id": "redemption-explicit-retry", "status": "unfulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
-            actor_id=None, delivery_id=None,
         )
             self.assertIs(
                 adapter._receive_normalized_event(event), EventAdmissionOutcome.RETRY,
@@ -1416,7 +1406,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-terminal-reject",
                 data={"redemption_id": "redemption-terminal-reject", "status": "unfulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
-            actor_id=None, delivery_id=None,
         )
             self.assertIs(
                 adapter._receive_normalized_event(event), EventAdmissionOutcome.REJECTED,
@@ -1441,7 +1430,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 occurred_at="2026-12-26T12:01:00Z", delivery_id="eventsub-status-retry",
                 data={"redemption_id": "status-retry", "status": "fulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
-            actor_id=None, delivery_id=None,
         )
             self.assertIs(adapter._receive_normalized_event(event), False)
             self.assertEqual(adapter._redemption_status_store.get(
@@ -1459,7 +1447,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 channel_id="123", account_id="different-account", actor_id="viewer-1",
                 occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-wrong-account",
                 data={"broadcaster_user_id": "123", "message": "hello", "user_id": "viewer-1"},
-            actor_id=None, delivery_id=None,
         )
             self.assertIs(
                 adapter._receive_normalized_event(event), EventAdmissionOutcome.REJECTED,
@@ -1478,7 +1465,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 channel_id="123", account_id="123", actor_id="456",
                 occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-chat-retry",
                 data={"broadcaster_user_id": "123", "message": "hello", "user_id": "456"},
-            actor_id=None, delivery_id=None,
         )
             self.assertIs(adapter._receive_normalized_event(event), False)
             self.assertIsNone(adapter._receive_normalized_event(event))
@@ -1609,7 +1595,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 delivery_id="eventsub-ledger-write-retry",
                 data={"redemption_id": "ledger-write-retry", "status": "unfulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
-            actor_id=None,
         )
             store = adapter._redemption_status_store
             original_stage = store.stage_pending_delivery
@@ -1655,7 +1640,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 data={"redemption_id": "commit-failure-redemption",
                       "status": "unfulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
-            actor_id=None,
         )
             store = adapter._redemption_status_store
             attempts = []
@@ -1686,7 +1670,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 delivery_id="overlapping-recovery-id",
                 data={"redemption_id": "overlap-redemption", "status": "unfulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
-            actor_id=None,
         )
             adapter._redemption_status_store.stage_pending_delivery(
                 kind="creation", broadcaster_id="123",
@@ -1738,7 +1721,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 occurred_at="2026-12-26T12:00:00Z", delivery_id="restart-pending",
                 data={"redemption_id": "restart-redemption", "status": "unfulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
-            actor_id=None, delivery_id=None,
         )
             def fail(**kwargs):
                 raise OSError("simulated process interruption")
@@ -1797,7 +1779,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-ledger-retry",
                 data={"redemption_id": "redemption-ledger-retry", "status": "unfulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
-            actor_id=None, delivery_id=None,
         )
             record = adapter._redemption_status_store.commit_pending_delivery
             attempts = []
@@ -1823,7 +1804,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 occurred_at="2026-12-26T12:00:01Z", delivery_id="eventsub-ledger-retry",
                 data={"redemption_id": "different-redemption", "status": "unfulfilled",
                       "reward": {"id": "999", "title": "Altered", "cost": 1}},
-            actor_id=None, delivery_id=None,
         )
             adapter._receive_normalized_event(retry_with_changed_body)
             self.assertEqual(received, [event])
@@ -2321,7 +2301,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                         "status": "canceled",
                         "reward": {"id": "456", "title": "Bonus", "cost": 100},
                     },
-            actor_id=None,
         ))
                 return response
 
@@ -2653,7 +2632,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 account_id="channel-1", actor_id=None,
                 occurred_at="2026-12-28T12:00:00Z",
                 delivery_id="delivery-stream-1", data={},
-            actor_id=None,
         )
             adapter._receive_normalized_event(event)
             self.assertEqual(ownership, [True])
@@ -4068,7 +4046,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                         "status": "canceled",
                         "reward": {"id": "456", "title": "Bonus", "cost": 100},
                     },
-            actor_id=None,
         ))
                 return response
 
@@ -4439,7 +4416,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                       {"type": "emote", "text": "Kappa", "emote": {"id": "25"}},
                   ],
                   "bits": 100, "roles": ["subscriber", "moderator"]},
-            actor_id=None, occurred_at=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["source"], "Twitch")
@@ -4487,7 +4463,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
                     data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1",
                           "message_fragments": [fragment]},
-            actor_id=None, occurred_at=None, delivery_id=None,
+            occurred_at=None, delivery_id=None,
         )
                 mapped = normalized_twitch_event_to_runtime(event)
                 self.assertEqual(mapped["data"]["message"]["fragments"], [fragment])
@@ -4508,7 +4484,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
                     data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1",
                           "message_fragments": [fragment]},
-            actor_id=None, occurred_at=None, delivery_id=None,
+            occurred_at=None, delivery_id=None,
         )
                 with self.assertRaisesRegex(ValueError, "fragment"):
                     normalized_twitch_event_to_runtime(event)
@@ -4526,7 +4502,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
             data={"message": "hello", "message_id": "message-recursive",
                   "user_id": "viewer-1", "message_fragments": [fragment]},
-            actor_id=None, occurred_at=None, delivery_id=None,
+            occurred_at=None, delivery_id=None,
         )
         with self.assertRaisesRegex(ValueError, "supported nesting depth"):
             normalized_twitch_event_to_runtime(event)
@@ -4542,7 +4518,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
                     data={"message": "hello", "message_id": message_id,
                           "user_id": "viewer-1"},
-            actor_id=None, occurred_at=None, delivery_id=None,
+            occurred_at=None, delivery_id=None,
         )
                 with self.assertRaisesRegex(ValueError, "message identity"):
                     normalized_twitch_event_to_runtime(event)
@@ -4572,7 +4548,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     provider="twitch", platform="twitch", event_type="channel.chat.message",
                     channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
                     data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1", "reply": reply},
-            actor_id=None, occurred_at=None, delivery_id=None,
+            occurred_at=None, delivery_id=None,
         )
                 with self.assertRaisesRegex(ValueError, "reply context"):
                     normalized_twitch_event_to_runtime(event)
@@ -4584,7 +4560,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
             data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1"},
-            actor_id=None, occurred_at=None, delivery_id=None,
+            occurred_at=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["data"]["reply"], {})
@@ -4623,7 +4599,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             channel_id="channel-1", account_id="channel-1",
             actor_id="different-viewer", delivery_id="actor-mismatch",
             data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1", "roles": []},
-            occurred_at=None, delivery_id=None,
+            occurred_at=None,
         )
         with self.assertRaisesRegex(ValueError, "actor does not match"):
             normalized_twitch_event_to_runtime(event)
@@ -4642,7 +4618,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "badges": [{"set_id": "subscriber", "id": "12", "info": "12"}],
                 "color": "#123456",
             },
-            actor_id=None, delivery_id=None,
         )
 
         mapped = normalized_twitch_event_to_runtime(event)
@@ -4697,7 +4672,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 provider="twitch", platform="twitch", event_type=kind,
                 channel_id="channel-1", account_id="channel-1", actor_id=None,
                 occurred_at=occurred_at, delivery_id="delivery-" + kind, data=data,
-            actor_id=None, delivery_id=None,
         )
             mapped = normalized_twitch_event_to_runtime(event)
             self.assertEqual(mapped["type"], expected)
@@ -4732,7 +4706,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 provider="twitch", platform="twitch", event_type=kind,
                 channel_id="channel-1", account_id="channel-1", actor_id=None,
                 occurred_at=occurred_at, delivery_id="invalid-" + kind, data=data,
-            actor_id=None, delivery_id=None,
         )
             with self.subTest(kind=kind, data=data), self.assertRaises(ValueError):
                 normalized_twitch_event_to_runtime(event)
@@ -4743,7 +4716,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
             data={"message": "hello", "message_id": "message-test", "user_id": "viewer-1", "user_login": "viewer",
                   "user_name": "Viewer", "roles": []},
-            actor_id=None, occurred_at=None, delivery_id=None,
+            occurred_at=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         identity = mapped["data"]["user"]["identity"]
@@ -4758,7 +4731,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="channel-1", account_id="channel-1", actor_id="trusted-viewer",
             data={"message": "hello", "message_id": "message-test", "user_id": "different-viewer", "roles": []},
-            actor_id=None, occurred_at=None, delivery_id=None,
+            occurred_at=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertNotIn("identity", mapped["data"]["user"])
@@ -4772,7 +4745,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
                   "user_login": "viewer", "user_name": "Viewer",
                   "followed_at": "2026-12-23T12:00:00Z"},
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "Follow")
@@ -4798,7 +4770,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
                 occurred_at="2026-12-23T12:00:00Z", delivery_id="follow-invalid",
                 data=data,
-            actor_id=None, delivery_id=None,
         )
             with self.subTest(value=value), self.assertRaises(ValueError):
                 normalized_twitch_event_to_runtime(event)
@@ -4809,7 +4780,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             channel_id="channel-1", account_id="channel-1", actor_id="raider-1", delivery_id="shared-raid-delivery",
             data={"from_broadcaster_user_id": "raider-1", "from_broadcaster_user_login": "raider",
                   "from_broadcaster_user_name": "Raider", "to_broadcaster_user_id": "channel-1", "viewers": 37},
-            actor_id=None, occurred_at=None, delivery_id=None,
+            occurred_at=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "Raid")
@@ -4824,7 +4795,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             data={"from_broadcaster_user_id": "raider-1", "from_broadcaster_user_login": "raider",
                   "from_broadcaster_user_name": "Raider", "to_broadcaster_user_id": "channel-1",
                   "to_broadcaster_user_login": "channel", "to_broadcaster_user_name": "Channel", "viewers": 42},
-            actor_id=None, occurred_at=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "Raid")
@@ -4845,7 +4815,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             occurred_at="2026-12-23T12:10:00Z", delivery_id="sub-1",
             data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
                   "tier": "1000", "cumulative_months": 1, "duration_months": 1, "message": {"text": "Thanks!"}},
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "Subscription")
@@ -4882,7 +4851,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                             "message": {"text": "resub"}}
                            if event_type == "channel.subscription.message" else {}),
                     },
-            occurred_at=None,
         )
                 mapped = normalized_twitch_event_to_runtime(event)
                 details = mapped["data"]["subscription"]
@@ -4932,7 +4900,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                         {"total": 1, "is_anonymous": False}
                         if event_type == "channel.subscription.gift" else {}
                     )},
-            occurred_at=None,
         )
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(event)
@@ -4953,7 +4920,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
                 occurred_at="2026-12-28T12:10:00Z",
                 delivery_id=f"sub-missing-{field}", data=data,
-            actor_id=None,
         )
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, f"invalid {field}"):
                 normalized_twitch_event_to_runtime(event)
@@ -4968,7 +4934,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
                   "tier": "1000", "cumulative_months": 2, "streak_months": 3,
                   "duration_months": 1, "message": {"text": ""}},
-            actor_id=None, delivery_id=None,
         )
         with self.assertRaisesRegex(ValueError, "streak exceeds cumulative"):
             normalized_twitch_event_to_runtime(event)
@@ -4988,7 +4953,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                         delivery_id=f"sub-actor-{event_type}-{actor_id}",
                         data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
                               "tier": "1000"},
-            occurred_at=None,
         )
                     with self.assertRaisesRegex(ValueError, "actor does not match"):
                         normalized_twitch_event_to_runtime(event)
@@ -5005,7 +4969,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     delivery_id=f"sub-invalid-{field}",
                     data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
                           "tier": "1000", "cumulative_months": 1, "duration_months": 1, field: value},
-            actor_id=None,
         )
                 with self.assertRaisesRegex(ValueError, f"invalid {field}"):
                     normalized_twitch_event_to_runtime(event)
@@ -5027,7 +4990,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     delivery_id=f"sub-month-{field}-{value}",
                     data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
                           "tier": "1000", "cumulative_months": 1, "duration_months": 1, field: value},
-            occurred_at=None,
         )
                 with self.assertRaisesRegex(ValueError, f"invalid {field}"):
                     normalized_twitch_event_to_runtime(event)
@@ -5041,7 +5003,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             occurred_at="2026-12-28T12:10:00Z", delivery_id="sub-contradictory-gift",
             data={"broadcaster_user_id": "channel-1", "user_id": "gifter-1",
                   "tier": "1000", "is_gift": False, "cumulative_months": 1, "duration_months": 1, "cumulative_months": 1, "duration_months": 1},
-            actor_id=None, delivery_id=None,
         )
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(event)
@@ -5070,7 +5031,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     channel_id="channel-1", account_id="channel-1",
                     actor_id="gifter-1", occurred_at="2026-12-28T12:10:00Z",
                     delivery_id=f"sub-gift-total-{index}", data=data,
-            occurred_at=None,
         )
                 with self.assertRaisesRegex(ValueError, error):
                     normalized_twitch_event_to_runtime(event)
@@ -5097,7 +5057,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     channel_id="channel-1", account_id="channel-1",
                     actor_id=data["user_id"], occurred_at="2026-12-28T12:10:00Z",
                     delivery_id=f"sub-gift-identity-{index}", data=data,
-            occurred_at=None,
         )
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(event)
@@ -5112,7 +5071,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             data={"broadcaster_user_id": "channel-1", "user_id": "gifter-1",
                   "tier": "2000", "is_anonymous": False, "total": 3,
                   "cumulative_total": 12},
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         details = mapped["data"]["subscription"]
@@ -5136,7 +5094,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     data={"broadcaster_user_id": "channel-1", "user_id": "gifter-1",
                           "tier": "1000", "is_anonymous": False, "total": 2,
                           field: "recipient-1"},
-            actor_id=None,
         )
                 with self.assertRaisesRegex(ValueError, "cannot include recipient identity"):
                     normalized_twitch_event_to_runtime(event)
@@ -5151,7 +5108,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             data={"broadcaster_user_id": "channel-1", "user_id": None,
                   "user_login": None, "user_name": None, "is_anonymous": True,
                   "tier": "1000", "total": 3},
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         details = mapped["data"]["subscription"]
@@ -5172,7 +5128,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             occurred_at="2026-12-28T12:10:00Z", delivery_id="sub-anonymous-actor",
             data={"broadcaster_user_id": "channel-1", "user_id": None,
                   "is_anonymous": True, "tier": "1000", "total": 1},
-            actor_id=None, delivery_id=None,
         )
         with self.assertRaisesRegex(ValueError, "cannot expose a gifter identity"):
             normalized_twitch_event_to_runtime(event)
@@ -5187,7 +5142,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             data={"broadcaster_user_id": "channel-1", "user_id": "subscriber-1",
                   "tier": "1000", "is_gift": False, "cumulative_months": 2,
                   "duration_months": 1, "message": {"text": ""}},
-            occurred_at=None,
         )
         with self.assertRaisesRegex(ValueError, "actor does not match"):
             normalized_twitch_event_to_runtime(event)
@@ -5202,7 +5156,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             data={"broadcaster_user_id": "channel-1", "user_id": "subscriber-1",
                   "tier": "1000", "is_gift": False, "cumulative_months": 2,
                   "duration_months": 1, "message": {"text": ""}},
-            occurred_at=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         details = mapped["data"]["subscription"]
@@ -5231,7 +5184,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     channel_id="channel-1", account_id="channel-1",
                     actor_id="viewer-1", occurred_at="2026-12-28T12:10:00Z",
                     delivery_id=f"sub-invalid-{label}", data=data,
-            occurred_at=None,
         )
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(event)
@@ -5244,7 +5196,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             occurred_at="2026-12-28T12:10:00Z", delivery_id="sub-invalid-gift-flag",
             data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
                   "tier": "1000", "is_gift": "false"},
-            actor_id=None, delivery_id=None,
         )
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(event)
@@ -5260,7 +5211,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                   "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
                   "user_input": "hello", "status": "unfulfilled",
                   "reward": {"id": "reward-1", "title": "Say hello", "prompt": "", "cost": 100}},
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "RewardRedemption")
@@ -5281,7 +5231,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                   "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
                   "user_input": "hello", "status": "fulfilled",
                   "reward": {"id": "reward-1", "title": "Say hello", "prompt": "", "cost": 100}},
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "RewardRedemptionUpdate")
@@ -5308,7 +5257,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 channel_id="channel-1", account_id="channel-1",
                 actor_id="viewer-1", occurred_at="2026-12-27T12:00:00Z",
                 delivery_id=f"invalid-redemption-update-map-{index}", data=data,
-            occurred_at=None,
         )
             with self.subTest(field=field, value=repr(value)[:30]):
                 with self.assertRaises(ValueError):
@@ -6864,7 +6812,6 @@ class NativeTwitchRedemptionRecoveryBoundaryTests(unittest.TestCase):
                         "status": "canceled",
                         "reward": {"id": "456", "title": "Bonus", "cost": 100},
                     },
-            actor_id=None,
         ))
                 return {"redemptions": [{
                     "id": "redemption-1", "reward_id": "456",
@@ -6999,7 +6946,6 @@ def test_native_unban_mapping_preserves_unknown_ban_details_as_none():
               "user_name": "Viewer", "moderator_user_id": "456", "moderator_user_login": "mod",
               "moderator_user_name": "Mod", "reason": None, "is_permanent": None,
               "ends_at": None, "banned_at": None},
-            actor_id=None, delivery_id=None,
         )
     mapped = normalized_twitch_event_to_runtime(event)
     assert mapped["type"] == "Unban"
@@ -7023,7 +6969,6 @@ def test_native_ban_mapping_requires_complete_timeout_semantics():
             channel_id="123", account_id="123", actor_id="789",
             occurred_at="2026-12-27T00:00:00Z", delivery_id="delivery-ban",
             data={**base, **patch},
-            actor_id=None, delivery_id=None,
         )
         with pytest.raises(ValueError):
             normalized_twitch_event_to_runtime(event)
@@ -7054,7 +6999,6 @@ def test_native_ban_and_unban_mapping_include_broadcaster_identity():
                 "moderator_user_id": "456", "moderator_user_login": "mod",
                 "moderator_user_name": "Moderator", **ban_fields,
             },
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["data"]["broadcaster"], {
@@ -7073,7 +7017,6 @@ def test_native_moderation_event_maps_to_provider_marked_runtime_envelope():
               "user_name": "Viewer", "moderator_user_id": "456", "moderator_user_login": "mod",
               "moderator_user_name": "Mod", "reason": "spam", "is_permanent": True, "ends_at": None,
               "banned_at": "2026-12-27T00:00:00Z"},
-            actor_id=None, delivery_id=None,
         )
     mapped = normalized_twitch_event_to_runtime(event)
     assert mapped["type"] == "Ban"
@@ -7098,7 +7041,6 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
             occurred_at="2026-12-27T02:00:00Z", delivery_id="delivery-hold",
             data={**base, "held_at": "2026-12-27T02:00:00Z",
                   "level": 3, "category": "aggressive"},
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(hold)
         self.assertEqual(mapped["type"], "AutoModMessageHold")
@@ -7109,7 +7051,6 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
             channel_id="100", account_id="100", actor_id="300",
             occurred_at="2026-12-27T02:01:00Z", delivery_id="delivery-update",
             data={**base, "status": "denied"},
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(update)
         self.assertEqual(mapped["type"], "AutoModMessageUpdate")
@@ -7135,7 +7076,6 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
                     channel_id="100", account_id="100", actor_id="300",
                     occurred_at="2026-12-27T02:00:00Z", delivery_id="delivery-invalid-shape",
                     data={**base, "held_at": held_at},
-            actor_id=None, delivery_id=None,
         )
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(event)
@@ -7156,7 +7096,6 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
                     channel_id="100", account_id="100", actor_id="300",
                     occurred_at="2026-12-27T02:00:00Z", delivery_id="delivery-invalid-time",
                     data={**base, "held_at": held_at},
-            actor_id=None, delivery_id=None,
         )
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(event)
@@ -7178,7 +7117,6 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
                     channel_id="100", account_id="100", actor_id="300",
                     occurred_at="2026-12-27T02:01:00Z", delivery_id="delivery-invalid",
                     data={**base, "status": status},
-            actor_id=None, delivery_id=None,
         )
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(event)
@@ -7196,7 +7134,7 @@ class NativeTwitchRoleEventMappingTests(unittest.TestCase):
                     data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
                           "broadcaster_user_name": "Channel", "user_id": "200",
                           "user_login": "", "user_name": "Moderator"},
-            actor_id=None, delivery_id=None,
+            actor_id=None,
         )
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(event)
@@ -7212,7 +7150,7 @@ class NativeTwitchRoleEventMappingTests(unittest.TestCase):
                     data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
                           "broadcaster_user_name": "Channel", "user_id": "200",
                           "user_login": "mod", "user_name": "Moderator"},
-            actor_id=None, delivery_id=None,
+            actor_id=None,
         )
                 mapped = normalized_twitch_event_to_runtime(event)
                 self.assertEqual(mapped["type"], expected)
@@ -7233,7 +7171,7 @@ class NativeTwitchRoleEventBroadcasterValidationTests(unittest.TestCase):
                     data={"broadcaster_user_id": "100", "broadcaster_user_login": "",
                           "broadcaster_user_name": "Channel", "user_id": "200",
                           "user_login": "mod", "user_name": "Moderator"},
-            actor_id=None, delivery_id=None,
+            actor_id=None,
         )
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(event)
@@ -7256,7 +7194,7 @@ class NativeTwitchShieldModeIdentityValidationTests(unittest.TestCase):
                     event_type="channel.shield_mode.begin", channel_id="100",
                     account_id="100", occurred_at="2026-12-27T06:20:00Z",
                     delivery_id="shield-mode", data=data,
-            actor_id=None, occurred_at=None,
+            actor_id=None,
         )
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(event)
@@ -7276,7 +7214,7 @@ class NativeTwitchChannelUpdateMappingTests(unittest.TestCase):
             channel_id="100", account_id="100",
             occurred_at="2026-12-27T06:30:00Z", delivery_id="channel-update",
             data=data,
-            actor_id=None, delivery_id=None,
+            actor_id=None,
         )
 
     def test_channel_update_maps_complete_broadcaster_and_metadata(self):
@@ -7328,7 +7266,7 @@ class NativeTwitchChatMessageDeleteIdentityValidationTests(unittest.TestCase):
         return NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.chat.message_delete", channel_id="100", account_id="100",
             occurred_at="2026-12-27T06:40:00Z", delivery_id="delete-event", data=data,
-            actor_id=None, delivery_id=None,
+            actor_id=None,
         )
 
     def test_message_delete_maps_complete_target_and_message_identity(self):
@@ -7356,7 +7294,7 @@ class NativeTwitchChatClearIdentityValidationTests(unittest.TestCase):
         return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
             channel_id="100", account_id="100", occurred_at="2026-12-27T06:50:00Z",
             delivery_id="chat-clear", data=data,
-            actor_id=None, occurred_at=None,
+            actor_id=None,
         )
 
     def test_full_chat_clear_requires_and_maps_broadcaster_identity(self):
@@ -7396,7 +7334,7 @@ class NativeTwitchWarningIdentityValidationTests(unittest.TestCase):
         return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
             channel_id="100", account_id="100", occurred_at="2026-12-27T07:00:00Z",
             delivery_id="warning-event", data=data,
-            actor_id=None, occurred_at=None,
+            actor_id=None,
         )
 
     def test_warning_send_maps_complete_participants_and_reason(self):
@@ -7446,7 +7384,7 @@ class NativeTwitchUnbanRequestIdentityValidationTests(unittest.TestCase):
             event_type=event_type, channel_id="100", account_id="100",
             occurred_at="2026-12-27T07:10:00Z", delivery_id="unban-request",
             data=data,
-            actor_id=None, delivery_id=None,
+            actor_id=None,
         )
 
     def test_request_creation_maps_complete_broadcaster_and_requester(self):
@@ -7497,7 +7435,7 @@ class NativeTwitchSuspiciousUserIdentityValidationTests(unittest.TestCase):
             event_type=event_type, channel_id="100", account_id="100",
             occurred_at="2026-12-27T07:20:00Z", delivery_id="suspicious-user",
             data=data,
-            actor_id=None, delivery_id=None,
+            actor_id=None,
         )
 
     def test_suspicious_user_update_maps_moderator_and_status(self):
@@ -7743,7 +7681,6 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             account_id=event.account_id, actor_id="different-user",
             occurred_at=event.occurred_at, delivery_id="notice-actor-mismatch",
             data=event.data,
-            actor_id=None, delivery_id=None,
         )
         with self.assertRaisesRegex(ValueError, "actor does not match"):
             normalized_twitch_event_to_runtime(event)
@@ -7764,7 +7701,6 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
                     account_id=event.account_id, actor_id=event.actor_id,
                     occurred_at=event.occurred_at, delivery_id=f"notice-invalid-{key}",
                     data=data,
-            actor_id=None, delivery_id=None,
         )
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(malformed)
@@ -8129,7 +8065,7 @@ class NativeTwitchMalformedStatusTypeTests(unittest.TestCase):
             channel_id="100", account_id="100",
             occurred_at="2026-12-27T07:30:00Z", delivery_id="malformed-status",
             data=data,
-            actor_id=None, delivery_id=None,
+            actor_id=None,
         )
 
     def test_unban_request_resolution_rejects_non_string_status(self):
@@ -8519,7 +8455,6 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type=event_type,
             channel_id="channel-1", account_id="channel-1", actor_id="moderator-1",
             occurred_at="2026-12-27T05:00:00Z", delivery_id="automod-delivery-1", data=data,
-            actor_id=None, delivery_id=None,
         )
 
     def test_held_message_maps_to_native_runtime_action(self):
@@ -8567,7 +8502,6 @@ class NativeTwitchGuestStarMappingTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type=event_type,
             channel_id="channel-1", account_id="channel-1", actor_id=data.get("guest_user_id"),
             occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-delivery-1", data=data,
-            actor_id=None, delivery_id=None,
         )
 
     def test_guest_star_guest_event_is_exposed_to_runtime_workflows(self):
@@ -8646,7 +8580,6 @@ class NativeTwitchSharedChatMappingTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type=event_type,
             channel_id="100", account_id="100", actor_id=None,
             occurred_at="2026-12-27T12:00:00Z", delivery_id="shared-chat-1", data=data,
-            actor_id=None, delivery_id=None,
         )
 
     def test_shared_chat_begin_exposes_host_and_participants(self):
@@ -8732,7 +8665,6 @@ class NativeTwitchActorPropagationMappingTests(unittest.TestCase):
                     channel_id="100", account_id="100", actor_id="300",
                     occurred_at="2026-12-27T12:00:00Z",
                     delivery_id=f"actor-{index}", data=data,
-            actor_id=None,
         )
                 mapped = normalized_twitch_event_to_runtime(event)
                 self.assertEqual(mapped["data"].get("actor_id"), "300")
@@ -8762,7 +8694,6 @@ class NativeTwitchActorPropagationMappingTests(unittest.TestCase):
                     channel_id="100", account_id="100", actor_id="200",
                     occurred_at="2026-12-27T12:00:00Z",
                     delivery_id=f"actor-precedence-{index}", data=data,
-            actor_id=None,
         )
                 mapped = normalized_twitch_event_to_runtime(event)
                 self.assertEqual(mapped["data"].get("actor_id"), "200")
@@ -8774,7 +8705,6 @@ class NativeTwitchChannelLifecycleMappingTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type=event_type,
             channel_id="100", account_id="100", actor_id=None,
             occurred_at="2026-12-27T12:00:00Z", delivery_id="channel-event-1", data=data,
-            actor_id=None, delivery_id=None,
         )
 
     def test_hype_train_progress_payload_is_preserved(self):
@@ -8812,7 +8742,6 @@ class NativeTwitchChannelLifecycleMappingTests(unittest.TestCase):
             channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="donation-1",
             data={"broadcaster_user_id": "100", "id": "donation-1", "user_id": "200"},
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["data"]["actor_id"], "200")
@@ -8832,7 +8761,6 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
                     channel_id=channel_id, account_id=None, actor_id=None,
                     occurred_at="2026-12-27T12:00:00Z", delivery_id="missing-channel",
                     data={"title": "Title"},
-            actor_id=None, delivery_id=None,
         )
                 with self.assertRaisesRegex(ValueError, "broadcaster channel identity"):
                     normalized_twitch_event_to_runtime(event)
@@ -8844,7 +8772,6 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
             occurred_at="2026-12-27T12:00:00Z", delivery_id="chat-meta-1",
             data={"message": "hello", "message_id": "message-test", "user_id": "200", "user_login": "viewer",
                   "user_name": "Viewer", "roles": []},
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["data"]["meta"], {
@@ -8862,7 +8789,6 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
                   "broadcaster_user_name": "Broadcaster", "title": "Title",
                   "language": "en", "category_id": "1", "category_name": "Game",
                   "content_classification_labels": [],},
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.update")
@@ -8878,7 +8804,6 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
             channel_id="100", account_id="100", actor_id=None,
             occurred_at="2026-12-27T12:00:00Z", delivery_id="channel-meta-2",
             data={"title": "Title", "language": "en"},
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["data"]["broadcaster"], {"userId": "100"})
@@ -8891,7 +8816,6 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
                     channel_id="100", account_id="100", actor_id=None,
                     occurred_at="2026-12-27T12:00:00Z", delivery_id="channel-meta-invalid",
                     data={"broadcaster": {"userId": "100", **identity}, "title": "Title"},
-            actor_id=None, delivery_id=None,
         )
                 with self.assertRaisesRegex(ValueError, "display identity is invalid"):
                     normalized_twitch_event_to_runtime(event)
@@ -8908,7 +8832,6 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
             channel_id="100", account_id="100", actor_id=None,
             occurred_at="2026-12-27T12:00:00Z", delivery_id="immutable-source",
             data=source_data,
-            actor_id=None, delivery_id=None,
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(source_data, {
@@ -8928,7 +8851,6 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
             channel_id="100", account_id="100", actor_id=None,
             occurred_at="2026-12-27T12:00:00Z", delivery_id="channel-meta-3",
             data={"broadcaster": {"userId": "999"}, "title": "Title"},
-            actor_id=None, delivery_id=None,
         )
         with self.assertRaisesRegex(ValueError, "does not match event channel"):
             normalized_twitch_event_to_runtime(event)
@@ -9228,14 +9150,12 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
             channel_id="123", account_id="123", actor_id="viewer-1",
             occurred_at="2026-12-29T10:00:00Z", delivery_id="uuid-create",
             data=base,
-            actor_id=None, delivery_id=None,
         )
         updated = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
             channel_id="123", account_id="123", actor_id="viewer-1",
             occurred_at="2026-12-29T10:01:00Z", delivery_id="uuid-update",
             data={**base, "status": "fulfilled"},
-            actor_id=None, delivery_id=None,
         )
         self.assertEqual(normalized_twitch_event_to_runtime(created)["data"]["reward"]["id"], reward_id)
         self.assertEqual(normalized_twitch_event_to_runtime(updated)["data"]["redemption"]["reward"]["id"], reward_id)
@@ -9245,7 +9165,6 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
                 channel_id="123", account_id="123", actor_id="viewer-1",
                 occurred_at="2026-12-29T10:00:00Z", delivery_id=f"uuid-add-{status}",
                 data={**base, "status": status},
-            actor_id=None, delivery_id=None,
         )
             self.assertEqual(
                 normalized_twitch_event_to_runtime(documented)["data"]["redemption"]["status"],
@@ -9257,7 +9176,6 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
                 channel_id="123", account_id="123", actor_id="viewer-1",
                 occurred_at="2026-12-29T10:01:00Z", delivery_id=f"uuid-update-{status}",
                 data={**base, "status": status},
-            actor_id=None, delivery_id=None,
         )
             self.assertEqual(
                 normalized_twitch_event_to_runtime(documented_update)["data"]["redemption"]["status"],
@@ -9290,7 +9208,6 @@ class NativeTwitchMentionRoutingContractTests(unittest.TestCase):
                 "user_id": "viewer-1", "user_login": "viewer",
                 "user_name": "Viewer", "roles": [],
             },
-            actor_id=None, delivery_id=None,
         )
         runtime_event = normalized_twitch_event_to_runtime(event)
         runtime_message = runtime_event["data"]["message"]
