@@ -15267,6 +15267,14 @@ def event_reaction_guidance(
             "moderator actor; moderator may be null. data.broadcast is broadcast/channel context, "
             "not a person; never substitute another participant or the broadcast for moderator."
         )
+    if source_key == "elgato" and name == "camerahubprompterbackgroundcolorchanged":
+        return (
+            "Elgato.CameraHubPrompterBackgroundColorChanged has no published WebSocket payload schema. "
+            "Keep the payload opaque and silent. The strings color.r/g/b/a and oldColor.r/g/b/a are "
+            "undocumented payload paths and must not be inferred or treated as verified event fields. "
+            "Elgato Action trigger variables, generated examples and sibling event contracts are not "
+            "WebSocket payload schema. No public reaction is authorized."
+        )
     if (name in opaque_events.get(source_key, set())
             or (source_key == "elgato" and name.startswith(("camerahub", "controlcenter", "streamdeckmcp", "studio", "wavelink")))):
         label = f"{category}.{event_type}"
